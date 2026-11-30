@@ -11,7 +11,7 @@ import {
   AlertTriangle,
   CheckCheck,
   Inbox,
-  BellRing,
+  Bell,
 } from "lucide-react";
 
 const TYPE_CONFIG = {
@@ -75,29 +75,59 @@ function useMediaQuery(query: string) {
   return matches;
 }
 
-function formatRelativeTime(value: string | Date | undefined) {
+function formatNotificationTime(value: string | Date | undefined) {
   const createdAt = value ? new Date(value) : null;
   if (!createdAt || Number.isNaN(createdAt.getTime())) {
     return "Just now";
   }
 
-  const diffMs = Math.max(0, Date.now() - createdAt.getTime());
-  const diffMinutes = Math.floor(diffMs / 60000);
-  if (diffMinutes < 1) {
-    return "Just now";
+  const time = createdAt.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  const today = new Date();
+  const isSameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+
+  if (isSameDay(createdAt, today)) {
+    return time;
   }
 
-  if (diffMinutes < 60) {
-    return `${diffMinutes}m ago`;
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (isSameDay(createdAt, yesterday)) {
+    return `Yesterday, ${time}`;
   }
 
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) {
-    return `${diffHours}h ago`;
-  }
+  const date = createdAt.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(createdAt.getFullYear() === today.getFullYear()
+      ? {}
+      : { year: "numeric" }),
+  });
+  return `${date}, ${time}`;
+}
 
-  const diffDays = Math.floor(diffHours / 24);
-  return `${diffDays}d ago`;
+function getActorInfo(notification: any) {
+  const actor = notification?.actorUserId;
+  const isPopulated = Boolean(actor && typeof actor === "object");
+  const name = isPopulated
+    ? actor.name ||
+      [actor.firstName, actor.lastName].filter(Boolean).join(" ") ||
+      actor.email?.split("@")[0] ||
+      "System"
+    : "System";
+  const photo = isPopulated
+    ? actor.profilePicture?.url ||
+      (typeof actor.profilePicture === "string" ? actor.profilePicture : "")
+    : "";
+
+  return { name, photo, initial: name.charAt(0).toUpperCase() || "S" };
 }
 
 interface NotificationPanelProps {
@@ -202,15 +232,17 @@ export function NotificationPanel({
         <div className="px-5 py-4 border-b border-slate-100/80 flex items-center justify-between shrink-0 bg-white">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 bg-blue-50 rounded-xl flex items-center justify-center">
-              <BellRing size={16} className="text-[#2563EB]" strokeWidth={2} />
+              <Bell size={16} className="text-[#2563EB]" strokeWidth={2} />
             </div>
             <div>
               <h3 className="text-[15px] font-pmedium text-[#0F172A] tracking-tight leading-none">
                 Notifications
               </h3>
-              {unreadCount > 0 && (
+              {(unreadCount > 0 || actionCount > 0) && (
                 <p className="text-[10px] font-pmedium text-slate-500 mt-0.5">
-                  {unreadCount} unread
+                  {unreadCount > 0 && `${unreadCount} unread`}
+                  {unreadCount > 0 && actionCount > 0 && " · "}
+                  {actionCount > 0 && `${actionCount} need action`}
                 </p>
               )}
             </div>
@@ -297,6 +329,14 @@ export function NotificationPanel({
                 const IconComponent = config.icon;
                 const isLast = index === filteredNotifications.length - 1;
                 const unread = isUnread(notification);
+                const actorInfo = getActorInfo(notification);
+                const entityCode = notification?.entityCode
+                  ? String(notification.entityCode)
+                  : "";
+                const isHighPriority =
+                  String(notification?.priority || "").toLowerCase() === "high" ||
+                  String(notification?.data?.priority || "").toLowerCase() ===
+                    "high";
 
                 return (
                   <div key={notification._id}>
@@ -347,15 +387,53 @@ export function NotificationPanel({
                         >
                           {notification.description}
                         </p>
-                        <div className="flex items-center gap-2 mt-1.5">
-                          <p className="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">
-                            {formatRelativeTime(notification.createdAt)}
-                          </p>
-                          {notification.isActionRequired && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-600 font-semibold uppercase tracking-wide">
-                              Action required
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-[9px] font-pmedium text-slate-500 ring-1 ring-white">
+                              {actorInfo.photo ? (
+                                <img
+                                  src={actorInfo.photo}
+                                  alt=""
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                actorInfo.initial
+                              )}
                             </span>
-                          )}
+                            <span
+                              title={actorInfo.name}
+                              className="max-w-[86px] truncate text-[10px] font-semibold text-slate-500"
+                            >
+                              {actorInfo.name}
+                            </span>
+                            <span className="text-[10px] text-slate-300">·</span>
+                            <span className="shrink-0 text-[10px] font-semibold text-slate-400">
+                              {formatNotificationTime(notification.createdAt)}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {entityCode && (
+                              <span
+                                title={entityCode}
+                                className="max-w-[76px] truncate rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500"
+                              >
+                                {entityCode}
+                              </span>
+                            )}
+                            {isHighPriority && (
+                              <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-rose-600">
+                                High
+                              </span>
+                            )}
+                            {notification.isActionRequired && (
+                              <span
+                                title="Action required"
+                                className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-orange-600"
+                              >
+                                Action
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </button>
