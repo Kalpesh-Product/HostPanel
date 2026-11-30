@@ -10,6 +10,7 @@ import WorkspaceMember from "../models/WorkspaceMember.js";
 import Workspace from "../models/Workspace.js";
 import { parseFiscalYearRange } from "../utils/fiscalYear.js";
 import { notifyMultipleRecipients } from "../utils/notify.js";
+import { recordFinanceAudit } from "./financeAuditService.js";
 
 // Roles that oversee all departments (owner-side / finance-side) and are exempt
 // from the own-department restriction on department finance mutations.
@@ -818,11 +819,33 @@ export async function updateMonthlyExpenseStatusInternal(input: {
   const projected = safeNumber(expense.projectedAmount, 0);
   const newSavings = Math.max(0, projected - safeNumber(actual, 0));
 
+  // Captured before the mutation so the audit row can state what changed from
+  // what — "who marked this bill paid and for how much" is the question a vendor
+  // audit actually asks.
+  const previousStatus = safeString(expense.paymentStatus);
+  const previousActual = safeNumber(expense.actualAmount, 0);
+
   expense.paymentStatus = safeString(paymentStatus);
   expense.actualAmount = actualAmount !== undefined ? safeNumber(actualAmount, 0) : expense.actualAmount;
   expense.savings = newSavings;
 
   await expense.save();
+
+  await recordFinanceAudit({
+    workspaceId,
+    userId: input.userId,
+    action: "expense.payment-status.updated",
+    entityType: "vendor-bill",
+    entityId: safeString(expense.expenseKey),
+    entityLabel: safeString(expense.vendorName) || safeString(expense.title),
+    amount: safeNumber(expense.actualAmount, 0),
+    previousValue: { paymentStatus: previousStatus, actualAmount: previousActual },
+    nextValue: {
+      paymentStatus: safeString(expense.paymentStatus),
+      actualAmount: safeNumber(expense.actualAmount, 0),
+    },
+    note: `Department expense ${safeString(expense.monthKey)} — payment status changed.`,
+  });
 
   await syncMonthlyPlanFromFinanceExpenses(planId);
   return expense;

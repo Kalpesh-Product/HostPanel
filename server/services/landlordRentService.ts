@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import FinanceLandlord from "../models/FinanceLandlord.js";
 import FinanceLandlordRent from "../models/FinanceLandlordRent.js";
 import { assertFinancePaymentActor, getActorName } from "./incomeLedgerService.js";
+import { recordFinanceAudit } from "./financeAuditService.js";
 
 /**
  * Landlord rent PAYABLES — the money the workspace owes to the owners of the
@@ -119,6 +120,31 @@ function computeAgreementState(landlord: any, now: Date) {
   return { label: "Active", daysToExpiry: days };
 }
 
+function addMonthsUtc(date: Date, months: number): Date {
+  const next = new Date(date.getTime());
+  next.setUTCMonth(next.getUTCMonth() + months);
+  return next;
+}
+
+/**
+ * Escalation is never compounded automatically: a wrong percentage would rewrite
+ * every future payable. Instead the next anniversary is computed and surfaced,
+ * and Finance applies it once through an explicit, audited action.
+ */
+function computeEscalationState(landlord: any, now: Date) {
+  const percent = safeNumber(landlord?.escalationPercent);
+  if (percent <= 0) {
+    return { label: "Not configured", nextDate: null as Date | null, isDue: false };
+  }
+  const base = parseDate(landlord?.lastEscalatedAt) || parseDate(landlord?.agreementStartDate);
+  if (!base) {
+    return { label: "Set agreement start date", nextDate: null as Date | null, isDue: false };
+  }
+  const nextDate = addMonthsUtc(base, 12);
+  const isDue = nextDate.getTime() <= startOfToday(now);
+  return { label: isDue ? "Escalation due" : "Scheduled", nextDate, isDue };
+}
+
 function activePayments(rent: any): any[] {
   return (Array.isArray(rent?.payments) ? rent.payments : []).filter((payment: any) => !payment?.voided);
 }
@@ -192,6 +218,7 @@ function formatRent(rent: any, now: Date) {
 
 function formatLandlord(landlord: any, now: Date) {
   const agreement = computeAgreementState(landlord, now);
+  const escalation = computeEscalationState(landlord, now);
   return {
     id: String(landlord?._id || ""),
     name: safeString(landlord?.name, "Landlord"),
@@ -209,6 +236,13 @@ function formatLandlord(landlord: any, now: Date) {
     agreementEndDateLabel: formatDateLabel(landlord?.agreementEndDate),
     agreementState: agreement.label,
     daysToExpiry: agreement.daysToExpiry,
+    lockInMonths: safeNumber(landlord?.lockInMonths),
+    agreementDocumentName: safeString(landlord?.agreementDocumentName),
+    agreementDocumentUrl: safeString(landlord?.agreementDocumentUrl),
+    escalationState: escalation.label,
+    escalationDue: escalation.isDue,
+    escalationNextDate: escalation.nextDate ? escalation.nextDate.toISOString() : "",
+    escalationNextDateLabel: formatDateLabel(escalation.nextDate),
     monthlyRent: round2(safeNumber(landlord?.monthlyRent)),
     securityDepositHeld: round2(safeNumber(landlord?.securityDepositHeld)),
     escalationPercent: safeNumber(landlord?.escalationPercent),
@@ -240,6 +274,8 @@ function buildLandlordPayload(body: any) {
     ["propertyName", 160],
     ["unitLabel", 80],
     ["agreementNumber", 80],
+    ["agreementDocumentName", 200],
+    ["agreementDocumentUrl", 2048],
     ["taxLabel", 40],
     ["notes", 600],
   ];
@@ -268,6 +304,11 @@ function buildLandlordPayload(body: any) {
     const percent = safeNumber(body.escalationPercent, 0);
     if (percent < 0 || percent > 100) throw httpError("Escalation must be between 0 and 100 percent.", 400);
     payload.escalationPercent = percent;
+  }
+  if (body?.lockInMonths !== undefined) {
+    const months = Math.trunc(safeNumber(body.lockInMonths, 0));
+    if (months < 0 || months > 120) throw httpError("Lock-in must be between 0 and 120 months.", 400);
+    payload.lockInMonths = months;
   }
   if (body?.paymentDueDay !== undefined) {
     const day = Math.trunc(safeNumber(body.paymentDueDay, 0));
@@ -405,6 +446,23 @@ export async function createLandlordForWorkspace(input: {
     updatedByName: actorName,
   });
 
+  await recordFinanceAudit({
+    workspaceId,
+    userId,
+    actorName,
+    action: "landlord.created",
+    entityType: "landlord",
+    entityId: String(created?._id || ""),
+    entityLabel: safeString(created?.name),
+    amount: round2(safeNumber(created?.monthlyRent)),
+    nextValue: {
+      monthlyRent: round2(safeNumber(created?.monthlyRent)),
+      propertyName: safeString(created?.propertyName),
+      unitLabel: safeString(created?.unitLabel),
+    },
+    note: "Landlord agreement recorded.",
+  });
+
   return { landlord: formatLandlord(created.toObject(), new Date()) };
 }
 
@@ -439,6 +497,27 @@ export async function updateLandlordForWorkspace(input: {
     { new: true },
   ).lean();
 
+  await recordFinanceAudit({
+    workspaceId,
+    userId,
+    actorName,
+    action: "landlord.updated",
+    entityType: "landlord",
+    entityId: String(landlordId),
+    entityLabel: safeString(updated?.name || landlord?.name),
+    previousValue: {
+      monthlyRent: round2(safeNumber(landlord?.monthlyRent)),
+      paymentDueDay: safeNumber(landlord?.paymentDueDay),
+      agreementEndDate: landlord?.agreementEndDate || null,
+    },
+    nextValue: {
+      monthlyRent: round2(safeNumber(updated?.monthlyRent)),
+      paymentDueDay: safeNumber(updated?.paymentDueDay),
+      agreementEndDate: updated?.agreementEndDate || null,
+    },
+    note: "Landlord agreement terms edited. Months already raised keep their frozen amounts.",
+  });
+
   return { landlord: formatLandlord(updated, new Date()) };
 }
 
@@ -471,6 +550,19 @@ export async function archiveLandlordForWorkspace(input: {
     },
     { new: true },
   ).lean();
+
+  await recordFinanceAudit({
+    workspaceId,
+    userId,
+    actorName,
+    action: archived ? "landlord.archived" : "landlord.reactivated",
+    entityType: "landlord",
+    entityId: String(landlordId),
+    entityLabel: safeString(updated?.name),
+    note: archived
+      ? "Landlord archived; settled payables keep their history."
+      : "Landlord reactivated for future months.",
+  });
 
   return { landlord: formatLandlord(updated, new Date()) };
 }
@@ -775,6 +867,20 @@ export async function recordLandlordRentPayment(input: {
   recomputeRentTotals(rent);
   await rent.save();
 
+  await recordFinanceAudit({
+    workspaceId,
+    userId,
+    actorName,
+    action: "landlord-rent.payment.recorded",
+    entityType: "landlord-rent",
+    entityId: safeString(rent?.id),
+    entityLabel: `${safeString(rent?.landlordName)} ${safeString(rent?.periodLabel)}`.trim(),
+    amount: round2(amount),
+    previousValue: { paidAmount: round2(alreadyPaid) },
+    nextValue: { paidAmount: round2(paidTotal(rent)) },
+    note: safeString(body.reference) ? `Reference ${safeString(body.reference)}.` : "Rent payment recorded.",
+  });
+
   return { record: formatRent(rent.toObject(), new Date()) };
 }
 
@@ -808,8 +914,79 @@ export async function voidLandlordRentPayment(input: {
   payment.voidedByUserId = userId;
   payment.voidedByName = actorName;
   payment.voidReason = reason.slice(0, 300);
+  const previousPaid = paidTotal(rent);
   recomputeRentTotals(rent);
   await rent.save();
 
+  await recordFinanceAudit({
+    workspaceId,
+    userId,
+    actorName,
+    action: "landlord-rent.payment.voided",
+    entityType: "landlord-rent",
+    entityId: safeString(rent?.id),
+    entityLabel: `${safeString(rent?.landlordName)} ${safeString(rent?.periodLabel)}`.trim(),
+    amount: round2(safeNumber(payment?.amount)),
+    previousValue: { paidAmount: round2(previousPaid) },
+    nextValue: { paidAmount: round2(paidTotal(rent)) },
+    note: reason,
+  });
+
   return { record: formatRent(rent.toObject(), new Date()) };
+}
+
+/**
+ * Applies the agreed escalation once and stamps the date. This is the ONLY path
+ * that can raise a landlord's standing rent, so every increase has an actor, a
+ * before/after value and an audit row. Historic payables are untouched.
+ */
+export async function applyLandlordEscalation(input: {
+  workspaceId: any;
+  userId: any;
+  landlordId: any;
+}) {
+  const { workspaceId, userId, landlordId } = input;
+  await assertFinanceAccess(workspaceId, userId, "manage");
+  const landlord = await findLandlordOrThrow(workspaceId, landlordId);
+
+  const percent = safeNumber(landlord?.escalationPercent);
+  if (percent <= 0) throw httpError("Set an escalation percent on this landlord first.", 400);
+  const currentRent = safeNumber(landlord?.monthlyRent);
+  if (currentRent <= 0) throw httpError("Set a monthly rent before applying an escalation.", 400);
+
+  const newRent = round2(currentRent * (1 + percent / 100));
+  const actorName = await getActorName(userId);
+  const updated: any = await FinanceLandlord.findOneAndUpdate(
+    { _id: landlordId, workspaceId },
+    {
+      $set: {
+        monthlyRent: newRent,
+        lastEscalatedAt: new Date(),
+        updatedByUserId: userId,
+        updatedByName: actorName,
+      },
+    },
+    { new: true },
+  ).lean();
+
+  await recordFinanceAudit({
+    workspaceId,
+    userId,
+    actorName,
+    action: "landlord.escalation.applied",
+    entityType: "landlord",
+    entityId: String(landlordId),
+    entityLabel: safeString(updated?.name),
+    amount: newRent,
+    previousValue: { monthlyRent: currentRent },
+    nextValue: { monthlyRent: newRent },
+    note: `${percent}% escalation applied. Future months use the new rent; already-raised months are unchanged.`,
+  });
+
+  return {
+    landlord: formatLandlord(updated, new Date()),
+    previousRent: currentRent,
+    newRent,
+    percent,
+  };
 }

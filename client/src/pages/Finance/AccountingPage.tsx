@@ -22,7 +22,7 @@ import { toast } from 'sonner';
 import { useLocation, useParams } from 'react-router-dom';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
 import { createReport } from '@/services/reports';
-import { getFinanceSnapshot, getPayrollSnapshot, getTenantBillingSnapshot, getFinanceIncomeLedger } from '@/services/finance';
+import { getFinanceSnapshot, getPayrollSnapshot, getTenantBillingSnapshot, getFinanceIncomeLedger, getLandlordRentRecords } from '@/services/finance';
 import { getMeetingRoomBookings } from '@/services/meeting-room-bookings';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions, getFiscalYearStartMonth } from '@/features/finance/utils/fiscalYear';
 import { downloadReportFile } from '@/utils/report-download';
@@ -271,6 +271,9 @@ interface PnlData {
   revenueTotal: number;
   cogsDepartment: number;
   cogsExtra: number;
+  // Rent paid to property owners — the workspace's largest recurring cost in
+  // co-living/workation verticals, previously absent from the P&L entirely.
+  cogsLandlordRent: number;
   cogsTotal: number;
   payroll: number;
   admin: number;
@@ -339,6 +342,7 @@ export default function AccountingPage(): React.ReactElement {
   const [activeDepartmentSubTab, setActiveDepartmentSubTab] = useState('all');
   const [departmentSearchQuery, setDepartmentSearchQuery] = useState('');
   const [selectedDepartmentFilter, setSelectedDepartmentFilter] = useState('all');
+  const [landlordRentRecords, setLandlordRentRecords] = useState<Record<string, unknown>[]>([]);
   const [viewingLedgerEntry, setViewingLedgerEntry] = useState<LedgerEntry | null>(null);
   const [viewingDepartmentRow, setViewingDepartmentRow] = useState<DepartmentRow | null>(null);
   const [data, setData] = useState<{
@@ -409,6 +413,26 @@ export default function AccountingPage(): React.ReactElement {
     syncPayroll();
   }, [selectedMonth, selectedYear]);
 
+  // Landlord rent paid, read straight from the append-only landlord payment
+  // ledger. Best-effort: a viewer without finance rights still sees the rest of
+  // Accounting instead of a hard failure.
+  useEffect(() => {
+    let cancelled = false;
+    const syncLandlordRent = async () => {
+      try {
+        const result: any = await getLandlordRentRecords({ status: 'All' });
+        if (cancelled) return;
+        setLandlordRentRecords(Array.isArray(result?.records) ? result.records : []);
+      } catch {
+        if (!cancelled) setLandlordRentRecords([]);
+      }
+    };
+    void syncLandlordRent();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFiscalYear]);
+
   const ledger: LedgerEntry[] = useMemo(() => {
     const rows: LedgerEntry[] = [];
     const withinSelectedFiscalYear = (value: string | Date | null | undefined) => isDateInFiscalYear(value, selectedFiscalYear);
@@ -465,6 +489,7 @@ export default function AccountingPage(): React.ReactElement {
       const sourceLabel = isVo ? 'Virtual Office Rent'
         : source === 'workation-revenue' ? 'Workation Revenue'
         : source === 'alternate-revenue' ? 'Alternate Revenue'
+        : source === 'client-invoice' ? 'Client Invoice'
         : 'Tenant Rent';
       rows.push(ledgerRow({
         id: (entry?.id as string) || `rent-income-${source}-${String(entry?.periodKey || '')}`,
@@ -635,11 +660,41 @@ export default function AccountingPage(): React.ReactElement {
       .filter((entry) => isDateInFiscalYear(entry.postedAt, selectedFiscalYear));
   }, [departmentRows, selectedPeriodKey, selectedMonth, selectedYear, selectedPeriodLabel, selectedFiscalYear]);
 
+  // One ledger row per landlord rent PAYMENT (cash basis), so the P&L and the
+  // transaction history agree with what actually left the bank. Voided payments
+  // and months outside the selected fiscal year are excluded.
+  const landlordLedgerRows: LedgerEntry[] = useMemo(() => {
+    const rows: LedgerEntry[] = [];
+    landlordRentRecords.forEach((record: any) => {
+      const payments = Array.isArray(record?.payments) ? record.payments : [];
+      payments.forEach((payment: any) => {
+        if (payment?.voided) return;
+        const amount = Number(payment?.amount || 0);
+        if (amount <= 0) return;
+        if (!isDateInFiscalYear(payment?.paidOn, selectedFiscalYear)) return;
+        const landlordName = String(record?.landlordName || 'Landlord');
+        rows.push(ledgerRow({
+          id: `landlord-rent-${record?.id || record?.recordId || landlordName}-${payment?.id || payment?.paidOn}`,
+          date: payment?.paidOn,
+          type: 'Expense',
+          source: 'Landlord Rent',
+          entity: landlordName,
+          dept: String(record?.unitLabel || record?.propertyName || 'Property'),
+          amount,
+          ref: String(record?.id || record?.recordId || ''),
+          status: 'Paid',
+          periodKey: String(record?.periodKey || ''),
+        }));
+      });
+    });
+    return rows;
+  }, [landlordRentRecords, selectedFiscalYear]);
+
   const displayLedger: LedgerEntry[] = useMemo(() => {
     const departmentExpenseSources = ['department budget expense', 'extra budget expense', 'department spend'];
     const baseLedger = selectedLedger.filter((entry) => !departmentExpenseSources.some((source) => text(entry.source).includes(source)));
-    return [...baseLedger, ...departmentSpendLedgerRows].sort((a, b) => (b.postedAt?.getTime?.() || 0) - (a.postedAt?.getTime?.() || 0));
-  }, [departmentSpendLedgerRows, selectedLedger]);
+    return [...baseLedger, ...departmentSpendLedgerRows, ...landlordLedgerRows].sort((a, b) => (b.postedAt?.getTime?.() || 0) - (a.postedAt?.getTime?.() || 0));
+  }, [departmentSpendLedgerRows, landlordLedgerRows, selectedLedger]);
 
   const pnlData: PnlData = useMemo(() => {
     const income = displayLedger.filter((entry) => entry.type === 'Income');
@@ -656,17 +711,18 @@ export default function AccountingPage(): React.ReactElement {
     const revenueOther = total(income) - revenueBookings - revenueTenant - revenueWorkation - revenueAlternate;
     const cogsDepartment = total(expense.filter((item) => isDepartmentCost(item)));
     const cogsExtra = total(expense.filter((item) => text(item.source).includes('extra budget')));
+    const cogsLandlordRent = total(expense.filter((item) => text(item.source).includes('landlord rent')));
     const payroll = total(expense.filter((item) => text(item.source).includes('payroll')));
-    const admin = total(expense) - cogsDepartment - cogsExtra - payroll;
+    const admin = total(expense) - cogsDepartment - cogsExtra - cogsLandlordRent - payroll;
     const revenueTotal = revenueBookings + revenueTenant + revenueOther;
-    const cogsTotal = cogsDepartment + cogsExtra;
+    const cogsTotal = cogsDepartment + cogsExtra + cogsLandlordRent;
     const opexTotal = payroll + Math.max(0, admin);
     const grossProfit = revenueTotal - cogsTotal;
     const netProfitVal = grossProfit - opexTotal;
     const margin = revenueTotal > 0 ? Math.round((netProfitVal / revenueTotal) * 100) : 0;
     return {
       revenueBookings, revenueTenant, revenueWorkation, revenueAlternate, revenueOther, revenueTotal,
-      cogsDepartment, cogsExtra, cogsTotal, payroll, admin: Math.max(0, admin),
+      cogsDepartment, cogsExtra, cogsLandlordRent, cogsTotal, payroll, admin: Math.max(0, admin),
       opexTotal, grossProfit, netProfit: netProfitVal, margin,
     };
   }, [displayLedger]);
@@ -1164,7 +1220,7 @@ export default function AccountingPage(): React.ReactElement {
                     </div>
                     <div className="space-y-6 p-4 sm:space-y-8 sm:p-6 md:p-8">
                       <PnlSection title="Revenue" tone="green" icon={ArrowUpRight} rows={[['Walk-in / Bookings', pnlData.revenueBookings], ['Tenant Onboarding', pnlData.revenueTenant], ['Workation Revenue', pnlData.revenueWorkation], ['Alternate Revenue', pnlData.revenueAlternate], ['Other Income', pnlData.revenueOther]]} totalLabel="Total Income" totalValue={pnlData.revenueTotal} currency={currency} />
-                      <PnlSection title="COGS" tone="orange" icon={Building2} rows={[['Department Costs', pnlData.cogsDepartment], ['Extra Budget Costs', pnlData.cogsExtra]]} totalLabel="Total COGS" totalValue={pnlData.cogsTotal} currency={currency} />
+                      <PnlSection title="COGS" tone="orange" icon={Building2} rows={[['Department Costs', pnlData.cogsDepartment], ['Extra Budget Costs', pnlData.cogsExtra], ['Landlord Rent', pnlData.cogsLandlordRent]]} totalLabel="Total COGS" totalValue={pnlData.cogsTotal} currency={currency} />
                       <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-100 p-3 sm:p-4">
                         <span className="text-[10px] font-pmedium uppercase tracking-widest text-gray-600 sm:text-xs">Gross Profit</span>
                         <span className="text-lg font-pmedium text-gray-900 sm:text-xl">{money(pnlData.grossProfit)}</span>

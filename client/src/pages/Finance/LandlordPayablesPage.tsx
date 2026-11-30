@@ -33,6 +33,7 @@ import {
   updateLandlordRentRecord,
   voidLandlordRentPayment,
 } from "@/services/finance";
+import { applyFinanceLandlordEscalation, uploadLandlordAgreement } from "@/services/financeOps";
 
 /**
  * Landlord Payables — the rent the workspace OWES to the owners of the spaces
@@ -65,6 +66,9 @@ const EMPTY_LANDLORD_FORM = {
   agreementNumber: "",
   agreementStartDate: "",
   agreementEndDate: "",
+  lockInMonths: "",
+  agreementDocumentName: "",
+  agreementDocumentUrl: "",
   monthlyRent: "",
   securityDepositHeld: "",
   escalationPercent: "",
@@ -331,6 +335,8 @@ export default function LandlordPayablesPage() {
 
   /* ── Actions ─────────────────────────────────────────────────────────── */
 
+  const [agreementFile, setAgreementFile] = useState<any>(null);
+
   const submitLandlord = async () => {
     if (!landlordForm) return;
     if (!String(landlordForm.name || "").trim()) {
@@ -351,6 +357,9 @@ export default function LandlordPayablesPage() {
         agreementNumber: landlordForm.agreementNumber,
         agreementStartDate: landlordForm.agreementStartDate || null,
         agreementEndDate: landlordForm.agreementEndDate || null,
+        lockInMonths: Number(landlordForm.lockInMonths || 0),
+        agreementDocumentName: landlordForm.agreementDocumentName || "",
+        agreementDocumentUrl: landlordForm.agreementDocumentUrl || "",
         monthlyRent: Number(landlordForm.monthlyRent || 0),
         securityDepositHeld: Number(landlordForm.securityDepositHeld || 0),
         escalationPercent: Number(landlordForm.escalationPercent || 0),
@@ -363,11 +372,29 @@ export default function LandlordPayablesPage() {
       };
       if (landlordForm.editingId) {
         await updateFinanceLandlord(landlordForm.editingId, payload);
+        // The signed copy is uploaded after the record exists, so a failed
+        // upload can never leave a landlord row pointing at a dead key.
+        if (agreementFile) {
+          try {
+            await uploadLandlordAgreement(landlordForm.editingId, agreementFile);
+          } catch (uploadError: any) {
+            toast.error(errorMessage(uploadError, "Landlord saved, but the agreement file did not upload."));
+          }
+        }
         toast.success("Landlord updated.");
       } else {
-        await createFinanceLandlord(payload);
+        const created: any = await createFinanceLandlord(payload);
+        const newLandlordId = created?.landlord?.id || created?.landlord?._id || created?.id;
+        if (agreementFile && newLandlordId) {
+          try {
+            await uploadLandlordAgreement(String(newLandlordId), agreementFile);
+          } catch (uploadError: any) {
+            toast.error(errorMessage(uploadError, "Landlord saved, but the agreement file did not upload."));
+          }
+        }
         toast.success("Landlord added.");
       }
+      setAgreementFile(null);
       setLandlordForm(null);
       await load();
     } catch (error: any) {
@@ -525,11 +552,30 @@ export default function LandlordPayablesPage() {
             taxPercent: String(landlord.taxPercent ?? ""),
             paymentDueDay: String(landlord.paymentDueDay ?? 5),
             noticePeriodDays: String(landlord.noticePeriodDays ?? ""),
+            lockInMonths: String(landlord.lockInMonths ?? ""),
+            agreementDocumentName: landlord.agreementDocumentName || "",
+            agreementDocumentUrl: landlord.agreementDocumentUrl || "",
             agreementStartDate: String(landlord.agreementStartDate || "").slice(0, 10),
             agreementEndDate: String(landlord.agreementEndDate || "").slice(0, 10),
           }
         : { ...EMPTY_LANDLORD_FORM },
     );
+  };
+
+  // Escalation is deliberately an explicit action: it is the only path that can
+  // raise standing rent, and the server writes an audit row with before/after.
+  const applyEscalation = async (landlordId: string) => {
+    setIsSaving(true);
+    try {
+      const result: any = await applyFinanceLandlordEscalation(landlordId);
+      toast.success(`Rent escalated to ${result?.newRent ?? "the new amount"}.`);
+      setLandlordForm(null);
+      await load();
+    } catch (error: any) {
+      toast.error(errorMessage(error, "Could not apply the escalation."));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const openRentForm = () => {
@@ -653,7 +699,7 @@ export default function LandlordPayablesPage() {
 
           {/* ── Tabs ── */}
           <div className="overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="flex min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Landlord payable sections">
+            <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Landlord payable sections">
               {[
                 { key: "payables" as Tab, label: "Rent Payables", icon: CreditCard },
                 { key: "landlords" as Tab, label: "Landlords", icon: Users },
@@ -670,7 +716,7 @@ export default function LandlordPayablesPage() {
                       setStatus("All");
                       setSearch("");
                     }}
-                    className={`flex min-w-[8.5rem] flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all sm:min-w-[10rem] ${
+                    className={`flex min-w-[8.5rem] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all sm:min-w-[10rem] ${
                       tab === item.key
                         ? "bg-[#2563EB] text-white shadow-sm"
                         : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
@@ -1040,6 +1086,55 @@ export default function LandlordPayablesPage() {
                 onChange={(event) => setLandlordForm((previous: any) => ({ ...previous, agreementEndDate: event.target.value }))}
               />
             </Field>
+            <Field label="Lock-in period (months)" hint="Committed term, so an exit is planned before the notice window.">
+              <input
+                type="number"
+                min="0"
+                max="120"
+                className={inputClass}
+                value={landlordForm.lockInMonths}
+                onChange={(event) => setLandlordForm((previous: any) => ({ ...previous, lockInMonths: event.target.value }))}
+              />
+            </Field>
+            <Field label="Agreement document name" hint="e.g. Lease_2026_BuildingA.pdf">
+              <input
+                className={inputClass}
+                value={landlordForm.agreementDocumentName}
+                onChange={(event) =>
+                  setLandlordForm((previous: any) => ({ ...previous, agreementDocumentName: event.target.value }))
+                }
+              />
+            </Field>
+            <div className="sm:col-span-2">
+              <Field
+                label="Upload agreement copy"
+                hint="PDF or image. Stored on the workspace document bucket and linked above after saving."
+              >
+                <input
+                  type="file"
+                  accept="application/pdf,image/*"
+                  onChange={(event) => setAgreementFile(event.target.files?.[0] || null)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-pmedium text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#2563EB] file:px-3 file:py-1.5 file:text-[10px] file:font-pmedium file:uppercase file:tracking-wider file:text-white"
+                />
+                {agreementFile ? (
+                  <p className="text-[9px] text-slate-500">
+                    Selected: {agreementFile.name} ({Math.max(1, Math.round(agreementFile.size / 1024))} KB)
+                  </p>
+                ) : null}
+              </Field>
+            </div>
+            <div className="sm:col-span-2">
+              <Field label="Agreement document link" hint="Where the signed copy lives (Drive / document portal).">
+                <input
+                  className={inputClass}
+                  value={landlordForm.agreementDocumentUrl}
+                  onChange={(event) =>
+                    setLandlordForm((previous: any) => ({ ...previous, agreementDocumentUrl: event.target.value }))
+                  }
+                  placeholder="https://…"
+                />
+              </Field>
+            </div>
             <Field label="Monthly rent" required hint="Used as the default when a month is raised.">
               <input
                 type="number"
@@ -1070,7 +1165,7 @@ export default function LandlordPayablesPage() {
                 }
               />
             </Field>
-            <Field label="Escalation %" hint="Informational only — never auto-applied.">
+            <Field label="Escalation %" hint="Applied only through the action below — never compounded silently.">
               <input
                 type="number"
                 min="0"
@@ -1080,6 +1175,24 @@ export default function LandlordPayablesPage() {
                 onChange={(event) => setLandlordForm((previous: any) => ({ ...previous, escalationPercent: event.target.value }))}
               />
             </Field>
+            {landlordForm.editingId && landlordForm.escalationDue ? (
+              <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                <p className="text-[11px] font-pmedium text-amber-800">
+                  Escalation due
+                  {landlordForm.escalationNextDateLabel ? ` since ${landlordForm.escalationNextDateLabel}` : ""}. Applying
+                  raises standing rent by {landlordForm.escalationPercent || 0}%. Months already raised keep their frozen
+                  amounts.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void applyEscalation(landlordForm.editingId)}
+                  disabled={isSaving}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-[10px] font-pmedium uppercase tracking-wider text-white disabled:opacity-60"
+                >
+                  <Sparkles size={13} /> Apply escalation
+                </button>
+              </div>
+            ) : null}
             <Field label="Notice period (days)">
               <input
                 type="number"

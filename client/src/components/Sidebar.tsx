@@ -42,6 +42,7 @@ import {
   ShoppingCart,
   Receipt,
   ReceiptIndianRupee,
+  TrendingUp,
   Calculator,
   Laptop,
   FileSearch,
@@ -420,6 +421,11 @@ export const ROUTE_BY_ID: Record<string, string> = {
   "billing-payments": "/department-accesses/finance-department/billing-payments",
   accounting: "/department-accesses/finance-department/accounting",
   "landlord-payables": "/department-accesses/finance-department/landlord-payables",
+  "statutory-payments": "/department-accesses/finance-department/statutory-payments",
+  cashflow: "/department-accesses/finance-department/cashflow",
+  vendors: "/department-accesses/finance-department/vendors",
+  "client-invoices": "/department-accesses/finance-department/client-invoices",
+  insights: "/department-accesses/finance-department/insights",
   reports: "/extra-common-modules/reports",
   tasks: "/common-modules/tasks",
   "leave-requests": "/common-modules/leave-requests",
@@ -521,6 +527,11 @@ const ICON_BY_ID: Record<string, ElementType> = {
   "billing-payments": Receipt,
   accounting: Calculator,
   "landlord-payables": Landmark,
+  "statutory-payments": Receipt,
+  cashflow: Banknote,
+  vendors: Store,
+  "client-invoices": ReceiptIndianRupee,
+  insights: TrendingUp,
   "maintenance-repair-logs": ClipboardList,
   "amc-maintenance-scheduler": CalendarClock,
   "tech-website-builder": Code2,
@@ -1540,6 +1551,13 @@ useEffect(() => {
   // Payments unlocks it too. Keep in sync with workspaceModuleCatalog.ts.
   const FINANCE_CHILD_MODULE_IDS: Record<string, string> = {
     "landlord-payables": "billing-payments",
+    // Filings follow the billing grant; cashflow follows accounting; the vendor
+    // master follows the expenses/budget grant it is fed from.
+    "statutory-payments": "billing-payments",
+    cashflow: "accounting",
+    vendors: "finance-budget",
+    "client-invoices": "billing-payments",
+    insights: "accounting",
   };
 
   const mappedSections: Array<{ key: string; title: string; items: NavNode[] }> = (

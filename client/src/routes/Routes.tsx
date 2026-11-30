@@ -93,6 +93,11 @@ import BillingPaymentsWorkspaceDashboard from "../pages/Finance/BillingPaymentsW
 import AccountingPage from "../pages/Finance/AccountingPage";
 import AccountingWorkspaceDashboard from "../pages/Finance/AccountingWorkspaceDashboard";
 import LandlordPayablesPage from "../pages/Finance/LandlordPayablesPage";
+import StatutoryCompliancePage from "../pages/Finance/StatutoryCompliancePage";
+import CashflowPage from "../pages/Finance/CashflowPage";
+import VendorsPage from "../pages/Finance/VendorsPage";
+import ClientInvoicesPage from "../pages/Finance/ClientInvoicesPage";
+import FinanceInsightsPage from "../pages/Finance/FinanceInsightsPage";
 import VendorTable from "../components/Pages/VendorTable";
 import AssetsHome from "../pages/Assets/AssetsHome";
 import ManageAssetsHome from "../pages/Assets/ManageAssetsHome";
@@ -2321,6 +2326,31 @@ export const routes = createBrowserRouter([
                 // Rent PAYABLE to property owners (mirror of Tenant Rent).
                 path: "department-accesses/finance-department/landlord-payables",
                 element: <LandlordPayablesPage />,
+              },
+              {
+                // Statutory filings, finance SOP register and the audit trail.
+                path: "department-accesses/finance-department/statutory-payments",
+                element: <StatutoryCompliancePage />,
+              },
+              {
+                // Cash in vs cash out, due calendar, cash-out by property/unit.
+                path: "department-accesses/finance-department/cashflow",
+                element: <CashflowPage />,
+              },
+              {
+                // Vendor master (editable) + per-vendor bill ledger.
+                path: "department-accesses/finance-department/vendors",
+                element: <VendorsPage />,
+              },
+              {
+                // Client invoices (AR register) with collections + ageing.
+                path: "department-accesses/finance-department/client-invoices",
+                element: <ClientInvoicesPage />,
+              },
+              {
+                // P&L trend + committed-dues forecast.
+                path: "department-accesses/finance-department/insights",
+                element: <FinanceInsightsPage />,
               },
               {
                 path: "finance/*",

@@ -43,9 +43,18 @@ const landlordSchema = new Schema(
     // Refundable deposit the workspace has PAID to the owner (an asset, not an
     // expense) — kept so exit settlement can be reconciled.
     securityDepositHeld: { type: Number, default: 0, min: 0 },
-    // Informational: applied manually at renewal, never auto-compounded, so a
-    // mistyped rate can't silently rewrite historic payables.
+    // Applied only through the explicit "apply escalation" action (never
+    // compounded automatically) so a mistyped rate can't silently rewrite
+    // historic payables. `lastEscalatedAt` makes the next anniversary visible.
     escalationPercent: { type: Number, default: 0, min: 0, max: 100 },
+    lastEscalatedAt: { type: Date, default: null },
+    // Minimum committed term in months — surfaced so an exit is planned, not
+    // discovered after the notice window.
+    lockInMonths: { type: Number, default: 0, min: 0, max: 120 },
+    // Signed lease copy: a link/name is enough here. The document lives in the
+    // company's document store; this only answers "where is it?".
+    agreementDocumentName: { type: String, default: "", trim: true, maxlength: 200 },
+    agreementDocumentUrl: { type: String, default: "", trim: true, maxlength: 2048 },
     // Day of month the rent falls due (clamped to 28 so every month has it).
     paymentDueDay: { type: Number, default: 5, min: 1, max: 28 },
     noticePeriodDays: { type: Number, default: 0, min: 0 },

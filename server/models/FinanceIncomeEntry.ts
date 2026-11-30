@@ -27,7 +27,7 @@ const financeIncomeEntrySchema = new Schema(
       type: String,
       required: true,
       trim: true,
-      enum: ["tenant-rent", "virtual-office-rent", "workation-revenue", "alternate-revenue"],
+      enum: ["tenant-rent", "virtual-office-rent", "workation-revenue", "alternate-revenue", "client-invoice"],
       index: true,
     },
     // Back-reference to the source receivable: TenantRent.id (RNT-...), the

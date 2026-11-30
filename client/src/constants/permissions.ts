@@ -520,7 +520,7 @@ export const PERMISSIONS = {
     value: "finance_statutory_payments",
     type: "read",
     access: "page",
-    route: "/app/dashboard/finance-dashboard/finance/statutory-payments",
+    route: "/department-accesses/finance-department/statutory-payments",
   },
   FINANCE_LANDLORD_PAYMENTS: {
     value: "finance_landlord_payments",

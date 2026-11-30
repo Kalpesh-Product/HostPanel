@@ -11,7 +11,9 @@ import {
   updateLandlordRentForWorkspace,
   recordLandlordRentPayment,
   voidLandlordRentPayment,
+  applyLandlordEscalation,
 } from "../services/landlordRentService.js";
+import { uploadFileToS3 } from "../config/s3config.js";
 
 // The workspace always comes from the authenticated membership resolved by
 // verifyJwt — never from the request body or query, so a caller cannot read or
@@ -93,6 +95,46 @@ export async function updateLandlord(req: Request, res: Response, next: NextFunc
   }
 }
 
+export async function uploadLandlordAgreement(req: Request, res: Response, next: NextFunction) {
+  try {
+    const workspaceId = getWorkspaceId(req);
+    const userId = getUserId(req);
+    if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
+    if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
+
+    const landlordId = String(req.params.landlordId || "").trim();
+    if (!landlordId) return res.status(400).json({ message: "landlordId is required" });
+
+    const file = (req as any).file;
+    if (!file) return res.status(400).json({ message: "Attach the agreement file (field name: agreement)." });
+
+    // S3 keys must not contain spaces, slashes or the raw client filename.
+    const safeName = String(file.originalname || "agreement.pdf")
+      .replace(/[^A-Za-z0-9._-]/g, "-")
+      .slice(-120);
+    const key = `finance/landlord-agreements/${String(workspaceId)}/${landlordId}/${Date.now()}-${safeName}`;
+    const uploaded = await uploadFileToS3(key, file);
+
+    const result = await updateLandlordForWorkspace({
+      workspaceId,
+      userId,
+      landlordId,
+      body: {
+        agreementDocumentName: String(file.originalname || safeName).slice(0, 200),
+        agreementDocumentUrl: uploaded?.url || "",
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Agreement copy uploaded.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function archiveLandlord(req: Request, res: Response, next: NextFunction) {
   try {
     const workspaceId = getWorkspaceId(req);
@@ -113,6 +155,28 @@ export async function archiveLandlord(req: Request, res: Response, next: NextFun
     return res.status(200).json({
       success: true,
       message: result?.landlord?.status === "Archived" ? "Landlord archived." : "Landlord reactivated.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function applyLandlordRentEscalation(req: Request, res: Response, next: NextFunction) {
+  try {
+    const workspaceId = getWorkspaceId(req);
+    const userId = getUserId(req);
+    if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
+    if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
+
+    const landlordId = String(req.params.landlordId || "").trim();
+    if (!landlordId) return res.status(400).json({ message: "landlordId is required" });
+
+    const result = await applyLandlordEscalation({ workspaceId, userId, landlordId });
+
+    return res.status(200).json({
+      success: true,
+      message: `Rent escalated from ${result.previousRent.toFixed(2)} to ${result.newRent.toFixed(2)}.`,
       data: result,
     });
   } catch (error) {
