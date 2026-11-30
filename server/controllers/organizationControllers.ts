@@ -48,6 +48,18 @@ const DEFAULT_DEPARTMENTS = [
 
 const toId = (value) => String(value || "");
 
+// Notification copy uses 12-hour time while stored shift times stay 24-hour.
+const notificationTimeLabel = (value: string) => {
+  const [hour, minute] = String(value || "").split(":").map(Number);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return "";
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(new Date(Date.UTC(2000, 0, 1, hour, minute)));
+};
+
 // Common + Extra Common modules (Dashboard, Customer Support, Calendar,
 // Assets, Inventory, Finance Management, Reports, etc.) are meant to be
 // visible to every member regardless of role/department — granted to
@@ -2948,7 +2960,7 @@ export const updateOrganizationMemberShift = async (req, res, next) => {
       await createNotification({
         workspaceId: String(workspace._id), recipientUserId: String(member.user), actorUserId: String(actor._id),
         type: "employee_shift_changed", category: "system", title: "Your work shift was updated",
-        description: `Your shift changed from ${previousShift?.name || "Not assigned"} to ${nextShift.name} (${nextShift.startTime} - ${nextShift.endTime}). Attendance and leave tracking now follow this schedule.`,
+        description: `Your shift changed from ${previousShift?.name || "Not assigned"} to ${nextShift.name} (${notificationTimeLabel(nextShift.startTime)} to ${notificationTimeLabel(nextShift.endTime)}). Attendance and leave tracking now follow this schedule.`,
         entityType: "employee_profile", entityId: String(profile._id), targetUrl: "/profile/my-profile",
         data: { previousShiftId: previousShift?.id || "", shiftId: nextShift.id }, priority: "normal",
       });

@@ -1906,6 +1906,56 @@ const buildCatalogIndex = (catalog) => {
   return index;
 };
 
+// GET /api/analytics/units — the sibling-unit list backing the "All units"
+// dashboard filter. Kept separate from getAnalyticsOverview so a dashboard
+// that only needs the dropdown's options doesn't pay for the full analytics
+// computation on every page load.
+export const getAnalyticsUnits = async (req: Request, res: Response, next) => {
+  try {
+    const userId = String(req.user?.id || req.user?._id || req.user || "");
+    const { workspace } = await resolveAnalyticsWorkspace(userId);
+    if (!workspace) {
+      return res.status(404).json({ message: "Workspace not found for this user." });
+    }
+
+    const currentMember = await WorkspaceMember.findOne({
+      workspace: workspace._id,
+      user: userId,
+      isActive: true,
+    })
+      .populate("role")
+      .lean()
+      .exec();
+
+    const roleBand = _getRoleBand(currentMember?.role);
+    const isOwnerBand = roleBand === "owner" || roleBand === "super_admin";
+
+    let units: { id: string; name: string }[] = [];
+    if (isOwnerBand) {
+      const unitDocs = await Workspace.find({ owner: workspace.owner, isDeleted: { $ne: true } })
+        .select("workspaceName")
+        .sort({ createdAt: 1 })
+        .lean()
+        .exec();
+      units = unitDocs.map((doc) => ({
+        id: String(doc._id),
+        name: doc.workspaceName || "Untitled unit",
+      }));
+    }
+
+    return res.status(200).json({
+      message: "Units loaded successfully.",
+      data: {
+        workspaceId: String(workspace._id),
+        canSwitchUnits: isOwnerBand && units.length > 1,
+        units,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getAnalyticsOverview = async (req: Request, res: Response, next) => {
   try {
     const userId = String(req.user?.id || req.user?._id || req.user || "");

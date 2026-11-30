@@ -78,3 +78,14 @@ export const getAnalyticsOverview = async (workspaceId?: string): Promise<Analyt
   });
   return unwrap(response);
 };
+
+export interface AnalyticsUnits {
+  workspaceId: string;
+  canSwitchUnits: boolean;
+  units: { id: string; name: string }[];
+}
+
+export const getAnalyticsUnits = async (): Promise<AnalyticsUnits> => {
+  const response = await axiosPrivate.get("/api/analytics/units");
+  return unwrap(response);
+};

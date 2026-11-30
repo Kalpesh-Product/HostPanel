@@ -26,6 +26,18 @@ const dateParts = (value: Date, timeZone: string) => {
     };
 };
 
+// Notification/email copy shows 12-hour time; stored event times stay 24-hour.
+const displayTime = (value: string) => {
+    const [hour, minute] = String(value || "").split(":").map(Number);
+    if (!Number.isFinite(hour) || !Number.isFinite(minute)) return "";
+    return new Intl.DateTimeFormat("en-US", {
+        timeZone: "UTC",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+    }).format(new Date(Date.UTC(2000, 0, 1, hour, minute)));
+};
+
 const getWorkspaceTimeZone = async (workspaceId: string) => {
     if (!workspaceId) return "";
     const workspace = await Workspace.findById(workspaceId).select("preferences.timezone").lean().exec();
@@ -268,7 +280,11 @@ export const createCalendarEvent = async (
 
         if (invites.length > 0) {
             const { sendMail } = await import("../config/mailer.js");
-            const timeLabel = startTime ? `${startTime}${endTime ? ` - ${endTime}` : ""}` : "All day";
+            const startTimeLabel = displayTime(startTime);
+            const endTimeLabel = displayTime(endTime);
+            const timeLabel = startTime
+                ? `${startTimeLabel}${endTimeLabel ? ` - ${endTimeLabel}` : ""}`
+                : "All day";
 
             for (const invite of invites) {
                 if (invite.invitedUserId && String(invite.invitedUserId) !== String(req.user)) {
@@ -279,7 +295,7 @@ export const createCalendarEvent = async (
                         type: "calendar_event_invitation",
                         category: "calendar",
                         title: "Calendar Invitation",
-                        description: `${ownerName} invited you to "${title}" on ${date}${startTime ? ` at ${startTime}` : ""}.`,
+                        description: `${ownerName} invited you to "${title}" on ${date}${startTimeLabel ? ` at ${startTimeLabel}` : ""}.`,
                         entityType: "calendar_event",
                         entityId: String(event._id),
                         targetUrl: "/common-modules/calendar",

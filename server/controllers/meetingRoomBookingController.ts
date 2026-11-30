@@ -104,6 +104,19 @@ const dateTimeParts = (date: Date, timezone = DEFAULT_WORKSPACE_TIMEZONE) => ({
     time: getZonedTime(new Date(date), timezone),
 });
 
+// User-facing notification text uses 12-hour time while stored/API values stay
+// in the app's 24-hour wall-clock format.
+const notificationTime = (date: any, timezone = DEFAULT_WORKSPACE_TIMEZONE) => {
+    const value = date ? new Date(date) : null;
+    if (!value || Number.isNaN(value.getTime())) return "";
+    return new Intl.DateTimeFormat("en-US", {
+        timeZone: timezone,
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+    }).format(value);
+};
+
 // ── Email formatting helpers ────────────────────────────────────────────────
 // Emails use a friendly date + 12-hour IST time (the app's 24h/ISO internal
 // format stays untouched). Poppins mirrors the app's "pmedium" font, with a
@@ -971,6 +984,8 @@ export const createBooking = async (req: AuthenticatedRequest, res: Response, ne
         // Send confirmation notification to the booker
         const bookerStartParts = dateTimeParts(range.start, workspaceLocalization.timezone);
         const bookerEndParts = dateTimeParts(range.end, workspaceLocalization.timezone);
+        const bookerStartTimeLabel = notificationTime(range.start, workspaceLocalization.timezone);
+        const bookerEndTimeLabel = notificationTime(range.end, workspaceLocalization.timezone);
         createNotification({
             workspaceId,
             recipientUserId: String(resolvedOwnerId),
@@ -978,7 +993,7 @@ export const createBooking = async (req: AuthenticatedRequest, res: Response, ne
             type: "meeting_booked",
             category: "meeting",
             title: "Meeting Room Booking Confirmed",
-            description: `Your booking for ${room.name} on ${bookerStartParts.date} from ${bookerStartParts.time} to ${bookerEndParts.time} has been confirmed.`,
+            description: `Your booking for ${room.name} on ${bookerStartParts.date} from ${bookerStartTimeLabel} to ${bookerEndTimeLabel} has been confirmed.`,
             entityType: "meeting_booking",
             entityId: String(booking._id),
             entityCode: booking.bookingCode,
@@ -1034,6 +1049,8 @@ export const createBooking = async (req: AuthenticatedRequest, res: Response, ne
         if (invites && invites.length > 0) {
             const startParts = dateTimeParts(range.start, workspaceLocalization.timezone);
             const endParts = dateTimeParts(range.end, workspaceLocalization.timezone);
+            const startTimeLabel = notificationTime(range.start, workspaceLocalization.timezone);
+            const endTimeLabel = notificationTime(range.end, workspaceLocalization.timezone);
             const inviterName = hostUser?.name || "Someone";
             const { sendMail } = await import("../config/mailer.js");
 
@@ -1046,7 +1063,7 @@ export const createBooking = async (req: AuthenticatedRequest, res: Response, ne
                         type: "meeting_invitation",
                         category: "meeting",
                         title: "Meeting Room Invitation",
-                        description: `${inviterName} has invited you to a meeting in ${room.name} on ${startParts.date} from ${startParts.time} to ${endParts.time}.`,
+                        description: `${inviterName} has invited you to a meeting in ${room.name} on ${startParts.date} from ${startTimeLabel} to ${endTimeLabel}.`,
                         entityType: "meeting_booking",
                         entityId: String(booking._id),
                         entityCode: booking.bookingCode,
@@ -1112,6 +1129,8 @@ export const createBooking = async (req: AuthenticatedRequest, res: Response, ne
 
             const startParts = dateTimeParts(range.start, workspaceLocalization.timezone);
             const endParts = dateTimeParts(range.end, workspaceLocalization.timezone);
+            const adminStartTimeLabel = notificationTime(range.start, workspaceLocalization.timezone);
+            const adminEndTimeLabel = notificationTime(range.end, workspaceLocalization.timezone);
             const adminIds = workspaceMembers
                 .filter((m: any) => ["founder", "super_admin", "admin"].includes(String(m.role?.name || "").toLowerCase()))
                 .map((m: any) => String(m.user))
@@ -1125,7 +1144,7 @@ export const createBooking = async (req: AuthenticatedRequest, res: Response, ne
                     type: "meeting_booked",
                     category: "meeting",
                     title: "Meeting Room Booked",
-                    description: `${hostUser?.name || "Someone"} booked ${room.name} for ${startParts.date} ${startParts.time}-${endParts.time}.`,
+                    description: `${hostUser?.name || "Someone"} booked ${room.name} for ${startParts.date} from ${adminStartTimeLabel} to ${adminEndTimeLabel}.`,
                     entityType: "meeting_booking",
                     entityId: String(booking._id),
                     entityCode: booking.bookingCode,
@@ -1143,8 +1162,31 @@ export const createBooking = async (req: AuthenticatedRequest, res: Response, ne
 
 export const getBookings = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
-        const workspaceId = workspaceIdFor(req);
-        if (!workspaceId || (req.params.workspaceId && workspaceId !== req.params.workspaceId)) return res.status(403).json({ message: "Workspace access denied" });
+        const sessionWorkspaceId = workspaceIdFor(req);
+        const requestedWorkspaceId = getValidObjectId(req.params.workspaceId);
+        let workspaceId = sessionWorkspaceId;
+
+        if (requestedWorkspaceId && requestedWorkspaceId !== sessionWorkspaceId) {
+            // Viewing a sibling unit's bookings (the "All units" dashboard filter)
+            // is only allowed for owners/super admins of the same account.
+            const role = String(req.workspaceMembership?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+            const isOwnerBand = role === "owner" || role === "founder" || role === "super_admin" || role === "superadmin";
+            const [sessionWorkspace, targetWorkspace] = isOwnerBand
+                ? await Promise.all([
+                    Workspace.findById(sessionWorkspaceId).select("owner").lean().exec(),
+                    Workspace.findById(requestedWorkspaceId).select("owner isDeleted").lean().exec(),
+                ])
+                : [null, null];
+            const sameOwner = Boolean(
+                sessionWorkspace && targetWorkspace && targetWorkspace.isDeleted !== true &&
+                String(targetWorkspace.owner) === String(sessionWorkspace.owner),
+            );
+            if (!isOwnerBand || !sameOwner) return res.status(403).json({ message: "Workspace access denied" });
+            workspaceId = requestedWorkspaceId;
+        } else if (!workspaceId) {
+            return res.status(403).json({ message: "Workspace access denied" });
+        }
+
         const workspaceLocalization = await getWorkspaceLocalization(workspaceId);
         const bookingFilter = { workspaceId };
         const fiscalYearRange = parseFiscalYearRange(req.query.fiscalYear);
@@ -1335,6 +1377,8 @@ export const updateBooking = async (req: AuthenticatedRequest, res: Response, ne
         // Notify invitees of schedule change
         const updateStartParts = dateTimeParts(range.start, workspaceLocalization.timezone);
         const updateEndParts = dateTimeParts(range.end, workspaceLocalization.timezone);
+        const updateStartTimeLabel = notificationTime(range.start, workspaceLocalization.timezone);
+        const updateEndTimeLabel = notificationTime(range.end, workspaceLocalization.timezone);
         const existingInvitees = (booking.invites || [])
             .filter((inv: any) => inv.invitedUserId && String(inv.invitedUserId) !== String(req.user) && inv.status !== "rejected");
         for (const inv of existingInvitees) {
@@ -1345,7 +1389,7 @@ export const updateBooking = async (req: AuthenticatedRequest, res: Response, ne
                 type: "meeting_updated",
                 category: "meeting",
                 title: "Meeting Room Booking Updated",
-                description: `The meeting in ${booking.roomName} has been rescheduled to ${updateStartParts.date} ${updateStartParts.time}-${updateEndParts.time}.`,
+                description: `The meeting in ${booking.roomName} has been rescheduled to ${updateStartParts.date} from ${updateStartTimeLabel} to ${updateEndTimeLabel}.`,
                 entityType: "meeting_booking",
                 entityId: String(booking._id),
                 entityCode: booking.bookingCode,
@@ -1429,6 +1473,9 @@ export const cancelBooking = async (req: AuthenticatedRequest, res: Response, ne
         // Notify invitees of cancellation
         const cancelledInvitees = (booking.invites || [])
             .filter((inv: any) => inv.invitedUserId && String(inv.invitedUserId) !== String(req.user) && inv.status !== "rejected");
+        const cancelledSlotLabel = booking.start
+            ? `${dateTimeParts(new Date(booking.start), workspaceLocalization.timezone).date}, ${notificationTime(booking.start, workspaceLocalization.timezone)}`
+            : "the booked date";
         for (const inv of cancelledInvitees) {
             createNotification({
                 workspaceId,
@@ -1437,7 +1484,7 @@ export const cancelBooking = async (req: AuthenticatedRequest, res: Response, ne
                 type: "meeting_cancelled",
                 category: "meeting",
                 title: "Meeting Room Booking Cancelled",
-                description: `The meeting in ${booking.roomName} scheduled for ${booking.start ? dateTimeParts(new Date(booking.start)).date : "the booked date"} has been cancelled.`,
+                description: `The meeting in ${booking.roomName} scheduled for ${cancelledSlotLabel} has been cancelled.`,
                 entityType: "meeting_booking",
                 entityId: String(booking._id),
                 entityCode: booking.bookingCode,
@@ -1563,6 +1610,8 @@ export const addBookingInvites = async (req: AuthenticatedRequest, res: Response
         const workspaceLocalization = await getWorkspaceLocalization(workspaceId);
         const startParts = dateTimeParts(booking.start, workspaceLocalization.timezone);
         const endParts = dateTimeParts(booking.end, workspaceLocalization.timezone);
+        const invitedStartTimeLabel = notificationTime(booking.start, workspaceLocalization.timezone);
+        const invitedEndTimeLabel = notificationTime(booking.end, workspaceLocalization.timezone);
         const actor = await HostUser.findById(req.user).select("name email").lean().exec();
         for (const invite of activatedInvites) {
             createNotification({
@@ -1572,7 +1621,7 @@ export const addBookingInvites = async (req: AuthenticatedRequest, res: Response
                 type: "meeting_invitation",
                 category: "meeting",
                 title: "Meeting Room Invitation",
-                description: `${actor?.name || actor?.email || "Someone"} invited you to ${booking.roomName} on ${startParts.date} from ${startParts.time} to ${endParts.time}.`,
+                description: `${actor?.name || actor?.email || "Someone"} invited you to ${booking.roomName} on ${startParts.date} from ${invitedStartTimeLabel} to ${invitedEndTimeLabel}.`,
                 entityType: "meeting_booking",
                 entityId: String(booking._id),
                 entityCode: booking.bookingCode,

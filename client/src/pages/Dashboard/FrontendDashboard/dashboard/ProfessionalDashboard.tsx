@@ -8,7 +8,7 @@
  * Upgrade nudge → opens the upgrade modal (Custom plan only).
  */
 import { useMemo, type ElementType } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import useAxiosPrivate from "../../../../hooks/useAxiosPrivate";
 import {
@@ -65,6 +65,10 @@ import { getTickets } from "../../../../services/tickets";
 import dayjs from "dayjs";
 import PlanDashboardSkeleton from "./PlanDashboardSkeleton";
 import { SALES_DASHBOARD_MODULES } from "../../../Sales/salesDashboardModules";
+import useUnitScope from "../../../../hooks/useUnitScope";
+import UnitScopeDropdown from "../../../../components/UnitScopeDropdown";
+
+const UNIT_COMPARISON_COLORS = ["#1E3D73", "#2563EB", "#0D9488", "#EA580C", "#9333EA", "#DC2626"];
 
 type ProfessionalModuleCard = {
   id: string;
@@ -406,18 +410,62 @@ const ProfessionalDashboard = ({
     enabled: showTenants,
   });
 
+  const { canSwitchUnits, units: siblingUnits, ownWorkspaceId, selectedUnitId, setSelectedUnitId, isAllUnits } =
+    useUnitScope(dashboardWorkspaceId);
+
+  // Bookings: the active unit's list (today's behaviour), or one fetch per
+  // sibling unit when "All units" is selected — merged below for company-
+  // wide stats and kept separate for the per-unit comparison donut.
+  const activeBookingsUnitId = isAllUnits ? "" : selectedUnitId || dashboardWorkspaceId;
+
+  const fetchUnitBookings = async (unitId: string) => {
+    const d = await getMeetingRoomBookings(unitId);
+    // Service unwraps to { roomDetails, bookings, receivedInvites }.
+    const list = (d as any)?.bookings ?? d;
+    return Array.isArray(list) ? list : [];
+  };
+
   const { data: bookingsRaw = [], isLoading: bookingsLoading } = useQuery({
-    queryKey: ["dashboard-bookings", dashboardWorkspaceId],
-    queryFn: async () => {
-      if (!dashboardWorkspaceId) return [];
-      const d = await getMeetingRoomBookings(dashboardWorkspaceId);
-      // Service unwraps to { roomDetails, bookings, receivedInvites }.
-      const list = (d as any)?.bookings ?? d;
-      return Array.isArray(list) ? list : [];
-    },
+    queryKey: ["dashboard-bookings", activeBookingsUnitId],
+    queryFn: () => fetchUnitBookings(activeBookingsUnitId),
     staleTime: 5 * 60 * 1000,
-    enabled: showBookings && Boolean(dashboardWorkspaceId),
+    enabled: showBookings && !isAllUnits && Boolean(activeBookingsUnitId),
   });
+
+  const allUnitsBookingQueries = useQueries({
+    queries:
+      showBookings && isAllUnits
+        ? siblingUnits.map((unit) => ({
+            queryKey: ["dashboard-bookings", unit.id],
+            queryFn: () => fetchUnitBookings(unit.id),
+            staleTime: 5 * 60 * 1000,
+          }))
+        : [],
+  });
+
+  const bookingsByUnit = useMemo(
+    () =>
+      isAllUnits
+        ? siblingUnits.map((unit, index) => ({
+            id: unit.id,
+            name: unit.name,
+            bookings: allUnitsBookingQueries[index]?.data ?? [],
+          }))
+        : [],
+    [isAllUnits, siblingUnits, allUnitsBookingQueries],
+  );
+
+  // Company-wide stats/charts read from this instead of bookingsRaw so they
+  // work the same whether one unit or "All units" is selected.
+  const bookingsForStats = useMemo(
+    () =>
+      isAllUnits
+        ? bookingsByUnit.flatMap((unit) =>
+            unit.bookings.map((b: any) => ({ ...b, _unitName: unit.name })),
+          )
+        : bookingsRaw,
+    [isAllUnits, bookingsByUnit, bookingsRaw],
+  );
 
   const { data: ticketsRaw = [], isLoading: ticketsLoading } = useQuery({
     queryKey: ["dashboard-tickets"],
@@ -464,29 +512,29 @@ const ProfessionalDashboard = ({
   const bookingStats = useMemo(() => {
     const today = dayjs().format("YYYY-MM-DD");
     const now = Date.now();
-    const todayBookings = bookingsRaw.filter((b: any) =>
+    const todayBookings = bookingsForStats.filter((b: any) =>
       String(b.date || b.startDate || b.createdAt || "").startsWith(today),
     );
     const statusOf = (b: any) => String(b.status || "").toLowerCase();
-    const cancelled = bookingsRaw.filter(
+    const cancelled = bookingsForStats.filter(
       (b: any) => statusOf(b) === "cancelled",
     ).length;
     // A confirmed booking whose end time has passed counts as completed.
     const isCompleted = (b: any) =>
       statusOf(b) === "completed" ||
       (statusOf(b) !== "cancelled" && b.end && new Date(b.end).getTime() < now);
-    const completed = bookingsRaw.filter(isCompleted).length;
-    const confirmed = bookingsRaw.filter(
+    const completed = bookingsForStats.filter(isCompleted).length;
+    const confirmed = bookingsForStats.filter(
       (b: any) => statusOf(b) === "confirmed" && !isCompleted(b),
     ).length;
     return {
-      total: bookingsRaw.length,
+      total: bookingsForStats.length,
       todayCount: todayBookings.length,
       confirmed,
       cancelled,
       completed,
     };
-  }, [bookingsRaw]);
+  }, [bookingsForStats]);
 
   const ticketStats = useMemo(() => {
     const open = ticketsRaw.filter((t: any) =>
@@ -520,13 +568,13 @@ const ProfessionalDashboard = ({
 
   const bookingsByMonth = useMemo(() => {
     const counts = new Array(12).fill(0);
-    bookingsRaw.forEach((b: any) => {
+    bookingsForStats.forEach((b: any) => {
       const d = new Date(b.date || b.startDate || b.createdAt || "");
       if (isNaN(d.getTime())) return;
       counts[(d.getMonth() + 9) % 12]++;
     });
     return [{ name: "Bookings", data: counts }];
-  }, [bookingsRaw]);
+  }, [bookingsForStats]);
 
   const ticketsByMonth = useMemo(() => {
     const received = new Array(12).fill(0);
@@ -623,15 +671,23 @@ const ProfessionalDashboard = ({
     labels: ["Active", "Pending/Expired", "Expiring Soon"],
     colors: ["#1E3D73", "#80bf01", "#f59e0b"],
   };
-  const bookingDonut = {
-    series: [
-      bookingStats.confirmed,
-      bookingStats.completed,
-      bookingStats.cancelled,
-    ],
-    labels: ["Confirmed", "Completed", "Cancelled"],
-    colors: ["#1E3D73", "#22c55e", "#ef4444"],
-  };
+  // "All units" swaps this from a status breakdown to a per-unit comparison —
+  // status mix only means something for a single unit at a time.
+  const bookingDonut = isAllUnits
+    ? {
+        series: bookingsByUnit.map((unit) => unit.bookings.length),
+        labels: bookingsByUnit.map((unit) => unit.name),
+        colors: UNIT_COMPARISON_COLORS,
+      }
+    : {
+        series: [
+          bookingStats.confirmed,
+          bookingStats.completed,
+          bookingStats.cancelled,
+        ],
+        labels: ["Confirmed", "Completed", "Cancelled"],
+        colors: ["#1E3D73", "#22c55e", "#ef4444"],
+      };
   const ticketDonut = {
     series: [ticketStats.open, ticketStats.inProgress, ticketStats.resolved],
     labels: ["Open", "In Progress", "Resolved"],
@@ -641,14 +697,14 @@ const ProfessionalDashboard = ({
   // Recent items
   const recentBookings = useMemo(
     () =>
-      [...bookingsRaw]
+      [...bookingsForStats]
         .sort(
           (a: any, b: any) =>
             new Date(b.createdAt || 0).getTime() -
             new Date(a.createdAt || 0).getTime(),
         )
         .slice(0, 5),
-    [bookingsRaw],
+    [bookingsForStats],
   );
   const recentTickets = useMemo(
     () =>
@@ -828,13 +884,17 @@ const ProfessionalDashboard = ({
   // of four empty "no data" rows.
   const isNewWorkspace =
     tenantsRaw.length === 0 &&
-    bookingsRaw.length === 0 &&
+    bookingsForStats.length === 0 &&
     ticketsRaw.length === 0 &&
     visitorsRaw.length === 0;
 
+  const bookingsAreLoading = isAllUnits
+    ? allUnitsBookingQueries.some((query) => query.isLoading)
+    : bookingsLoading;
+
   if (
     (showTenants && tenantsLoading) ||
-    (showBookings && bookingsLoading) ||
+    (showBookings && bookingsAreLoading) ||
     (showTickets && ticketsLoading) ||
     (showVisitors && visitorsLoading)
   ) {
@@ -915,18 +975,28 @@ const ProfessionalDashboard = ({
         data-tour="professional-overview"
         className="rounded-[1.75rem] border border-blue-100 bg-[#F8FAFD] p-5 shadow-[0_12px_34px_rgba(30,61,115,0.06)] sm:p-6"
       >
-        <div className="mb-5 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#1E3D73] text-white shadow-sm">
-            <Activity size={18} />
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#1E3D73] text-white shadow-sm">
+              <Activity size={18} />
+            </div>
+            <div>
+              <p className="text-[9px] font-pmedium uppercase tracking-[0.2em] text-[#2563EB]">
+                Live unit
+              </p>
+              <h3 className="mt-0.5 text-lg font-pmedium text-[#1E3D73]">
+                Unit Pulse
+              </h3>
+            </div>
           </div>
-          <div>
-            <p className="text-[9px] font-pmedium uppercase tracking-[0.2em] text-[#2563EB]">
-              Live unit
-            </p>
-            <h3 className="mt-0.5 text-lg font-pmedium text-[#1E3D73]">
-              Unit Pulse
-            </h3>
-          </div>
+          {canSwitchUnits && (
+            <UnitScopeDropdown
+              units={siblingUnits}
+              ownWorkspaceId={ownWorkspaceId}
+              selectedUnitId={selectedUnitId}
+              onChange={setSelectedUnitId}
+            />
+          )}
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {showTenants && (
@@ -1167,7 +1237,11 @@ const ProfessionalDashboard = ({
                     <RecentItem
                       key={i}
                       title={b.bookedByName || b.clientName || "Guest"}
-                      sub={b.roomName || b.resourceName || "Meeting Room"}
+                      sub={
+                        isAllUnits && b._unitName
+                          ? `${b.roomName || b.resourceName || "Meeting Room"} · ${b._unitName}`
+                          : b.roomName || b.resourceName || "Meeting Room"
+                      }
                       badge={b.status || "Pending"}
                       badgeColor={statusBadgeColor(b.status || "")}
                       time={humanRelTime(b.createdAt)}
@@ -1183,7 +1257,10 @@ const ProfessionalDashboard = ({
                   />
                 )}
               </ActivityPanel>
-              <ActivityPanel eyebrow="Breakdown" title="Booking Status">
+              <ActivityPanel
+                eyebrow={isAllUnits ? "Comparison" : "Breakdown"}
+                title={isAllUnits ? "Bookings by Unit" : "Booking Status"}
+              >
                 <div className="flex min-h-48 flex-1 items-center justify-center">
                   {bookingDonut.series.some((v) => v > 0) ? (
                     <InsightDonutChart
