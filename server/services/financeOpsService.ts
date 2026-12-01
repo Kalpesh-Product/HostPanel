@@ -7,6 +7,7 @@ import DepartmentFinancePlan from "../models/DepartmentFinancePlan.js";
 import FinanceVendor from "../models/FinanceVendor.js";
 import PayrollPayment from "../models/PayrollPayment.js";
 import TenantRent from "../models/TenantRent.js";
+import { Resource } from "../models/Resource.js";
 import { assertFinancePaymentActor, getActorName } from "./incomeLedgerService.js";
 import { recordFinanceAudit } from "./financeAuditService.js";
 import {
@@ -721,6 +722,183 @@ export async function getFinanceCashflowProjection(input: {
       shortfallMonths: rows.filter((row: any) => row.isShortfall).length,
       coverageRatio:
         totalCommittedOut > 0 ? Math.round((totalCommittedIn / totalCommittedOut) * 100) / 100 : null,
+    },
+  };
+}
+
+// ── Multi-year executive snapshot ───────────────────────────────────────────
+
+/**
+ * Fiscal-year comparison (Apr–Mar) for board / investor review.
+ *
+ * This is the same cash-basis operating result as the P&L trend, just bucketed
+ * by Indian fiscal year instead of month. Two things it deliberately does NOT
+ * do:
+ *  - It does not project a fourth year. A forward year would be a guess dressed
+ *    as a number; the Forecast tab already holds the only forward view, and that
+ *    one counts committed documents only.
+ *  - It does not value the real estate. HostPanel has no property-valuation
+ *    ledger, so an "appreciation" figure would be invented. Occupancy is shown
+ *    instead, which is measured from the unit master.
+ */
+export async function getFinanceMultiYearSnapshot(input: {
+  workspaceId: any;
+  userId: any;
+  years?: any;
+}) {
+  const { workspaceId, userId } = input;
+  await assertFinancePaymentActor(workspaceId, userId);
+
+  const requested = Math.trunc(safeNumber(input.years, 3)) || 3;
+  const count = Math.min(Math.max(requested, 2), 5);
+  const now = new Date();
+  const currentFyStart = now.getUTCMonth() >= 3 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+
+  const rows: any[] = [];
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    const startYear = currentFyStart - offset;
+    const start = new Date(Date.UTC(startYear, 3, 1, 0, 0, 0, 0));
+    const end = new Date(Date.UTC(startYear + 1, 3, 0, 23, 59, 59, 999));
+    const monthKeys = Array.from({ length: 12 }, (_, index) => {
+      const date = new Date(Date.UTC(startYear, 3 + index, 1, 12, 0, 0));
+      return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+    });
+
+    const [incomeEntries, rentDocs, payrollPayments, expenseDocs, statutoryPaid] = await Promise.all([
+      FinanceIncomeEntry.find({
+        workspaceId,
+        status: { $in: ["Received", "Confirmed", "Reversal"] },
+        postedAt: { $gte: start, $lte: end },
+      })
+        .select("amount source")
+        .limit(8000)
+        .lean(),
+      FinanceLandlordRent.find({ workspaceId, "payments.paidOn": { $gte: start, $lte: end } })
+        .select("payments")
+        .limit(4000)
+        .lean(),
+      PayrollPayment.find({ workspaceId, paymentStatus: "Paid", paidAt: { $gte: start, $lte: end } })
+        .select("amount")
+        .limit(5000)
+        .lean(),
+      FinanceExpense.find({ workspaceId, monthKey: { $in: monthKeys } })
+        .select("actualAmount projectedAmount paymentStatus")
+        .limit(6000)
+        .lean(),
+      FinanceStatutoryObligation.find({ workspaceId, status: "Paid", paidOn: { $gte: start, $lte: end } })
+        .select("amount penaltyAmount paidAmount")
+        .limit(2000)
+        .lean(),
+    ]);
+
+    const revenue = round2(
+      incomeEntries.reduce((sum: number, entry: any) => sum + safeNumber(entry?.amount), 0),
+    );
+
+    let landlordRent = 0;
+    rentDocs.forEach((rent: any) => {
+      activePayments(rent).forEach((payment: any) => {
+        const paidOn = parseDate(payment?.paidOn);
+        if (!paidOn || paidOn.getTime() < start.getTime() || paidOn.getTime() > end.getTime()) return;
+        landlordRent += safeNumber(payment?.amount);
+      });
+    });
+    landlordRent = round2(landlordRent);
+
+    const payroll = round2(
+      payrollPayments.reduce((sum: number, payment: any) => sum + safeNumber(payment?.amount), 0),
+    );
+    const bills = round2(
+      expenseDocs
+        .filter((expense: any) => isExpensePaid(expense?.paymentStatus))
+        .reduce((sum: number, expense: any) => sum + safeNumber(expense?.actualAmount), 0),
+    );
+    const statutory = round2(
+      statutoryPaid.reduce(
+        (sum: number, entry: any) =>
+          sum + (safeNumber(entry?.paidAmount) || safeNumber(entry?.amount) + safeNumber(entry?.penaltyAmount)),
+        0,
+      ),
+    );
+    const operatingCost = round2(landlordRent + payroll + bills);
+    const netOperating = round2(revenue - operatingCost);
+
+    rows.push({
+      fiscalYear: `${startYear}-${String(startYear + 1).slice(-2)}`,
+      label: `FY ${startYear}-${String(startYear + 1).slice(-2)}`,
+      startYear,
+      start: start.toISOString(),
+      end: end.toISOString(),
+      isCurrent: startYear === currentFyStart,
+      revenue,
+      landlordRent,
+      payroll,
+      bills,
+      statutory,
+      operatingCost,
+      netOperating,
+      margin: revenue > 0 ? Math.round((netOperating / revenue) * 1000) / 10 : 0,
+      hasActivity: revenue > 0 || operatingCost > 0,
+    });
+  }
+
+  const withGrowth = rows.map((row: any, index: number) => {
+    const previous = index > 0 ? rows[index - 1] : null;
+    const growth = (current: number, prior: number) =>
+      prior > 0 ? Math.round(((current - prior) / prior) * 1000) / 10 : null;
+    return {
+      ...row,
+      revenueGrowthPct: previous ? growth(row.revenue, previous.revenue) : null,
+      netGrowthPct: previous ? growth(row.netOperating, previous.netOperating) : null,
+    };
+  });
+
+  // Occupancy is an as-of-today measurement, not a per-year one: HostPanel keeps
+  // the current assignment on the unit master and no assignment history.
+  const resources: any[] = await Resource.find({ workspaceId, isActive: { $ne: false } })
+    .select("sqft assignedTenantCompanyId assignedTenantCompanyName assignedVirtualOfficeNames assignedDepartmentName")
+    .limit(3000)
+    .lean();
+  const measured = resources.filter((resource: any) => safeNumber(resource?.sqft) > 0);
+  const measuredSqft = round2(measured.reduce((sum: number, resource: any) => sum + safeNumber(resource?.sqft), 0));
+  const occupiedSqft = round2(
+    measured
+      .filter((resource: any) => {
+        const virtualOffices = Array.isArray(resource?.assignedVirtualOfficeNames)
+          ? resource.assignedVirtualOfficeNames.filter(Boolean)
+          : [];
+        return Boolean(
+          resource?.assignedTenantCompanyId ||
+            safeString(resource?.assignedTenantCompanyName) ||
+            virtualOffices.length ||
+            safeString(resource?.assignedDepartmentName),
+        );
+      })
+      .reduce((sum: number, resource: any) => sum + safeNumber(resource?.sqft), 0),
+  );
+
+  const totalRevenue = round2(withGrowth.reduce((sum: number, row: any) => sum + row.revenue, 0));
+  const totalNet = round2(withGrowth.reduce((sum: number, row: any) => sum + row.netOperating, 0));
+
+  return {
+    rows: withGrowth,
+    occupancy: {
+      asOf: new Date().toISOString(),
+      measuredSqft,
+      occupiedSqft,
+      occupancyPct: measuredSqft > 0 ? round2((occupiedSqft / measuredSqft) * 100) : 0,
+      unmeasuredCount: resources.length - measured.length,
+    },
+    summary: {
+      years: withGrowth.length,
+      totalRevenue,
+      totalNet,
+      averageNet: round2(totalNet / Math.max(withGrowth.length, 1)),
+      bestYear: withGrowth.reduce(
+        (best: any, row: any) => (!best || safeNumber(row?.netOperating) > safeNumber(best?.netOperating) ? row : best),
+        null,
+      ),
+      lossYears: withGrowth.filter((row: any) => row.netOperating < 0).length,
     },
   };
 }

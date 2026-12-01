@@ -396,6 +396,13 @@ export async function createResourceForOwner(workspaceId: string, ownerId: strin
         sortOrder,
     });
 
+    // Area is optional and never derived from capacity: a 6-seat cabin is not
+    // 6 x one desk. Finance reports per-sq-ft metrics only for measured spaces.
+    if (Number(input.sqft) > 0) {
+        resource.sqft = Math.min(Math.max(0, Number(input.sqft)), 1000000);
+        await resource.save();
+    }
+
     let seatSummary;
     if (isSeatTrackedCategory(resourceCategory)) {
         await createSeatsForResource(resource, capacity);
@@ -466,6 +473,9 @@ export async function updateResourceForOwner(workspaceId: string, ownerId: strin
     }
     if (typeof input.securityDepositAmount === "number" && resource!.chargesSecurityDeposit) {
         resource!.securityDepositAmount = Math.max(0, input.securityDepositAmount);
+    }
+    if (typeof input.sqft === "number" && Number.isFinite(input.sqft)) {
+        resource!.sqft = Math.min(Math.max(0, input.sqft), 1000000);
     }
     if (typeof input.status === "string") {
         resource!.status = input.status as any;

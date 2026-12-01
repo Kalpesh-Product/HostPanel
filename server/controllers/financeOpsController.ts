@@ -6,6 +6,7 @@ import {
   getFinanceCashflowProjection,
   getFinancePaymentCalendar,
   getFinanceDepartmentPlanOverview,
+  getFinanceMultiYearSnapshot,
   listVendorsWithLedger,
   getVendorLedger,
   updateVendor,
@@ -137,6 +138,23 @@ export async function getDepartmentProjection(req: Request, res: Response, next:
     });
 
     return res.status(200).json({ success: true, message: "Department plan overview loaded.", data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getMultiYearSnapshot(req: Request, res: Response, next: NextFunction) {
+  try {
+    const scope = requireScope(req, res);
+    if (!scope) return;
+
+    const data = await getFinanceMultiYearSnapshot({
+      workspaceId: scope.workspaceId,
+      userId: scope.userId,
+      years: (req.query as any)?.years,
+    });
+
+    return res.status(200).json({ success: true, message: "Multi-year snapshot loaded.", data });
   } catch (error) {
     next(error);
   }

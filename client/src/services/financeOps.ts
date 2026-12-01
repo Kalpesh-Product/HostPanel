@@ -23,6 +23,43 @@ export const getFinancePnlTrend = async (params?: Record<string, any>) => {
   return unwrap(response);
 };
 
+export const getFinanceMultiYearSnapshot = async (params?: Record<string, any>) => {
+  const response = await axiosPrivate.get('/api/finance/multi-year', { params });
+  return unwrap(response);
+};
+
+// ── Space metrics + utility sub-meter billing ───────────────────────────────
+
+export const getFinanceSqftMetrics = async () => {
+  const response = await axiosPrivate.get('/api/finance/sqft-metrics');
+  return unwrap(response);
+};
+
+export const getFinanceAgreementVault = async () => {
+  const response = await axiosPrivate.get('/api/finance/agreement-vault');
+  return unwrap(response);
+};
+
+export const getUtilityMeters = async (params?: Record<string, any>) => {
+  const response = await axiosPrivate.get('/api/finance/utility-meters', { params });
+  return unwrap(response);
+};
+
+export const createUtilityMeter = async (payload: Record<string, any>) => {
+  const response = await axiosPrivate.post('/api/finance/utility-meters', payload);
+  return unwrap(response);
+};
+
+export const recordUtilityReading = async (meterId: string, payload: Record<string, any>) => {
+  const response = await axiosPrivate.post(`/api/finance/utility-meters/${meterId}/readings`, payload);
+  return unwrap(response);
+};
+
+export const archiveUtilityMeter = async (meterId: string, archived = true) => {
+  const response = await axiosPrivate.patch(`/api/finance/utility-meters/${meterId}/archive`, { archived });
+  return unwrap(response);
+};
+
 export const getFinanceCashflowProjection = async (params?: Record<string, any>) => {
   const response = await axiosPrivate.get('/api/finance/cashflow-projection', { params });
   return unwrap(response);

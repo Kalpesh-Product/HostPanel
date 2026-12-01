@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import {
   Receipt, Building2, Calendar, CreditCard, CheckCircle2,
   XCircle, Search, FileText, ArrowRight, X, Clock, Eye,
-  PieChart, Users, LayoutGrid, FileCheck, Send, Banknote, Globe, User, Download,
+  PieChart, Users, LayoutGrid, FileCheck, Send, Banknote, User, Download,
   ReceiptIndianRupee, Briefcase, Coins, Plus,
 } from 'lucide-react';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';

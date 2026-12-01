@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  FileSignature,
   X,
 } from "lucide-react";
 import PageFrame from "@/components/Pages/PageFrame";
@@ -27,6 +28,7 @@ import {
   cancelStatutoryObligation,
   createFinanceSop,
   createStatutoryObligation,
+  getFinanceAgreementVault,
   getFinanceAuditTrail,
   getFinanceSops,
   getStatutoryObligations,
@@ -46,7 +48,7 @@ import {
  * archived rather than deleted, and audit events are never edited.
  */
 
-type Tab = "statutory" | "sops" | "documents" | "activity";
+type Tab = "statutory" | "sops" | "documents" | "agreements" | "activity";
 
 const OBLIGATION_TYPES = ["GST", "TDS", "PF", "ESI", "PT", "Advance Tax", "Other"];
 const SOP_CATEGORIES = ["SOP", "Policy", "Checklist", "Template"];
@@ -204,6 +206,11 @@ export default function StatutoryCompliancePage() {
   const [auditEvents, setAuditEvents] = useState<any[]>([]);
   const [auditEntity, setAuditEntity] = useState("All");
 
+  // Agreement vault: tenant leases (from onboarding) + landlord leases (from the
+  // landlord master) in one register, read-only here.
+  const [vault, setVault] = useState<any>({ tenants: [], landlords: [] });
+  const [vaultSummary, setVaultSummary] = useState<any>({});
+
   const [obligationForm, setObligationForm] = useState<any>(null);
   const [payFor, setPayFor] = useState<any>(null);
   const [payForm, setPayForm] = useState({ paidAmount: "", paidOn: todayInput(), referenceNumber: "" });
@@ -228,6 +235,13 @@ export default function StatutoryCompliancePage() {
         setSopSummary(data?.summary || {});
       } else if (tab === "documents") {
         // The documents panel owns its own fetch (type filter + archived toggle).
+      } else if (tab === "agreements") {
+        const data: any = await getFinanceAgreementVault();
+        setVault({
+          tenants: Array.isArray(data?.tenants) ? data.tenants : [],
+          landlords: Array.isArray(data?.landlords) ? data.landlords : [],
+        });
+        setVaultSummary(data?.summary || {});
       } else {
         const data: any = await getFinanceAuditTrail({ entityType: auditEntity, limit: 200 });
         setAuditEvents(Array.isArray(data?.events) ? data.events : []);
@@ -483,6 +497,7 @@ export default function StatutoryCompliancePage() {
                 { key: "statutory" as Tab, label: "Statutory Payments", icon: Receipt },
                 { key: "sops" as Tab, label: "SOPs & Policies", icon: BookOpen },
                 { key: "documents" as Tab, label: "Documents", icon: FileText },
+                { key: "agreements" as Tab, label: "Agreements", icon: FileSignature },
                 { key: "activity" as Tab, label: "Audit Trail", icon: History },
               ].map((item) => {
                 const Icon = item.icon;
@@ -513,7 +528,51 @@ export default function StatutoryCompliancePage() {
           >
             {(tab === "statutory"
               ? statCards
-              : [
+              : tab === "agreements"
+                ? [
+                    {
+                      key: "tenants",
+                      label: "Tenants Covered",
+                      value: String(vaultSummary.tenantCount ?? 0),
+                      sub: `${vaultSummary.tenantDocuments ?? 0} documents filed`,
+                      icon: FileSignature,
+                      accent: "border-l-blue-500",
+                      iconClass: "bg-blue-50 text-blue-600",
+                    },
+                    {
+                      key: "missing",
+                      label: "Missing Documents",
+                      value: String(
+                        Number(vaultSummary.tenantsMissingDocuments ?? 0) +
+                          Number(vaultSummary.landlordsMissingDocuments ?? 0),
+                      ),
+                      sub: "Tenants + landlords with no copy on file",
+                      icon: AlertTriangle,
+                      accent: "border-l-amber-500",
+                      iconClass: "bg-amber-50 text-amber-600",
+                    },
+                    {
+                      key: "expiring",
+                      label: "Expiring in 90 Days",
+                      value: String(
+                        Number(vaultSummary.tenantsExpiringIn90 ?? 0) + Number(vaultSummary.landlordsExpiringIn90 ?? 0),
+                      ),
+                      sub: "Renewal window open",
+                      icon: Clock,
+                      accent: "border-l-rose-500",
+                      iconClass: "bg-rose-50 text-rose-600",
+                    },
+                    {
+                      key: "expired",
+                      label: "Expired Leases",
+                      value: String(vaultSummary.expiredLeases ?? 0),
+                      sub: "Past their end date",
+                      icon: Ban,
+                      accent: "border-l-slate-400",
+                      iconClass: "bg-slate-100 text-slate-600",
+                    },
+                  ]
+                : [
                   {
                     key: "docs",
                     label: "Registered Documents",
@@ -573,7 +632,7 @@ export default function StatutoryCompliancePage() {
 
           {/* ── Filters ── */}
           <div
-            className={`${tab === "documents" ? "hidden" : "flex"} flex-col gap-2 sm:flex-row sm:items-center sm:justify-between`}
+            className={`${tab === "documents" || tab === "agreements" ? "hidden" : "flex"} flex-col gap-2 sm:flex-row sm:items-center sm:justify-between`}
           >
             <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:max-w-sm">
               <Search size={15} className="text-slate-400" />
@@ -646,6 +705,174 @@ export default function StatutoryCompliancePage() {
               </select>
             ) : null}
           </div>
+
+          {/* ── Agreement vault ── */}
+          {tab === "agreements" ? (
+            <>
+              <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Client agreements</p>
+                  <p className="text-[10px] text-slate-400">Uploaded from tenant onboarding — read-only here</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[900px] border-collapse text-left">
+                    <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
+                      <tr>
+                        <th className="px-5 py-3">Tenant</th>
+                        <th className="px-3 py-3">Contract</th>
+                        <th className="px-3 py-3 text-right">Monthly rent</th>
+                        <th className="px-3 py-3">Lease</th>
+                        <th className="px-3 py-3">Coverage</th>
+                        <th className="px-5 py-3">Documents</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {vault.tenants.map((row: any) => (
+                        <tr key={row.companyId || row.companyName} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
+                          <td className="px-5 py-3">
+                            <p className="font-pmedium text-slate-900">{row.companyName}</p>
+                            <p className="text-[9px] uppercase tracking-wider text-slate-400">{row.status || "—"}</p>
+                          </td>
+                          <td className="px-3 py-3">
+                            {row.startDateLabel || "—"} → {row.endDateLabel || "—"}
+                          </td>
+                          <td className="px-3 py-3 text-right">{money(Number(row.monthlyRent || 0))}</td>
+                          <td className="px-3 py-3">
+                            <span
+                              className={
+                                typeof row.daysToExpiry === "number" && row.daysToExpiry < 0
+                                  ? "text-rose-600"
+                                  : typeof row.daysToExpiry === "number" && row.daysToExpiry <= 90
+                                    ? "text-amber-600"
+                                    : "text-slate-500"
+                              }
+                            >
+                              {row.leaseState}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${
+                                row.coverage === "Filed"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-rose-50 text-rose-700"
+                              }`}
+                            >
+                              {row.coverage}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3">
+                            {row.documentCount ? (
+                              <div className="space-y-0.5">
+                                {row.documents.slice(0, 2).map((document: any) => (
+                                  <a
+                                    key={document.id}
+                                    href={document.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center gap-1 text-[10px] font-pmedium text-blue-700 hover:underline"
+                                  >
+                                    <ExternalLink size={11} /> {document.name}
+                                  </a>
+                                ))}
+                                {row.documentCount > 2 ? (
+                                  <p className="text-[9px] text-slate-400">+{row.documentCount - 2} more</p>
+                                ) : null}
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-slate-400">No copy on file</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                      {!vault.tenants.length ? (
+                        <tr>
+                          <td colSpan={6} className="px-5 py-10 text-center text-[11px] text-slate-400">
+                            No tenant companies yet.
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Landlord leases</p>
+                  <p className="text-[10px] text-slate-400">Executed lease copies from Landlord Payables</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[880px] border-collapse text-left">
+                    <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
+                      <tr>
+                        <th className="px-5 py-3">Landlord</th>
+                        <th className="px-3 py-3">Property</th>
+                        <th className="px-3 py-3">Agreement no.</th>
+                        <th className="px-3 py-3">Lease</th>
+                        <th className="px-3 py-3">Coverage</th>
+                        <th className="px-5 py-3">Document</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {vault.landlords.map((row: any) => (
+                        <tr key={row.id || row.name} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
+                          <td className="px-5 py-3 font-pmedium text-slate-900">{row.name}</td>
+                          <td className="px-3 py-3">{[row.propertyName, row.unitLabel].filter(Boolean).join(" · ") || "—"}</td>
+                          <td className="px-3 py-3">{row.agreementNumber || "—"}</td>
+                          <td className="px-3 py-3">
+                            {row.startDateLabel || "—"} → {row.endDateLabel || "—"}
+                          </td>
+                          <td className="px-3 py-3">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${
+                                row.coverage === "Filed"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-rose-50 text-rose-700"
+                              }`}
+                            >
+                              {row.coverage}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3">
+                            {row.documentUrl ? (
+                              <a
+                                href={row.documentUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1 text-[10px] font-pmedium text-blue-700 hover:underline"
+                              >
+                                <ExternalLink size={11} /> {row.documentName || "Open lease"}
+                              </a>
+                            ) : (
+                              <span className="text-[10px] text-slate-400">No copy on file</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                      {!vault.landlords.length ? (
+                        <tr>
+                          <td colSpan={6} className="px-5 py-10 text-center text-[11px] text-slate-400">
+                            No landlords on file yet.
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
+                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Why this register exists</p>
+                <p className="mt-1 text-[11px] text-slate-600">
+                  During an audit finance is asked "show me the signed agreement" for a tenant and for a landlord. Both
+                  exist in HostPanel, but in different flows (tenant onboarding and the landlord master). This tab
+                  gathers them without duplicating them: uploads still happen where the agreement is created, and this
+                  view only reports what is filed, what is missing and what expires in the next 90 days.
+                </p>
+              </div>
+            </>
+          ) : null}
 
           {/* ── Statutory table ── */}
           {tab === "statutory" ? (

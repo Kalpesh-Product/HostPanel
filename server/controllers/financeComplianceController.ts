@@ -15,6 +15,7 @@ import {
   updateComplianceDocument,
   archiveComplianceDocument,
 } from "../services/financeComplianceService.js";
+import { listFinanceAgreementVault } from "../services/financePortfolioService.js";
 
 function getWorkspaceId(req: Request) {
   return (req as any)?.workspaceMembership?.workspace
@@ -40,6 +41,20 @@ function requireScope(req: Request, res: Response): { workspaceId: any; userId: 
     return null;
   }
   return { workspaceId, userId };
+}
+
+// ── Agreement vault (tenant leases + landlord leases) ───
+
+export async function getAgreementVault(req: Request, res: Response, next: NextFunction) {
+  try {
+    const scope = requireScope(req, res);
+    if (!scope) return;
+
+    const data = await listFinanceAgreementVault(scope.workspaceId, scope.userId);
+    return res.status(200).json({ success: true, message: "Agreement vault loaded.", data });
+  } catch (error) {
+    next(error);
+  }
 }
 
 // ── Statutory obligations ───────────────────────────────────────────────────

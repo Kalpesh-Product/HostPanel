@@ -6,6 +6,7 @@ import {
   createComplianceDocumentHandler,
   updateComplianceDocumentHandler,
   archiveComplianceDocumentHandler,
+  getAgreementVault,
 } from "../controllers/financeComplianceController.js";
 import { uploadLandlordAgreement } from "../controllers/landlordController.js";
 import {
@@ -70,7 +71,15 @@ import {
   updateVendorHandler,
   archiveVendorHandler,
   getFinanceAuditTrail,
+  getMultiYearSnapshot,
 } from "../controllers/financeOpsController.js";
+import {
+  getSqftMetrics,
+  getUtilityMeters,
+  createUtilityMeterHandler,
+  recordUtilityReadingHandler,
+  archiveUtilityMeterHandler,
+} from "../controllers/financeSpaceController.js";
 import {
   getClientInvoices,
   getClientInvoice,
@@ -171,6 +180,20 @@ router.get("/cashflow-projection", getCashflowProjection);
 router.get("/department-projection", getDepartmentProjection);
 router.get("/payment-calendar", getPaymentCalendar);
 router.get("/audit-trail", getFinanceAuditTrail);
+
+// Fiscal-year comparison (Apr–Mar) and the agreement vault (tenant + landlord
+// leases). Both are finance-privileged read models: no money moves here.
+router.get("/multi-year", getMultiYearSnapshot);
+router.get("/agreement-vault", getAgreementVault);
+
+// ── Space metrics + utility sub-meter billing ───────────────────────────────
+// Revenue/expense/profit per sq ft from the unit master, and a meter register
+// whose bills are computed from reading deltas (never typed in).
+router.get("/sqft-metrics", getSqftMetrics);
+router.get("/utility-meters", getUtilityMeters);
+router.post("/utility-meters", createUtilityMeterHandler);
+router.post("/utility-meters/:meterId/readings", recordUtilityReadingHandler);
+router.patch("/utility-meters/:meterId/archive", archiveUtilityMeterHandler);
 
 // Vendor master (list + quick-create above) is completed here with edit,
 // archive and a per-vendor ledger.
