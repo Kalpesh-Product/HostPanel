@@ -1,13 +1,8 @@
 // @ts-nocheck
-import { useState, useEffect, type MouseEvent } from "react";
-import {
-  Avatar,
-  Popover,
-  useMediaQuery,
-} from "@mui/material";
-import { IoIosArrowForward } from "react-icons/io";
+import { useState, useEffect, useRef } from "react";
+import { Popover, useMediaQuery } from "@mui/material";
 import { GiHamburgerMenu } from "react-icons/gi";
-import { BellRing, LogOut, UserRound } from "lucide-react";
+import { Bell, ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useSidebar } from "../context/SideBarContext";
 import useAuth from "../hooks/useAuth";
 import { useNavigate } from "react-router-dom";
@@ -52,6 +47,7 @@ const Header = ({
   const logout = useLogout();
   const isMobile = useMediaQuery("(max-width: 768px)");
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const profileAvatarRef = useRef<HTMLSpanElement | null>(null);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [departmentName, setDepartmentName] = useState<string>("");
   const storedUser = getStoredUser();
@@ -119,8 +115,8 @@ const Header = ({
     void fetchDepartmentName();
   }, [axios, auth?.user]);
 
-  const handleAvatarClick = (event: MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
+  const handleAvatarClick = () => {
+    setAnchorEl(profileAvatarRef.current);
   };
 
   const handleNotificationClick = () => {
@@ -303,7 +299,7 @@ const Header = ({
             }`}
             aria-label="Open notifications"
           >
-            <BellRing size={18} strokeWidth={2.25} />
+            <Bell size={18} strokeWidth={2} />
             {computedUnseenCount > 0 && (
               <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-pmedium leading-[18px] text-center ring-2 ring-white">
                 {computedUnseenCount > 99 ? "99+" : computedUnseenCount}
@@ -311,30 +307,61 @@ const Header = ({
             )}
           </button>
 
-          <Avatar onClick={handleAvatarClick} className="cursor-pointer">
-            {auth?.user?.profilePicture?.url ? (
-              <img
-                src={auth?.user?.profilePicture?.url}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              auth?.user?.name?.charAt(0) || ""
-            )}
-          </Avatar>
-
-          <div className="relative pr-1">
+          <button
+            type="button"
+            onClick={handleAvatarClick}
+            aria-label="Open profile menu"
+            aria-haspopup="true"
+            aria-expanded={open}
+            aria-controls={id}
+            className={`group flex h-11 items-center rounded-[14px] border py-1.5 pl-1.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/30 focus-visible:ring-offset-2 ${
+              isMobile ? "pr-1.5" : "gap-2 pr-2.5"
+            } ${
+              open
+                ? "border-blue-100 bg-blue-50/80 shadow-[0_6px_18px_rgba(37,99,235,0.10)]"
+                : "border-slate-200/80 bg-white/70 shadow-[0_3px_12px_rgba(15,23,42,0.06)] hover:border-blue-100 hover:bg-white hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)]"
+            }`}
+          >
+            <span
+              ref={profileAvatarRef}
+              className={`relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[10px] text-[13px] font-pmedium ring-2 ring-white ${
+                auth?.user?.profilePicture?.url
+                  ? "bg-slate-100"
+                  : "bg-gradient-to-br from-[#2563EB] to-[#1d4ed8] text-white shadow-[0_4px_10px_rgba(37,99,235,0.28)]"
+              }`}
+            >
+              {auth?.user?.profilePicture?.url ? (
+                <img
+                  src={auth?.user?.profilePicture?.url}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                auth?.user?.name?.charAt(0) || "\u2014"
+              )}
+            </span>
             {!isMobile && (
-              <div className="leading-tight">
-                <h1 className="text-[14px] font-semibold text-start">
-                  {auth?.user?.name?.split(" ")[0] || ""}
-                </h1>
-                <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                  {roleLabel || "\u2014"}
-                </p>
-              </div>
+              <>
+                <span className="min-w-0 text-left leading-tight">
+                  <span className="block max-w-[118px] truncate text-[13px] font-semibold text-slate-900">
+                    {auth?.user?.name?.split(" ")[0] || "\u2014"}
+                  </span>
+                  <span className="mt-0.5 block max-w-[118px] truncate text-[11px] font-pmedium text-slate-500">
+                    {roleLabel || "\u2014"}
+                  </span>
+                </span>
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2.25}
+                  className={`shrink-0 transition-transform duration-200 ${
+                    open
+                      ? "rotate-180 text-[#2563EB]"
+                      : "text-slate-400 group-hover:text-[#2563EB]"
+                  }`}
+                />
+              </>
             )}
-          </div>
+          </button>
         </div>
       </div>
 
