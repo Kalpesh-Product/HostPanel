@@ -22,11 +22,14 @@ import ReportExportButton from '@/components/ReportExportButton';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
 import BulkUploadModal from '@/components/BulkUploadModal';
+import UnitScopeSelector, { unitScopeQueryParam, useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
 
 interface InventoryItem {
   recordId?: string;
   id?: string;
   inventoryCode?: string;
+  workspaceId?: string;
+  unitName?: string;
   name: string;
   category?: string;
   trackingType: string;
@@ -66,6 +69,7 @@ interface AddStockData {
   unitPrice: string;
   floor: string;
   wing: string;
+  targetUnitId: string;
 }
 
 const ADD_NEW_OPTION = '__add_new__';
@@ -357,6 +361,9 @@ export function InventoryPage() {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const { units: accessibleUnits } = useUnitScopeOptions();
+  const isAllUnitsView = isFounder && unitScope === 'all';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('All');
@@ -412,6 +419,7 @@ export function InventoryPage() {
     unitPrice: '',
     floor: '',
     wing: '',
+    targetUnitId: '',
   });
   const [resourceFloors, setResourceFloors] = useState<string[]>([]);
   const [resourceWings, setResourceWings] = useState<string[]>([]);
@@ -447,7 +455,7 @@ export function InventoryPage() {
     let isMounted = true;
     async function loadInventory() {
       try {
-        const response = await getInventory();
+        const response = await getInventory(isFounder ? unitScopeQueryParam(unitScope) : undefined);
         if (!isMounted) return;
         const raw = response?.data?.inventory || response?.inventory || [];
         setInventory(raw.map(normalizeInventoryItem));
@@ -463,7 +471,7 @@ export function InventoryPage() {
     }
     loadInventory();
     return () => { isMounted = false; };
-  }, []);
+  }, [isFounder, unitScope]);
 
   useEffect(() => {
     let isMounted = true;
@@ -578,10 +586,21 @@ export function InventoryPage() {
 
   const handleCreateStock = async () => {
     if (!addStockData.name || !addStockData.quantity || !addStockData.department) return;
+    if (!editingItem && isAllUnitsView && !addStockData.targetUnitId) {
+      setErrorMessage('Pick which unit this stock belongs to.');
+      return;
+    }
     setErrorMessage('');
     setSuccessMessage('');
     setIsSaving(true);
     try {
+      const targetWorkspaceId = editingItem
+        ? undefined
+        : isAllUnitsView
+          ? addStockData.targetUnitId
+          : unitScope !== 'current'
+            ? unitScope
+            : undefined;
       const payload = {
         name: addStockData.name,
         category: addStockData.category,
@@ -591,6 +610,7 @@ export function InventoryPage() {
         unit: addStockData.unit,
         unitPrice: addStockData.unitPrice ? Number(String(addStockData.unitPrice).replace(/[^0-9.-]/g, '')) : 0,
         totalQuantity: parseInt(addStockData.quantity, 10),
+        ...(targetWorkspaceId ? { workspaceId: targetWorkspaceId } : {}),
       };
       const response = editingItem?.recordId
         ? await updateInventory(editingItem.recordId, payload)
@@ -608,7 +628,7 @@ export function InventoryPage() {
       }
       setIsAddStockOpen(false);
       setEditingItem(null);
-      setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '' });
+      setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '', targetUnitId: '' });
       setFloorMode('select');
       setWingMode('select');
     } catch (error: any) {
@@ -630,6 +650,7 @@ export function InventoryPage() {
       unitPrice: item.unitPrice ? String(item.unitPrice) : '',
       floor,
       wing,
+      targetUnitId: '',
     });
     setFloorMode(floor && !resourceFloors.includes(floor) ? 'custom' : 'select');
     setWingMode(wing && !resourceWings.includes(wing) ? 'custom' : 'select');
@@ -730,7 +751,7 @@ export function InventoryPage() {
 
     if (created > 0) {
       try {
-        const response = await getInventory();
+        const response = await getInventory(isFounder ? unitScopeQueryParam(unitScope) : undefined);
         const raw = response?.data?.inventory || response?.inventory || [];
         setInventory(raw.map(normalizeInventoryItem));
       } catch {
@@ -877,6 +898,7 @@ export function InventoryPage() {
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
               {canManageInventory && (
                 <button
                   type="button"
@@ -1000,7 +1022,7 @@ export function InventoryPage() {
                     data-tour="inventory-add-btn"
                     onClick={() => {
                       setEditingItem(null);
-                      setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '' });
+                      setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '', targetUnitId: '' });
                       setFloorMode('select');
                       setWingMode('select');
                       setIsAddStockOpen(true);
@@ -1026,6 +1048,7 @@ export function InventoryPage() {
                     <th className="px-5 py-4 cursor-pointer select-none hover:text-slate-700 transition-colors" onClick={() => handleSort('department')}>
                       <span className="flex items-center gap-1.5">Owning Dept <SortIcon field="department" /></span>
                     </th>
+                    {unitScope !== 'current' && <th className="px-5 py-4">Unit</th>}
                     <th className="px-5 py-4 text-center cursor-pointer select-none hover:text-slate-700 transition-colors" onClick={() => handleSort('availableQuantity')}>
                       <span className="flex items-center gap-1.5 justify-center">Available / Total <SortIcon field="availableQuantity" /></span>
                     </th>
@@ -1064,6 +1087,9 @@ export function InventoryPage() {
                             <Building2 size={11} className="text-slate-400" /> {item.department}
                           </span>
                         </td>
+                        {unitScope !== 'current' && (
+                          <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{item.unitName || '—'}</td>
+                        )}
                         <td className="px-5 py-4 text-center">
                           <p className="font-pmedium text-[#0F172A] text-sm">
                             {item.availableQuantity} <span className="text-[10px] text-slate-400 font-pmedium ml-1">/ {item.totalQuantity}</span>
@@ -1335,6 +1361,22 @@ export function InventoryPage() {
                         ))}
                       </select>
                     </div>
+                    {!editingItem && isAllUnitsView && (
+                      <div className="flex flex-col gap-1 sm:col-span-2">
+                        <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Which Unit <span className="text-red-400">*</span></label>
+                        <select
+                          required
+                          className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer"
+                          value={addStockData.targetUnitId}
+                          onChange={(e) => setAddStockData({ ...addStockData, targetUnitId: e.target.value })}
+                        >
+                          <option value="">Select unit</option>
+                          {accessibleUnits.map((unit) => (
+                            <option key={unit.id} value={unit.id}>{unit.workspaceName}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Quantity <span className="text-red-400">*</span></label>
                       <input

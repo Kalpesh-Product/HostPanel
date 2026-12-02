@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Banknote,
   Briefcase,
@@ -17,6 +17,9 @@ import DashboardModuleCard from "@/components/DashboardModuleCard";
 import DonutChart from "@/components/graphs/DonutChart";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import billingBannerImage from "@/assets/tenant-companies-dashboard-banner.png";
 import {
   DashboardBanner,
@@ -105,8 +108,13 @@ const MODULES = [
 ] as const;
 
 export default function BillingPaymentsWorkspaceDashboard() {
-  const { data, isLoading, loadError, refresh } =
-    useFinanceModuleDashboardData();
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
+  const { data, isLoading, loadError, refresh } = useFinanceModuleDashboardData(
+    isFounder && unitScope !== "current" ? unitScope : undefined,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -261,6 +269,16 @@ export default function BillingPaymentsWorkspaceDashboard() {
         description="Collections, invoices, rent, deposits, payroll, booking payments, and tenant credit workflows from one live control surface."
         tags={["Collections", "Invoices", "Payroll", "Transaction History"]}
         image={billingBannerImage}
+        rightSlot={
+          isFounder ? (
+            <UnitScopeSelector
+              value={unitScope}
+              onChange={setUnitScope}
+              variant="banner"
+              allowAllUnits={false}
+            />
+          ) : undefined
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />

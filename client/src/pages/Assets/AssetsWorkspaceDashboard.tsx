@@ -18,6 +18,7 @@ import assetBannerImage from "../../assets/assets-management-banner.jpg";
 import { getStoredUser } from "../../lib/auth-session";
 import { statusPillClass } from "../../lib/status-pill";
 import { getAssetRequests, getAssets } from "../../services/assets";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../lib/workspaceLocalization";
 
@@ -199,6 +200,7 @@ export default function AssetsWorkspaceDashboard() {
   const [requests, setRequests] = useState<RequestRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const workspacePreferences = useWorkspacePreferences();
   const user = useMemo(() => getStoredUser(), []);
   const band = roleBand(user?.workspaceMembership?.role || user?.role);
@@ -206,9 +208,10 @@ export default function AssetsWorkspaceDashboard() {
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
+    const scopeParam = unitScopeQueryParam(unitScope);
     Promise.allSettled([
-      getAssets({ page: 1, limit: 1000 }),
-      getAssetRequests({ page: 1, limit: 1000 }),
+      getAssets({ page: 1, limit: 1000, ...scopeParam }),
+      getAssetRequests({ page: 1, limit: 1000, ...scopeParam }),
     ])
       .then(([assetResult, requestResult]) => {
         if (cancelled) return;
@@ -244,7 +247,7 @@ export default function AssetsWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope]);
 
   const stats = useMemo(() => {
     const totalUnits = assets.reduce(
@@ -439,6 +442,14 @@ export default function AssetsWorkspaceDashboard() {
     <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
       <PageFrame>
         <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+          {(band === "owner" || band === "super_admin") && (
+            <UnitScopeSelector
+              value={unitScope}
+              onChange={setUnitScope}
+              variant="banner"
+              className="absolute right-6 top-5 z-10"
+            />
+          )}
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={assetBannerImage}

@@ -24,6 +24,7 @@ import { createReport } from "@/services/reports";
 import { downloadReportFile } from "@/utils/report-download";
 import ExportReportModal, { type ExportParams } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
 import { isDateInExportPeriod } from '@/utils/export-period';
 import {
   canAccessFinanceDashboard,
@@ -1015,6 +1016,7 @@ export default function HRPayrollPage({
   defaultPayrollDate.setMonth(defaultPayrollDate.getMonth() - 1);
   const [selectedMonth, setSelectedMonth] = useState(PAYROLL_MONTH_NAMES[defaultPayrollDate.getMonth()]);
   const [selectedYear, setSelectedYear] = useState(String(defaultPayrollDate.getFullYear()));
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
 
   const [payrollData, setPayrollData] = useState<PayrollState>({
     currentCycle: null,
@@ -1101,7 +1103,11 @@ export default function HRPayrollPage({
   const loadPayrollData = useCallback(async (month: string, year: string) => {
     try {
       setIsLoading(true);
-      const response = await getPayrollSnapshot({ month, year });
+      const response = await getPayrollSnapshot({
+        month,
+        year,
+        ...(isFullAccessRole && unitScope !== "current" ? { workspaceId: unitScope } : {}),
+      });
       const envelope = response?.data || {};
       const payload = envelope?.data || envelope;
 
@@ -1121,7 +1127,7 @@ export default function HRPayrollPage({
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isFullAccessRole, unitScope]);
 
   useEffect(() => {
     setViewingEmployee(null);
@@ -1563,7 +1569,12 @@ export default function HRPayrollPage({
               </p>
             </div>
 
-            <ReportExportButton onClick={() => setShowExportModal(true)} />
+            <div className="flex items-center gap-2 flex-wrap">
+              {isFullAccessRole && (
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              )}
+              <ReportExportButton onClick={() => setShowExportModal(true)} />
+            </div>
           </div>
 
           {/* Error message */}

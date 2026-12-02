@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertCircle,
   Building2,
@@ -15,6 +15,9 @@ import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import financeBannerImage from "@/assets/finance-dashboard-banner.png";
 import {
   DashboardBanner,
@@ -38,8 +41,13 @@ type DepartmentBudget = {
 };
 
 export default function ExpensesBudgetWorkspaceDashboard() {
-  const { data, isLoading, loadError, refresh } =
-    useFinanceModuleDashboardData();
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
+  const { data, isLoading, loadError, refresh } = useFinanceModuleDashboardData(
+    isFounder && unitScope !== "current" ? unitScope : undefined,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -161,6 +169,16 @@ export default function ExpensesBudgetWorkspaceDashboard() {
           "Invoices",
         ]}
         image={financeBannerImage}
+        rightSlot={
+          isFounder ? (
+            <UnitScopeSelector
+              value={unitScope}
+              onChange={setUnitScope}
+              variant="banner"
+              allowAllUnits={false}
+            />
+          ) : undefined
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />

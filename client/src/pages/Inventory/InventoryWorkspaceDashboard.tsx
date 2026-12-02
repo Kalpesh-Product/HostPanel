@@ -18,6 +18,7 @@ import inventoryBannerImage from "../../assets/inventory-management-banner.jpg";
 import { getStoredUser } from "../../lib/auth-session";
 import { statusPillClass } from "../../lib/status-pill";
 import { getInventory } from "../../services/inventory";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../lib/workspaceLocalization";
 
@@ -182,6 +183,7 @@ export default function InventoryWorkspaceDashboard() {
   const [inventory, setInventory] = useState<InventoryRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const user = useMemo(() => getStoredUser(), []);
   const band = roleBand(user?.workspaceMembership?.role || user?.role);
   const workspacePreferences = useWorkspacePreferences();
@@ -189,7 +191,7 @@ export default function InventoryWorkspaceDashboard() {
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    getInventory()
+    getInventory(unitScopeQueryParam(unitScope))
       .then((response) => {
         if (cancelled) return;
         setInventory(
@@ -213,7 +215,7 @@ export default function InventoryWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope]);
 
   const stats = useMemo(() => {
     const totalStock = inventory.reduce(
@@ -398,6 +400,14 @@ export default function InventoryWorkspaceDashboard() {
     <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
       <PageFrame>
         <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+          {(band === "owner" || band === "super_admin") && (
+            <UnitScopeSelector
+              value={unitScope}
+              onChange={setUnitScope}
+              variant="banner"
+              className="absolute right-6 top-5 z-10"
+            />
+          )}
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={inventoryBannerImage}

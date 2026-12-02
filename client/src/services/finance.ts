@@ -6,9 +6,9 @@ const unwrap = <T = any>(response: any): T =>
 /**
  * Get the full finance snapshot for a given fiscal year.
  */
-export const getFinanceSnapshot = async (fiscalYear: string) => {
+export const getFinanceSnapshot = async (fiscalYear: string, workspaceId?: string) => {
   const response = await axiosPrivate.get('/api/finance/snapshot', {
-    params: { fiscalYear },
+    params: { fiscalYear, ...(workspaceId ? { workspaceId } : {}) },
   });
   return unwrap(response);
 };
@@ -19,7 +19,7 @@ export const getFinanceSnapshot = async (fiscalYear: string) => {
 export const applyFinanceApprovalDecision = async (
   type: string,
   id: string,
-  payload: { status: string; fiscalYear?: string; scope?: 'owner' | 'financeManager'; note?: string; temporaryFounderOverride?: boolean },
+  payload: { status: string; fiscalYear?: string; scope?: 'owner' | 'financeManager'; note?: string; temporaryFounderOverride?: boolean; workspaceId?: string },
 ) => {
   const response = await axiosPrivate.post('/api/finance/approval/decision', {
     requestId: id,
@@ -29,6 +29,7 @@ export const applyFinanceApprovalDecision = async (
     comment: payload.note,
     fiscalYear: payload.fiscalYear,
     temporaryFounderOverride: payload.temporaryFounderOverride === true,
+    ...(payload.workspaceId ? { workspaceId: payload.workspaceId } : {}),
   });
   return unwrap(response);
 };
@@ -46,6 +47,7 @@ export const updateMonthlyExpenseStatus = async (payload: {
   expenseId?: string;
   department?: string;
   status?: string;
+  workspaceId?: string;
 }) => {
   const response = await axiosPrivate.patch(
     '/api/finance/department/month-expense/status',
@@ -75,9 +77,9 @@ export const recordAdditionalExpensePayment = async (payload: {
 
 // --- Department Finance Page V2 ---
 
-export const getDepartmentFinanceData = async (fiscalYear: string, department: string) => {
+export const getDepartmentFinanceData = async (fiscalYear: string, department: string, workspaceId?: string) => {
   const response = await axiosPrivate.get('/api/finance/department', {
-    params: { fiscalYear, department },
+    params: { fiscalYear, department, ...(workspaceId ? { workspaceId } : {}) },
   });
   return unwrap(response);
 };

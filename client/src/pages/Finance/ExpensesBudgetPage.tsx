@@ -36,6 +36,8 @@ import { getDepartments as getAllWorkspaceDepartments } from '@/services/assets'
 import { createReport } from '@/services/reports';
 import { downloadReportFile } from '@/utils/report-download';
 import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
@@ -876,7 +878,9 @@ export function ExpensesBudgetPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const fiscalYearOptions = getFiscalYearOptions();
   const [selectedFY, setSelectedFY] = useState(DEFAULT_FISCAL_YEAR);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
   const currentUser = getStoredUser();
+  const isFounder = isFounderFinanceRole((currentUser as any)?.workspaceMembership?.role || (currentUser as any)?.role);
   const currentUserName = String(
     currentUser?.fullName ||
     currentUser?.name ||
@@ -903,7 +907,7 @@ export function ExpensesBudgetPage() {
       setErrorMessage('');
 
       try {
-        const response = await getFinanceSnapshot(selectedFY);
+        const response = await getFinanceSnapshot(selectedFY, unitScope !== 'current' ? unitScope : undefined);
         if (!alive) return;
 
         const payload = response || {};
@@ -951,7 +955,7 @@ export function ExpensesBudgetPage() {
       alive = false;
       window.removeEventListener('finance:snapshot-updated', handleFinanceSnapshotUpdated);
     };
-  }, [selectedFY]);
+  }, [selectedFY, unitScope]);
 
   useEffect(() => {
     let mounted = true;
@@ -1049,7 +1053,7 @@ export function ExpensesBudgetPage() {
         let expenseKey = targetExpense.expenseKey || '';
 
         if (!planId || !expenseKey) {
-          const snapshotPayload = await getFinanceSnapshot(selectedFY);
+          const snapshotPayload = await getFinanceSnapshot(selectedFY, unitScope !== 'current' ? unitScope : undefined);
           const departmentPlan = getDepartmentFinancePlan(snapshotPayload, department);
           planId = planId || departmentPlan?._id || '';
           const targetMonthKey = normalizeLookupKey(targetExpense.monthKey);
@@ -1084,6 +1088,7 @@ export function ExpensesBudgetPage() {
           expenseKey,
           paymentStatus: 'Paid',
           actualAmount: nextActualAmount,
+          ...(unitScope !== 'current' ? { workspaceId: unitScope } : {}),
         });
         const responseExpense = response || {};
         const nextPaymentStatus = responseExpense.paymentStatus || 'Payment Done - Invoice Pending';
@@ -1247,9 +1252,10 @@ export function ExpensesBudgetPage() {
       status: 'Approved',
       fiscalYear: selectedFY,
       temporaryFounderOverride,
+      ...(unitScope !== 'current' ? { workspaceId: unitScope } : {}),
     })
       .then(async () => {
-        const payload = await getFinanceSnapshot(selectedFY);
+        const payload = await getFinanceSnapshot(selectedFY, unitScope !== 'current' ? unitScope : undefined);
         const enrichedAnnualRequests = Array.isArray(payload.annualRequests)
           ? payload.annualRequests.map((request: any) => enrichAnnualRequestWithDepartmentPlan(request, getDepartmentFinancePlan(payload, request?.department || '')))
           : [];
@@ -1275,9 +1281,10 @@ export function ExpensesBudgetPage() {
       status: 'Approved',
       fiscalYear: selectedFY,
       temporaryFounderOverride,
+      ...(unitScope !== 'current' ? { workspaceId: unitScope } : {}),
     })
       .then(async () => {
-        const payload = await getFinanceSnapshot(selectedFY);
+        const payload = await getFinanceSnapshot(selectedFY, unitScope !== 'current' ? unitScope : undefined);
         const enrichedAnnualRequests = Array.isArray(payload.annualRequests)
           ? payload.annualRequests.map((request: any) => enrichAnnualRequestWithDepartmentPlan(request, getDepartmentFinancePlan(payload, request?.department || '')))
           : [];
@@ -1302,8 +1309,8 @@ export function ExpensesBudgetPage() {
     const decision = rejectingRequest.decisionAction === 'Discuss' ? 'Discuss' : 'Rejected';
     if (rejectingRequest.modalType === 'estimated') {
       try {
-        await applyFinanceApprovalDecision('annual', rejectingRequest.id, { status: decision, fiscalYear: selectedFY, note: rejectReason.trim() });
-        const payload = await getFinanceSnapshot(selectedFY);
+        await applyFinanceApprovalDecision('annual', rejectingRequest.id, { status: decision, fiscalYear: selectedFY, note: rejectReason.trim(), ...(unitScope !== 'current' ? { workspaceId: unitScope } : {}) });
+        const payload = await getFinanceSnapshot(selectedFY, unitScope !== 'current' ? unitScope : undefined);
         const enrichedAnnualRequests = Array.isArray(payload.annualRequests)
           ? payload.annualRequests.map((request: any) => enrichAnnualRequestWithDepartmentPlan(request, getDepartmentFinancePlan(payload, request?.department || '')))
           : [];
@@ -1316,8 +1323,8 @@ export function ExpensesBudgetPage() {
       } catch (error: any) { toast.error(error?.message || 'Failed to reject annual budget.'); } finally { setIsSavingDecision(false); }
     } else if (rejectingRequest.modalType === 'extra') {
       try {
-        await applyFinanceApprovalDecision('extra', rejectingRequest.id, { status: decision, fiscalYear: selectedFY, note: rejectReason.trim() });
-        const payload = await getFinanceSnapshot(selectedFY);
+        await applyFinanceApprovalDecision('extra', rejectingRequest.id, { status: decision, fiscalYear: selectedFY, note: rejectReason.trim(), ...(unitScope !== 'current' ? { workspaceId: unitScope } : {}) });
+        const payload = await getFinanceSnapshot(selectedFY, unitScope !== 'current' ? unitScope : undefined);
         const enrichedAnnualRequests = Array.isArray(payload.annualRequests)
           ? payload.annualRequests.map((request: any) => enrichAnnualRequestWithDepartmentPlan(request, getDepartmentFinancePlan(payload, request?.department || '')))
           : [];
@@ -1505,7 +1512,10 @@ export function ExpensesBudgetPage() {
                 {isDedicatedRoute ? EXPENSES_BUDGET_SECTION_META[routeSection!].subtitle : 'Core Module | Budget planning & expense tracking'}
               </p>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+              {isFounder && (
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              )}
               <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
                 <Calendar size={18} className="text-[#2563EB]" />
                 <select

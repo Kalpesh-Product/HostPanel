@@ -32,6 +32,9 @@ import ReportExportButton from '@/components/ReportExportButton';
 import { isDateInExportPeriod } from '@/utils/export-period';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
+import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 
 const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FISCAL_YEAR_OPTIONS = getFiscalYearOptions();
@@ -332,6 +335,10 @@ export default function AccountingPage(): React.ReactElement {
   }, [location.search, isDedicatedRoute, routeSection]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFiscalYear, setSelectedFiscalYear] = useState(DEFAULT_FISCAL_YEAR);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
   const [showExportModal, setShowExportModal] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(String(DEFAULT_MONTH));
   const [selectedYear, setSelectedYear] = useState(String(DEFAULT_YEAR));
@@ -362,12 +369,13 @@ export default function AccountingPage(): React.ReactElement {
       setIsRefreshing(true);
       setLoadError('');
       try {
+        const unitParam = isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : {};
         const [financeRes, tenantRes, payrollRes, bookingRes, incomeRes] = await Promise.all([
-          getFinanceSnapshot(fiscalYear),
-          getTenantBillingSnapshot({ fiscalYear }),
-          getPayrollSnapshot({ month: Number(payrollMonth), year: Number(payrollYear) }),
-          getMeetingRoomBookings({ fiscalYear }),
-          getFinanceIncomeLedger({ fiscalYear }),
+          getFinanceSnapshot(fiscalYear, isFounder && unitScope !== 'current' ? unitScope : undefined),
+          getTenantBillingSnapshot({ fiscalYear, ...unitParam }),
+          getPayrollSnapshot({ month: Number(payrollMonth), year: Number(payrollYear), ...unitParam }),
+          getMeetingRoomBookings({ fiscalYear, ...unitParam }),
+          getFinanceIncomeLedger({ fiscalYear, ...unitParam }),
         ]);
         const incomeData = (incomeRes as Record<string, unknown>)?.entries
           ? { entries: (incomeRes as Record<string, unknown>).entries as Record<string, unknown>[] }
@@ -390,7 +398,7 @@ export default function AccountingPage(): React.ReactElement {
         setIsLoading(false);
       }
     },
-    [selectedFiscalYear, selectedMonth, selectedYear],
+    [selectedFiscalYear, selectedMonth, selectedYear, isFounder, unitScope],
   );
 
   useEffect(() => {
@@ -400,14 +408,18 @@ export default function AccountingPage(): React.ReactElement {
   useEffect(() => {
     const syncPayroll = async () => {
       try {
-        const payrollRes = await getPayrollSnapshot({ month: Number(selectedMonth), year: Number(selectedYear) });
+        const payrollRes = await getPayrollSnapshot({
+          month: Number(selectedMonth),
+          year: Number(selectedYear),
+          ...(isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : {}),
+        });
         setData((current) => ({ ...current, payroll: (payrollRes as Record<string, unknown>) || {} }));
       } catch (error: unknown) {
         setLoadError((error as Error)?.message || 'Failed to load payroll data.');
       }
     };
     syncPayroll();
-  }, [selectedMonth, selectedYear]);
+  }, [selectedMonth, selectedYear, isFounder, unitScope]);
 
   const ledger: LedgerEntry[] = useMemo(() => {
     const rows: LedgerEntry[] = [];
@@ -833,7 +845,10 @@ export default function AccountingPage(): React.ReactElement {
                 {isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].subtitle : 'Core Module | Ledger, department budgets & P&L reports'}
               </p>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+              {isFounder && (
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              )}
               <div className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/50 px-4 py-2.5 text-[#2563EB] shadow-sm">
                 <Calendar size={14} className="text-[#2563EB]" />
                 <select

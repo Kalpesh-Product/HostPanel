@@ -1,9 +1,27 @@
 // @ts-nocheck
 import mongoose from "mongoose";
 import { Inventory } from "../models/Inventory.js";
+import Workspace from "../models/Workspace.js";
 
 function getUserId(userId) {
   return userId || null;
+}
+
+// A lookup by _id alone can't tell one tenant's inventory item from
+// another's. Every mutation that loads an existing item by id must re-check
+// its workspaceId against the set of workspaces the caller is actually
+// allowed to touch (passed in as input.allowedWorkspaceIds) before acting on
+// it — otherwise any authenticated user who learns an id could reach across
+// workspace boundaries. 404 (not 403) so the check doesn't reveal that the
+// item exists in a workspace the caller can't see.
+function assertWorkspaceAccess(existing, input) {
+  const allowedWorkspaceIds = Array.isArray(input?.allowedWorkspaceIds) ? input.allowedWorkspaceIds : null;
+  if (!allowedWorkspaceIds) return;
+  if (!allowedWorkspaceIds.map(String).includes(String(existing?.workspaceId))) {
+    const err = new Error("Inventory item not found.");
+    err.statusCode = 404;
+    throw err;
+  }
 }
 
 function toObjId(id) {
@@ -72,13 +90,17 @@ export async function listInventoryForCurrentUser(userId, query = {}) {
     ? query.assignedDepartmentNames
     : [];
 
-  if (!workspaceId) {
+  const workspaceIds = (Array.isArray(workspaceId) ? workspaceId : [workspaceId]).filter(Boolean);
+  if (!workspaceIds.length) {
     const err = new Error("workspaceId is required in query for listing inventory.");
     err.statusCode = 400;
     throw err;
   }
+  const isMultiUnit = workspaceIds.length > 1;
 
-  const filter = { workspaceId: new mongoose.Types.ObjectId(String(workspaceId)) };
+  const filter = isMultiUnit
+    ? { workspaceId: { $in: workspaceIds.map((id) => new mongoose.Types.ObjectId(String(id))) } }
+    : { workspaceId: new mongoose.Types.ObjectId(String(workspaceIds[0])) };
 
   const roleFilter = buildRoleFilter(roleBand, userId, assignedDepartmentNames);
   Object.assign(filter, roleFilter);
@@ -100,7 +122,7 @@ export async function listInventoryForCurrentUser(userId, query = {}) {
   const limit = Math.min(100, Math.max(1, parseInt(String(query.limit || 500), 10)));
   const skip = (page - 1) * limit;
 
-  const [items, total] = await Promise.all([
+  const [items, total, unitNamesById] = await Promise.all([
     Inventory.find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -108,6 +130,13 @@ export async function listInventoryForCurrentUser(userId, query = {}) {
       .lean()
       .exec(),
     Inventory.countDocuments(filter),
+    isMultiUnit
+      ? Workspace.find({ _id: { $in: workspaceIds } })
+          .select("workspaceName")
+          .lean()
+          .exec()
+          .then((workspaces) => new Map(workspaces.map((w) => [String(w._id), w.workspaceName])))
+      : null,
   ]);
 
   return {
@@ -115,6 +144,7 @@ export async function listInventoryForCurrentUser(userId, query = {}) {
       ...x,
       ledger: x.ledger || [],
       department: x.departmentName || "Unassigned",
+      unitName: unitNamesById ? unitNamesById.get(String(x.workspaceId)) || "" : undefined,
     })),
     pagination: {
       total,
@@ -237,6 +267,7 @@ export async function updateInventoryForCurrentUser(userId, inventoryId, input) 
     err.statusCode = 404;
     throw err;
   }
+  assertWorkspaceAccess(existing, input);
 
   if (roleBand === "admin" || roleBand === "manager") {
     const itemDept = String(existing.departmentName || "").toLowerCase().trim();
@@ -355,6 +386,7 @@ export async function allocateInventoryForCurrentUser(userId, inventoryId, input
     err.statusCode = 404;
     throw err;
   }
+  assertWorkspaceAccess(doc, input);
 
   if (roleBand === "admin" || roleBand === "manager") {
     const itemDept = String(doc.departmentName || "").toLowerCase().trim();
@@ -422,6 +454,7 @@ export async function transferInventoryForCurrentUser(userId, inventoryId, input
     err.statusCode = 404;
     throw err;
   }
+  assertWorkspaceAccess(source, input);
 
   if (band === "admin" || band === "manager") {
     const itemDept = String(source.departmentName || "").toLowerCase().trim();
@@ -549,6 +582,7 @@ export async function deleteInventoryForCurrentUser(userId, inventoryId, input =
     err.statusCode = 404;
     throw err;
   }
+  assertWorkspaceAccess(existing, input);
 
   if (roleBand === "admin" || roleBand === "manager") {
     const itemDept = String(existing.departmentName || "").toLowerCase().trim();

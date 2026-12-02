@@ -98,7 +98,7 @@ const normalize = (payload: any, ...keys: string[]): FinanceRow[] => {
   return [];
 };
 
-export function useFinanceModuleDashboardData() {
+export function useFinanceModuleDashboardData(workspaceId?: string) {
   const [data, setData] = useState<FinanceModuleDashboardData>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -108,16 +108,17 @@ export function useFinanceModuleDashboardData() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
+    const unitParam = workspaceId ? { workspaceId } : {};
     Promise.allSettled([
-      getFinanceSnapshot(DEFAULT_FISCAL_YEAR),
-      getTenantBillingSnapshot({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getTenantRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getVirtualOfficeRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getFinanceIncomeLedger({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getFinanceRevenueEntries({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getPayrollSnapshot(),
-      getMeetingRoomBookings({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getTenantCompanies({ fiscalYear: DEFAULT_FISCAL_YEAR }),
+      getFinanceSnapshot(DEFAULT_FISCAL_YEAR, workspaceId),
+      getTenantBillingSnapshot({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+      getTenantRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+      getVirtualOfficeRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+      getFinanceIncomeLedger({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+      getFinanceRevenueEntries({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+      getPayrollSnapshot(unitParam),
+      getMeetingRoomBookings({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+      getTenantCompanies({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
     ]).then((results) => {
       if (cancelled) return;
       const value = (index: number) =>
@@ -155,7 +156,7 @@ export function useFinanceModuleDashboardData() {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, workspaceId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
   return { data, isLoading, loadError, refresh };

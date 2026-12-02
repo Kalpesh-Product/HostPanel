@@ -48,10 +48,14 @@ import {
 import WorkspaceMember from "../models/WorkspaceMember.js";
 import Workspace from "../models/Workspace.js";
 import FinanceVendor from "../models/FinanceVendor.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 
-function getWorkspaceId(req: Request) {
-  return (req as any)?.workspaceMembership?.workspace ? (req as any).workspaceMembership.workspace : null;
-}
+// A founder/super-admin managing more than one workspace ("unit") can view or
+// act on a unit other than their active one by passing its id as
+// `workspaceId` (body or query) — validated against the units they actually
+// belong to, same rule as assetController/inventoryController. Everyone else
+// always gets their own active workspace.
+const getWorkspaceId = resolveRequestedWorkspaceId;
 
 function getUserId(req: Request) {
   const user = (req as any).user;
@@ -61,7 +65,7 @@ function getUserId(req: Request) {
 
 export async function getDepartmentFinance(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     let department = String(req.query.department || "").trim();
     const fiscalYear = String(req.query.fiscalYear || "").trim();
 
@@ -105,7 +109,7 @@ export async function getDepartmentFinance(req: Request, res: Response, next: Ne
 
 export async function submitBudgetRequest(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
 
     const { department, fiscalYear, managerName, annualBudgetRequested, previousSpend, notes, monthlyPlan } =
@@ -141,7 +145,7 @@ export async function submitBudgetRequest(req: Request, res: Response, next: Nex
 
 export async function addMonthlyExpense(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
 
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
@@ -205,7 +209,7 @@ export async function addMonthlyExpense(req: Request, res: Response, next: NextF
 
 export async function updateMonthlyExpenseStatus(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
 
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
@@ -241,7 +245,7 @@ export async function updateMonthlyExpenseStatus(req: Request, res: Response, ne
 
 export async function recordAdditionalExpensePayment(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
 
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
@@ -279,7 +283,7 @@ export async function recordAdditionalExpensePayment(req: Request, res: Response
 
 export async function upsertReminder(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
 
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
@@ -309,7 +313,7 @@ export async function upsertReminder(req: Request, res: Response, next: NextFunc
 
 export async function importFinanceSnapshot(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const userId = getUserId(req);
@@ -333,7 +337,7 @@ export async function importFinanceSnapshot(req: Request, res: Response, next: N
 
 export async function submitVendor(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const userId = getUserId(req);
@@ -381,7 +385,7 @@ export async function submitVendor(req: Request, res: Response, next: NextFuncti
 
 export async function submitExtraBudget(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const userId = getUserId(req);
@@ -405,7 +409,7 @@ export async function submitExtraBudget(req: Request, res: Response, next: NextF
 
 export async function uploadInvoice(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const userId = getUserId(req);
@@ -439,7 +443,7 @@ export async function uploadInvoice(req: Request, res: Response, next: NextFunct
 
 export async function resetRejectedAnnualBudget(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     const department = String(req.body?.department || "").trim();
     const fiscalYear = String(req.body?.fiscalYear || "").trim();
@@ -457,7 +461,7 @@ export async function resetRejectedAnnualBudget(req: Request, res: Response, nex
 
 export async function sendReminder(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const userId = getUserId(req);
@@ -481,7 +485,7 @@ export async function sendReminder(req: Request, res: Response, next: NextFuncti
 
 export async function listFinanceSnapshot(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const fiscalYear = String(req.query.fiscalYear || "").trim() || undefined;
@@ -499,7 +503,7 @@ export async function listFinanceSnapshot(req: Request, res: Response, next: Nex
 
 export async function getTenantBillingSnapshot(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -518,7 +522,7 @@ export async function getTenantBillingSnapshot(req: Request, res: Response, next
 
 export async function markTenantSecurityDepositPaid(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -540,7 +544,7 @@ export async function markTenantSecurityDepositPaid(req: Request, res: Response,
 
 export async function generateTenantSecurityDepositInvoice(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -562,7 +566,7 @@ export async function generateTenantSecurityDepositInvoice(req: Request, res: Re
 
 export async function sendTenantSecurityDepositInvoice(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -584,7 +588,7 @@ export async function sendTenantSecurityDepositInvoice(req: Request, res: Respon
 
 export async function resetTenantSecurityDepositInvoice(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -606,7 +610,7 @@ export async function resetTenantSecurityDepositInvoice(req: Request, res: Respo
 
 export async function getTenantRentRecords(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const result = await listTenantRentForWorkspace(workspaceId, req.query);
@@ -623,7 +627,7 @@ export async function getTenantRentRecords(req: Request, res: Response, next: Ne
 
 export async function markTenantRentPaid(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -645,7 +649,7 @@ export async function markTenantRentPaid(req: Request, res: Response, next: Next
 
 export async function returnTenantRentProof(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -667,7 +671,7 @@ export async function returnTenantRentProof(req: Request, res: Response, next: N
 
 export async function getVirtualOfficeRentRecords(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const result = await listVirtualOfficeRentForWorkspace(workspaceId, req.query);
@@ -684,7 +688,7 @@ export async function getVirtualOfficeRentRecords(req: Request, res: Response, n
 
 export async function markVirtualOfficeRentPaid(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -706,7 +710,7 @@ export async function markVirtualOfficeRentPaid(req: Request, res: Response, nex
 
 export async function getIncomeLedgerRecords(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const result = await listIncomeEntriesForWorkspace(workspaceId, req.query);
@@ -723,7 +727,7 @@ export async function getIncomeLedgerRecords(req: Request, res: Response, next: 
 
 export async function listRevenueEntries(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const result = await listRevenueEntriesForWorkspace(workspaceId, req.query);
@@ -740,7 +744,7 @@ export async function listRevenueEntries(req: Request, res: Response, next: Next
 
 export async function createRevenueEntry(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -759,7 +763,7 @@ export async function createRevenueEntry(req: Request, res: Response, next: Next
 
 export async function confirmRevenueEntry(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -781,7 +785,7 @@ export async function confirmRevenueEntry(req: Request, res: Response, next: Nex
 
 export async function reverseRevenueEntry(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -803,7 +807,7 @@ export async function reverseRevenueEntry(req: Request, res: Response, next: Nex
 
 export async function applyFinanceApprovalDecision(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -861,7 +865,7 @@ export async function applyFinanceApprovalDecision(req: Request, res: Response, 
 
 export async function getPayrollSnapshot(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -882,7 +886,7 @@ export async function getPayrollSnapshot(req: Request, res: Response, next: Next
 
 export async function getMyPayslips(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -903,7 +907,7 @@ export async function getMyPayslips(req: Request, res: Response, next: NextFunct
 
 export async function processPayrollPayment(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -924,7 +928,7 @@ export async function processPayrollPayment(req: Request, res: Response, next: N
 
 export async function generatePayslip(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -945,7 +949,7 @@ export async function generatePayslip(req: Request, res: Response, next: NextFun
 
 export async function sendPayslip(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     const userId = getUserId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
     if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
@@ -975,7 +979,7 @@ function slugifyVendorKey(name: string) {
 
 export async function listVendors(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const vendors = await FinanceVendor.find({ workspaceId }).sort({ name: 1 }).lean().exec();
@@ -991,7 +995,7 @@ export async function listVendors(req: Request, res: Response, next: NextFunctio
 
 export async function createVendorQuick(req: Request, res: Response, next: NextFunction) {
   try {
-    const workspaceId = getWorkspaceId(req);
+    const workspaceId = await getWorkspaceId(req);
     if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
 
     const { name, contactPerson, phone, email, category } = req.body || {};

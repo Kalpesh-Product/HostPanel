@@ -9,6 +9,7 @@ export function DashboardBanner({
   tags,
   image,
   dataTour,
+  rightSlot,
 }: {
   title: string;
   description: string;
@@ -16,9 +17,14 @@ export function DashboardBanner({
   image: string;
   moduleCount?: number;
   dataTour?: string;
+  /** Extra content pinned to the banner's top-right corner, e.g. a unit switcher. */
+  rightSlot?: ReactNode;
 }) {
   return (
     <div data-tour={dataTour} className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+      {rightSlot ? (
+        <div className="absolute right-6 top-5 z-10">{rightSlot}</div>
+      ) : null}
       <div className="relative h-44 w-full sm:h-[12rem]">
         <img
           src={image}

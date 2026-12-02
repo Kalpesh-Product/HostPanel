@@ -29,6 +29,7 @@ import {
 } from "@/lib/workspaceLocalization";
 import { getDepartmentFinanceData, getFinanceSnapshot } from "@/services/finance";
 import { extractDepartmentLabel } from "@/utils/user-helpers";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
@@ -343,6 +344,7 @@ export default function FinanceManagementWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
 
   useEffect(() => {
     let cancelled = false;
@@ -350,7 +352,7 @@ export default function FinanceManagementWorkspaceDashboard() {
     setLoadError("");
 
     if (accessType === "founder") {
-      getFinanceSnapshot(DEFAULT_FISCAL_YEAR)
+      getFinanceSnapshot(DEFAULT_FISCAL_YEAR, unitScope !== "current" ? unitScope : undefined)
         .then((response: any) => {
           if (cancelled) return;
           setSnapshot((response as FinanceRow) || {});
@@ -412,7 +414,7 @@ export default function FinanceManagementWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [accessType, departmentKey, refreshKey]);
+  }, [accessType, departmentKey, refreshKey, unitScope]);
 
   const founderSummary = useMemo(() => {
     const plans = rows(snapshot.departmentFinance);
@@ -649,6 +651,16 @@ export default function FinanceManagementWorkspaceDashboard() {
               : ["Projected Budget", "Extra Requests", "Expense History", "Department Scope"]
           }
           image={financeBannerImage}
+          rightSlot={
+            accessType === "founder" ? (
+              <UnitScopeSelector
+                value={unitScope}
+                onChange={setUnitScope}
+                variant="banner"
+                allowAllUnits={false}
+              />
+            ) : undefined
+          }
         />
       </div>
 

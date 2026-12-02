@@ -17,6 +17,8 @@ import PageFrame from "@/components/Pages/PageFrame";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import { getAllTenantCompanies } from "@/services/tenant-companies";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 import tenantBannerImage from "@/assets/tenant-companies-dashboard-banner.png";
 import {
   DashboardBanner,
@@ -24,6 +26,11 @@ import {
   DashboardStatTile,
 } from "../AdministrationModuleDashboardShared";
 import { normalizeDashboardLabel } from "../AdministrationDashboardUtils";
+
+const isFounderRole = (rawRole: unknown) => {
+  const role = String(rawRole || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return role === "owner" || role === "founder" || role === "super_admin" || role === "superadmin";
+};
 
 type TenantRecord = Record<string, any>;
 
@@ -89,10 +96,14 @@ export default function TenantCompaniesWorkspaceDashboard() {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isFounder = isFounderRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
 
   useEffect(() => {
     let cancelled = false;
-    getAllTenantCompanies()
+    getAllTenantCompanies(isFounder ? unitScopeQueryParam(unitScope) : undefined)
       .then((response: any) => {
         if (cancelled) return;
         const payload = response?.data || {};
@@ -127,7 +138,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isFounder, unitScope]);
 
   const money = (value: number) =>
     formatWorkspaceCurrency(value, workspacePreferences.currency, {
@@ -205,6 +216,11 @@ export default function TenantCompaniesWorkspaceDashboard() {
           description="Company occupancy, contract health, tenant workforce, allocated seats, credits, and monthly receivables."
           tags={["Companies", "Contracts", "Occupancy", "Billing"]}
           image={tenantBannerImage}
+          rightSlot={
+            isFounder ? (
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            ) : undefined
+          }
         />
 
         {loadError && !isLoading ? (

@@ -18,6 +18,27 @@ import { ResourceSeat } from "../models/ResourceSeat.js";
 import VisitorLog from "../models/VisitorLog.js";
 import { createNotification } from "../utils/notify.js";
 import { parseFiscalYearRange } from "../utils/fiscalYear.js";
+import { getAccessibleWorkspaceIds } from "../utils/resolveMembership.js";
+
+const isFounderRole = (role) => {
+  const r = String(role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return r === "owner" || r === "founder" || r === "super_admin" || r === "superadmin";
+};
+
+// Resolves which workspace(s) a tenant-companies list should run against: the
+// caller's own active unit (default), one specific other unit they belong to,
+// or every unit they belong to (unitScope=all) — the last two only for a
+// founder/super-admin, same rule as assetController/inventoryController.
+async function resolveTenantCompanyScopeIds(access, unitScope) {
+  if (!unitScope || unitScope === "current" || !isFounderRole(access.role)) {
+    return [access.workspaceId];
+  }
+  const accessibleWorkspaceIds = await getAccessibleWorkspaceIds(access.user._id);
+  if (unitScope === "all") {
+    return accessibleWorkspaceIds.length ? accessibleWorkspaceIds : [access.workspaceId];
+  }
+  return accessibleWorkspaceIds.includes(String(unitScope)) ? [unitScope] : [access.workspaceId];
+}
 import TenantRent from "../models/TenantRent.js";
 import {
   ensureCurrentMonthRentRecordForCompany,
@@ -763,13 +784,14 @@ async function formatTenantCompany(company, preloaded = null) {
 }
 export async function listTenantCompaniesForCurrentUser(userId, query = {}) {
   const access = await resolveWorkspaceAccess(userId);
-  const { workspaceId } = access;
+  const workspaceIds = await resolveTenantCompanyScopeIds(access, query.unitScope);
+  const isMultiUnit = workspaceIds.length > 1;
 
   // baseFilter scopes the workspace (+ optional fiscal year window) and is what
   // the dashboard summary counts are computed against — those stay global
   // regardless of the current search/status/package filter. listFilter layers
   // the page's active filters on top, for the paginated rows only.
-  const baseFilter = { workspaceId };
+  const baseFilter = isMultiUnit ? { workspaceId: { $in: workspaceIds } } : { workspaceId: workspaceIds[0] };
   const fiscalYearRange = parseFiscalYearRange(query.fiscalYear);
   if (fiscalYearRange) {
     // A tenant belongs to a fiscal year if its contract overlaps that FY's date range.
@@ -830,7 +852,12 @@ export async function listTenantCompaniesForCurrentUser(userId, query = {}) {
       const byId = new Map(pageDocs.map((c) => [String(c._id), c]));
       return pageIds.map((id) => byId.get(String(id))).filter(Boolean);
     })(),
-    PlansPricing.find({ workspaceId: new mongoose.Types.ObjectId(workspaceId), category: "Tenant" })
+    PlansPricing.find({
+      workspaceId: isMultiUnit
+        ? { $in: workspaceIds.map((id) => new mongoose.Types.ObjectId(id)) }
+        : new mongoose.Types.ObjectId(workspaceIds[0]),
+      category: "Tenant",
+    })
       .sort({ sortOrder: 1, name: 1 })
       .lean(),
     TenantCompany.countDocuments(baseFilter),
@@ -858,14 +885,14 @@ export async function listTenantCompaniesForCurrentUser(userId, query = {}) {
             .lean()
             .exec(),
           Resource.find({
-            workspaceId,
+            workspaceId: isMultiUnit ? { $in: workspaceIds } : workspaceIds[0],
             assignedTenantCompanyId: { $in: companyIds },
           })
             .sort({ floor: 1, wing: 1, name: 1 })
             .lean()
             .exec(),
           ResourceSeat.find({
-            workspaceId,
+            workspaceId: isMultiUnit ? { $in: workspaceIds } : workspaceIds[0],
             assignedTenantCompanyId: { $in: companyIds },
           })
             .lean()
@@ -890,6 +917,14 @@ export async function listTenantCompaniesForCurrentUser(userId, query = {}) {
   const assignedResourcesByCompany = groupById(allAssignedResources, "assignedTenantCompanyId");
   const assignedSeatsByCompany = groupById(allAssignedSeats, "assignedTenantCompanyId");
 
+  const unitNamesById = isMultiUnit
+    ? new Map(
+        (await Workspace.find({ _id: { $in: workspaceIds } }).select("workspaceName").lean().exec()).map(
+          (w) => [String(w._id), w.workspaceName],
+        ),
+      )
+    : null;
+
   const tenants = await Promise.all(
     companies.map((c) => {
       const cid = String(c._id);
@@ -900,7 +935,9 @@ export async function listTenantCompaniesForCurrentUser(userId, query = {}) {
         creditHistory: creditHistoryByCompany.get(cid) || [],
         assignedResources: assignedResourcesByCompany.get(cid) || [],
         assignedSeatDocs: assignedSeatsByCompany.get(cid) || [],
-      });
+      }).then((formatted) =>
+        unitNamesById ? { ...formatted, unitName: unitNamesById.get(String(c.workspaceId)) || "" } : formatted,
+      );
     }),
   );
 

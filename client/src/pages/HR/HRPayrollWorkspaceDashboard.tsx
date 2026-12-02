@@ -19,11 +19,18 @@ import PageFrame from "@/components/Pages/PageFrame";
 import hrBannerImage from "@/assets/hr-dashboard-banner.webp";
 import { getPayrollSnapshot } from "@/services/hr";
 import { DEFAULT_WORKSPACE_CURRENCY } from "@/lib/workspaceLocalization";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
   DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
+
+const isFounderRole = (rawRole: unknown) => {
+  const role = String(rawRole || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return role === "owner" || role === "founder" || role === "super_admin" || role === "superadmin";
+};
 
 type PayrollRow = Record<string, any>;
 
@@ -90,13 +97,20 @@ export default function HRPayrollWorkspaceDashboard() {
   const [data, setData] = useState<PayrollDashboardData>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const storedUser = useMemo(() => getStoredUser(), []);
+  const isFounder = isFounderRole(
+    (storedUser as any)?.workspaceMembership?.role || (storedUser as any)?.role,
+  );
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
 
-    getPayrollSnapshot()
+    getPayrollSnapshot(
+      isFounder && unitScope !== "current" ? { workspaceId: unitScope } : undefined,
+    )
       .then((response: any) => {
         if (cancelled) return;
         const envelope = response?.data || {};
@@ -122,7 +136,7 @@ export default function HRPayrollWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isFounder, unitScope]);
 
   const currency = useMemo(
     () =>
@@ -301,6 +315,16 @@ export default function HRPayrollWorkspaceDashboard() {
           description="Track the live salary cycle, monthly disbursement, payment progress, and every cycle handed over to Finance."
           tags={["Salary Cycle", "Payouts", "Adjustments", "History"]}
           image={hrBannerImage}
+          rightSlot={
+            isFounder ? (
+              <UnitScopeSelector
+                value={unitScope}
+                onChange={setUnitScope}
+                variant="banner"
+                allowAllUnits={false}
+              />
+            ) : undefined
+          }
         />
 
         {loadError && !isLoading ? (

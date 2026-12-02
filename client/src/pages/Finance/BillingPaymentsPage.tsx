@@ -40,6 +40,8 @@ import {
 import { getTenantCompanies, updateTenantCompanyCreditRequest } from '@/services/tenant-companies';
 import { downloadReportFile } from '@/utils/report-download';
 import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions, getFiscalYearStartMonth } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
@@ -735,7 +737,9 @@ export function BillingPaymentsPage() {
   const navigate = useNavigate();
   const fiscalYearOptions = useMemo(() => getFiscalYearOptions(), []);
   const [selectedFY, setSelectedFY] = useState(DEFAULT_FISCAL_YEAR);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
   const currentUser = getStoredUser();
+  const isFounder = isFounderFinanceRole((currentUser as any)?.workspaceMembership?.role || (currentUser as any)?.role);
   const currentUserName = String(
     currentUser?.fullName ||
     currentUser?.name ||
@@ -853,15 +857,16 @@ export function BillingPaymentsPage() {
       setErrorMessage('');
 
       try {
+        const unitParam = isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : {};
         const [billingRes, bookingRes, payrollRes, creditRes, rentRes, voRes, incomeRes, revenueRes] = await Promise.allSettled([
-          getTenantBillingSnapshot({ fiscalYear: selectedFY }),
-          getMeetingRoomBookings({ fiscalYear: selectedFY }),
-          getPayrollSnapshot(),
-          getTenantCompanies({ fiscalYear: selectedFY }),
-          getTenantRentRecords(),
-          getVirtualOfficeRentRecords(),
-          getFinanceIncomeLedger(),
-          getFinanceRevenueEntries(),
+          getTenantBillingSnapshot({ fiscalYear: selectedFY, ...unitParam }),
+          getMeetingRoomBookings({ fiscalYear: selectedFY, ...unitParam }),
+          getPayrollSnapshot(unitParam),
+          getTenantCompanies({ fiscalYear: selectedFY, ...unitParam }),
+          getTenantRentRecords(unitParam),
+          getVirtualOfficeRentRecords(unitParam),
+          getFinanceIncomeLedger(unitParam),
+          getFinanceRevenueEntries(unitParam),
         ]);
 
         if (!alive) return;
@@ -959,7 +964,7 @@ export function BillingPaymentsPage() {
       alive = false;
       window.removeEventListener('finance:snapshot-updated', refresh);
     };
-  }, [selectedFY]);
+  }, [selectedFY, isFounder, unitScope]);
 
   /* ── Derived data ── */
 
@@ -1422,7 +1427,7 @@ export function BillingPaymentsPage() {
 
   const refreshRevenueEntries = async () => {
     try {
-      const res = await getFinanceRevenueEntries();
+      const res = await getFinanceRevenueEntries(isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : undefined);
       const data = res?.data?.data || res?.data || res || {};
       setRevenueRecords(Array.isArray(data) ? data : Array.isArray(data?.records) ? data.records : []);
     } catch (error: any) {
@@ -1637,7 +1642,10 @@ export function BillingPaymentsPage() {
                 {isDedicatedRoute ? BILLING_SECTION_META[routeSection!].subtitle : 'Core Module | Invoicing, payroll & payment management'}
               </p>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+              {isFounder && (
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              )}
               <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
                 <Calendar size={18} className="text-[#2563EB]" />
                 <select

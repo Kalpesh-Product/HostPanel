@@ -17,6 +17,7 @@ import { ApprovalFlowBadges, hasApprovalProgress } from '../../components/financ
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
 import useReadOnlySession from '@/hooks/useReadOnlySession';
+import UnitScopeSelector, { type UnitScope } from '@/components/UnitScopeSelector';
 
 // Axios errors carry the API's real message inside response.data.message.
 function getApiErrorMessage(error: any, fallback: string): string {
@@ -55,6 +56,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
   // --- STATE ---
   const fiscalYearOptions = getFiscalYearOptions();
   const [selectedFY, setSelectedFY] = useState(DEFAULT_FISCAL_YEAR);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
   const [activeTab, setActiveTab] = useState<FinanceModulePage>(
     modulePage || ((location.state as any)?.activeTab === 'overview' ? 'overview' : 'approvals'),
   );
@@ -201,7 +203,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
       setIsLoadingFinance(true);
       setErrorMessage('');
       try {
-        const response = await getFinanceSnapshot(selectedFY);
+        const response = await getFinanceSnapshot(selectedFY, unitScope !== 'current' ? unitScope : undefined);
         if (isMounted) applyFinanceData(response || {});
       } catch (error: any) {
         if (isMounted) setErrorMessage(getApiErrorMessage(error, 'Failed to load finance dashboard data.'));
@@ -221,7 +223,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
       isMounted = false;
       window.removeEventListener('finance:snapshot-updated', handleFinanceSnapshotUpdated);
     };
-  }, [selectedFY]);
+  }, [selectedFY, unitScope]);
 
   // --- STATS ---
   const totalAllocated = departments.reduce((acc, curr) => acc + (curr.approvedBudget || 0) + (curr.extraGrantedYTD || 0), 0);
@@ -350,8 +352,13 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
     setIsSavingDecision(true);
     setErrorMessage('');
     try {
-      await applyFinanceApprovalDecision(type, id, { status: action, fiscalYear: selectedFY, note });
-      const response = await getFinanceSnapshot(selectedFY);
+      await applyFinanceApprovalDecision(type, id, {
+        status: action,
+        fiscalYear: selectedFY,
+        note,
+        ...(unitScope !== 'current' ? { workspaceId: unitScope } : {}),
+      });
+      const response = await getFinanceSnapshot(selectedFY, unitScope !== 'current' ? unitScope : undefined);
       applyFinanceData(response || {});
       setViewingRequest(null);
       setDecisionPrompt(null);
@@ -377,8 +384,14 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
     setIsMarkingPaid(true);
     setErrorMessage('');
     try {
-      await updateMonthlyExpenseStatus({ fiscalYear: selectedFY, monthKey, expenseId, status: 'Paid' });
-      const response = await getFinanceSnapshot(selectedFY);
+      await updateMonthlyExpenseStatus({
+        fiscalYear: selectedFY,
+        monthKey,
+        expenseId,
+        status: 'Paid',
+        ...(unitScope !== 'current' ? { workspaceId: unitScope } : {}),
+      });
+      const response = await getFinanceSnapshot(selectedFY, unitScope !== 'current' ? unitScope : undefined);
       applyFinanceData(response || {});
       setViewingExpense((current: any) => (current ? { ...current, paymentStatus: 'Paid', status: 'Paid' } : current));
       window.dispatchEvent(new Event('finance:snapshot-updated'));
@@ -449,11 +462,14 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
                 Master control over budgets, spending audits, and document tracking.
               </p>
             </div>
-            {errorMessage && (
-              <div className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-xs font-semibold border border-red-200">
-                {errorMessage}
-              </div>
-            )}
+            <div className="flex items-center gap-2 flex-wrap">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              {errorMessage && (
+                <div className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-xs font-semibold border border-red-200">
+                  {errorMessage}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* MAIN TABS — hidden when opened from a module card */}
