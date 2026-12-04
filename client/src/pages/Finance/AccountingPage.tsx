@@ -33,8 +33,9 @@ import { isDateInExportPeriod } from '@/utils/export-period';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
 import { getStoredUser } from '@/lib/auth-session';
-import UnitScopeSelector, { type UnitScope } from '@/components/UnitScopeSelector';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
 import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
+import { mergeFinanceSnapshotsAcrossUnits } from './FinanceModuleDashboardShared';
 
 const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FISCAL_YEAR_OPTIONS = getFiscalYearOptions();
@@ -227,16 +228,17 @@ interface LedgerEntry {
   source: string;
   entity: string;
   dept: string;
+  unitName?: string;
   amount: number;
   ref: string;
   status: string;
 }
 
 function ledgerRow({
-  id, date, type, source, entity, dept, amount, ref, status, periodKey,
+  id, date, type, source, entity, dept, unitName, amount, ref, status, periodKey,
 }: {
   id?: string; date?: string | Date; type?: string; source?: string; entity?: string;
-  dept?: string; amount?: number; ref?: string; status?: string; periodKey?: string;
+  dept?: string; unitName?: string; amount?: number; ref?: string; status?: string; periodKey?: string;
 }): LedgerEntry {
   const resolvedDate = toDate(date as string | Date | undefined);
   return {
@@ -248,6 +250,7 @@ function ledgerRow({
     source: source || '',
     entity: entity || '',
     dept: dept || '--',
+    unitName: unitName || '',
     amount: Number(amount || 0),
     ref: ref || '--',
     status: status || '',
@@ -257,6 +260,7 @@ function ledgerRow({
 interface DepartmentRow {
   id: string;
   name: string;
+  unitName?: string;
   assigned: number;
   used: number;
   extra: number;
@@ -364,31 +368,72 @@ export default function AccountingPage(): React.ReactElement {
 
   const activeAccountingReportLabel = activeTab === 'ledger' ? 'Ledger' : activeTab === 'departments' ? 'Departments' : 'P&L';
 
+  const { units: accessibleUnits } = useUnitScopeOptions();
+  const tag = <T extends Record<string, unknown>>(list: T[], unitName: string) =>
+    list.map((row) => ({ ...row, unitName }));
+
+  const fetchAccountingDataForUnit = async (fiscalYear: string, payrollMonth: string, payrollYear: string, workspaceId?: string) => {
+    const unitParam = workspaceId ? { workspaceId } : {};
+    const [financeRes, tenantRes, payrollRes, bookingRes, incomeRes] = await Promise.all([
+      getFinanceSnapshot(fiscalYear, workspaceId),
+      getTenantBillingSnapshot({ fiscalYear, ...unitParam }),
+      getPayrollSnapshot({ month: Number(payrollMonth), year: Number(payrollYear), ...unitParam }),
+      getMeetingRoomBookings({ fiscalYear, ...unitParam }),
+      getFinanceIncomeLedger({ fiscalYear, ...unitParam }),
+    ]);
+    const incomeData = (incomeRes as Record<string, unknown>)?.entries
+      ? { entries: (incomeRes as Record<string, unknown>).entries as Record<string, unknown>[] }
+      : Array.isArray(incomeRes as unknown[])
+        ? { entries: incomeRes as unknown[] as Record<string, unknown>[] }
+        : { entries: [] };
+    return {
+      finance: (financeRes as Record<string, unknown>) || {},
+      tenantBills: Array.isArray((tenantRes as Record<string, unknown>)?.tenantBills) ? (tenantRes as Record<string, unknown>).tenantBills as Record<string, unknown>[] : [],
+      payroll: (payrollRes as Record<string, unknown>) || {},
+      bookings: Array.isArray((bookingRes as Record<string, unknown>)?.bookings) ? (bookingRes as Record<string, unknown>).bookings as Record<string, unknown>[] : [],
+      incomeEntries: incomeData.entries || [],
+    };
+  };
+
   const loadData = useCallback(
     async ({ quiet = false, payrollMonth = selectedMonth, payrollYear = selectedYear, fiscalYear = selectedFiscalYear } = {}) => {
       setIsRefreshing(true);
       setLoadError('');
       try {
-        const unitParam = isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : {};
-        const [financeRes, tenantRes, payrollRes, bookingRes, incomeRes] = await Promise.all([
-          getFinanceSnapshot(fiscalYear, isFounder && unitScope !== 'current' ? unitScope : undefined),
-          getTenantBillingSnapshot({ fiscalYear, ...unitParam }),
-          getPayrollSnapshot({ month: Number(payrollMonth), year: Number(payrollYear), ...unitParam }),
-          getMeetingRoomBookings({ fiscalYear, ...unitParam }),
-          getFinanceIncomeLedger({ fiscalYear, ...unitParam }),
-        ]);
-        const incomeData = (incomeRes as Record<string, unknown>)?.entries
-          ? { entries: (incomeRes as Record<string, unknown>).entries as Record<string, unknown>[] }
-          : Array.isArray(incomeRes as unknown[])
-            ? { entries: incomeRes as unknown[] as Record<string, unknown>[] }
-            : { entries: [] };
-        setData({
-          finance: (financeRes as Record<string, unknown>) || {},
-          tenantBills: Array.isArray((tenantRes as Record<string, unknown>)?.tenantBills) ? (tenantRes as Record<string, unknown>).tenantBills as Record<string, unknown>[] : [],
-          payroll: (payrollRes as Record<string, unknown>) || {},
-          bookings: Array.isArray((bookingRes as Record<string, unknown>)?.bookings) ? (bookingRes as Record<string, unknown>).bookings as Record<string, unknown>[] : [],
-          incomeEntries: incomeData.entries || [],
-        });
+        if (isFounder && unitScope === 'all' && accessibleUnits.length > 1) {
+          const results = await Promise.allSettled(
+            accessibleUnits.map((unit) => fetchAccountingDataForUnit(fiscalYear, payrollMonth, payrollYear, unit.id)),
+          );
+          const perUnit = results.flatMap((result, index) =>
+            result.status === 'fulfilled'
+              ? [{ unitName: accessibleUnits[index].workspaceName, unitData: result.value }]
+              : [],
+          );
+          setData({
+            finance: mergeFinanceSnapshotsAcrossUnits(perUnit.map(({ unitName, unitData }) => ({ unitName, snapshot: unitData.finance }))),
+            tenantBills: perUnit.flatMap(({ unitName, unitData }) => tag(unitData.tenantBills, unitName)),
+            payroll: {
+              currentCycle: {
+                employees: perUnit.flatMap(({ unitName, unitData }) =>
+                  tag((unitData.payroll as any)?.currentCycle?.employees || [], unitName),
+                ),
+              },
+            },
+            bookings: perUnit.flatMap(({ unitName, unitData }) => tag(unitData.bookings, unitName)),
+            incomeEntries: perUnit.flatMap(({ unitName, unitData }) => tag(unitData.incomeEntries, unitName)),
+          });
+          if (results.some((result) => result.status === 'rejected')) {
+            setLoadError('Some units’ accounting data could not be refreshed. Available values are shown below.');
+          }
+        } else {
+          const nextData = await fetchAccountingDataForUnit(
+            fiscalYear,
+            payrollMonth,
+            payrollYear,
+            isFounder && unitScope !== 'current' ? unitScope : undefined,
+          );
+          setData(nextData);
+        }
       } catch (error: unknown) {
         const message = (error as Error)?.message || 'Failed to load accounting data.';
         setLoadError(message);
@@ -398,7 +443,7 @@ export default function AccountingPage(): React.ReactElement {
         setIsLoading(false);
       }
     },
-    [selectedFiscalYear, selectedMonth, selectedYear, isFounder, unitScope],
+    [selectedFiscalYear, selectedMonth, selectedYear, isFounder, unitScope, accessibleUnits.length],
   );
 
   useEffect(() => {
@@ -406,6 +451,10 @@ export default function AccountingPage(): React.ReactElement {
   }, [loadData]);
 
   useEffect(() => {
+    // loadData already (re)fetches payroll for the current unit scope,
+    // including the "All Units" merge — re-fetching a single unit's payroll
+    // here on top of that would overwrite the merged result.
+    if (isFounder && unitScope === 'all') return;
     const syncPayroll = async () => {
       try {
         const payrollRes = await getPayrollSnapshot({
@@ -436,6 +485,7 @@ export default function AccountingPage(): React.ReactElement {
         source: 'Tenant Company Onboarding',
         entity: bill?.companyName as string || 'Tenant Company',
         dept: 'Sales',
+        unitName: bill?.unitName as string,
         amount: bill?.securityDepositAmount as number || bill?.amount as number || 0,
         ref: bill?.invoiceNumber as string || bill?.id as string,
         status: (bill?.invoiceStatus as string) || 'Paid',
@@ -456,6 +506,7 @@ export default function AccountingPage(): React.ReactElement {
         source: bookingType === 'tenant' ? 'Tenant Booking' : 'Walk-in Booking',
         entity: booking?.clientCompany as string || booking?.bookedByName as string || 'Booking',
         dept: (booking?.department as string) || 'Front Desk',
+        unitName: booking?.unitName as string,
         amount,
         ref: (booking?.invoiceNumber as string) || (booking?.bookingCode as string) || (booking?.id as string),
         status: (booking?.invoiceStatus as string) || (booking?.financeStatus as string) || (booking?.paymentStatus as string) || 'Booked',
@@ -485,6 +536,7 @@ export default function AccountingPage(): React.ReactElement {
         source: sourceLabel,
         entity: (entry?.entityName as string) || (isVo ? 'Virtual Office' : 'Tenant Company'),
         dept: isVo || source !== 'tenant-rent' ? 'Billing' : 'Sales',
+        unitName: entry?.unitName as string,
         amount,
         ref: (entry?.periodLabel as string) || (entry?.periodKey as string) || '',
         status: status === 'reversal' ? 'Reversed' : 'Confirmed',
@@ -520,6 +572,7 @@ export default function AccountingPage(): React.ReactElement {
           source: 'Payroll Expense',
           entity: (employee?.employeeName || employee?.fullName || employee?.name || 'Employee') as string,
           dept: (employee?.department as string) || 'Payroll',
+          unitName: employee?.unitName as string,
           amount,
           ref: ((employee?.financials as Record<string, unknown>)?.paymentTransactionId as string) || ((employee?.financials as Record<string, unknown>)?.paymentRecordId as string) || (cycle?.cycleKey as string) || '--',
           status: ((employee?.financials as Record<string, unknown>)?.paymentStatus as string) || 'Paid',
@@ -542,6 +595,7 @@ export default function AccountingPage(): React.ReactElement {
             source: expense?.expenseTag === 'Add-on' ? 'Extra Budget Expense' : 'Department Budget Expense',
             entity: (expense?.vendorName as string) || (expense?.title as string) || 'Department expense',
             dept: (plan?.department as string) || 'Department',
+            unitName: plan?.unitName as string,
             amount,
             ref: (expense?.invoiceNumber as string) || (expense?.id as string) || '',
             status: String(expense?.paymentStatus || '') || 'Approved',
@@ -577,29 +631,36 @@ export default function AccountingPage(): React.ReactElement {
       ? data.finance.departments as Array<Record<string, unknown>>
       : [];
     const departmentPlans = Array.isArray(data.finance?.departmentFinance) ? data.finance.departmentFinance as Array<Record<string, unknown>> : [];
+    // "All Units" concatenates every unit's own departments/requests/plans —
+    // two units can both have an "IT" department, so the key must fold in
+    // the unit (tagged by the all-units merge) or unrelated departments
+    // would get matched to each other's budgets.
+    const scopedDeptKey = (row: Record<string, unknown>, name: string) =>
+      `${row?.unitName ? String(row.unitName) + '::' : ''}${deptKey(name)}`;
     const departmentRequestMap = new Map<string, Array<Record<string, unknown>>>();
     annualRequests.forEach((request) => {
-      const key = deptKey(String(request?.department || ''));
-      if (!key) return;
+      if (!deptKey(String(request?.department || ''))) return;
+      const key = scopedDeptKey(request, String(request?.department || ''));
       const current = departmentRequestMap.get(key) || [];
       current.push(request);
       departmentRequestMap.set(key, current);
     });
     const departmentPlanMap = new Map<string, Record<string, unknown>>();
     departmentPlans.forEach((plan) => {
-      const key = deptKey(String(plan?.department || plan?.name || ''));
-      if (!key) return;
+      if (!deptKey(String(plan?.department || plan?.name || ''))) return;
+      const key = scopedDeptKey(plan, String(plan?.department || plan?.name || ''));
       departmentPlanMap.set(key, plan);
     });
     const baseRows = departmentSource.length > 0
       ? departmentSource
       : Array.from(new Set([...departmentRequestMap.keys(), ...departmentPlanMap.keys()])).map((key) => ({
           department: (departmentPlanMap.get(key)?.department || (departmentRequestMap.get(key)?.[0]?.department) || key) as string,
+          unitName: departmentPlanMap.get(key)?.unitName || departmentRequestMap.get(key)?.[0]?.unitName,
         }));
 
     return baseRows.map((plan, index) => {
       const departmentName = String(plan?.department || plan?.name || 'Department');
-      const departmentKey = deptKey(departmentName);
+      const departmentKey = scopedDeptKey(plan, departmentName);
       const matchingRequests = departmentRequestMap.get(departmentKey) || [];
       const matchingRequest = matchingRequests[0] || null;
       const matchingPlan = departmentPlanMap.get(departmentKey) || null;
@@ -615,7 +676,7 @@ export default function AccountingPage(): React.ReactElement {
         Number(Array.isArray(matchingPlan?.monthlyPlan) ? (matchingPlan.monthlyPlan as Array<Record<string, unknown>>).reduce((sum, m) => sum + Number(m?.actualSpent || 0), 0) : 0);
       const extra = Number(
         plan?.extraGrantedYTD ?? matchingPlan?.extraGrantedYTD ??
-        extraRequests.filter((r) => deptKey(String(r?.department || '')) === departmentKey).filter((r) => text(String(r?.status || '')) === 'approved').reduce((sum, r) => sum + Number(r?.amount || 0), 0),
+        extraRequests.filter((r) => scopedDeptKey(r, String(r?.department || '')) === departmentKey).filter((r) => text(String(r?.status || '')) === 'approved').reduce((sum, r) => sum + Number(r?.amount || 0), 0),
       );
       const total = assigned + extra;
       const remaining = total - used;
@@ -623,6 +684,7 @@ export default function AccountingPage(): React.ReactElement {
       return {
         id: String(plan?.id || `DEPT-${index + 1}`),
         name: departmentName,
+        unitName: String(plan?.unitName || ''),
         assigned, used, extra, remaining, usage,
         monthKey: selectedPeriodKey,
       };
@@ -639,6 +701,7 @@ export default function AccountingPage(): React.ReactElement {
         source: 'Department Spend',
         entity: dept.name,
         dept: dept.name,
+        unitName: dept.unitName,
         amount: Number(dept.used || 0),
         ref: selectedPeriodLabel,
         status: 'Recorded',
@@ -847,7 +910,7 @@ export default function AccountingPage(): React.ReactElement {
             </div>
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
               {isFounder && (
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
               )}
               <div className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/50 px-4 py-2.5 text-[#2563EB] shadow-sm">
                 <Calendar size={14} className="text-[#2563EB]" />
@@ -1043,6 +1106,7 @@ export default function AccountingPage(): React.ReactElement {
                       <th className="px-4 py-4 sm:px-6 sm:py-5">Source</th>
                       <th className="px-4 py-4 sm:px-6 sm:py-5">Entity</th>
                       <th className="px-4 py-4 sm:px-6 sm:py-5">Department</th>
+                      {unitScope !== 'current' && <th className="px-4 py-4 sm:px-6 sm:py-5">Unit</th>}
                       <th className="px-4 py-4 sm:px-6 sm:py-5 text-right">Amount</th>
                       <th className="px-4 py-4 sm:px-6 sm:py-5 text-center">Action</th>
                     </tr>
@@ -1072,6 +1136,9 @@ export default function AccountingPage(): React.ReactElement {
                         <td className="px-4 py-4 sm:px-6 sm:py-5">
                           <p className="text-xs font-pmedium text-slate-700">{entry.dept}</p>
                         </td>
+                        {unitScope !== 'current' && (
+                          <td className="px-4 py-4 text-xs text-slate-600 sm:px-6 sm:py-5">{entry.unitName || '—'}</td>
+                        )}
                         <td className={`px-4 py-4 text-right text-sm font-pmedium sm:px-6 sm:py-5 ${entry.type === 'Income' ? 'text-green-600' : 'text-red-600'}`}>
                           {entry.type === 'Income' ? '+' : '-'}{money(entry.amount)}
                         </td>
@@ -1089,7 +1156,7 @@ export default function AccountingPage(): React.ReactElement {
                     ))}
                     {filteredLedger.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="py-16 text-center text-xs font-pmedium text-slate-400">No ledger entries found.</td>
+                        <td colSpan={unitScope !== 'current' ? 8 : 7} className="py-16 text-center text-xs font-pmedium text-slate-400">No ledger entries found.</td>
                       </tr>
                     )}
                   </tbody>
@@ -1101,6 +1168,7 @@ export default function AccountingPage(): React.ReactElement {
                   <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                     <tr>
                       <th className="px-4 py-4 sm:px-6 sm:py-5">Department</th>
+                      {unitScope !== 'current' && <th className="px-4 py-4 sm:px-6 sm:py-5">Unit</th>}
                       <th className="px-4 py-4 sm:px-6 sm:py-5">Assigned</th>
                       <th className="px-4 py-4 sm:px-6 sm:py-5">Used</th>
                       <th className="px-4 py-4 sm:px-6 sm:py-5">Extra</th>
@@ -1121,6 +1189,9 @@ export default function AccountingPage(): React.ReactElement {
                             </p>
                             <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-400">{dept.id}</p>
                           </td>
+                          {unitScope !== 'current' && (
+                            <td className="px-4 py-4 text-xs text-slate-600 sm:px-6 sm:py-5">{dept.unitName || '—'}</td>
+                          )}
                           <td className="px-4 py-4 sm:px-6 sm:py-5 text-xs font-pmedium text-slate-900 sm:text-sm">{money(dept.assigned)}</td>
                           <td className="px-4 py-4 sm:px-6 sm:py-5 text-xs font-pmedium text-slate-900 sm:text-sm">{money(dept.used)}</td>
                           <td className="px-4 py-4 sm:px-6 sm:py-5 text-center">
@@ -1155,7 +1226,7 @@ export default function AccountingPage(): React.ReactElement {
                     })}
                     {filteredDepartmentRows.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="py-16 text-center text-xs font-pmedium text-slate-400">No departments found.</td>
+                        <td colSpan={unitScope !== 'current' ? 8 : 7} className="py-16 text-center text-xs font-pmedium text-slate-400">No departments found.</td>
                       </tr>
                     )}
                   </tbody>

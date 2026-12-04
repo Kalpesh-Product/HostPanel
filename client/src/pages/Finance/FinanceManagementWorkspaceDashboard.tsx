@@ -29,7 +29,7 @@ import {
 } from "@/lib/workspaceLocalization";
 import { getDepartmentFinanceData, getFinanceSnapshot } from "@/services/finance";
 import { extractDepartmentLabel } from "@/utils/user-helpers";
-import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
@@ -40,6 +40,7 @@ import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  mergeFinanceSnapshotsAcrossUnits,
   numeric,
   rows,
 } from "./FinanceModuleDashboardShared";
@@ -345,6 +346,7 @@ export default function FinanceManagementWorkspaceDashboard() {
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits } = useUnitScopeOptions();
 
   useEffect(() => {
     let cancelled = false;
@@ -352,6 +354,35 @@ export default function FinanceManagementWorkspaceDashboard() {
     setLoadError("");
 
     if (accessType === "founder") {
+      if (unitScope === "all" && accessibleUnits.length > 1) {
+        Promise.allSettled(
+          accessibleUnits.map((unit) => getFinanceSnapshot(DEFAULT_FISCAL_YEAR, unit.id)),
+        )
+          .then((results) => {
+            if (cancelled) return;
+            const perUnit = results.flatMap((result, index) =>
+              result.status === "fulfilled"
+                ? [{ unitId: accessibleUnits[index].id, unitName: accessibleUnits[index].workspaceName, snapshot: (result.value as FinanceRow) || {} }]
+                : [],
+            );
+            setSnapshot(mergeFinanceSnapshotsAcrossUnits(perUnit));
+            if (results.some((result) => result.status === "rejected")) {
+              setLoadError("Some units' finance data could not be refreshed. Available values are shown below.");
+            }
+          })
+          .catch(() => {
+            if (cancelled) return;
+            setSnapshot({});
+            setLoadError("The company-wide finance snapshot could not be refreshed. Existing values may be incomplete.");
+          })
+          .finally(() => {
+            if (!cancelled) setIsLoading(false);
+          });
+        return () => {
+          cancelled = true;
+        };
+      }
+
       getFinanceSnapshot(DEFAULT_FISCAL_YEAR, unitScope !== "current" ? unitScope : undefined)
         .then((response: any) => {
           if (cancelled) return;
@@ -414,7 +445,7 @@ export default function FinanceManagementWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [accessType, departmentKey, refreshKey, unitScope]);
+  }, [accessType, departmentKey, refreshKey, unitScope, accessibleUnits.length]);
 
   const founderSummary = useMemo(() => {
     const plans = rows(snapshot.departmentFinance);
@@ -586,6 +617,20 @@ export default function FinanceManagementWorkspaceDashboard() {
   const isFounder = accessType === "founder";
   const summary = isFounder ? founderSummary : departmentSummary;
   const monthly = summary.monthly;
+
+  const isAllUnitsView = isFounder && unitScope === "all";
+  const byUnit = useMemo(() => {
+    if (!isAllUnitsView) return [];
+    const totals = new Map<string, { unitName: string; approved: number; spent: number }>();
+    for (const plan of founderSummary.planRows as Array<FinanceRow>) {
+      const unitName = String(plan.unitName || "Unknown unit");
+      const entry = totals.get(unitName) || { unitName, approved: 0, spent: 0 };
+      entry.approved += numeric(plan.approved);
+      entry.spent += numeric(plan.spent);
+      totals.set(unitName, entry);
+    }
+    return Array.from(totals.values()).sort((a, b) => b.approved - a.approved);
+  }, [isAllUnitsView, founderSummary.planRows]);
   const barOptions = useMemo(
     () => ({
       chart: {
@@ -653,12 +698,7 @@ export default function FinanceManagementWorkspaceDashboard() {
           image={financeBannerImage}
           rightSlot={
             accessType === "founder" ? (
-              <UnitScopeSelector
-                value={unitScope}
-                onChange={setUnitScope}
-                variant="banner"
-                allowAllUnits={false}
-              />
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
             ) : undefined
           }
         />
@@ -860,6 +900,42 @@ export default function FinanceManagementWorkspaceDashboard() {
               )}
             </DashboardSection>
           </div>
+
+          {isAllUnitsView && byUnit.length > 0 ? (
+            <div
+              data-tour="finance-management-unit-comparison"
+              className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
+            >
+              <DashboardSection
+                title="Approved budget vs spend by unit"
+                subtitle="How each unit's approved budget compares to what it has actually spent."
+              >
+                <GroupedBarGraph
+                  options={{
+                    ...barOptions,
+                    xaxis: { categories: byUnit.map((unit) => unit.unitName) },
+                  }}
+                  series={[
+                    { name: "Approved", data: byUnit.map((unit) => unit.approved) },
+                    { name: "Spent", data: byUnit.map((unit) => unit.spent) },
+                  ]}
+                />
+              </DashboardSection>
+              <DashboardSection
+                title="Spend share by unit"
+                subtitle="Which units account for the most spend across your workspaces."
+              >
+                <InsightDonutChart
+                  centerLabel="Spend"
+                  labels={byUnit.map((unit) => unit.unitName)}
+                  series={byUnit.map((unit) => unit.spent)}
+                  tooltipValue={byUnit.map((unit) => money(unit.spent))}
+                  isMonetary={isMonetary}
+                  wrapLabels
+                />
+              </DashboardSection>
+            </div>
+          ) : null}
 
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <DashboardSection

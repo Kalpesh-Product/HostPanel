@@ -15,6 +15,7 @@ import {
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
 import DonutChart from "@/components/graphs/DonutChart";
+import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import { getStoredUser } from "@/lib/auth-session";
@@ -113,7 +114,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
     (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
   );
   const { data, isLoading, loadError, refresh } = useFinanceModuleDashboardData(
-    isFounder && unitScope !== "current" ? unitScope : undefined,
+    isFounder ? unitScope : "current",
   );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
@@ -171,6 +172,20 @@ export default function BillingPaymentsWorkspaceDashboard() {
     (request) =>
       !/completed|rejected|credits added/i.test(String(request.status || "")),
   ).length;
+
+  const isAllUnitsView = isFounder && unitScope === "all";
+  const byUnit = useMemo(() => {
+    if (!isAllUnitsView) return [];
+    const totals = new Map<string, { unitName: string; collected: number; outstanding: number }>();
+    for (const record of [...data.billing, ...rentRows, ...revenueRows]) {
+      const unitName = String((record as any).unitName || "Unknown unit");
+      const entry = totals.get(unitName) || { unitName, collected: 0, outstanding: 0 };
+      if (isSettled(financeStatus(record))) entry.collected += financeAmount(record);
+      else entry.outstanding += financeAmount(record);
+      totals.set(unitName, entry);
+    }
+    return Array.from(totals.values()).sort((a, b) => b.collected - a.collected);
+  }, [isAllUnitsView, data.billing, rentRows, revenueRows]);
 
   const paymentStates = useMemo(() => {
     const all = [
@@ -271,12 +286,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
         image={billingBannerImage}
         rightSlot={
           isFounder ? (
-            <UnitScopeSelector
-              value={unitScope}
-              onChange={setUnitScope}
-              variant="banner"
-              allowAllUnits={false}
-            />
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
           ) : undefined
         }
       />
@@ -469,6 +479,48 @@ export default function BillingPaymentsWorkspaceDashboard() {
               )}
             </DashboardSection>
           </div>
+
+          {isAllUnitsView && byUnit.length > 0 ? (
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+              <DashboardSection
+                title="Collected vs outstanding by unit"
+                subtitle="Billing, rent, and revenue records settled versus still outstanding, per unit."
+              >
+                <GroupedBarGraph
+                  options={{
+                    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+                    colors: ["#10B981", "#F59E0B"],
+                    dataLabels: { enabled: false },
+                    grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
+                    plotOptions: { bar: { borderRadius: 5, columnWidth: "46%" } },
+                    xaxis: {
+                      categories: byUnit.map((unit) => unit.unitName),
+                      labels: { rotate: -30, style: { colors: "#64748B", fontSize: "10px" } },
+                    },
+                    yaxis: { labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: number) => money(value) } },
+                    tooltip: { shared: true, intersect: false, y: { formatter: (value: number) => money(value) } },
+                  }}
+                  series={[
+                    { name: "Collected", data: byUnit.map((unit) => unit.collected) },
+                    { name: "Outstanding", data: byUnit.map((unit) => unit.outstanding) },
+                  ]}
+                />
+              </DashboardSection>
+              <DashboardSection
+                title="Collections share by unit"
+                subtitle="Which units account for the most collected revenue."
+              >
+                <DonutChart
+                  centerLabel="Collected"
+                  labels={byUnit.map((unit) => unit.unitName)}
+                  series={byUnit.map((unit) => unit.collected)}
+                  tooltipValue={byUnit.map((unit) => money(unit.collected))}
+                  wrapLabels
+                />
+              </DashboardSection>
+            </div>
+          ) : null}
+
           <DashboardSection
             title="Recent billing activity"
             subtitle="Latest collection, invoice, booking, and rent records."

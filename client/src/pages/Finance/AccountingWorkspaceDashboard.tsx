@@ -52,7 +52,7 @@ export default function AccountingWorkspaceDashboard() {
     (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
   );
   const { data, isLoading, loadError, refresh } = useFinanceModuleDashboardData(
-    isFounder && unitScope !== "current" ? unitScope : undefined,
+    isFounder ? unitScope : "current",
   );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
@@ -78,12 +78,27 @@ export default function AccountingWorkspaceDashboard() {
         );
         return {
           name: String(plan.department || plan.departmentName || "Department"),
+          unitName: String(plan.unitName || ""),
           projected,
           actual,
         };
       }),
     [data.snapshot],
   );
+
+  const isAllUnitsView = isFounder && unitScope === "all";
+  const byUnit = useMemo(() => {
+    if (!isAllUnitsView) return [];
+    const totals = new Map<string, { unitName: string; projected: number; actual: number }>();
+    for (const plan of departmentRows) {
+      const unitName = plan.unitName || "Unknown unit";
+      const entry = totals.get(unitName) || { unitName, projected: 0, actual: 0 };
+      entry.projected += plan.projected;
+      entry.actual += plan.actual;
+      totals.set(unitName, entry);
+    }
+    return Array.from(totals.values()).sort((a, b) => b.projected - a.projected);
+  }, [isAllUnitsView, departmentRows]);
 
   const ledger = useMemo<LedgerRow[]>(() => {
     const income = [...data.income, ...data.revenue]
@@ -263,12 +278,7 @@ export default function AccountingWorkspaceDashboard() {
         image={accountingBannerImage}
         rightSlot={
           isFounder ? (
-            <UnitScopeSelector
-              value={unitScope}
-              onChange={setUnitScope}
-              variant="banner"
-              allowAllUnits={false}
-            />
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
           ) : undefined
         }
       />
@@ -445,6 +455,39 @@ export default function AccountingWorkspaceDashboard() {
               )}
             </DashboardSection>
           </div>
+
+          {isAllUnitsView && byUnit.length > 0 ? (
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+              <DashboardSection
+                title="Projected vs actual spend by unit"
+                subtitle="How each unit's accounting position compares."
+              >
+                <GroupedBarGraph
+                  options={{
+                    ...departmentOptions,
+                    xaxis: { ...departmentOptions.xaxis, categories: byUnit.map((unit) => unit.unitName) },
+                  }}
+                  series={[
+                    { name: "Projected", data: byUnit.map((unit) => unit.projected) },
+                    { name: "Actual", data: byUnit.map((unit) => unit.actual) },
+                  ]}
+                />
+              </DashboardSection>
+              <DashboardSection
+                title="Actual spend share by unit"
+                subtitle="Which units account for the most posted spend."
+              >
+                <DonutChart
+                  centerLabel="Spend"
+                  labels={byUnit.map((unit) => unit.unitName)}
+                  series={byUnit.map((unit) => unit.actual)}
+                  tooltipValue={byUnit.map((unit) => money(unit.actual))}
+                  wrapLabels
+                />
+              </DashboardSection>
+            </div>
+          ) : null}
+
           <DashboardSection
             title="Recent ledger activity"
             subtitle="Latest posted income and expense entries across finance sources."
