@@ -26,6 +26,7 @@ import {
   processPayrollPayment,
   generatePayslip,
   sendPayslip,
+  retryPayslipEmails,
   listVendors,
   createVendorQuick,
   getTenantRentRecords,
@@ -92,5 +93,6 @@ router.get("/payroll/my-payslips", getMyPayslips);
 router.post("/payroll/process-payment", processPayrollPayment);
 router.post("/payroll/generate-payslip", generatePayslip);
 router.post("/payroll/send-payslip", sendPayslip);
+router.post("/payroll/retry-payslip-emails", retryPayslipEmails);
 
 export default router;

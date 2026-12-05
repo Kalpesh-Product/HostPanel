@@ -23,6 +23,9 @@ import {
   getHrPayrollSnapshot,
   lockWorkspacePayslipTemplate,
   prepareHrPayrollCycle,
+  setWorkspacePayrollStatutoryEnabled,
+  toggleHrPayrollEmployeeExclusion,
+  undoLastHrPayrollAdjustment,
   updateHrPayrollCycleStatus,
 } from "../services/payrollService.js";
 import { listBanksByCountry, verifyBankDetails } from "../services/bankVerificationService.js";
@@ -409,5 +412,37 @@ export const createPayrollAdjustment = async (req, res, next) => {
     if (!workspace) return;
     const data = await addHrPayrollAdjustment({ workspace, userId: req.user, cycleId: req.params.cycleId, profileId: req.params.profileId, body: req.body });
     return res.status(200).json({ success: true, message: "Payroll adjustment applied successfully.", data });
+  } catch (error) { next(error); }
+};
+
+export const undoPayrollAdjustment = async (req, res, next) => {
+  try {
+    const workspace = await resolveWorkspaceOrThrow(req, res);
+    if (!workspace) return;
+    const data = await undoLastHrPayrollAdjustment({ workspace, cycleId: req.params.cycleId, profileId: req.params.profileId });
+    return res.status(200).json({ success: true, message: "Last payroll adjustment undone.", data });
+  } catch (error) { next(error); }
+};
+
+export const updatePayrollStatutorySettings = async (req, res, next) => {
+  try {
+    const workspace = await resolveWorkspaceOrThrow(req, res);
+    if (!workspace || !(await assertPayrollTemplateAccess(req, res, workspace))) return;
+    const data = await setWorkspacePayrollStatutoryEnabled({ workspaceId: workspace._id, enabled: Boolean(req.body?.enabled) });
+    return res.status(200).json({ success: true, message: "Statutory deductions setting updated.", data });
+  } catch (error) { next(error); }
+};
+
+export const togglePayrollEmployeeExclusion = async (req, res, next) => {
+  try {
+    const workspace = await resolveWorkspaceOrThrow(req, res);
+    if (!workspace) return;
+    const data = await toggleHrPayrollEmployeeExclusion({
+      workspace,
+      cycleId: req.params.cycleId,
+      profileId: req.params.profileId,
+      excluded: Boolean(req.body?.excluded),
+    });
+    return res.status(200).json({ success: true, message: "Payroll employee exclusion updated.", data });
   } catch (error) { next(error); }
 };

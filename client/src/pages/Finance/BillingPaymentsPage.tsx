@@ -273,6 +273,12 @@ interface PayrollEmployee {
     netSalary?: number;
     paymentStatus?: string;
     payslipId?: string;
+    // India-only statutory deductions (zero elsewhere) — see payrollService.ts.
+    employeePf?: number;
+    employerPf?: number;
+    employeeEsi?: number;
+    employerEsi?: number;
+    tds?: number;
   };
   payment?: {
     status?: string;
@@ -305,6 +311,11 @@ interface PayrollCycle {
   summary?: {
     totalEmployees?: number;
     totalNetPayable?: number;
+    totalEmployeePf?: number;
+    totalEmployerPf?: number;
+    totalEmployeeEsi?: number;
+    totalEmployerEsi?: number;
+    totalTds?: number;
   };
 }
 
@@ -590,6 +601,21 @@ function buildPayrollReportRows(records: any[] = [], cycle: PayrollCycle | null 
     { label: 'Search Filter', value: filters.searchQuery || 'All' },
     { label: 'Past Cycles', value: String(Array.isArray(payrollCycleHistory) ? payrollCycleHistory.length : 0) },
   ];
+
+  // Statutory liability — the amounts due to EPFO/ESIC/Income Tax for this
+  // cycle, zero for every non-India workspace (see payrollService.ts).
+  const s = cycle?.summary;
+  const totalPfPayable = (s?.totalEmployeePf || 0) + (s?.totalEmployerPf || 0);
+  const totalEsiPayable = (s?.totalEmployeeEsi || 0) + (s?.totalEmployerEsi || 0);
+  if (totalPfPayable > 0 || totalEsiPayable > 0 || (s?.totalTds || 0) > 0) {
+    rows.push(
+      { label: 'Statutory Liability — PF Payable (Employee + Employer)', value: formatCurrency(totalPfPayable, filters.currency) },
+      { label: 'Statutory Liability — ESI Payable (Employee + Employer)', value: formatCurrency(totalEsiPayable, filters.currency) },
+      { label: 'Statutory Liability — TDS Payable', value: formatCurrency(s?.totalTds || 0, filters.currency) },
+      { label: 'Statutory Liability — Total Due This Cycle', value: formatCurrency(totalPfPayable + totalEsiPayable + (s?.totalTds || 0), filters.currency) },
+    );
+  }
+
   records.forEach((employee: any, index: number) => {
     const paymentStatus = String(employee.payment?.status || employee.financials?.paymentStatus || 'Pending');
     rows.push({
@@ -602,6 +628,9 @@ function buildPayrollReportRows(records: any[] = [], cycle: PayrollCycle | null 
         employee.bankDetails?.accountHolderName ? `Account Holder: ${employee.bankDetails.accountHolderName}` : '',
         employee.bankDetails?.accountNumber ? `Account Number: ${employee.bankDetails.accountNumber}` : '',
         employee.bankDetails?.ifscCode ? `IFSC: ${employee.bankDetails.ifscCode}` : '',
+        (employee.financials?.employeePf || 0) > 0 ? `PF: ${formatCurrency(employee.financials.employeePf, filters.currency)} (employee) + ${formatCurrency(employee.financials.employerPf || 0, filters.currency)} (employer)` : '',
+        (employee.financials?.employeeEsi || 0) > 0 ? `ESI: ${formatCurrency(employee.financials.employeeEsi, filters.currency)} (employee) + ${formatCurrency(employee.financials.employerEsi || 0, filters.currency)} (employer)` : '',
+        (employee.financials?.tds || 0) > 0 ? `TDS: ${formatCurrency(employee.financials.tds, filters.currency)}` : '',
         employee.payslip?.id ? `Payslip: ${employee.payslip.id}` : '',
       ].filter(Boolean).join(' | '),
     });

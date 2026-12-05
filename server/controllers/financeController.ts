@@ -27,6 +27,7 @@ import {
   processPayrollPaymentForCurrentUser,
   generatePayslipForCurrentUser,
   sendPayslipToEmployeeForCurrentUser,
+  retryHrPayslipEmailsForCycle,
 } from "../services/payrollService.js";
 import { uploadFileToS3 } from "../config/s3config.js";
 import {
@@ -962,6 +963,27 @@ export async function sendPayslip(req: Request, res: Response, next: NextFunctio
     return res.status(200).json({
       success: true,
       message: "Payslip sent successfully.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function retryPayslipEmails(req: Request, res: Response, next: NextFunction) {
+  try {
+    const workspaceId = await getWorkspaceId(req);
+    const userId = getUserId(req);
+    if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
+    if (!userId) return res.status(401).json({ message: "Unauthorized: user not resolved." });
+
+    const { cycleId } = req.body || {};
+    if (!cycleId) return res.status(400).json({ message: "cycleId is required" });
+    const result = await retryHrPayslipEmailsForCycle({ workspaceId, userId, cycleId });
+
+    return res.status(200).json({
+      success: true,
+      message: `${result.sent} of ${result.attempted} payslip email(s) sent.`,
       data: result,
     });
   } catch (error) {

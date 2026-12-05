@@ -268,3 +268,8 @@ export const sendPayrollPayslip = async (payslipId: string) => {
   const response = await axiosPrivate.post("/api/finance/payroll/send-payslip", { payslipId });
   return unwrap(response);
 };
+
+export const retryPayrollPayslipEmails = async (cycleId: string) => {
+  const response = await axiosPrivate.post("/api/finance/payroll/retry-payslip-emails", { cycleId });
+  return unwrap(response);
+};

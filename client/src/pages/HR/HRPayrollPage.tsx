@@ -5,7 +5,7 @@ import {
   User, UserCheck, AlertCircle, FileText, ChevronDown,
   ShieldCheck, CheckCircle2, History,
   Send, Calculator, Plus, Minus, Lock,
-  Coins, Building2,
+  Coins, Building2, UserX, UserPlus, RotateCcw, RefreshCw,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import PageFrame from "@/components/Pages/PageFrame";
@@ -17,8 +17,11 @@ import {
   preparePayrollCycle,
   selectPayrollPayslipTemplate,
   updatePayrollCycleStatus,
+  undoPayrollAdjustment,
+  togglePayrollEmployeeExclusion,
+  updatePayrollStatutorySettings,
 } from "@/services/hr";
-import { generatePayrollPayslip, sendPayrollPayslip } from "@/services/finance";
+import { generatePayrollPayslip, sendPayrollPayslip, retryPayrollPayslipEmails } from "@/services/finance";
 import { toast } from "sonner";
 import { createReport } from "@/services/reports";
 import { downloadReportFile } from "@/utils/report-download";
@@ -67,6 +70,12 @@ interface FinancialData {
   hrDeductions?: number;
   bonusReason?: string;
   deductionReason?: string;
+  // India-only statutory deductions (zero elsewhere) — see payrollService.ts.
+  employeePf?: number;
+  employerPf?: number;
+  employeeEsi?: number;
+  employerEsi?: number;
+  tds?: number;
   paymentStatus?: string;
   currency?: string;
 }
@@ -97,6 +106,7 @@ interface EmployeePayrollData {
   adjustmentReason?: string;
   manualAdjustments?: ManualAdjustmentRecord[];
   hasSalaryPackage?: boolean;
+  isExcluded?: boolean;
   payslip?: {
     id?: string;
     url?: string;
@@ -143,6 +153,8 @@ interface PayrollState {
     payslipTemplateLocked?: boolean;
     payslipTemplateLockedAt?: string;
     canConfigurePayslipTemplate?: boolean;
+    isIndiaWorkspace?: boolean;
+    statutoryEnabled?: boolean;
   };
 }
 
@@ -657,6 +669,8 @@ interface EmployeeDetailModalProps {
   payrollStatus: string;
   cycleId?: string;
   onSaveAdjustment: (profileId: string, adj: AdjustmentForm) => void;
+  onUndoAdjustment?: (profileId: string) => void;
+  isUndoingAdjustment?: boolean;
   adjustment: AdjustmentForm;
   setAdjustment: React.Dispatch<React.SetStateAction<AdjustmentForm>>;
   isHistoryCycle?: boolean;
@@ -668,7 +682,7 @@ interface EmployeeDetailModalProps {
 
 function EmployeeDetailModal({
   employee, workspaceCurrency, onClose, payrollStatus, cycleId,
-  onSaveAdjustment, adjustment, setAdjustment, isHistoryCycle,
+  onSaveAdjustment, onUndoAdjustment, isUndoingAdjustment, adjustment, setAdjustment, isHistoryCycle,
   isProcessingPayslip, onGeneratePayslip, onSendPayslip,
   workspaceTemplateId,
 }: EmployeeDetailModalProps) {
@@ -752,6 +766,19 @@ function EmployeeDetailModal({
                   <Row label="Standard Deductions (Tax/PF)" value={`-${formatCurrency(fin.standardDeductions, currency)}`} valueClass="text-red-500" />
                   {(fin.attendanceDeductions ?? 0) > 0 && (
                     <Row label="Attendance Loss" value={`-${formatCurrency(fin.attendanceDeductions, currency)}`} valueClass="text-red-500" />
+                  )}
+                  {((fin.employeePf ?? 0) > 0 || (fin.employeeEsi ?? 0) > 0 || (fin.tds ?? 0) > 0) && (
+                    <div className="bg-slate-100 p-2 rounded-lg -mx-2 space-y-1">
+                      <span className="text-[9px] font-pmedium text-slate-600 uppercase tracking-widest">Statutory Deductions (India)</span>
+                      {(fin.employeePf ?? 0) > 0 && <Row label="Provident Fund (PF)" value={`-${formatCurrency(fin.employeePf, currency)}`} valueClass="text-red-500" />}
+                      {(fin.employeeEsi ?? 0) > 0 && <Row label="ESI" value={`-${formatCurrency(fin.employeeEsi, currency)}`} valueClass="text-red-500" />}
+                      {(fin.tds ?? 0) > 0 && <Row label="TDS" value={`-${formatCurrency(fin.tds, currency)}`} valueClass="text-red-500" />}
+                      {((fin.employerPf ?? 0) > 0 || (fin.employerEsi ?? 0) > 0) && (
+                        <p className="text-[9px] font-pmedium text-slate-400 pt-1">
+                          Employer contributes an additional {formatCurrency((fin.employerPf ?? 0) + (fin.employerEsi ?? 0), currency)} (PF + ESI), not deducted from pay.
+                        </p>
+                      )}
+                    </div>
                   )}
                   {(fin.hrBonus ?? 0) > 0 && (
                     <div className="bg-green-50 p-2 rounded-lg -mx-2 space-y-1">
@@ -863,6 +890,15 @@ function EmployeeDetailModal({
                       >
                         Apply Adjustment
                       </button>
+                      {(employee.manualAdjustments?.length ?? 0) > 0 && (
+                        <button
+                          onClick={() => employee.profileId && onUndoAdjustment?.(employee.profileId)}
+                          disabled={isUndoingAdjustment}
+                          className="w-full py-2 flex items-center justify-center gap-1.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-500 hover:text-slate-800 disabled:opacity-50 transition-colors"
+                        >
+                          <RotateCcw size={12} /> {isUndoingAdjustment ? "Undoing..." : "Undo Last Adjustment"}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1008,6 +1044,9 @@ export default function HRPayrollPage({
   const [handoffMode, setHandoffMode] = useState("prepare");
   const [isSubmittingHandoff, setIsSubmittingHandoff] = useState(false);
   const [handoffError, setHandoffError] = useState("");
+  const [isUndoingAdjustment, setIsUndoingAdjustment] = useState(false);
+  const [isRetryingEmails, setIsRetryingEmails] = useState(false);
+  const [isSavingStatutorySetting, setIsSavingStatutorySetting] = useState(false);
 
   // Payroll for a month is only complete once that month ends, so default to
   // the last completed month rather than the in-progress current month.
@@ -1057,6 +1096,8 @@ export default function HRPayrollPage({
     ? payrollData.settings?.payslipTemplateId
     : undefined;
   const canConfigurePayrollTemplate = payrollData.settings?.canConfigurePayslipTemplate === true;
+  const isIndiaWorkspace = payrollData.settings?.isIndiaWorkspace === true;
+  const statutoryEnabled = payrollData.settings?.statutoryEnabled !== false;
 
   const ctcPayrollEmployees = useMemo(
     () => payrollMaster.filter((emp) => (
@@ -1351,6 +1392,61 @@ export default function HRPayrollPage({
       setAdjustment({ type: "bonus", amount: "", reason: "" });
     } catch (error: any) {
       alert(error?.message || "Failed to save payroll adjustment.");
+    }
+  };
+
+  const handleUndoAdjustment = async (profileId: string) => {
+    if (!payrollCycle?.id || isUndoingAdjustment) return;
+    setIsUndoingAdjustment(true);
+    try {
+      await undoPayrollAdjustment(payrollCycle.id, profileId);
+      const refreshed = await loadPayrollData(selectedMonth, selectedYear);
+      const updatedEmployee = refreshed?.currentCycle?.employees?.find((emp: EmployeePayrollData) => emp.profileId === profileId);
+      if (updatedEmployee) setViewingEmployee({ ...updatedEmployee, isHistory: false });
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to undo the last adjustment.");
+    } finally {
+      setIsUndoingAdjustment(false);
+    }
+  };
+
+  const handleToggleExclude = async (profileId: string, excluded: boolean) => {
+    if (!payrollCycle?.id) return;
+    try {
+      await togglePayrollEmployeeExclusion(payrollCycle.id, profileId, excluded);
+      await loadPayrollData(selectedMonth, selectedYear);
+      toast.success(excluded ? "Employee excluded from this payroll cycle." : "Employee re-included in this payroll cycle.");
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to update employee exclusion.");
+    }
+  };
+
+  const handleToggleStatutorySetting = async (enabled: boolean) => {
+    if (isSavingStatutorySetting) return;
+    setIsSavingStatutorySetting(true);
+    try {
+      await updatePayrollStatutorySettings(enabled);
+      await loadPayrollData(selectedMonth, selectedYear);
+      toast.success(enabled ? "Statutory deductions (PF/ESI/TDS) enabled." : "Statutory deductions (PF/ESI/TDS) disabled for this workspace.");
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to update statutory deductions setting.");
+    } finally {
+      setIsSavingStatutorySetting(false);
+    }
+  };
+
+  const handleRetryPayslipEmails = async () => {
+    if (!payrollCycle?.id || isRetryingEmails) return;
+    setIsRetryingEmails(true);
+    try {
+      const res = await retryPayrollPayslipEmails(payrollCycle.id);
+      const result = res?.data || res || {};
+      toast.success(`${result.sent ?? 0} of ${result.attempted ?? 0} payslip email(s) sent.`);
+      await loadPayrollData(selectedMonth, selectedYear);
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to retry payslip emails.");
+    } finally {
+      setIsRetryingEmails(false);
     }
   };
 
@@ -1741,6 +1837,21 @@ export default function HRPayrollPage({
 
                   <div className="flex flex-wrap items-center gap-3">
 
+                    {canConfigurePayrollTemplate && isIndiaWorkspace && !isLoading && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatutorySetting(!statutoryEnabled)}
+                        disabled={isSavingStatutorySetting}
+                        title={statutoryEnabled
+                          ? "PF/ESI/TDS are deducted automatically. Click to disable until your company is EPFO/ESIC-registered."
+                          : "PF/ESI/TDS are currently disabled for this workspace. Click to enable."}
+                        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${statutoryEnabled ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}`}
+                      >
+                        <ShieldCheck size={13} />
+                        Statutory (PF/ESI/TDS): {statutoryEnabled ? "On" : "Off"}
+                      </button>
+                    )}
+
                     <div className="relative">
                       <select
                         className="min-w-[130px] cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-8 text-[10px] font-pmedium uppercase tracking-widest text-[#0F172A] shadow-sm outline-none hover:bg-slate-50"
@@ -1814,6 +1925,17 @@ export default function HRPayrollPage({
                         <CheckCircle2 size={14} /> PAYMENT COMPLETED
                       </div>
                     )}
+                    {(payrollStatus === "Sent to Finance" || payrollStatus === "Paid") && (
+                      <button
+                        onClick={handleRetryPayslipEmails}
+                        disabled={isRetryingEmails}
+                        title="Re-send any payslip email that hasn't been delivered yet"
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-[#0F172A] shadow-lg shadow-slate-950/20 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <RefreshCw size={13} className={isRetryingEmails ? "animate-spin" : ""} />
+                        {isRetryingEmails ? "Retrying..." : "Retry Failed Payslip Emails"}
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1837,12 +1959,15 @@ export default function HRPayrollPage({
                       {isLoading ? <MasterSkeletonRows /> : (
                         filteredMaster.length > 0 ? (
                           filteredMaster.map((emp) => (
-                            <tr key={emp.id} className="group transition-colors hover:bg-slate-50/50">
+                            <tr key={emp.id} className={`group transition-colors hover:bg-slate-50/50 ${emp.isExcluded ? "opacity-50" : ""}`}>
                               <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{emp.id || "--"}</td>
                               <td className="px-5 py-4">
                                 <div className="flex items-center gap-2 font-pmedium text-slate-900">
                                   <UserCheck size={14} className="text-slate-400" />
                                   {emp.name}
+                                  {emp.isExcluded && (
+                                    <span className="rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-500">Excluded</span>
+                                  )}
                                 </div>
                               </td>
                               <td className="px-5 py-4 text-[11px] font-pmedium capitalize text-slate-600">{emp.role}</td>
@@ -1888,13 +2013,24 @@ export default function HRPayrollPage({
                                 })()}
                               </td>
                               <td className="px-5 py-4 text-center">
-                                <button
-                                  onClick={() => setViewingEmployee({ ...(emp as EmployeePayrollData), isHistory: false })}
-                                  title="View breakdown"
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
-                                >
-                                  <Eye size={15} strokeWidth={2.5} />
-                                </button>
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <button
+                                    onClick={() => setViewingEmployee({ ...(emp as EmployeePayrollData), isHistory: false })}
+                                    title="View breakdown"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
+                                  >
+                                    <Eye size={15} strokeWidth={2.5} />
+                                  </button>
+                                  {payrollStatus === "Pending" && emp.profileId && (
+                                    <button
+                                      onClick={() => handleToggleExclude(emp.profileId as string, !emp.isExcluded)}
+                                      title={emp.isExcluded ? "Re-include in this cycle" : "Exclude from this cycle"}
+                                      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${emp.isExcluded ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600"}`}
+                                    >
+                                      {emp.isExcluded ? <UserPlus size={15} strokeWidth={2.5} /> : <UserX size={15} strokeWidth={2.5} />}
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           ))
@@ -2064,6 +2200,8 @@ export default function HRPayrollPage({
         payrollStatus={payrollStatus}
         cycleId={viewingEmployee?.cycleId || payrollCycle?.id}
         onSaveAdjustment={handleSaveAdjustment}
+        onUndoAdjustment={handleUndoAdjustment}
+        isUndoingAdjustment={isUndoingAdjustment}
         adjustment={adjustment}
         setAdjustment={setAdjustment}
         isHistoryCycle={viewingEmployee?.isHistory}
