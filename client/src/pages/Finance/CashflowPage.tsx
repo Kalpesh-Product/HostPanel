@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -65,7 +66,19 @@ export default function CashflowPage() {
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
 
-  const [tab, setTab] = useState<Tab>("cashflow");
+  // Reached directly as its own page (e.g. /cashflow/calendar) from a dashboard
+  // card or a notification: the tab bar is hidden and the tab is locked to the
+  // URL segment. Cashflow keeps opening on its own summary otherwise.
+  const { section: routeSection } = useParams<{ section?: string }>();
+  const isDedicatedRoute = Boolean(
+    routeSection && ["cashflow", "calendar"].includes(routeSection),
+  );
+  const [tab, setTab] = useState<Tab>(
+    isDedicatedRoute ? (routeSection as Tab) : "cashflow",
+  );
+  useEffect(() => {
+    if (isDedicatedRoute) setTab(routeSection as Tab);
+  }, [isDedicatedRoute, routeSection]);
   const [months, setMonths] = useState(6);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -296,8 +309,14 @@ export default function CashflowPage() {
             </div>
           ) : null}
 
-          {/* ── Tabs ── */}
-          <div className="overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
+          <div
+            className={
+              isDedicatedRoute
+                ? "hidden"
+                : "overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            }
+          >
             <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Cashflow sections">
               {[
                 { key: "cashflow" as Tab, label: "Cashflow", icon: TrendingUp },

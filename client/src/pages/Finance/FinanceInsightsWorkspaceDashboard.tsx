@@ -1,0 +1,489 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
+  BarChart3,
+  Building2,
+  CalendarClock,
+  Landmark,
+  Ruler,
+  TrendingUp,
+} from "lucide-react";
+import DashboardModuleCard from "@/components/DashboardModuleCard";
+import DonutChart from "@/components/graphs/DonutChart";
+import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
+import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
+import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import insightsBannerImage from "@/assets/finance-dashboard-banner.png";
+import {
+  DashboardBanner,
+  DashboardSection,
+  DashboardStatTile,
+} from "../Administration/AdministrationModuleDashboardShared";
+import {
+  FinanceDashboardEmpty,
+  FinanceDashboardFrame,
+  FinanceDashboardLoading,
+  numeric,
+  rows,
+  type FinanceRow,
+} from "./FinanceModuleDashboardShared";
+import {
+  getFinanceCashflowProjection,
+  getFinancePnlTrend,
+  getUtilityMeters,
+} from "@/services/financeOps";
+
+type InsightsDashboardData = {
+  trend: FinanceRow[];
+  trendSummary: FinanceRow;
+  projection: FinanceRow[];
+  projectionSummary: FinanceRow;
+  runRate: FinanceRow;
+  utilityMonths: FinanceRow[];
+  utilitySummary: FinanceRow;
+};
+
+const EMPTY: InsightsDashboardData = {
+  trend: [],
+  trendSummary: {},
+  projection: [],
+  projectionSummary: {},
+  runRate: {},
+  utilityMonths: [],
+  utilitySummary: {},
+};
+
+/**
+ * Finance Insights workspace dashboard.
+ *
+ * Deliberately reads only the two read-models that answer "how did we do and
+ * what is already committed": the cash-basis P&L trend and the committed-dues
+ * projection. The forecast is never blended with a run-rate, because a combined
+ * number cannot be reconciled back to a document — the run-rate stays a
+ * separate tile.
+ */
+export default function FinanceInsightsWorkspaceDashboard() {
+  const [data, setData] = useState<InsightsDashboardData>(EMPTY);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const preferences = useWorkspacePreferences();
+  const money = (value: number) =>
+    formatWorkspaceCurrency(value, preferences.currency, {
+      maximumFractionDigits: 0,
+    });
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    setLoadError("");
+    Promise.allSettled([
+      getFinancePnlTrend({ months: 12 }),
+      getFinanceCashflowProjection({ months: 3 }),
+      getUtilityMeters(),
+    ]).then((results) => {
+      if (cancelled) return;
+      const payload = (index: number): FinanceRow =>
+        results[index].status === "fulfilled"
+          ? ((results[index] as PromiseFulfilledResult<any>).value || {})
+          : {};
+      const trendPayload = payload(0);
+      const projectionPayload = payload(1);
+      const utilityPayload = payload(2);
+      setData({
+        trend: rows(trendPayload.months),
+        trendSummary: trendPayload.summary || {},
+        projection: rows(projectionPayload.months),
+        projectionSummary: projectionPayload.summary || {},
+        runRate: projectionPayload.runRate || {},
+        utilityMonths: rows(utilityPayload.months),
+        utilitySummary: utilityPayload.summary || {},
+      });
+      if (results.some((result) => result.status === "rejected")) {
+        setLoadError(
+          "Some finance insight data could not be refreshed. Available values are shown below.",
+        );
+      }
+      setIsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
+
+  const costMix = useMemo(
+    () => [
+      {
+        label: "Landlord rent",
+        value: data.trend.reduce(
+          (sum, month) => sum + numeric(month.landlordRent),
+          0,
+        ),
+      },
+      {
+        label: "Payroll",
+        value: data.trend.reduce((sum, month) => sum + numeric(month.payroll), 0),
+      },
+      {
+        label: "Vendor bills",
+        value: data.trend.reduce((sum, month) => sum + numeric(month.bills), 0),
+      },
+      {
+        label: "Statutory",
+        value: data.trend.reduce(
+          (sum, month) => sum + numeric(month.statutory),
+          0,
+        ),
+      },
+    ],
+    [data.trend],
+  );
+
+  const latestMonths = useMemo(
+    () => [...data.trend].reverse().slice(0, 10),
+    [data.trend],
+  );
+
+  const coverage =
+    data.projectionSummary.coverageRatio === null ||
+    data.projectionSummary.coverageRatio === undefined
+      ? null
+      : numeric(data.projectionSummary.coverageRatio);
+
+  const chartOptions = {
+    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    colors: ["#10B981", "#EF4444", "#2563EB"],
+    dataLabels: { enabled: false },
+    grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
+    plotOptions: { bar: { borderRadius: 5, columnWidth: "52%" } },
+    xaxis: {
+      categories: data.trend.map((month) => String(month.periodLabel || "")),
+      labels: {
+        rotate: -30,
+        style: { colors: "#64748B", fontSize: "10px" },
+      },
+    },
+    yaxis: {
+      labels: {
+        style: { colors: "#64748B", fontSize: "10px" },
+        formatter: (value: number) => money(value),
+      },
+    },
+    tooltip: {
+      shared: true,
+      intersect: false,
+      y: { formatter: (value: number) => money(value) },
+    },
+  };
+
+  const utilityOptions = {
+    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    colors: ["#7C3AED"],
+    dataLabels: { enabled: false },
+    grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
+    plotOptions: { bar: { borderRadius: 5, columnWidth: "52%" } },
+    xaxis: {
+      categories: data.utilityMonths.map((month) =>
+        String(month.periodLabel || ""),
+      ),
+      labels: {
+        rotate: -30,
+        style: { colors: "#64748B", fontSize: "10px" },
+      },
+    },
+    yaxis: {
+      labels: {
+        style: { colors: "#64748B", fontSize: "10px" },
+        formatter: (value: number) => money(value),
+      },
+    },
+    tooltip: { y: { formatter: (value: number) => money(value) } },
+  };
+
+  return (
+    <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
+      <DashboardBanner
+        title="Finance Insights"
+        description="Cash-basis operating result month by month, cost mix, and the money already committed forward — the answer before the table."
+        tags={["P&L Trend", "Forecast", "Cost Mix", "3-Year View"]}
+        image={insightsBannerImage}
+      />
+      {isLoading ? (
+        <FinanceDashboardLoading />
+      ) : (
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <DashboardStatTile
+            icon={<ArrowUpRight size={20} />}
+            label="Revenue (12 months)"
+            value={money(numeric(data.trendSummary.revenue))}
+            sub={`Avg ${money(numeric(data.trendSummary.avgMonthlyRevenue))} a month`}
+            tone="green"
+          />
+          <DashboardStatTile
+            icon={<ArrowDownRight size={20} />}
+            label="Operating Cost"
+            value={money(numeric(data.trendSummary.operatingCost))}
+            sub="Rent paid, payroll and bills"
+            tone="rose"
+          />
+          <DashboardStatTile
+            icon={<TrendingUp size={20} />}
+            label="Net Operating Result"
+            value={money(numeric(data.trendSummary.netOperating))}
+            sub="Cash basis, not accrual profit"
+            tone={numeric(data.trendSummary.netOperating) >= 0 ? "green" : "rose"}
+          />
+          <DashboardStatTile
+            icon={<BarChart3 size={20} />}
+            label="Margin"
+            value={`${numeric(data.trendSummary.margin)}%`}
+            sub="Net result as a share of revenue"
+            tone={numeric(data.trendSummary.margin) >= 0 ? "blue" : "rose"}
+          />
+          <DashboardStatTile
+            icon={<CalendarClock size={20} />}
+            label="Committed Out"
+            value={money(numeric(data.projectionSummary.totalCommittedOut))}
+            sub="Next 3 months, documents only"
+            tone={numeric(data.projectionSummary.totalCommittedOut) ? "amber" : "green"}
+          />
+          <DashboardStatTile
+            icon={<Landmark size={20} />}
+            label="Committed In"
+            value={money(numeric(data.projectionSummary.totalCommittedIn))}
+            sub="Unpaid rent already raised"
+            tone="cyan"
+          />
+          <DashboardStatTile
+            icon={<AlertTriangle size={20} />}
+            label="Coverage"
+            value={coverage === null ? "—" : `${coverage}x`}
+            sub={`${numeric(data.projectionSummary.shortfallMonths)} shortfall months ahead`}
+            tone={
+              coverage !== null && coverage < 1
+                ? "rose"
+                : numeric(data.projectionSummary.shortfallMonths)
+                  ? "amber"
+                  : "green"
+            }
+          />
+          <DashboardStatTile
+            icon={<Building2 size={20} />}
+            label="Run-rate Net"
+            value={money(numeric(data.runRate.avgNet))}
+            sub={`${money(numeric(data.runRate.avgInflow))} in · ${money(numeric(data.runRate.avgOutflow))} out, 3-month avg`}
+            tone={numeric(data.runRate.avgNet) >= 0 ? "violet" : "rose"}
+          />
+        </div>
+      )}
+
+      <div className="mb-6">
+        <p className="text-sm font-pmedium text-slate-900">
+          Finance Insights modules
+        </p>
+        <p className="mt-1 text-[10px] text-slate-500">
+          Each analysis below is also a direct entry point.
+        </p>
+        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <DashboardModuleCard
+            icon={<TrendingUp size={19} />}
+            title="P&L Trend"
+            route="/department-accesses/finance-department/insights/trend"
+            description="Month-by-month revenue, cost, result and margin"
+            color="#10B981"
+          />
+          <DashboardModuleCard
+            icon={<CalendarClock size={19} />}
+            title="Committed Forecast"
+            route="/department-accesses/finance-department/insights/forecast"
+            description="What is already owed in and out over the next three months"
+            color="#F59E0B"
+          />
+          <DashboardModuleCard
+            icon={<Building2 size={19} />}
+            title="Department View"
+            route="/department-accesses/finance-department/insights/departments"
+            description="Frozen department plans against the spend behind them"
+            color="#2563EB"
+          />
+          <DashboardModuleCard
+            icon={<BarChart3 size={19} />}
+            title="3-Year Snapshot"
+            route="/department-accesses/finance-department/insights/snapshot"
+            description="Fiscal-year comparison with occupancy context"
+            color="#7C3AED"
+          />
+          <DashboardModuleCard
+            icon={<Ruler size={19} />}
+            title="Space Metrics"
+            route="/department-accesses/finance-department/insights/space"
+            description="Revenue, cost and profit per sq ft, building by building"
+            color="#0D9488"
+          />
+          <DashboardModuleCard
+            icon={<Building2 size={19} />}
+            title="Space Detail"
+            route="/department-accesses/finance-department/insights/spaces"
+            description="Per-unit area, occupant and revenue per sq ft"
+            color="#0891B2"
+          />
+          <DashboardModuleCard
+            icon={<BarChart3 size={19} />}
+            title="Utility Meters"
+            route="/department-accesses/finance-department/insights/utilities"
+            description="Sub-meter readings, computed bills and monthly consumption"
+            color="#475569"
+          />
+        </div>
+      </div>
+
+      {!isLoading ? (
+        <>
+          <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <DashboardSection
+              title="Revenue, cost and net result"
+              subtitle={`Best month ${data.trendSummary.bestMonth?.periodLabel || "—"} (${money(numeric(data.trendSummary.bestMonth?.netOperating))}) · weakest ${data.trendSummary.worstMonth?.periodLabel || "—"} (${money(numeric(data.trendSummary.worstMonth?.netOperating))}).`}
+            >
+              {data.trend.length ? (
+                <GroupedBarGraph
+                  options={chartOptions}
+                  series={[
+                    {
+                      name: "Revenue",
+                      data: data.trend.map((month) => numeric(month.revenue)),
+                    },
+                    {
+                      name: "Operating cost",
+                      data: data.trend.map((month) =>
+                        numeric(month.operatingCost),
+                      ),
+                    },
+                    {
+                      name: "Net result",
+                      data: data.trend.map((month) =>
+                        numeric(month.netOperating),
+                      ),
+                    },
+                  ]}
+                />
+              ) : (
+                <FinanceDashboardEmpty>
+                  No movement in this window yet.
+                </FinanceDashboardEmpty>
+              )}
+            </DashboardSection>
+            <DashboardSection
+              title="Where the money goes"
+              subtitle="Cost mix over the same window, split by the ledger it came from."
+            >
+              {costMix.some((entry) => entry.value > 0) ? (
+                <DonutChart
+                  centerLabel="Cost"
+                  labels={costMix.map((entry) => entry.label)}
+                  series={costMix.map((entry) => entry.value)}
+                  colors={["#2563EB", "#DC2626", "#F59E0B", "#7C3AED"]}
+                  tooltipValue={costMix.map((entry) => money(entry.value))}
+                  isMonetary
+                  wrapLabels
+                />
+              ) : (
+                <FinanceDashboardEmpty>
+                  No cost has been recorded in this window.
+                </FinanceDashboardEmpty>
+              )}
+            </DashboardSection>
+          </div>
+          <div className="mb-4">
+            <DashboardSection
+              title="Utility billing by month"
+              subtitle={`Computed from sub-meter reading deltas across ${numeric(data.utilitySummary.meterCount)} meters — units used × tariff plus the fixed charge, never a typed total.`}
+            >
+              {data.utilityMonths.length ? (
+                <GroupedBarGraph
+                  options={utilityOptions}
+                  series={[
+                    {
+                      name: "Billed",
+                      data: data.utilityMonths.map((month) =>
+                        numeric(month.amount),
+                      ),
+                    },
+                  ]}
+                />
+              ) : (
+                <FinanceDashboardEmpty>
+                  No utility bill yet. Record a meter reading to generate one.
+                </FinanceDashboardEmpty>
+              )}
+            </DashboardSection>
+          </div>
+          <DashboardSection
+            title="Monthly operating result"
+            subtitle="Latest ten months. Statutory deposits sit in cashflow but are excluded here — they are liabilities, not expenses."
+            bodyClassName="max-h-[420px] overflow-y-auto p-0"
+          >
+            {latestMonths.length ? (
+              <table className="w-full table-fixed border-collapse text-left">
+                <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
+                  <tr>
+                    <th className="w-[16%] px-5 py-3">Month</th>
+                    <th className="w-[14%] px-3 py-3">Revenue</th>
+                    <th className="w-[15%] px-3 py-3">Landlord rent</th>
+                    <th className="w-[13%] px-3 py-3">Payroll</th>
+                    <th className="w-[14%] px-3 py-3">Vendor bills</th>
+                    <th className="w-[15%] px-3 py-3">Result</th>
+                    <th className="w-[13%] px-3 py-3 text-right">Margin</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {latestMonths.map((month) => (
+                    <tr
+                      key={month.periodKey}
+                      className="bg-white text-[11px] text-slate-600"
+                    >
+                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                        {month.periodLabel}
+                      </td>
+                      <td className="truncate px-3 py-3 text-emerald-700">
+                        {money(numeric(month.revenue))}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {money(numeric(month.landlordRent))}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {money(numeric(month.payroll))}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {money(numeric(month.bills))}
+                      </td>
+                      <td
+                        className={`truncate px-3 py-3 font-pmedium ${
+                          numeric(month.netOperating) >= 0
+                            ? "text-emerald-700"
+                            : "text-rose-600"
+                        }`}
+                      >
+                        {money(numeric(month.netOperating))}
+                      </td>
+                      <td className="truncate px-3 py-3 text-right">
+                        {numeric(month.margin)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <FinanceDashboardEmpty>
+                No operating result is available for this window.
+              </FinanceDashboardEmpty>
+            )}
+          </DashboardSection>
+        </>
+      ) : null}
+    </FinanceDashboardFrame>
+  );
+}

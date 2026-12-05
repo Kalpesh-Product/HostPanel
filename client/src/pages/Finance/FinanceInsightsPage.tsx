@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -45,7 +46,14 @@ import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
  *     reconcile.
  */
 
-type Tab = "trend" | "forecast" | "departments" | "snapshot" | "space";
+type Tab =
+  | "trend"
+  | "forecast"
+  | "departments"
+  | "snapshot"
+  | "space"
+  | "spaces"
+  | "utilities";
 
 const EMPTY_METER = {
   name: "",
@@ -72,7 +80,28 @@ export default function FinanceInsightsPage() {
   const fieldClass =
     "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] font-pmedium text-slate-900 outline-none transition-all focus:border-[#2563EB] focus:bg-white";
 
-  const [tab, setTab] = useState<Tab>("trend");
+  // Reached directly as its own page (e.g. /insights/forecast) from a workspace
+  // dashboard card: the tab bar is hidden and the tab is locked to the URL
+  // segment, so a deep link cannot silently land on the wrong analysis.
+  const { section: routeSection } = useParams<{ section?: string }>();
+  const isDedicatedRoute = Boolean(
+    routeSection &&
+      [
+        "trend",
+        "forecast",
+        "departments",
+        "snapshot",
+        "space",
+        "spaces",
+        "utilities",
+      ].includes(routeSection),
+  );
+  const [tab, setTab] = useState<Tab>(
+    isDedicatedRoute ? (routeSection as Tab) : "trend",
+  );
+  useEffect(() => {
+    if (isDedicatedRoute) setTab(routeSection as Tab);
+  }, [isDedicatedRoute, routeSection]);
   const [months, setMonths] = useState(6);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -82,7 +111,6 @@ export default function FinanceInsightsPage() {
 
   const [projectionRows, setProjectionRows] = useState<any[]>([]);
   const [projectionSummary, setProjectionSummary] = useState<any>({});
-  const [runRate, setRunRate] = useState<any>({});
 
   const [deptRows, setDeptRows] = useState<any[]>([]);
   const [deptSummary, setDeptSummary] = useState<any>({});
@@ -151,7 +179,7 @@ export default function FinanceInsightsPage() {
   // Space metrics + utility register share one load because the utilities block
   // sits under the per-sq-ft tables.
   useEffect(() => {
-    if (tab !== "space") return;
+    if (tab !== "space" && tab !== "spaces" && tab !== "utilities") return;
     let cancelled = false;
     (async () => {
       setIsLoading(true);
@@ -234,7 +262,13 @@ export default function FinanceInsightsPage() {
   const load = useCallback(async () => {
     // The snapshot and space views own their fetches below; without this guard a
     // tab switch would also pull a forecast the user never asked for.
-    if (tab === "snapshot" || tab === "space") return;
+    if (
+      tab === "snapshot" ||
+      tab === "space" ||
+      tab === "spaces" ||
+      tab === "utilities"
+    )
+      return;
     setIsLoading(true);
     setError("");
     try {
@@ -246,7 +280,6 @@ export default function FinanceInsightsPage() {
         const data: any = await getFinanceCashflowProjection({ months: 3 });
         setProjectionRows(Array.isArray(data?.months) ? data.months : []);
         setProjectionSummary(data?.summary || {});
-        setRunRate(data?.runRate || {});
       }
     } catch (loadError: any) {
       setError(errorMessage(loadError, "Could not load finance insights."));
@@ -304,7 +337,8 @@ export default function FinanceInsightsPage() {
       ];
     }
 
-    return [
+    if (tab === "forecast") {
+      return [
       {
         key: "in",
         label: "Committed In",
@@ -346,8 +380,216 @@ export default function FinanceInsightsPage() {
         accent: "border-l-amber-500",
         iconClass: "bg-amber-50 text-amber-600",
       },
-    ];
-  }, [tab, trendSummary, projectionSummary]);
+      ];
+    }
+
+    if (tab === "departments") {
+      const planned = deptRows.reduce(
+        (sum, row) => sum + Number(row.plannedTotal || 0),
+        0,
+      );
+      const actual = deptRows.reduce(
+        (sum, row) => sum + Number(row.actualTotal || 0),
+        0,
+      );
+      const overBudget = deptRows.filter(
+        (row) =>
+          Number(row.actualTotal || 0) > Number(row.plannedTotal || 0) + 0.009,
+      ).length;
+      return [
+        {
+          key: "departments",
+          label: "Departments",
+          value: String(deptRows.length),
+          sub: "With a frozen plan on file",
+          icon: Building2,
+          accent: "border-l-blue-500",
+          iconClass: "bg-blue-50 text-blue-600",
+        },
+        {
+          key: "planned",
+          label: "Planned Budget",
+          value: money(planned),
+          sub: "Frozen plan for the fiscal year",
+          icon: Wallet,
+          accent: "border-l-indigo-500",
+          iconClass: "bg-indigo-50 text-indigo-600",
+        },
+        {
+          key: "actual",
+          label: "Actual Spend",
+          value: money(actual),
+          sub: planned
+            ? `${Math.round((actual / planned) * 100)}% of the plan used`
+            : "No plan on file",
+          icon: TrendingDown,
+          accent: "border-l-rose-500",
+          iconClass: "bg-rose-50 text-rose-600",
+        },
+        {
+          key: "over",
+          label: "Over Budget",
+          value: String(overBudget),
+          sub: "Departments past their plan",
+          icon: AlertTriangle,
+          accent: overBudget ? "border-l-amber-500" : "border-l-emerald-500",
+          iconClass: overBudget
+            ? "bg-amber-50 text-amber-600"
+            : "bg-emerald-50 text-emerald-600",
+        },
+      ];
+    }
+
+    if (tab === "snapshot") {
+      return [
+        {
+          key: "revenue",
+          label: "Revenue Across Years",
+          value: money(Number(snapshotSummary.totalRevenue || 0)),
+          sub: "All fiscal years on file",
+          icon: TrendingUp,
+          accent: "border-l-emerald-500",
+          iconClass: "bg-emerald-50 text-emerald-600",
+        },
+        {
+          key: "best",
+          label: "Best Year",
+          value: snapshotSummary.bestYear?.label || "—",
+          sub: money(Number(snapshotSummary.bestYear?.netOperating || 0)),
+          icon: Wallet,
+          accent: "border-l-blue-500",
+          iconClass: "bg-blue-50 text-blue-600",
+        },
+        {
+          key: "loss",
+          label: "Loss-Making Years",
+          value: String(snapshotSummary.lossYears ?? 0),
+          sub: "Years with a negative result",
+          icon: TrendingDown,
+          accent: Number(snapshotSummary.lossYears ?? 0)
+            ? "border-l-rose-500"
+            : "border-l-emerald-500",
+          iconClass: Number(snapshotSummary.lossYears ?? 0)
+            ? "bg-rose-50 text-rose-600"
+            : "bg-emerald-50 text-emerald-600",
+        },
+        {
+          key: "occupancy",
+          label: "Occupancy",
+          value: `${snapshotOccupancy.occupancyPct ?? 0}%`,
+          sub: "Measured from the unit master today",
+          icon: Building2,
+          accent: "border-l-cyan-500",
+          iconClass: "bg-cyan-50 text-cyan-600",
+        },
+      ];
+    }
+
+    if (tab === "space" || tab === "spaces") {
+      return [
+        {
+          key: "area",
+          label: "Measured Area",
+          value: `${Number(spaceData?.totals?.sqft || 0).toLocaleString("en-IN")} sq ft`,
+          sub: `${spaceData?.totals?.measuredCount ?? 0} of ${spaceData?.totals?.resourceCount ?? 0} spaces measured`,
+          icon: Building2,
+          accent: "border-l-blue-500",
+          iconClass: "bg-blue-50 text-blue-600",
+        },
+        {
+          key: "occupancy",
+          label: "Occupancy",
+          value: `${spaceData?.totals?.occupancyPct ?? 0}%`,
+          sub: `${Number(spaceData?.totals?.occupiedSqft || 0).toLocaleString("en-IN")} sq ft let`,
+          icon: Building2,
+          accent: "border-l-emerald-500",
+          iconClass: "bg-emerald-50 text-emerald-600",
+        },
+        {
+          key: "revenue",
+          label: "Revenue / sq ft",
+          value: money(Number(spaceData?.totals?.revenuePerSqft || 0)),
+          sub: "Tenant rent, last 12 months",
+          icon: TrendingUp,
+          accent: "border-l-indigo-500",
+          iconClass: "bg-indigo-50 text-indigo-600",
+        },
+        {
+          key: "profit",
+          label: "Profit / sq ft",
+          value: money(Number(spaceData?.totals?.profitPerSqft || 0)),
+          sub: "Rent less operating cost",
+          icon: Wallet,
+          accent:
+            Number(spaceData?.totals?.profitPerSqft || 0) >= 0
+              ? "border-l-emerald-500"
+              : "border-l-rose-500",
+          iconClass:
+            Number(spaceData?.totals?.profitPerSqft || 0) >= 0
+              ? "bg-emerald-50 text-emerald-600"
+              : "bg-rose-50 text-rose-600",
+        },
+      ];
+    }
+
+    if (tab === "utilities") {
+      return [
+        {
+          key: "meters",
+          label: "Meters",
+          value: String(utilityData?.summary?.meterCount ?? 0),
+          sub: `${utilityData?.summary?.activeCount ?? 0} active`,
+          icon: Building2,
+          accent: "border-l-blue-500",
+          iconClass: "bg-blue-50 text-blue-600",
+        },
+        {
+          key: "units",
+          label: "Units Consumed",
+          value: Number(utilityData?.summary?.unitsConsumed || 0).toLocaleString(
+            "en-IN",
+          ),
+          sub: utilityData?.fiscalYear?.label || "",
+          icon: TrendingUp,
+          accent: "border-l-indigo-500",
+          iconClass: "bg-indigo-50 text-indigo-600",
+        },
+        {
+          key: "billed",
+          label: "Billed",
+          value: money(Number(utilityData?.summary?.billedAmount || 0)),
+          sub: "Computed from readings",
+          icon: Wallet,
+          accent: "border-l-emerald-500",
+          iconClass: "bg-emerald-50 text-emerald-600",
+        },
+        {
+          key: "noreading",
+          label: "No Readings",
+          value: String(utilityData?.summary?.metersWithoutReadings ?? 0),
+          sub: "Meters awaiting a first reading",
+          icon: AlertTriangle,
+          accent: Number(utilityData?.summary?.metersWithoutReadings ?? 0)
+            ? "border-l-amber-500"
+            : "border-l-emerald-500",
+          iconClass: Number(utilityData?.summary?.metersWithoutReadings ?? 0)
+            ? "bg-amber-50 text-amber-600"
+            : "bg-emerald-50 text-emerald-600",
+        },
+      ];
+    }
+
+    return [];
+  }, [
+    tab,
+    trendSummary,
+    projectionSummary,
+    deptRows,
+    snapshotSummary,
+    snapshotOccupancy,
+    spaceData,
+    utilityData,
+  ]);
 
   if (isLoading && !trendRows.length && !projectionRows.length) {
     return <TablePageSkeleton rows={6} columns={6} />;
@@ -364,7 +606,8 @@ export default function FinanceInsightsPage() {
                 Finance Insights
               </h2>
               <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Core Module | Month-by-month operating result and a forward view of committed money
+                Core Module | Cash-basis operating result and committed money ahead. Statutory deposits are shown in
+                Cashflow, not here.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -403,7 +646,7 @@ export default function FinanceInsightsPage() {
                     exportRowsAsCsv(`finance-3-year-${stamp}`, columns, snapshotRows as Record<string, any>[]);
                     return;
                   }
-                  if (tab === "space") {
+                  if (tab === "space" || tab === "spaces" || tab === "utilities") {
                     toast.error("Space metrics are exported from the unit master, not this view.");
                     return;
                   }
@@ -482,15 +725,23 @@ export default function FinanceInsightsPage() {
             </div>
           ) : null}
 
-          {/* ── Tabs ── */}
-          <div className="overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
+          <div
+            className={
+              isDedicatedRoute
+                ? "hidden"
+                : "overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            }
+          >
             <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Finance insight sections">
               {[
                 { key: "trend" as Tab, label: "P&L Trend", icon: TrendingUp },
                 { key: "forecast" as Tab, label: "Forecast", icon: CalendarClock },
                 { key: "departments" as Tab, label: "Departments", icon: Wallet },
                 { key: "snapshot" as Tab, label: "3-Year Snapshot", icon: CalendarClock },
-                { key: "space" as Tab, label: "Space & Utilities", icon: Building2 },
+                { key: "space" as Tab, label: "Space Metrics", icon: Building2 },
+                { key: "spaces" as Tab, label: "Space Detail", icon: Building2 },
+                { key: "utilities" as Tab, label: "Utility Meters", icon: Wallet },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
@@ -584,23 +835,6 @@ export default function FinanceInsightsPage() {
                   </table>
                 </div>
               </div>
-
-              <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Read this as</p>
-                <p className="mt-1 text-[11px] text-slate-600">
-                  Cash-basis operating result, not accrual profit: revenue is money recognised as received, costs are
-                  rent, payroll and bills actually closed. Statutory deposits (GST/TDS/PF/ESI) appear in cashflow but are
-                  excluded here because they are liabilities, not expenses.
-                </p>
-                {trendSummary.bestMonth || trendSummary.worstMonth ? (
-                  <p className="mt-2 text-[11px] text-slate-500">
-                    Best month: {trendSummary.bestMonth?.periodLabel || "—"} (
-                    {money(Number(trendSummary.bestMonth?.netOperating || 0))}) · Weakest month:{" "}
-                    {trendSummary.worstMonth?.periodLabel || "—"} (
-                    {money(Number(trendSummary.worstMonth?.netOperating || 0))})
-                  </p>
-                ) : null}
-              </div>
             </>
           ) : null}
 
@@ -608,6 +842,10 @@ export default function FinanceInsightsPage() {
           {tab === "forecast" ? (
             <>
               <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Committed by due month</p>
+                  <p className="text-[10px] text-slate-400">Unpaid rent, payables, filings and bills — nothing projected</p>
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[900px] border-collapse text-left">
                     <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
@@ -651,28 +889,6 @@ export default function FinanceInsightsPage() {
                   </table>
                 </div>
               </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                {[
-                  { label: "Run-rate in (3m avg)", value: money(Number(runRate.avgInflow || 0)) },
-                  { label: "Run-rate out (3m avg)", value: money(Number(runRate.avgOutflow || 0)) },
-                  { label: "Run-rate net (3m avg)", value: money(Number(runRate.avgNet || 0)) },
-                ].map((item) => (
-                  <div key={item.label} className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
-                    <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{item.label}</p>
-                    <p className="mt-1 text-[14px] font-pmedium text-slate-900">{item.value}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">What this forecast is</p>
-                <p className="mt-1 text-[11px] text-slate-600">
-                  Only documents that already exist: unpaid tenant rent, landlord payables, pending statutory filings and
-                  unpaid vendor bills, bucketed by due month. The run-rate above is shown separately — combining a
-                  projection with historical averages would produce a number nobody can reconcile against the ledger.
-                </p>
-              </div>
             </>
           ) : null}
 
@@ -680,6 +896,12 @@ export default function FinanceInsightsPage() {
           {tab === "departments" ? (
             <>
               <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Plan vs actual</p>
+                  <p className="text-[10px] text-slate-400">
+                    Frozen plan{deptSummary?.fiscalYear ? ` for FY ${deptSummary.fiscalYear}` : " for the latest fiscal year on file"} · red rows are over budget
+                  </p>
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[880px] border-collapse text-left">
                     <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
@@ -725,16 +947,6 @@ export default function FinanceInsightsPage() {
                   </table>
                 </div>
               </div>
-
-              <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">What this view is</p>
-                <p className="mt-1 text-[11px] text-slate-600">
-                  Planned budget against actual spend for each department, read from the frozen department plan for
-                  {deptSummary?.fiscalYear ? ` FY ${deptSummary.fiscalYear}` : " the latest fiscal year on file"}. Red rows are
-                  already over their planned budget. Nothing here is forecast — the workspace-level Forecast tab holds the
-                  only forward-looking numbers, and it counts committed documents only.
-                </p>
-              </div>
             </>
           ) : null}
 
@@ -742,6 +954,12 @@ export default function FinanceInsightsPage() {
           {tab === "snapshot" ? (
             <>
               <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Fiscal years</p>
+                  <p className="text-[10px] text-slate-400">
+                    April–March from the same ledgers · no projected year, no property valuation · occupancy as of today
+                  </p>
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[980px] border-collapse text-left">
                     <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
@@ -795,111 +1013,12 @@ export default function FinanceInsightsPage() {
                   </table>
                 </div>
               </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                {[
-                  {
-                    label: "Revenue across years",
-                    value: money(Number(snapshotSummary.totalRevenue || 0)),
-                    sub: `${snapshotSummary.lossYears ?? 0} loss-making year(s)`,
-                  },
-                  {
-                    label: "Best year",
-                    value: snapshotSummary.bestYear?.label || "—",
-                    sub: money(Number(snapshotSummary.bestYear?.netOperating || 0)),
-                  },
-                  {
-                    label: "Occupancy (as of today)",
-                    value: `${snapshotOccupancy.occupancyPct ?? 0}%`,
-                    sub: `${Number(snapshotOccupancy.occupiedSqft || 0).toLocaleString("en-IN")} of ${Number(
-                      snapshotOccupancy.measuredSqft || 0,
-                    ).toLocaleString("en-IN")} sq ft let`,
-                  },
-                ].map((item) => (
-                  <div key={item.label} className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
-                    <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{item.label}</p>
-                    <p className="mt-1 text-[14px] font-pmedium text-slate-900">{item.value}</p>
-                    <p className="mt-0.5 text-[10px] text-slate-400">{item.sub}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">What this is</p>
-                <p className="mt-1 text-[11px] text-slate-600">
-                  Cash-basis operating result per Indian fiscal year (April–March), from the same ledgers as the P&L
-                  trend. There is no projected year and no property valuation: HostPanel has no asset-valuation ledger,
-                  so an appreciation figure would be invented. Occupancy is measured from the unit master and is shown
-                  as of today, because assignment history is not stored.
-                </p>
-              </div>
             </>
           ) : null}
 
           {/* ── Space metrics + utility sub-meter billing ── */}
           {tab === "space" ? (
             <>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {[
-                  {
-                    key: "area",
-                    label: "Measured Area",
-                    value: `${Number(spaceData?.totals?.sqft || 0).toLocaleString("en-IN")} sq ft`,
-                    sub: `${spaceData?.totals?.measuredCount ?? 0} of ${spaceData?.totals?.resourceCount ?? 0} spaces measured`,
-                    accent: "border-l-blue-500",
-                    iconClass: "bg-blue-50 text-blue-600",
-                    icon: Building2,
-                  },
-                  {
-                    key: "occupancy",
-                    label: "Occupancy",
-                    value: `${spaceData?.totals?.occupancyPct ?? 0}%`,
-                    sub: `${Number(spaceData?.totals?.occupiedSqft || 0).toLocaleString("en-IN")} sq ft let`,
-                    accent: "border-l-emerald-500",
-                    iconClass: "bg-emerald-50 text-emerald-600",
-                    icon: Building2,
-                  },
-                  {
-                    key: "revenue",
-                    label: "Revenue / sq ft",
-                    value: money(Number(spaceData?.totals?.revenuePerSqft || 0)),
-                    sub: "Tenant rent, last 12 months",
-                    accent: "border-l-indigo-500",
-                    iconClass: "bg-indigo-50 text-indigo-600",
-                    icon: TrendingUp,
-                  },
-                  {
-                    key: "profit",
-                    label: "Profit / sq ft",
-                    value: money(Number(spaceData?.totals?.profitPerSqft || 0)),
-                    sub: "Rent less operating cost",
-                    accent: Number(spaceData?.totals?.profitPerSqft || 0) >= 0 ? "border-l-emerald-500" : "border-l-rose-500",
-                    iconClass:
-                      Number(spaceData?.totals?.profitPerSqft || 0) >= 0
-                        ? "bg-emerald-50 text-emerald-600"
-                        : "bg-rose-50 text-rose-600",
-                    icon: Wallet,
-                  },
-                ].map((card) => {
-                  const Icon = card.icon;
-                  return (
-                    <div
-                      key={card.key}
-                      className={`flex items-center justify-between rounded-[2rem] border border-slate-100 bg-white p-5 shadow-sm transition-all hover:shadow-md border-l-4 ${card.accent}`}
-                    >
-                      <div className="min-w-0">
-                        <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{card.label}</p>
-                        <p className="mt-1 truncate text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                        <p className="mt-0.5 truncate text-[10px] text-slate-400">{card.sub}</p>
-                      </div>
-                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${card.iconClass}`}>
-                        <Icon size={18} />
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
               <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
                 <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
                   <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Per building</p>
@@ -956,6 +1075,24 @@ export default function FinanceInsightsPage() {
                 </div>
               </div>
 
+            </>
+          ) : null}
+
+          {tab === "spaces" ? (
+            <>
+              {(spaceData?.unmeasured || []).length ? (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
+                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-amber-700">
+                    {spaceData.unmeasured.length} space(s) without an area
+                  </p>
+                  <p className="mt-1 text-[11px] text-amber-800">
+                    Per-sq-ft figures below exclude these because the area is unknown — it is never guessed from seat
+                    count. Record area on each unit to include it:{" "}
+                    {spaceData.unmeasured.map((row: any) => row.name).join(", ")}
+                  </p>
+                </div>
+              ) : null}
+
               <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
                 <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
                   <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Spaces</p>
@@ -1007,19 +1144,11 @@ export default function FinanceInsightsPage() {
                 </div>
               </div>
 
-              {(spaceData?.unmeasured || []).length ? (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
-                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-amber-700">
-                    {spaceData.unmeasured.length} space(s) without an area
-                  </p>
-                  <p className="mt-1 text-[11px] text-amber-800">
-                    Per-sq-ft figures exclude these because the area is unknown — it is never guessed from seat count.
-                    Record area on each unit to include it:{" "}
-                    {spaceData.unmeasured.map((row: any) => row.name).join(", ")}
-                  </p>
-                </div>
-              ) : null}
+            </>
+          ) : null}
 
+          {tab === "utilities" ? (
+            <>
               {/* ── Utility sub-meter billing ── */}
               <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
                 <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1051,21 +1180,6 @@ export default function FinanceInsightsPage() {
                       <Plus size={13} /> Meter
                     </button>
                   </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 px-5 py-4 md:grid-cols-4">
-                  {[
-                    { label: "Meters", value: String(utilityData?.summary?.meterCount ?? 0), sub: `${utilityData?.summary?.activeCount ?? 0} active` },
-                    { label: "Units consumed", value: Number(utilityData?.summary?.unitsConsumed || 0).toLocaleString("en-IN"), sub: utilityData?.fiscalYear?.label || "" },
-                    { label: "Billed", value: money(Number(utilityData?.summary?.billedAmount || 0)), sub: "Computed from readings" },
-                    { label: "No readings", value: String(utilityData?.summary?.metersWithoutReadings ?? 0), sub: "Meters awaiting first reading" },
-                  ].map((item) => (
-                    <div key={item.label} className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-3">
-                      <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{item.label}</p>
-                      <p className="mt-0.5 text-[13px] font-pmedium text-slate-900">{item.value}</p>
-                      <p className="text-[9px] text-slate-400">{item.sub}</p>
-                    </div>
-                  ))}
                 </div>
 
                 <div className="overflow-x-auto border-t border-slate-100">
@@ -1149,46 +1263,6 @@ export default function FinanceInsightsPage() {
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-                <div className="border-b border-slate-100 px-5 py-3">
-                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                    Consumption &amp; billing by month
-                  </p>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[640px] border-collapse text-left">
-                    <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                      <tr>
-                        <th className="px-5 py-3">Month</th>
-                        <th className="px-3 py-3 text-right">Units</th>
-                        <th className="px-3 py-3 text-right">Billed</th>
-                        <th className="px-5 py-3 text-right">Readings</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {(utilityData?.months || []).map((row: any) => (
-                        <tr key={row.periodKey} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                          <td className="px-5 py-3 font-pmedium text-slate-900">{row.periodLabel}</td>
-                          <td className="px-3 py-3 text-right">{Number(row.unitsConsumed || 0).toLocaleString("en-IN")}</td>
-                          <td className="px-3 py-3 text-right">{money(Number(row.amount || 0))}</td>
-                          <td className="px-5 py-3 text-right">{row.meterCount}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">How these numbers are built</p>
-                <p className="mt-1 text-[11px] text-slate-600">
-                  Revenue per sq ft is tenant rent from the income ledger for the last 12 months, split across a
-                  tenant's spaces by measured area. Operating cost has no per-building cost centre in the ledger, so
-                  the cost shown per building is a sq-ft-proportional allocation of real company-wide cost — it is an
-                  allocation, not a ledger fact. Utility bills are computed from meter movement for the selected
-                  fiscal year; nothing is typed in as a total.
-                </p>
-              </div>
 
               {meterForm ? (
                 <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/40 p-4">

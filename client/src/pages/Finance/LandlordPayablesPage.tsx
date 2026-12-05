@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -225,7 +226,19 @@ export default function LandlordPayablesPage() {
       maximumFractionDigits: 0,
     });
 
-  const [tab, setTab] = useState<Tab>("payables");
+  // Reached directly as its own page (e.g. /landlord-payables/landlords) from a
+  // workspace dashboard card: the tab bar is hidden and the tab is locked to
+  // the URL segment, so the back button returns to the dashboard.
+  const { section: routeSection } = useParams<{ section?: string }>();
+  const isDedicatedRoute = Boolean(
+    routeSection && ["payables", "landlords"].includes(routeSection),
+  );
+  const [tab, setTab] = useState<Tab>(
+    isDedicatedRoute ? (routeSection as Tab) : "payables",
+  );
+  useEffect(() => {
+    if (isDedicatedRoute) setTab(routeSection as Tab);
+  }, [isDedicatedRoute, routeSection]);
   const [period, setPeriod] = useState<string>(currentPeriodKey());
   const [status, setStatus] = useState("All");
   const [search, setSearch] = useState("");
@@ -697,8 +710,14 @@ export default function LandlordPayablesPage() {
             </div>
           ) : null}
 
-          {/* ── Tabs ── */}
-          <div className="overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
+          <div
+            className={
+              isDedicatedRoute
+                ? "hidden"
+                : "overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            }
+          >
             <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Landlord payable sections">
               {[
                 { key: "payables" as Tab, label: "Rent Payables", icon: CreditCard },

@@ -97,6 +97,12 @@ import StatutoryCompliancePage from "../pages/Finance/StatutoryCompliancePage";
 import CashflowPage from "../pages/Finance/CashflowPage";
 import VendorsPage from "../pages/Finance/VendorsPage";
 import ClientInvoicesPage from "../pages/Finance/ClientInvoicesPage";
+import LandlordPayablesWorkspaceDashboard from "../pages/Finance/LandlordPayablesWorkspaceDashboard";
+import StatutoryComplianceWorkspaceDashboard from "../pages/Finance/StatutoryComplianceWorkspaceDashboard";
+import VendorsWorkspaceDashboard from "../pages/Finance/VendorsWorkspaceDashboard";
+import ClientInvoicesWorkspaceDashboard from "../pages/Finance/ClientInvoicesWorkspaceDashboard";
+import FinanceInsightsWorkspaceDashboard from "../pages/Finance/FinanceInsightsWorkspaceDashboard";
+import CashflowWorkspaceDashboard from "../pages/Finance/CashflowWorkspaceDashboard";
 import FinanceInsightsPage from "../pages/Finance/FinanceInsightsPage";
 import VendorTable from "../components/Pages/VendorTable";
 import AssetsHome from "../pages/Assets/AssetsHome";
@@ -2325,31 +2331,55 @@ export const routes = createBrowserRouter([
               {
                 // Rent PAYABLE to property owners (mirror of Tenant Rent).
                 path: "department-accesses/finance-department/landlord-payables",
+                element: <LandlordPayablesWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/landlord-payables/:section",
                 element: <LandlordPayablesPage />,
               },
               {
                 // Statutory filings, finance SOP register and the audit trail.
                 path: "department-accesses/finance-department/statutory-payments",
+                element: <StatutoryComplianceWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/statutory-payments/:section",
                 element: <StatutoryCompliancePage />,
               },
               {
                 // Cash in vs cash out, due calendar, cash-out by property/unit.
                 path: "department-accesses/finance-department/cashflow",
+                element: <CashflowWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/cashflow/:section",
                 element: <CashflowPage />,
               },
               {
                 // Vendor master (editable) + per-vendor bill ledger.
                 path: "department-accesses/finance-department/vendors",
+                element: <VendorsWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/vendors/:section",
                 element: <VendorsPage />,
               },
               {
                 // Client invoices (AR register) with collections + ageing.
                 path: "department-accesses/finance-department/client-invoices",
+                element: <ClientInvoicesWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/client-invoices/:section",
                 element: <ClientInvoicesPage />,
               },
               {
                 // P&L trend + committed-dues forecast.
                 path: "department-accesses/finance-department/insights",
+                element: <FinanceInsightsWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/insights/:section",
                 element: <FinanceInsightsPage />,
               },
               {

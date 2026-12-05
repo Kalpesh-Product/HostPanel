@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -173,6 +174,15 @@ function Modal({
   );
 }
 
+// A workspace dashboard card routes straight into a pre-filtered view of this
+// register, so the section segment decides the initial status filter.
+const INVOICE_SECTION_STATUS: Record<string, string> = {
+  register: "All",
+  overdue: "Overdue",
+  drafts: "Draft",
+  collections: "Issued",
+};
+
 export default function ClientInvoicesPage() {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
@@ -182,7 +192,13 @@ export default function ClientInvoicesPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("All");
+  const { section: routeSection } = useParams<{ section?: string }>();
+  const [status, setStatus] = useState(
+    INVOICE_SECTION_STATUS[routeSection || ""] || "All",
+  );
+  useEffect(() => {
+    setStatus(INVOICE_SECTION_STATUS[routeSection || ""] || "All");
+  }, [routeSection]);
   const [period, setPeriod] = useState("All");
 
   const [invoices, setInvoices] = useState<any[]>([]);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -188,7 +189,22 @@ export default function StatutoryCompliancePage() {
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
 
-  const [tab, setTab] = useState<Tab>("statutory");
+  // Reached directly as its own page (e.g. /statutory-payments/sops) from a
+  // workspace dashboard card: the tab bar is hidden and the tab is locked to
+  // the URL segment.
+  const { section: routeSection } = useParams<{ section?: string }>();
+  const isDedicatedRoute = Boolean(
+    routeSection &&
+      ["statutory", "sops", "documents", "agreements", "activity"].includes(
+        routeSection,
+      ),
+  );
+  const [tab, setTab] = useState<Tab>(
+    isDedicatedRoute ? (routeSection as Tab) : "statutory",
+  );
+  useEffect(() => {
+    if (isDedicatedRoute) setTab(routeSection as Tab);
+  }, [isDedicatedRoute, routeSection]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
@@ -490,8 +506,14 @@ export default function StatutoryCompliancePage() {
             </div>
           ) : null}
 
-          {/* ── Tabs ── */}
-          <div className="overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
+          <div
+            className={
+              isDedicatedRoute
+                ? "hidden"
+                : "overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            }
+          >
             <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Compliance sections">
               {[
                 { key: "statutory" as Tab, label: "Statutory Payments", icon: Receipt },
