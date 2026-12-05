@@ -103,6 +103,9 @@ function getFlagUrl(isoCode = '') {
 
 function getDefaultVisitorForm() {
   return {
+    // Set only when the form was opened from a lead's "Schedule a Visit", so
+    // the issued pass can be stamped back on that lead.
+    leadId: '',
     firstName: '',
     lastName: '',
     gender: '',
@@ -1590,6 +1593,23 @@ export default function VisitorsManagementPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search, location.state]);
+
+  // Arriving from a lead's "Schedule a Visit": open the visitor form with the
+  // lead's contact details already filled in, so the front desk only decides
+  // how the visit is logged instead of re-keying a guest we already know. The
+  // flag is cleared so a refresh or back-navigation doesn't reopen the form.
+  useEffect(() => {
+    const prefill = location.state?.prefillVisitor;
+    if (!prefill) return;
+    const canRunTour = visitorAccess?.modes?.tour !== false;
+    setVisitorMode(canRunTour ? 'tour' : 'standard');
+    setTourTouched({});
+    setTourSubmitAttempted(false);
+    setForm({ ...getDefaultVisitorForm(), ...prefill });
+    setIsLoggingVisitor(true);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
 
   // After a pass is issued: refresh the roster, attach the DP- code to the
   // visitor log, and check the guest in (approve first if still pending —
@@ -4032,6 +4052,7 @@ export default function VisitorsManagementPage() {
 
       try {
         const result = await createVisitorLog({
+          leadId: form.leadId || undefined,
           fullName: visitorName,
           phone: contactPhone,
           email: contactEmail,

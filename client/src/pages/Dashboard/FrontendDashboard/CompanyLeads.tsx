@@ -71,6 +71,50 @@ function isTourVisitLead(lead) {
   return /^VIS-/i.test(String(lead?.bookingCode || ""));
 }
 
+// A cafe table reservation. Mirrors the backend's isCafeLeadText so the two
+// can never disagree about which leads skip the priced-accept step: the
+// backend turns a cafe lead straight into a CafeReservation (free) or a
+// cover-charge payment link, never an hourly rate x duration charge.
+function isCafeLead(lead) {
+  const meta = lead?.leadMeta || {};
+  const text = [
+    lead?.productType,
+    meta.roomType ?? lead?.roomType,
+    meta.packageName ?? lead?.packageName,
+    meta.product,
+    meta.inquiryType ?? lead?.inquiryType,
+    meta.websiteUrl,
+  ]
+    .filter(Boolean)
+    .map((value) => String(value).trim())
+    .join(" ");
+  if (/cafe|coffee shop|table reservation|reserved table|book\s*(?:a\s*)?table/i.test(text)) return true;
+  return String(meta.vertical ?? lead?.vertical ?? "").trim().toLowerCase() === "cafe";
+}
+
+// A workation package ("7-Day Focus") is sold by consultation: the guest is
+// contacted, may visit the property, then gets booked offline. It is not a
+// room-night and not a desk tenancy, so the popup must never offer "Onboard as
+// Tenant" or a priced Accept for it. Mirrors the backend's isWorkationLead;
+// the text check also covers leads mirrored before inquiryType was sent.
+function isWorkationLead(lead) {
+  const meta = lead?.leadMeta || {};
+  if (meta.workationInquiry === true) return true;
+  const text = [
+    meta.inquiryType ?? lead?.inquiryType ?? "",
+    meta.vertical ?? lead?.vertical ?? "",
+    lead?.productType,
+    meta.packageName,
+    meta.product,
+    meta.roomType,
+    meta.websiteUrl,
+  ]
+    .filter(Boolean)
+    .map((value) => String(value).trim())
+    .join(" ");
+  return /work[\s-]*ation/i.test(text);
+}
+
 // The website stores slots as 24h "11:00"; the CRM/badge should not show that.
 function formatSlotLabel(value) {
   const raw = String(value || "").trim();
@@ -274,6 +318,21 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
       return res.data; // { plan, limit } — limit null means unlimited (custom plan)
     },
   });
+
+  // A cafe lead is accepted into a CafeReservation, not a priced booking: free
+  // unless CafeSettings sets a cover charge, in which case Accept creates a
+  // Stripe link and emails it. Reading the policy here lets the Accept button
+  // say which of those will happen instead of promising a "Confirm & Accept"
+  // pricing step that the cafe path never takes.
+  const { data: cafePolicy = null } = useQuery({
+    queryKey: ["cafeReservationPolicy", workspaceId],
+    enabled: !!workspaceId,
+    queryFn: async () => {
+      const res = await axiosPrivate.get("/api/v1/cafe/settings");
+      return res.data?.data?.reservationPolicy || null;
+    },
+    retry: false,
+  });
   const leadLimit = leadPlan?.limit ?? null;
   const planCappedLeads = Number.isFinite(leadLimit) ? leads.slice(0, leadLimit) : leads;
   const lockedLeadsCount = Number.isFinite(leadLimit) ? Math.max(leads.length - leadLimit, 0) : 0;
@@ -429,6 +488,21 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
     // Skip the preview call entirely: a coworking tour's productType can match
     // a real Resource name, which would otherwise pop the payment modal.
     if (isTourVisitLead(lead)) {
+      updateLeadMutation.mutate({ leadId, hostPanelStatus: "Accepted" });
+      return;
+    }
+    // A cafe table reservation is never priced per hour: the backend
+    // creates the CafeReservation (free) or a cover-charge payment link from
+    // CafeSettings and ignores manualAmount. Opening the amount stepper here
+    // would take a price the server throws away.
+    if (isCafeLead(lead)) {
+      updateLeadMutation.mutate({ leadId, hostPanelStatus: "Accepted" });
+      return;
+    }
+    // A workation lead is a package sold by consultation: no preview pricing,
+    // no amount step, no payment link. Accept just records the enquiry — the
+    // host contacts the guest, may schedule a visit, and books offline.
+    if (isWorkationLead(lead)) {
       updateLeadMutation.mutate({ leadId, hostPanelStatus: "Accepted" });
       return;
     }
@@ -1198,7 +1272,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                   </>
                 ) : (
                   <>
-                  {(selectedLead.hostPanelStatus || "Pending") === "Pending" && renderAcceptStepper(1)}
+                  {(selectedLead.hostPanelStatus || "Pending") === "Pending" && !isCafeLead(selectedLead) && !isWorkationLead(selectedLead) && renderAcceptStepper(1)}
                   <div>
                     <h3 className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100 pb-2 mb-3 flex items-center gap-2">
                       <Users size={14} /> Contact Information
@@ -1396,10 +1470,21 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                     // also tagged vertical "Co-Working" on the website builder, but
                     // IS payable, so only trust paymentStatus (set by the backend's
                     // isNonBookingInquiry check).
+                    // A workation package is "Not Required" too, but it is not a
+                    // co-working tenancy — it is a package sold by consultation.
+                    const isWorkationInquiry = isWorkationLead(selectedLead);
                     const isCoworkingInquiry = paymentStatus === "Not Required";
                     // A tour is also "Not Required", but it is an expected
                     // arrival — show the visitor pass, not a tenant upsell.
                     const isTourVisit = isTourVisitLead(selectedLead);
+                    // A cafe lead has no amount step — Accept either creates the
+                    // table reservation or emails a cover-charge payment link,
+                    // so the button has to name the outcome.
+                    const isCafeInquiry = isCafeLead(selectedLead);
+                    const cafePartySize = Math.max(1, Number(selectedLead.noOfPeople) || 1);
+                    const cafeCoverCharge = cafePolicy?.type === "cover_charge"
+                      ? (Number(cafePolicy.coverChargeAmount) || 0) * (cafePolicy.chargeBasis === "per_person" ? cafePartySize : 1)
+                      : 0;
                     // DP- codes mark Coworking Day Passes — their modal shows a
                     // day-pass register link instead of the meeting-room one.
                     const isDayPassBooking = /^DP-/i.test(String(selectedLead.bookingCode || ""));
@@ -1451,8 +1536,17 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                               className={`${baseButton} bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 focus-visible:ring-rose-300 disabled:opacity-60`}
                             ><X size={14} /> Reject</button>
                             <button type="button" onClick={openAccept} disabled={isBusy}
+                              title={isCafeInquiry
+                                ? cafeCoverCharge > 0
+                                  ? `Accepts the lead and emails the guest a ${formatMoney(cafeCoverCharge, "INR")} cover-charge payment link.`
+                                  : "Accepts the lead and creates the table reservation — no payment is collected."
+                                : undefined}
                               className={`${baseButton} bg-[#2563EB] text-white hover:bg-blue-700 focus-visible:ring-[#2563EB]/40 disabled:opacity-60`}
-                            ><CheckCircle2 size={14} /> Accept</button>
+                            >{isCafeInquiry && cafeCoverCharge <= 0
+                              ? <><CheckCircle2 size={14} /> Accept &amp; reserve table</>
+                              : isCafeInquiry
+                                ? <><CheckCircle2 size={14} /> Accept &amp; send {formatMoney(cafeCoverCharge, "INR")} link</>
+                                : <><CheckCircle2 size={14} /> Accept</>}</button>
                           </>
                         )}
                         {hostStatus === "Accepted" && (
@@ -1475,7 +1569,12 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                               <div className="flex min-w-0 items-center gap-2">
                                 <StatusIcon size={14} className="shrink-0 text-[#2563EB]" />
                                 <span className="min-w-0">
-                                  {isTourVisit ? (
+                                  {isWorkationInquiry ? (
+                                    <>
+                                      Workation package enquiry — contact the guest to confirm
+                                      {selectedLead.visitorId ? " · visit pass issued" : ""}
+                                    </>
+                                  ) : isTourVisit ? (
                                     <>
                                       Tour scheduled for <strong className="font-pmedium text-slate-900">{formatDateLabel(selectedLead.startDate)}</strong>
                                       {selectedLead.timeSlot ? ` at ${formatSlotLabel(selectedLead.timeSlot)}` : ""}
@@ -1572,7 +1671,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                                     )}
                                   </>
                                 )}
-                                {!selectedLead.bookingCode && isCoworkingInquiry && (
+                                {!selectedLead.bookingCode && isCoworkingInquiry && !isWorkationInquiry && (
                                   <>
                                     <input type="file" ref={onboardingDocsInputRef} multiple hidden
                                       accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/jpeg,image/png,image/webp"
@@ -1590,6 +1689,41 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                                       className={`${actionButton} border border-[#2563EB] bg-[#2563EB] text-white hover:bg-blue-700 focus-visible:ring-[#2563EB]/40 disabled:opacity-60`}
                                     ><Users size={14} /> Onboard as Tenant</button>
                                   </>
+                                )}
+                                {/* No inline form here: the visit itself (who, when,
+                                    purpose) belongs to the front desk's visitor form.
+                                    Send them there with this lead's details already
+                                    filled in instead of re-keying them here. */}
+                                {isWorkationInquiry && !selectedLead.bookingCode && (
+                                  <button type="button"
+                                    onClick={() => navigate("/visitors/visitor-management?tab=daily", {
+                                      state: {
+                                        openVisitorForm: true,
+                                        visitorMode: "tour",
+                                        prefillVisitor: {
+                                          leadId: selectedLead._id,
+                                          pocName: selectedLead.fullName || "",
+                                          pocPhone: selectedLead.mobileNumber || "",
+                                          pocEmail: selectedLead.email || "",
+                                          company: selectedLead.companyName || "",
+                                          teamSize: String(selectedLead.noOfPeople || ""),
+                                          preferredSpace: selectedLead.productType || "",
+                                          budgetRange: selectedLead.budget || "",
+                                          tourNotes: [
+                                            selectedLead.productType
+                                              ? `Workation package: ${selectedLead.productType}`
+                                              : "Workation package enquiry",
+                                            selectedLead.startDate
+                                              ? `Stay ${formatDateLabel(selectedLead.startDate)} → ${formatDateLabel(selectedLead.endDate)}`
+                                              : "",
+                                            selectedLead.noOfPeople ? `${selectedLead.noOfPeople} guest(s)` : "",
+                                            `Lead ${selectedLead._id}`,
+                                          ].filter(Boolean).join(" · "),
+                                        },
+                                      },
+                                    })}
+                                    className={`${actionButton} border border-[#2563EB] bg-[#2563EB] text-white hover:bg-blue-700 focus-visible:ring-[#2563EB]/40`}
+                                  ><UserCheck size={14} /> Schedule a Visit</button>
                                 )}
                                 {needsBooking && (
                                   <button type="button"

@@ -3,6 +3,7 @@ import Workspace from "../models/Workspace.js";
 import WorkspaceMember from "../models/WorkspaceMember.js";
 import HostUser from "../models/HostUser.js";
 import VisitorLog from "../models/VisitorLog.js";
+import WebsiteLead from "../models/WebsiteLead.js";
 import { Client } from "../models/Client.js";
 import { Role } from "../models/Role.js";
 import Department from "../models/Department.js";
@@ -585,6 +586,10 @@ export const createVisitor = async (req, res, next) => {
     }
     const now = new Date();
     const actorName = await getActorDisplayName(toId(req.user));
+    // Set only when the form was opened from a lead ("Schedule a Visit" on All
+    // Leads) — the pass is then stamped back on that lead below.
+    const sourceLeadId = String(payload.leadId || "").trim();
+    const hasSourceLead = /^[a-f0-9]{24}$/i.test(sourceLeadId);
 
     const visitor = await VisitorLog.create({
       workspace: workspace._id,
@@ -634,8 +639,32 @@ export const createVisitor = async (req, res, next) => {
       moveInTimeline: String(payload.moveInTimeline || "").trim(),
       followUpDate: String(payload.followUpDate || "").trim(),
       tourNotes: String(payload.tourNotes || "").trim(),
+      leadId: hasSourceLead ? sourceLeadId : null,
       source: "frontdesk",
     });
+
+    // Stamp the issued pass on the originating lead (workspace-scoped, so a
+    // foreign leadId can never be written). Without this the lead popup keeps
+    // offering "Schedule a Visit" for a guest who already has a pass.
+    if (hasSourceLead) {
+      try {
+        await WebsiteLead.updateOne(
+          {
+            _id: sourceLeadId,
+            $or: [
+              { workspaceId: String(workspace._id) },
+              { escalatedWorkspaceId: String(workspace._id) },
+            ],
+          },
+          { $set: { visitorId: visitor._id, bookingCode: visitor.visitorCode } },
+        ).exec();
+      } catch (leadLinkError) {
+        console.warn(
+          "Visitor created, but the lead could not be linked:",
+          leadLinkError?.message || leadLinkError,
+        );
+      }
+    }
 
     if (!isDirectCheckIn && visitor.hostUser) {
       createNotification({

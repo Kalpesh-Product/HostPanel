@@ -11,6 +11,8 @@ import HostUser from "../models/HostUser.js";
 import { Resource } from "../models/Resource.js";
 import { MeetingRoomBooking } from "../models/MeetingRoomBooking.js";
 import { RoomStayBooking, ROOM_STAY_OPEN_STATUSES } from "../models/RoomStayBooking.js";
+import { DayPassBooking } from "../models/DayPassBooking.js";
+import { CafeReservation } from "../models/CafeReservation.js";
 import {
   createBookingWithUniqueCode,
   sendExternalLifecycleEmail,
@@ -169,6 +171,29 @@ function isTourVisitLead(lead, meta = {}): boolean {
   );
 }
 
+// A workation package ("7-Day Focus") is sold by consultation — the guest is
+// contacted, may visit the property, then gets booked offline — so it must never
+// be auto-priced as a room-night or turned into a co-working tenancy. Detected
+// from the same loose text signals the rest of this file uses (inquiryType set by
+// Nomads' workation form, vertical, and the package/product name — a package
+// name alone often never says "workation").
+const WORKATION_TEXT_RE = /work[\s-]*ation/i;
+const isWorkationLead = (lead, meta = {}) =>
+  WORKATION_TEXT_RE.test(
+    [
+      meta?.inquiryType ?? lead?.inquiryType,
+      meta?.vertical ?? lead?.vertical,
+      lead?.productType,
+      meta?.packageName,
+      meta?.product,
+      meta?.roomType,
+      meta?.websiteUrl,
+    ]
+      .filter(Boolean)
+      .map(sanitizeValue)
+      .join(" "),
+  );
+
 function parseVisitDate(value: unknown): Date | null {
   if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
   if (typeof value !== "string") return null;
@@ -182,8 +207,11 @@ function parseVisitDate(value: unknown): Date | null {
 // Returns the visitor pass for this lead — the existing one if the lead was
 // already accepted before, otherwise a newly created one. Re-accepting must
 // reuse the existing pass instead of issuing a second badge.
-async function createWebsiteTourVisitorLog(lead, meta, workspaceId, req) {
+async function createWebsiteTourVisitorLog(lead, meta, workspaceId, req, overrides = {}) {
+  // Explicit overrides win: a workation lead's startDate is the package
+  // check-in, so it can never stand in for the date of a property visit.
   const visitDate =
+    parseVisitDate(overrides.visitDate) ??
     parseVisitDate(meta?.checkInDate ?? meta?.visitDate ?? meta?.date ?? meta?.startDate) ??
     parseVisitDate(lead.checkInDate);
   if (!visitDate) {
@@ -203,7 +231,7 @@ async function createWebsiteTourVisitorLog(lead, meta, workspaceId, req) {
   // filters visitors by purpose "Workspace Tour". A stay tour is a property
   // walkthrough, not a desk sale.
   const tourText = `${sanitizeValue(lead.vertical)} ${sanitizeValue(lead.productType)} ${sanitizeValue(meta?.inquiryType)}`;
-  const tourPurpose = /co-living|coliving|hostel|stay|room/i.test(tourText) ? "Property Tour" : "Workspace Tour";
+  const tourPurpose = /co-living|coliving|hostel|stay|room|work[\s-]*ation/i.test(tourText) ? "Property Tour" : "Workspace Tour";
   return VisitorLog.create({
     workspace: workspaceId,
     createdByUser: req.user,
@@ -227,7 +255,7 @@ async function createWebsiteTourVisitorLog(lead, meta, workspaceId, req) {
     notes: `Website lead ${lead.leadNumber ?? lead._id}${lead.message ? ` — ${lead.message}` : ""}`.slice(0, 1000),
     visitDate,
     scheduledDate: visitDate,
-    scheduledTime: sanitizeValue(meta?.timeSlot || meta?.startTime),
+    scheduledTime: sanitizeValue(overrides.visitTime) || sanitizeValue(meta?.timeSlot || meta?.startTime),
     leadId: lead._id,
     approvedBy: req.user?._id,
     approvedAt: new Date(),
@@ -1975,7 +2003,7 @@ export const listPublicBookingsForNomad = async (req, res) => {
   }
 
   const emailFilter = access ? sanitizeValue(access.email).toLowerCase() : accountEmail;
-  const [meetingBookings, stayBookings] = await Promise.all([
+  const [meetingBookings, stayBookings, dayPassBookings, cafeLeads] = await Promise.all([
     MeetingRoomBooking.find({
       ...(access?.bookingId ? { _id: access.bookingId } : {}),
       bookingType: "External",
@@ -1995,7 +2023,42 @@ export const listPublicBookingsForNomad = async (req, res) => {
       .limit(access ? 1 : 100)
       .lean()
       .exec(),
+    DayPassBooking.find({
+      ...(access?.bookingId ? { _id: access.bookingId } : {}),
+      guestEmail: emailFilter,
+      source: "Website",
+    })
+      .select("bookingCode date passType attendees status paymentStatus totalAmount currency workspaceId createdAt resourceId")
+      .populate("resourceId", "name location floor wing")
+      .limit(access ? 1 : 100)
+      .lean()
+      .exec(),
+    // Cafe table reservations don't store the guest email themselves — the
+    // website lead that produced one does, so match on the lead and load the
+    // reservation from its bookingId below.
+    WebsiteLead.find({
+      ...(access?.bookingId ? { bookingId: access.bookingId } : {}),
+      // Leads store the email as typed, so an exact match here would miss a
+      // guest who signed "Guest@Mail.com" on the site.
+      email: new RegExp(`^${emailFilter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"),
+      bookingCode: /^CR-/,
+    })
+      .select("bookingId bookingCode companyName paymentStatus leadMeta")
+      .limit(access ? 1 : 100)
+      .lean()
+      .exec(),
   ]);
+  const cafeReservationIds = cafeLeads.map((lead) => lead.bookingId).filter(Boolean);
+  const cafeReservations = cafeReservationIds.length
+    ? await CafeReservation.find({ _id: { $in: cafeReservationIds } })
+        .select("reservationNumber partySize reservationAt tableId status depositPaid workspaceId createdAt")
+        .populate("tableId", "name seats")
+        .lean()
+        .exec()
+    : [];
+  const cafeLeadByBookingId = new Map(
+    cafeLeads.map((lead) => [String(lead.bookingId || ""), lead]),
+  );
   const bookings = [
     ...meetingBookings.map((booking: any) => ({ ...booking, serviceType: "meeting-room" })),
     ...stayBookings.map((booking: any) => ({
@@ -2008,6 +2071,44 @@ export const listPublicBookingsForNomad = async (req, res) => {
       paymentStatus: Number(booking.amountPaid || 0) >= Number(booking.total || 0) ? "Paid" : "Pending",
       totalAmount: booking.total,
     })),
+    // A day pass covers one calendar date, not an hourly slot — running its
+    // range to the end of that date keeps "past" meaning "the pass date has
+    // gone" instead of "it's past midnight".
+    ...dayPassBookings.map((pass: any) => {
+      const date = new Date(pass.date || pass.createdAt || Date.now());
+      const endOfDay = new Date(date);
+      endOfDay.setHours(23, 59, 59, 999);
+      return {
+        ...pass,
+        serviceType: "day-pass",
+        roomId: pass.resourceId || null,
+        roomName: pass.resourceId?.name || "Coworking Day Pass",
+        start: date,
+        end: endOfDay,
+        status: pass.status === "Cancelled" ? "cancelled" : pass.status === "Completed" ? "completed" : "confirmed",
+        paymentStatus: pass.paymentStatus === "Paid" ? "Paid" : "Pending",
+        totalAmount: pass.totalAmount,
+      };
+    }),
+    ...cafeReservations.map((reservation: any) => {
+      const lead = cafeLeadByBookingId.get(String(reservation._id)) || {};
+      return {
+        ...reservation,
+        serviceType: "cafe",
+        bookingCode: sanitizeValue(lead.bookingCode) || `CR-${reservation.reservationNumber}`,
+        roomId: reservation.tableId || null,
+        roomName: reservation.tableId?.name || "Cafe table",
+        start: reservation.reservationAt,
+        end: reservation.reservationAt,
+        attendees: reservation.partySize,
+        status: reservation.status === "Cancelled" ? "cancelled" : reservation.status === "Completed" ? "completed" : "confirmed",
+        paymentStatus:
+          sanitizeValue(lead.paymentStatus) ||
+          (Number(reservation.depositPaid || 0) > 0 ? "Paid" : "Not Required"),
+        totalAmount: Number(reservation.depositPaid || 0),
+        currency: "INR",
+      };
+    }),
   ]
     .sort((a: any, b: any) => new Date(b.start || b.createdAt).getTime() - new Date(a.start || a.createdAt).getTime())
     .slice(0, access ? 1 : 100);
@@ -3077,6 +3178,73 @@ export const updateLeads = async (req, res, next) => {
         // Desk's roster for the day they picked, instead of a salesperson
         // re-keying the same visit. Re-accepting reuses the existing pass.
         const tourMeta = readLeadMeta(localLead);
+
+        // A workation package enquiry is a consultation: nothing is charged
+        // online, no room is held and no tenant company is created. Accept just
+        // records the enquiry — the host follows up, the guest may visit the
+        // property, and the package is booked offline. Handled before the
+        // non-booking enquiry fallback below, which would otherwise file it as a
+        // co-working enquiry ("ready to onboard as a tenant") merely because
+        // Nomads defaults vertical to "co-working". An explicit visit request
+        // issues the visitor pass through the same tour flow.
+        if (isWorkationLead(localLead, tourMeta)) {
+          const workationMeta = readLeadMeta(localLead);
+          let visitor = null;
+          if (req.body?.scheduleVisit === true) {
+            const visitDate = sanitizeValue(req.body?.visitDate);
+            if (!visitDate) {
+              return res.status(400).json({
+                message: "Pick the date the guest will visit before scheduling the pass.",
+              });
+            }
+            try {
+              visitor = await createWebsiteTourVisitorLog(
+                localLead,
+                workationMeta,
+                hostWorkspaceId,
+                req,
+                { visitDate, visitTime: sanitizeValue(req.body?.visitTime) },
+              );
+            } catch (visitError) {
+              return res.status(400).json({
+                message: visitError?.message || "Could not create the visitor pass.",
+              });
+            }
+            localLead.visitorId = visitor._id;
+            localLead.bookingCode = visitor.visitorCode;
+          }
+          localLead.leadMeta = { ...workationMeta, workationInquiry: true };
+          localLead.hostPanelStatus = "Accepted";
+          localLead.paymentStatus = "Not Required";
+          localLead.paymentStatusUpdatedAt = new Date();
+          await localLead.save();
+          await syncHostPanelStatusToNomads(leadId, hostWorkspaceId, "Accepted");
+          // A visit pass was issued — send the code so the guest knows they are
+          // expected and can quote it at the door (same email the tour flow sends).
+          if (visitor) {
+            sendLeadBookingConfirmedEmail(localLead, {
+              bookingCode: localLead.bookingCode,
+              service: "Workation Visit",
+              details: [
+                { label: "Visit date", value: formatBookingDateTime(visitor.visitDate) },
+                { label: "Visit time", value: sanitizeValue(req.body?.visitTime) || "As scheduled" },
+                { label: "Note", value: "Please arrive 5 minutes early and show this ID at reception." },
+              ],
+            });
+          }
+          return res.status(200).json({
+            message: visitor
+              ? `Workation enquiry accepted — visitor pass ${localLead.bookingCode} scheduled.`
+              : "Workation enquiry accepted — contact the guest to confirm the package.",
+            lead: {
+              _id: String(localLead._id),
+              ...localLead.toObject(),
+              ...leadPaymentSummary(localLead),
+              ...readLeadMeta(localLead),
+            },
+          });
+        }
+
         if (isTourVisitLead(localLead, tourMeta) || isTourVisitInquiry(localLead)) {
           let visitor;
           try {
