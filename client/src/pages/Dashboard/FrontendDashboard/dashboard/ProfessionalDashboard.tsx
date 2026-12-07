@@ -583,7 +583,7 @@ const ProfessionalDashboard = ({
   }, [tenantsRaw]);
 
   const bookingBarOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     colors: ["#1E3D73"],
     xaxis: {
       categories: [

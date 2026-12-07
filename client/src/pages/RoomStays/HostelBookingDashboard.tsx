@@ -14,7 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "../../components/Pages/PageFrame";
 import hostelBannerImage from "../../assets/hostel-banner.jpg";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
@@ -330,7 +330,7 @@ export function RoomStayBookingDashboard({
     dateLabel(item.date).replace(/ \d{4}$/, ""),
   );
   const bookingTrendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
     dataLabels: { enabled: false },
     colors: ["#2563EB"],
@@ -339,7 +339,7 @@ export function RoomStayBookingDashboard({
     grid: { borderColor: "#EEF2F7" },
   };
   const revenueTrendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     dataLabels: { enabled: false },
     stroke: { width: 3, curve: "smooth" as const },
     colors: ["#10B981"],
@@ -363,7 +363,7 @@ export function RoomStayBookingDashboard({
   };
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div
           data-tour={stayTour(roomType, "dashboard-banner")}

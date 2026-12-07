@@ -215,7 +215,7 @@ export default function CompanyLeads({ leadScope = "website" }) {
 
   if (isPending) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <WebsiteLeadsSkeleton label={`Loading ${pageTitle.toLowerCase()}`} />
         </PageFrame>
@@ -226,7 +226,7 @@ export default function CompanyLeads({ leadScope = "website" }) {
   if (isError) return <span className="text-red-500">Error Loading Leads</span>;
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4 text-slate-700 font-sans">
 

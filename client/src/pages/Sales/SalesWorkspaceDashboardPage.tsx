@@ -767,7 +767,7 @@ export default function SalesWorkspaceDashboardPage() {
   };
 
   const chartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "44%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -792,7 +792,7 @@ export default function SalesWorkspaceDashboardPage() {
   };
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div
           data-tour="sales-dept-banner"

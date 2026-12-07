@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createResource, getResources, updateResource } from '../../../services/resources';
 import { createPricingPackage, deletePricingPackage, getPricingPackages, updatePricingPackage } from '../../../services/pricing-packages';
@@ -1208,7 +1209,6 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   };
 
   async function readSpreadsheetRows(file) {
-    const XLSX = await import('xlsx');
     const name = String(file?.name || '').toLowerCase();
     const isCsv = name.endsWith('.csv');
     const workbook = isCsv
@@ -1252,7 +1252,6 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   }
 
   async function downloadBulkTemplate() {
-    const XLSX = await import('xlsx');
     const workbook = XLSX.utils.book_new();
     const templateRow = Object.fromEntries(BULK_TEMPLATE_HEADERS.map((h) => [h, '']));
     const worksheet = XLSX.utils.json_to_sheet([templateRow]);
@@ -1742,14 +1741,14 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
 
   if (isLoading) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame><ResourcePricingSkeleton /></PageFrame>
       </div>
     );
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         {errorMessage ? (
           <div className="mb-4 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">

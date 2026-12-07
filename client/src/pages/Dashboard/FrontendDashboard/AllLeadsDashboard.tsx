@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
 import DashboardModuleCard from "../../../components/DashboardModuleCard";
-import DonutChart from "../../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import salesBannerImage from "../../../assets/sales-dashboard-banner.webp";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
@@ -285,7 +285,7 @@ const AllLeadsDashboard = () => {
   );
 
   const chartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -298,7 +298,7 @@ const AllLeadsDashboard = () => {
   const isLoading = isPending;
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div
           data-tour="al-dashboard-banner"

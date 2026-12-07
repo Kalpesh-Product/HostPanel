@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
 import DashboardModuleCard from "../../../components/DashboardModuleCard";
-import DonutChart from "../../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import virtualOfficeBannerImage from "../../../assets/coworking-banner.jpg";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
@@ -224,7 +224,7 @@ export default function VirtualOfficesDashboard() {
   );
 
   const trendChartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "44%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -236,7 +236,7 @@ export default function VirtualOfficesDashboard() {
   };
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div
           data-tour="vo-dashboard-banner"

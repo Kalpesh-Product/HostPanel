@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import PageFrame from "@/components/Pages/PageFrame";
@@ -263,7 +262,7 @@ export function FinanceDashboardFrame({
   onRefresh: () => void;
 }) {
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         {/* <div className="mb-3 flex justify-end">
           <button
@@ -310,7 +309,7 @@ export const chartBase = {
   chart: {
     toolbar: { show: false },
     zoom: { enabled: false },
-    fontFamily: "Poppins, sans-serif",
+    fontFamily: "Poppins-SemiBold, sans-serif",
   },
   dataLabels: { enabled: false },
   grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Boxes, CalendarDays, ClipboardList, Package, Ticket } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceManagementOverview } from "../../services/unit-management";
 
@@ -185,7 +185,7 @@ export default function UnitWorkItemsPage() {
   ];
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         {isLoading ? (
           <div className="bg-white/80 rounded-2xl border border-slate-100 shadow-sm min-h-[400px] animate-pulse" />

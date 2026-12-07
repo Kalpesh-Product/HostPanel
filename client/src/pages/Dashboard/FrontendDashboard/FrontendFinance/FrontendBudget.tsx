@@ -82,7 +82,7 @@ const FrontendBudget = () => {
       toolbar: { show: false },
 
       stacked: true,
-      fontFamily: "Poppins-Regular, Arial, sans-serif",
+      fontFamily: "Poppins-SemiBold, Arial, sans-serif",
     },
     colors: ["#54C4A7", "#EB5C45"],
     plotOptions: {

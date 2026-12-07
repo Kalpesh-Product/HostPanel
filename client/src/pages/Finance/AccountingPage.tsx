@@ -894,7 +894,7 @@ export default function AccountingPage(): React.ReactElement {
   if (isLoading) return <TablePageSkeleton rows={6} columns={6} />;
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 

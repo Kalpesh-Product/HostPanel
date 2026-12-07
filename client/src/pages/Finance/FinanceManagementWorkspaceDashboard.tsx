@@ -635,7 +635,7 @@ export default function FinanceManagementWorkspaceDashboard() {
     () => ({
       chart: {
         toolbar: { show: false },
-        fontFamily: "Poppins, sans-serif",
+        fontFamily: "Poppins-SemiBold, sans-serif",
       },
       colors: ["#2563EB", "#22C55E"],
       dataLabels: { enabled: false },

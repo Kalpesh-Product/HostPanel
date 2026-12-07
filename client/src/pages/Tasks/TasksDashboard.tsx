@@ -160,7 +160,7 @@ const TasksDashboard = () => {
     chart: {
       type: "bar",
       stacked: true,
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
       toolbar: { show: false },
     },
     colors: ["#00C49F", "#FF4D4F"],
@@ -169,7 +169,7 @@ const TasksDashboard = () => {
       title: {
         text: "Overall task completion (%)",
         style: {
-          fontFamily: "Poppins-Regular",
+          fontFamily: "Poppins-SemiBold",
           fontSize: "12px",
         },
       },
@@ -183,7 +183,7 @@ const TasksDashboard = () => {
       formatter: (val) => `${val}%`,
       style: {
         fontSize: "12px",
-        fontFamily: "Poppins-Regular",
+        fontFamily: "Poppins-SemiBold",
         colors: ["#ffff"], // Optional: black labels
       },
     },
@@ -202,7 +202,7 @@ const TasksDashboard = () => {
         };
 
         return `
-      <div style="padding: 10px; font-family: Poppins-Regular; font-size: 13px;">
+      <div style="padding: 10px; font-family: Poppins-SemiBold; font-size: 13px;">
         <div style="margin : 10px 0"><strong>Month:</strong> ${month}</div>
         <div><strong>Total Tasks:</strong> ${counts.total}</div>
         <div><strong>Completed:</strong> ${counts.completed}</div>
@@ -363,7 +363,7 @@ const TasksDashboard = () => {
   const dynamicTasksPieChartOptions = {
     labels: ["Completed", "Pending"],
     chart: {
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     tooltip: {
       y: {
@@ -448,7 +448,7 @@ const TasksDashboard = () => {
     labels: departmentPendingStats.map((d) => d.label),
     chart: {
       type: "pie",
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     tooltip: {
       y: {
@@ -847,7 +847,7 @@ const TasksDashboard = () => {
     },
   ];
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 

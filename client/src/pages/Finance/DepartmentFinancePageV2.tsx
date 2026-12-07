@@ -1226,7 +1226,7 @@ export function DepartmentFinancePageV2({
     : extraRequestsFiltered.filter((request) => String(request.status || '').trim().toLowerCase() === statusFilter);
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* HEADER — same title block on the dashboard and curated module routes */}

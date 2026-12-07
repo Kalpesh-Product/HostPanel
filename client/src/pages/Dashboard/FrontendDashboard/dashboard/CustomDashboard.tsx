@@ -80,7 +80,7 @@ interface CustomDashboardProps {
 }
 
 const BAR_BASE_OPTIONS = {
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
   dataLabels: { enabled: false },
   grid: { borderColor: "#f0f0f0" },

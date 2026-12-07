@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import hrBannerImage from "@/assets/hr-dashboard-banner.webp";
 import { getPayrollSnapshot } from "@/services/hr";
@@ -314,7 +314,7 @@ export default function HRPayrollWorkspaceDashboard() {
 
   const payoutOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
       colors: ["#2563EB"],
       dataLabels: { enabled: false },
       plotOptions: { bar: { borderRadius: 5, columnWidth: "48%" } },
@@ -367,7 +367,7 @@ export default function HRPayrollWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Payroll Management"
@@ -617,7 +617,7 @@ export default function HRPayrollWorkspaceDashboard() {
                     type="bar"
                     height={280}
                     options={{
-                      chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+                      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
                       colors: ["#2563EB"],
                       dataLabels: { enabled: false },
                       grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },

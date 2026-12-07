@@ -3137,7 +3137,7 @@ const BreadCrumbComponent = () => {
   }
 
   return (
-    <div className="rounded-t-md">
+    <div className="rounded-xl">
       <Breadcrumbs
         separator=">"
         aria-label="breadcrumb"

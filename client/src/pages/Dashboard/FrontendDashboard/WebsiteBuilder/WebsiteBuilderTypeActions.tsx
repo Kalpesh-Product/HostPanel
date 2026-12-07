@@ -70,7 +70,7 @@ const isSameCompanyTemplate = ({
 
 const WebsiteBuilderActionsSkeleton = () => (
   <div
-    className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]"
+    className="min-h-full text-[#0F172A] font-sans text-[12px]"
     role="status"
     aria-label="Checking website availability"
     aria-busy="true"
@@ -430,7 +430,7 @@ const WebsiteBuilderTypeActions = ({ type = "dynamic" }) => {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-5">
           <div>

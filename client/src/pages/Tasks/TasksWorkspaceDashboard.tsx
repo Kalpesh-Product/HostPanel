@@ -11,8 +11,8 @@ import {
   Users,
 } from "lucide-react";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
-import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import ActivityPeriodChart from "../../components/graphs/ActivityPeriodChart";
 import PageFrame from "../../components/Pages/PageFrame";
 import taskBannerImage from "../../assets/module-banners/unit-operations-banner.webp";
 import {
@@ -28,8 +28,16 @@ import {
 } from "../../lib/auth-session";
 import { statusPillClass } from "../../lib/status-pill";
 import { getTasks } from "../../services/tasks";
+import { useActivityPeriods, type ActivityBand } from "../../hooks/useActivityPeriods";
 
 type TaskRecord = Record<string, any>;
+
+const getTaskActivityDate = (task: TaskRecord) => task.createdAt || task.startDate;
+
+const TASK_ACTIVITY_BANDS: ActivityBand<TaskRecord>[] = [
+  { key: "created", label: "Created" },
+  { key: "completed", label: "Completed", predicate: (task) => ["completed", "approved"].includes(normalize(task.status)) },
+];
 type Tone = "blue" | "green" | "amber" | "violet" | "rose" | "slate";
 
 const normalize = (value: unknown) =>
@@ -284,44 +292,19 @@ export default function TasksWorkspaceDashboard() {
     return [...groups.entries()].sort((left, right) => right[1] - left[1]);
   }, [tasks]);
 
-  const monthLabels = useMemo(
-    () =>
-      Array.from({ length: 6 }, (_, index) => {
-        const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
-        return date.toLocaleDateString("en-US", { month: "short" });
-      }),
-    [now],
-  );
-  const monthlyTrend = useMemo(() => {
-    const created = new Array(6).fill(0);
-    const completed = new Array(6).fill(0);
-    tasks.forEach((task) => {
-      const date = new Date(String(task.createdAt || task.startDate || ""));
-      if (Number.isNaN(date.getTime())) return;
-      const monthsAgo =
-        (now.getFullYear() - date.getFullYear()) * 12 +
-        now.getMonth() -
-        date.getMonth();
-      if (monthsAgo < 0 || monthsAgo > 5) return;
-      const index = 5 - monthsAgo;
-      created[index] += 1;
-      if (["completed", "approved"].includes(normalize(task.status))) {
-        completed[index] += 1;
-      }
-    });
-    return { created, completed };
-  }, [now, tasks]);
-
-  const trendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: "52%" } },
-    dataLabels: { enabled: false },
-    grid: { borderColor: "#EEF2F7" },
-    xaxis: { categories: monthLabels },
-    colors: ["#2563EB", "#10B981"],
-    stroke: { show: true, width: 2, colors: ["transparent"] },
-    tooltip: { theme: "light" },
-  };
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods<TaskRecord>({
+    records: tasks,
+    getDate: getTaskActivityDate,
+    bands: TASK_ACTIVITY_BANDS,
+  });
 
   const recentTasks = useMemo(
     () =>
@@ -336,7 +319,7 @@ export default function TasksWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
@@ -496,15 +479,22 @@ export default function TasksWorkspaceDashboard() {
           <>
             <div className="mb-4">
               <SectionCard
-                title="Task activity trend"
-                subtitle="Tasks created versus completed across the last six months."
+                title="Task activity"
+                subtitle="Switch between fiscal-year, month, and week views to see tasks created versus completed."
               >
                 {tasks.length ? (
-                  <GroupedBarGraph
-                    options={trendOptions}
+                  <ActivityPeriodChart
+                    period={activityPeriod}
+                    onPeriodChange={setActivityPeriod}
+                    onMove={moveActivityPeriod}
+                    periodLabel={activityPeriodLabel}
+                    categories={activityCategories}
+                    total={activityTotal}
+                    totalLabel="tasks created"
+                    height={320}
                     series={[
-                      { name: "Created", data: monthlyTrend.created },
-                      { name: "Completed", data: monthlyTrend.completed },
+                      { name: "Created", data: activitySeriesMap.created, color: "#2563EB" },
+                      { name: "Completed", data: activitySeriesMap.completed, color: "#10B981" },
                     ]}
                   />
                 ) : (

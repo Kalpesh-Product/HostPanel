@@ -313,7 +313,7 @@ export function MaintenanceDashboardWidgets() {
 
   const monthlyBarOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
       plotOptions: { bar: { borderRadius: 4, columnWidth: "40%" } },
       dataLabels: { enabled: false },
       grid: { borderColor: "#f0f0f0" },
@@ -555,7 +555,7 @@ export function MaintenanceDashboardOverview() {
   }, [managerName, now, workspacePreferences.timezone]);
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <div className="flex flex-col gap-5 rounded-xl border-default p-4">
 
         {/* Greeting card — same blue plan-card style used across the plan

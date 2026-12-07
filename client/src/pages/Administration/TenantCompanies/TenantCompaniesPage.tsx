@@ -1411,14 +1411,14 @@ export default function AdministrationTenantCompaniesPage() {
   };
 
   if (isLoading) return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame><SalesTenantCompaniesSkeleton /></PageFrame>
     </div>
   );
 
   return (
     <>
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col">
           <div className="mb-3 flex flex-col md:flex-row md:items-end justify-between gap-3 shrink-0">

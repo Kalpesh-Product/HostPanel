@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import attendanceBannerImage from "@/assets/module-banners/attendance-management-banner.webp";
 import { getHrAttendanceReview } from "@/services/attendance";
@@ -262,7 +262,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
       chart: {
         stacked: true,
         toolbar: { show: false },
-        fontFamily: "Poppins, sans-serif",
+        fontFamily: "Poppins-SemiBold, sans-serif",
       },
       colors: ["#10B981", "#F59E0B", "#EF4444"],
       plotOptions: { bar: { borderRadius: 4, columnWidth: "46%" } },
@@ -290,7 +290,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
 
   const departmentChartOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
       colors: ["#2563EB"],
       plotOptions: {
         bar: { horizontal: true, borderRadius: 5, barHeight: "48%" },
@@ -298,7 +298,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
       dataLabels: {
         enabled: true,
         formatter: (value: number) => `${Math.round(value)}%`,
-        style: { colors: ["#FFFFFF"], fontSize: "10px", fontWeight: 500 },
+        style: { colors: ["#FFFFFF"], fontSize: "10px" },
       },
       grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
       xaxis: {
@@ -330,7 +330,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Attendance Review"

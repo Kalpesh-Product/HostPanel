@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Archive, CheckCircle2, FileCheck2, Files, FolderOpen, UserCheck, UserMinus, Users } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import documentsBannerImage from "@/assets/hr-documents-dashboard-banner.png";
 import { getEmployeeDocumentsVault } from "@/services/hr";
@@ -97,14 +97,14 @@ export default function HRDocumentsWorkspaceDashboard() {
 
   const missingFileEmployees = useMemo(() => employees.filter((employee) => !inactiveStatuses.has(String(employee.statusKey || employee.status || "").toLowerCase()) && (!Array.isArray(employee.documents) || employee.documents.length === 0)).slice(0, 8), [employees]);
 
-  const uploadChartOptions = useMemo(() => ({ chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "Poppins, sans-serif" }, colors: ["#7C3AED"], dataLabels: { enabled: false }, stroke: { curve: "smooth" as const, width: 3 }, fill: { type: "gradient", gradient: { opacityFrom: 0.28, opacityTo: 0.04, stops: [0, 95, 100] } }, grid: { borderColor: "#E2E8F0", strokeDashArray: 4 }, xaxis: { categories: monthlyUploads.map((month) => month.label), labels: { style: { colors: "#64748B", fontSize: "10px" } }, axisBorder: { show: false }, axisTicks: { show: false } }, yaxis: { min: 0, forceNiceScale: true, labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: number) => String(Math.round(value)) } }, tooltip: { y: { formatter: (value: number) => `${value} documents uploaded` } } }), [monthlyUploads]);
+  const uploadChartOptions = useMemo(() => ({ chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "Poppins-SemiBold, sans-serif" }, colors: ["#7C3AED"], dataLabels: { enabled: false }, stroke: { curve: "smooth" as const, width: 3 }, fill: { type: "gradient", gradient: { opacityFrom: 0.28, opacityTo: 0.04, stops: [0, 95, 100] } }, grid: { borderColor: "#E2E8F0", strokeDashArray: 4 }, xaxis: { categories: monthlyUploads.map((month) => month.label), labels: { style: { colors: "#64748B", fontSize: "10px" } }, axisBorder: { show: false }, axisTicks: { show: false } }, yaxis: { min: 0, forceNiceScale: true, labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: number) => String(Math.round(value)) } }, tooltip: { y: { formatter: (value: number) => `${value} documents uploaded` } } }), [monthlyUploads]);
 
-  const coverageChartOptions = useMemo(() => ({ chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" }, colors: ["#2563EB"], plotOptions: { bar: { horizontal: true, borderRadius: 5, barHeight: "48%" } }, dataLabels: { enabled: true, formatter: (value: number) => `${Math.round(value)}%`, style: { colors: ["#FFFFFF"], fontSize: "10px", fontWeight: 500 } }, grid: { borderColor: "#E2E8F0", strokeDashArray: 4 }, xaxis: { categories: departmentCoverage.map((row) => row.department), min: 0, max: 100, tickAmount: 4, labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: string) => `${Math.round(Number(value))}%` } }, yaxis: { labels: { maxWidth: 135, style: { colors: "#475569", fontSize: "10px" } } }, tooltip: { y: { formatter: (value: number) => `${Math.round(value)}% employees covered` } } }), [departmentCoverage]);
+  const coverageChartOptions = useMemo(() => ({ chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" }, colors: ["#2563EB"], plotOptions: { bar: { horizontal: true, borderRadius: 5, barHeight: "48%" } }, dataLabels: { enabled: true, formatter: (value: number) => `${Math.round(value)}%`, style: { colors: ["#FFFFFF"], fontSize: "10px" } }, grid: { borderColor: "#E2E8F0", strokeDashArray: 4 }, xaxis: { categories: departmentCoverage.map((row) => row.department), min: 0, max: 100, tickAmount: 4, labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: string) => `${Math.round(Number(value))}%` } }, yaxis: { labels: { maxWidth: 135, style: { colors: "#475569", fontSize: "10px" } } }, tooltip: { y: { formatter: (value: number) => `${Math.round(value)}% employees covered` } } }), [departmentCoverage]);
 
   const recentDocuments = useMemo(() => [...documents].sort((left, right) => new Date(right.uploadedAt || right.createdAt || 0).getTime() - new Date(left.uploadedAt || left.createdAt || 0).getTime()).slice(0, 10), [documents]);
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner title="Documents" description="A live view of employee files, document coverage, vault activity, departments, and records that still need attention." tags={["Vault", "Employee Files", "Coverage", "Compliance"]} image={documentsBannerImage} moduleCount={2} />
         {loadError && !isLoading ? <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">{loadError}</div> : null}

@@ -4,8 +4,6 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock3,
   Inbox,
   Lock,
@@ -16,8 +14,9 @@ import {
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
+import ActivityPeriodChart from "../../components/graphs/ActivityPeriodChart";
 import PageFrame from "../../components/Pages/PageFrame";
 import ticketBannerImage from "../../assets/module-banners/ticket-management-banner.webp";
 import {
@@ -34,9 +33,9 @@ import {
 import { statusPillClass } from "../../lib/status-pill";
 import { getTenantCompanies } from "../../services/tenant-companies";
 import { getTickets } from "../../services/tickets";
+import { useActivityPeriods, type ActivityBand } from "../../hooks/useActivityPeriods";
 
 type TicketRecord = Record<string, any>;
-type ActivityPeriod = "Yearly" | "Monthly" | "Weekly";
 
 const normalize = (value: unknown) =>
   String(value || "")
@@ -75,6 +74,15 @@ const indiaDateKey = (value: unknown = new Date()) => {
 
 const isCompletedStatus = (status: unknown) =>
   ["resolved", "closed"].includes(normalize(status));
+
+const getTicketActivityDate = (ticket: TicketRecord) => ticket.createdAt || ticket.requestedAt;
+
+const TICKET_ACTIVITY_BANDS: ActivityBand<TicketRecord>[] = [
+  { key: "total", label: "Total Tickets" },
+  { key: "completed", label: "Resolved / Closed", predicate: (ticket) => isCompletedStatus(ticket.status) },
+  { key: "open", label: "Open", predicate: (ticket) => normalize(ticket.status).replace("_", " ") === "open" },
+  { key: "inProgress", label: "In Progress", predicate: (ticket) => normalize(ticket.status).replace("_", " ") === "in progress" },
+];
 
 const ticketAgeDays = (ticket: TicketRecord) => {
   const createdAt = new Date(String(ticket.createdAt || ticket.requestedAt || ""));
@@ -185,8 +193,19 @@ export default function TicketsWorkspaceDashboard() {
   const [tenantCompanyCount, setTenantCompanyCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [activityPeriod, setActivityPeriod] = useState<ActivityPeriod>("Yearly");
-  const [activityAnchor, setActivityAnchor] = useState(() => new Date());
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods<TicketRecord>({
+    records: tickets,
+    getDate: getTicketActivityDate,
+    bands: TICKET_ACTIVITY_BANDS,
+  });
   const user = useMemo(() => getStoredUser(), []);
 
   const normalizedRole = normalize(user?.workspaceMembership?.role || user?.role || "owner");
@@ -316,80 +335,6 @@ export default function TicketsWorkspaceDashboard() {
     });
     return [...groups.entries()].sort((left, right) => right[1] - left[1]);
   }, [tickets]);
-
-  const activityData = useMemo(() => {
-    let start: Date;
-    let end: Date;
-    let categories: string[];
-
-    if (activityPeriod === "Yearly") {
-      const fiscalStartYear = activityAnchor.getMonth() < 3
-        ? activityAnchor.getFullYear() - 1
-        : activityAnchor.getFullYear();
-      start = new Date(fiscalStartYear, 3, 1, 0, 0, 0, 0);
-      end = new Date(fiscalStartYear + 1, 2, 31, 23, 59, 59, 999);
-      categories = Array.from({ length: 12 }, (_, index) => {
-        const month = new Date(fiscalStartYear, 3 + index, 1);
-        return month.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
-      });
-    } else if (activityPeriod === "Monthly") {
-      start = new Date(activityAnchor.getFullYear(), activityAnchor.getMonth(), 1, 0, 0, 0, 0);
-      end = new Date(activityAnchor.getFullYear(), activityAnchor.getMonth() + 1, 0, 23, 59, 59, 999);
-      categories = Array.from({ length: end.getDate() }, (_, index) =>
-        String(index + 1).padStart(2, "0"),
-      );
-    } else {
-      const day = activityAnchor.getDay();
-      const mondayOffset = day === 0 ? -6 : 1 - day;
-      start = new Date(activityAnchor);
-      start.setDate(activityAnchor.getDate() + mondayOffset);
-      start.setHours(0, 0, 0, 0);
-      end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      categories = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    }
-
-    const series = {
-      total: new Array(categories.length).fill(0),
-      completed: new Array(categories.length).fill(0),
-      open: new Array(categories.length).fill(0),
-      inProgress: new Array(categories.length).fill(0),
-    };
-
-    tickets.forEach((ticket) => {
-      const createdAt = new Date(String(ticket.createdAt || ticket.requestedAt || ""));
-      if (Number.isNaN(createdAt.getTime()) || createdAt < start || createdAt > end) return;
-
-      let index = 0;
-      if (activityPeriod === "Yearly") {
-        index = (createdAt.getMonth() - 3 + 12) % 12;
-      } else if (activityPeriod === "Monthly") {
-        index = createdAt.getDate() - 1;
-      } else {
-        index = Math.floor((createdAt.getTime() - start.getTime()) / 86400000);
-      }
-
-      if (index < 0 || index >= categories.length) return;
-      series.total[index] += 1;
-      const status = normalize(ticket.status).replace("_", " ");
-      if (isCompletedStatus(status)) series.completed[index] += 1;
-      else if (status === "open") series.open[index] += 1;
-      else if (status === "in progress") series.inProgress[index] += 1;
-    });
-
-    const total = series.total.reduce((sum, value) => sum + value, 0);
-    let periodLabel = "";
-    if (activityPeriod === "Yearly") {
-      periodLabel = `FY ${start.getFullYear()}-${String(end.getFullYear()).slice(-2)}`;
-    } else if (activityPeriod === "Monthly") {
-      periodLabel = activityAnchor.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-    } else {
-      periodLabel = `${start.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} – ${end.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
-    }
-
-    return { categories, series, total, periodLabel };
-  }, [activityAnchor, activityPeriod, tickets]);
 
   const todaySnapshot = useMemo(() => {
     const today = indiaDateKey();
@@ -551,7 +496,7 @@ export default function TicketsWorkspaceDashboard() {
   ];
 
   const departmentChartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -561,21 +506,8 @@ export default function TicketsWorkspaceDashboard() {
     tooltip: { theme: "light" },
   };
 
-  const activityChartOptions = {
-    chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "Poppins, sans-serif" },
-    dataLabels: { enabled: false },
-    stroke: { curve: "smooth" as const, width: 3 },
-    fill: { type: "gradient", gradient: { opacityFrom: 0.26, opacityTo: 0.04, stops: [0, 95, 100] } },
-    grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
-    legend: { position: "top" as const, horizontalAlign: "right" as const },
-    xaxis: { categories: activityData.categories, labels: { style: { colors: "#64748B", fontSize: "10px" } }, axisBorder: { show: false }, axisTicks: { show: false } },
-    yaxis: { min: 0, forceNiceScale: true, labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: number) => String(Math.round(value)) } },
-    colors: ["#2563EB", "#10B981", "#EF4444", "#F59E0B"],
-    tooltip: { shared: true, intersect: false },
-  };
-
   const agingChartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#2563EB", "#0D9488", "#F59E0B", "#EF4444"],
     plotOptions: { bar: { borderRadius: 5, columnWidth: "48%", distributed: true } },
     dataLabels: { enabled: false },
@@ -587,28 +519,18 @@ export default function TicketsWorkspaceDashboard() {
   };
 
   const departmentHealthOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#10B981"],
     plotOptions: { bar: { horizontal: true, borderRadius: 5, barHeight: "48%" } },
-    dataLabels: { enabled: true, formatter: (value: number) => `${Math.round(value)}%`, style: { colors: ["#FFFFFF"], fontSize: "10px", fontWeight: 500 } },
+    dataLabels: { enabled: true, formatter: (value: number) => `${Math.round(value)}%`, style: { colors: ["#FFFFFF"], fontSize: "10px" } },
     grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
     xaxis: { categories: departmentHealth.map((row) => row.department), min: 0, max: 100, tickAmount: 4, labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: string) => `${Math.round(Number(value))}%` } },
     yaxis: { labels: { maxWidth: 135, style: { colors: "#475569", fontSize: "10px" } } },
     tooltip: { y: { formatter: (value: number) => `${Math.round(value)}% resolved or closed` } },
   };
 
-  const moveActivityPeriod = (direction: -1 | 1) => {
-    setActivityAnchor((current) => {
-      const next = new Date(current);
-      if (activityPeriod === "Yearly") next.setFullYear(current.getFullYear() + direction);
-      else if (activityPeriod === "Monthly") next.setMonth(current.getMonth() + direction);
-      else next.setDate(current.getDate() + direction * 7);
-      return next;
-    });
-  };
-
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div
           data-tour="tickets-dashboard-banner"
@@ -743,46 +665,22 @@ export default function TicketsWorkspaceDashboard() {
             <div className="mb-4">
               <SectionCard tourId="tickets-dashboard-activity" title="Ticket activity" subtitle="Switch between fiscal-year, month, and week views to understand when tickets were raised and their current outcome.">
                 {tickets.length ? (
-                  <div>
-                    <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 p-1">
-                        {(["Yearly", "Monthly", "Weekly"] as ActivityPeriod[]).map((period) => (
-                          <button
-                            key={period}
-                            type="button"
-                            onClick={() => setActivityPeriod(period)}
-                            className={`rounded-md px-3.5 py-2 text-[10px] font-pmedium transition ${activityPeriod === period ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-600 hover:bg-white hover:text-slate-900"}`}
-                          >
-                            {period}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                        <span className="rounded-full bg-blue-50 px-2.5 py-1 font-pmedium text-blue-700">{activityData.total} tickets</span>
-                        <span>in selected period</span>
-                      </div>
-                    </div>
-                  <ReactApexChart
-                    type="area"
+                  <ActivityPeriodChart
+                    period={activityPeriod}
+                    onPeriodChange={setActivityPeriod}
+                    onMove={moveActivityPeriod}
+                    periodLabel={activityPeriodLabel}
+                    categories={activityCategories}
+                    total={activityTotal}
+                    totalLabel="tickets"
                     height={350}
-                    options={activityChartOptions}
                     series={[
-                      { name: "Total Tickets", data: activityData.series.total },
-                      { name: "Resolved / Closed", data: activityData.series.completed },
-                      { name: "Open", data: activityData.series.open },
-                      { name: "In Progress", data: activityData.series.inProgress },
+                      { name: "Total Tickets", data: activitySeriesMap.total, color: "#2563EB" },
+                      { name: "Resolved / Closed", data: activitySeriesMap.completed, color: "#10B981" },
+                      { name: "Open", data: activitySeriesMap.open, color: "#EF4444" },
+                      { name: "In Progress", data: activitySeriesMap.inProgress, color: "#F59E0B" },
                     ]}
                   />
-                    <div className="mt-2 flex items-center justify-center gap-4">
-                      <button type="button" onClick={() => moveActivityPeriod(-1)} aria-label="Previous ticket activity period" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700">
-                        <ChevronLeft size={16} />
-                      </button>
-                      <span className="min-w-[160px] text-center text-[10px] font-pmedium text-[#1E3D73]">{activityData.periodLabel}</span>
-                      <button type="button" onClick={() => moveActivityPeriod(1)} aria-label="Next ticket activity period" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700">
-                        <ChevronRight size={16} />
-                      </button>
-                    </div>
-                  </div>
                 ) : (
                   <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No ticket activity recorded yet.</div>
                 )}

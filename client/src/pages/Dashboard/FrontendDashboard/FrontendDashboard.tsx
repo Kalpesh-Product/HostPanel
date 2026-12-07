@@ -128,7 +128,7 @@ const FrontendDashboard = () => {
       toolbar: { show: false },
 
       stacked: false,
-      fontFamily: "Poppins-Regular, Arial, sans-serif",
+      fontFamily: "Poppins-SemiBold, Arial, sans-serif",
       events: {
         dataPointSelection: () => {
           navigate("finance/budget");
@@ -223,7 +223,7 @@ const FrontendDashboard = () => {
   // Chart options
   const siteVisitorOptions = {
     chart: {
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
       id: "site-visitors-bar",
       toolbar: { show: false },
     },
@@ -304,7 +304,7 @@ const FrontendDashboard = () => {
   const nationWisePieChart = {
     chart: {
       type: "pie",
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     labels: nationWiseData.map((item) => item.label),
     colors: nationWiseData.map((item) => item.color), // Apply new shades of blue
@@ -346,7 +346,7 @@ const FrontendDashboard = () => {
       type: "line",
       toolbar: { show: false },
       zoom: { enabled: false },
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     stroke: {
       width: 4,
@@ -419,7 +419,7 @@ const FrontendDashboard = () => {
   const goaDistrictPieChart = {
     chart: {
       type: "pie",
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     labels: goaDistrictData.map((item) => item.label),
     colors: goaDistrictData.map((item) => item.color),

@@ -11,8 +11,8 @@ import {
   Wrench,
 } from "lucide-react";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
-import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import ActivityPeriodChart from "../../components/graphs/ActivityPeriodChart";
 import PageFrame from "../../components/Pages/PageFrame";
 import assetBannerImage from "../../assets/assets-management-banner.jpg";
 import { getStoredUser } from "../../lib/auth-session";
@@ -21,10 +21,20 @@ import { getAssetRequests, getAssets } from "../../services/assets";
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../lib/workspaceLocalization";
+import { useActivityPeriods, type ActivityBand } from "../../hooks/useActivityPeriods";
 
 type AssetRecord = Record<string, any>;
 type RequestRecord = Record<string, any>;
 type Tone = "blue" | "green" | "amber" | "violet" | "rose" | "slate";
+
+type AssetActivityEvent = { kind: "registered" | "assigned"; date: string; qty: number };
+
+const getAssetActivityDate = (event: AssetActivityEvent) => event.date;
+
+const ASSET_ACTIVITY_BANDS: ActivityBand<AssetActivityEvent>[] = [
+  { key: "registered", label: "Registered", predicate: (event) => event.kind === "registered", value: (event) => event.qty },
+  { key: "assigned", label: "Assigned", predicate: (event) => event.kind === "assigned", value: (event) => event.qty },
+];
 
 const normalize = (value: unknown) =>
   String(value || "")
@@ -365,61 +375,34 @@ export default function AssetsWorkspaceDashboard() {
     return topGroups(groups);
   }, [assets]);
 
-  const now = useMemo(() => new Date(), []);
-  const monthLabels = useMemo(
-    () =>
-      Array.from({ length: 6 }, (_, index) =>
-        new Date(
-          now.getFullYear(),
-          now.getMonth() - 5 + index,
-          1,
-        ).toLocaleDateString("en-US", { month: "short" }),
-      ),
-    [now],
-  );
-  const monthlyTrend = useMemo(() => {
-    const registered = new Array(6).fill(0);
-    const assigned = new Array(6).fill(0);
+  const assetActivityEvents = useMemo(() => {
+    const events: AssetActivityEvent[] = [];
     assets.forEach((asset) => {
-      const assetDate = new Date(
-        asset.createdAt || asset.purchaseDate || asset.updatedAt || "",
-      );
-      if (!Number.isNaN(assetDate.getTime())) {
-        const monthsAgo =
-          (now.getFullYear() - assetDate.getFullYear()) * 12 +
-          now.getMonth() -
-          assetDate.getMonth();
-        if (monthsAgo >= 0 && monthsAgo <= 5) {
-          registered[5 - monthsAgo] += Number(asset.quantity) || 1;
-        }
-      }
-      (Array.isArray(asset.allocations) ? asset.allocations : []).forEach(
-        (allocation: AssetRecord) => {
-          const assignedDate = new Date(allocation.assignedAt || "");
-          if (Number.isNaN(assignedDate.getTime())) return;
-          const monthsAgo =
-            (now.getFullYear() - assignedDate.getFullYear()) * 12 +
-            now.getMonth() -
-            assignedDate.getMonth();
-          if (monthsAgo >= 0 && monthsAgo <= 5) {
-            assigned[5 - monthsAgo] += Number(allocation.quantity) || 1;
-          }
-        },
-      );
+      events.push({
+        kind: "registered",
+        date: asset.createdAt || asset.purchaseDate || asset.updatedAt || "",
+        qty: Number(asset.quantity) || 1,
+      });
+      (Array.isArray(asset.allocations) ? asset.allocations : []).forEach((allocation: AssetRecord) => {
+        events.push({ kind: "assigned", date: allocation.assignedAt || "", qty: Number(allocation.quantity) || 1 });
+      });
     });
-    return { registered, assigned };
-  }, [assets, now]);
+    return events;
+  }, [assets]);
 
-  const trendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: "52%" } },
-    dataLabels: { enabled: false },
-    grid: { borderColor: "#EEF2F7" },
-    xaxis: { categories: monthLabels },
-    colors: ["#2563EB", "#10B981"],
-    stroke: { show: true, width: 2, colors: ["transparent"] },
-    tooltip: { theme: "light" },
-  };
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods<AssetActivityEvent>({
+    records: assetActivityEvents,
+    getDate: getAssetActivityDate,
+    bands: ASSET_ACTIVITY_BANDS,
+  });
 
   const recentAssets = useMemo(
     () =>
@@ -439,7 +422,7 @@ export default function AssetsWorkspaceDashboard() {
     });
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           {(band === "owner" || band === "super_admin") && (
@@ -607,15 +590,22 @@ export default function AssetsWorkspaceDashboard() {
           <>
             <div className="mb-4">
               <SectionCard
-                title="Asset activity trend"
-                subtitle="Units registered versus assigned across the last six months."
+                title="Asset activity"
+                subtitle="Switch between fiscal-year, month, and week views to see units registered versus assigned."
               >
                 {assets.length ? (
-                  <GroupedBarGraph
-                    options={trendOptions}
+                  <ActivityPeriodChart
+                    period={activityPeriod}
+                    onPeriodChange={setActivityPeriod}
+                    onMove={moveActivityPeriod}
+                    periodLabel={activityPeriodLabel}
+                    categories={activityCategories}
+                    total={activityTotal}
+                    totalLabel="units registered"
+                    height={320}
                     series={[
-                      { name: "Registered", data: monthlyTrend.registered },
-                      { name: "Assigned", data: monthlyTrend.assigned },
+                      { name: "Registered", data: activitySeriesMap.registered, color: "#2563EB" },
+                      { name: "Assigned", data: activitySeriesMap.assigned, color: "#10B981" },
                     ]}
                   />
                 ) : (

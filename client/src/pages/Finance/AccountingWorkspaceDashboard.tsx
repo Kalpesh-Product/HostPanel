@@ -10,7 +10,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
@@ -217,7 +217,7 @@ export default function AccountingWorkspaceDashboard() {
   }, [ledger]);
 
   const trendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#10B981", "#EF4444"],
     plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
     dataLabels: { enabled: false },
@@ -241,7 +241,7 @@ export default function AccountingWorkspaceDashboard() {
     },
   };
   const departmentOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#2563EB", "#F59E0B"],
     plotOptions: {
       bar: { horizontal: true, borderRadius: 4, barHeight: "52%" },

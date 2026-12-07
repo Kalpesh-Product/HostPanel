@@ -14,8 +14,8 @@ import {
 import visitorBannerImage from "../../assets/module-banners/visitor-management-banner.webp";
 import PageFrame from "../../components/Pages/PageFrame";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
-import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import ActivityPeriodChart from "../../components/graphs/ActivityPeriodChart";
 import useAuth from "../../hooks/useAuth";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
 import {
@@ -28,6 +28,7 @@ import {
   VISITOR_DASHBOARD_MODULES,
   type VisitorDashboardModule,
 } from "./visitorDashboardModules";
+import { useActivityPeriods, type ActivityBand } from "../../hooks/useActivityPeriods";
 
 const DONUT_PALETTE = [
   "#1E3D73",
@@ -51,6 +52,10 @@ const dateOf = (visitor: any) =>
   visitor?.checkIn ||
   visitor?.createdAt ||
   visitor?.date;
+
+const VISITOR_ACTIVITY_BANDS: ActivityBand<any>[] = [
+  { key: "visitors", label: "Visitors" },
+];
 
 const dateLabel = (value?: unknown) => {
   if (!value) return "Not recorded";
@@ -369,21 +374,19 @@ export default function VisitorsWorkspaceDashboard() {
       .slice(0, 6);
   }, [allTrackedVisitors]);
 
-  const monthlyVisitors = useMemo(() => {
-    const anchor = new Date();
-    const counts = new Array(12).fill(0);
-    allTrackedVisitors.forEach((visitor) => {
-      const created = new Date(String(dateOf(visitor) || ""));
-      if (Number.isNaN(created.getTime())) return;
-      const difference =
-        (anchor.getFullYear() - created.getFullYear()) * 12 +
-        anchor.getMonth() -
-        created.getMonth();
-      const index = 11 - difference;
-      if (index >= 0 && index < 12) counts[index] += 1;
-    });
-    return counts;
-  }, [allTrackedVisitors]);
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods({
+    records: allTrackedVisitors,
+    getDate: dateOf,
+    bands: VISITOR_ACTIVITY_BANDS,
+  });
 
   const recentVisitors = useMemo(
     () =>
@@ -397,18 +400,6 @@ export default function VisitorsWorkspaceDashboard() {
     [allTrackedVisitors],
   );
 
-  const monthLabels = useMemo(() => {
-    const anchor = new Date();
-    return Array.from({ length: 12 }, (_, index) => {
-      const date = new Date(
-        anchor.getFullYear(),
-        anchor.getMonth() - (11 - index),
-        1,
-      );
-      return date.toLocaleDateString("en-US", { month: "short" });
-    });
-  }, []);
-
   const moduleMetric = (moduleId: string) => {
     if (moduleId === "visitor-daily") return lists.liveVisitors.length;
     if (moduleId === "visitor-history") return lists.visitorHistory.length;
@@ -417,19 +408,8 @@ export default function VisitorsWorkspaceDashboard() {
     return "—";
   };
 
-  const chartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: "44%" } },
-    dataLabels: { enabled: false },
-    grid: { borderColor: "#EEF2F7" },
-    xaxis: { categories: monthLabels },
-    colors: ["#2563EB"],
-    stroke: { show: true, width: 2, colors: ["transparent"] },
-    tooltip: { theme: "light" },
-  };
-
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div
           data-tour="visitors-dashboard-banner"
@@ -603,17 +583,27 @@ export default function VisitorsWorkspaceDashboard() {
 
         {!isLoading ? (
           <>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <div className="mb-4">
               <ChartCard
                 dataTour="visitors-dashboard-trend"
-                title="Monthly Visitor Trend"
-                subtitle="All tracked visitor logs created during the last 12 calendar months."
+                title="Visitor Activity"
+                subtitle="Switch between fiscal-year, month, and week views to see visitor log volume."
               >
-                <GroupedBarGraph
-                  options={chartOptions}
-                  series={[{ name: "Visitors", data: monthlyVisitors }]}
+                <ActivityPeriodChart
+                  period={activityPeriod}
+                  onPeriodChange={setActivityPeriod}
+                  onMove={moveActivityPeriod}
+                  periodLabel={activityPeriodLabel}
+                  categories={activityCategories}
+                  total={activityTotal}
+                  totalLabel="visitors"
+                  height={320}
+                  series={[{ name: "Visitors", data: activitySeriesMap.visitors, color: "#2563EB" }]}
                 />
               </ChartCard>
+            </div>
+
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 dataTour="visitors-dashboard-purposes"
                 title="Visit Purposes"
@@ -634,9 +624,6 @@ export default function VisitorsWorkspaceDashboard() {
                   <Empty>No visitor logs are recorded yet.</Empty>
                 )}
               </ChartCard>
-            </div>
-
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 dataTour="visitors-dashboard-hosts"
                 title="Visitors by Host"
@@ -657,6 +644,9 @@ export default function VisitorsWorkspaceDashboard() {
                   <Empty>No hosted visits are recorded yet.</Empty>
                 )}
               </ChartCard>
+            </div>
+
+            <div className="mb-4">
               <ChartCard dataTour="visitors-dashboard-snapshot" title="Module Snapshot">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {VISITOR_DASHBOARD_MODULES.map((module, index) => {

@@ -490,7 +490,7 @@ const BasicDashboard = ({
   }, [visitorsRaw]);
 
   const visitorBarOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     colors: ["#80bf01"],
     xaxis: { categories: FY_MONTHS },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },

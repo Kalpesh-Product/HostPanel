@@ -11,8 +11,9 @@ import {
   XCircle,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
+import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
@@ -26,6 +27,13 @@ import {
   DashboardStatTile,
 } from "../AdministrationModuleDashboardShared";
 import { normalizeDashboardLabel } from "../AdministrationDashboardUtils";
+import { useActivityPeriods, type ActivityBand } from "@/hooks/useActivityPeriods";
+
+const getTenantActivityDate = (tenant: any) => tenant.createdAt || tenant.contractStart;
+
+const TENANT_ACTIVITY_BANDS: ActivityBand<any>[] = [
+  { key: "onboarded", label: "Companies onboarded" },
+];
 
 const isFounderRole = (rawRole: unknown) => {
   const role = String(rawRole || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
@@ -208,8 +216,22 @@ export default function TenantCompaniesWorkspaceDashboard() {
     [tenants],
   );
 
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods({
+    records: tenants,
+    getDate: getTenantActivityDate,
+    bands: TENANT_ACTIVITY_BANDS,
+  });
+
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Tenant Companies"
@@ -328,7 +350,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
                 {topRentTenants.length ? (
                   <GroupedBarGraph
                     options={{
-                      chart: { toolbar: { show: false } },
+                      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
                       xaxis: { categories: topRentTenants.map(tenantName) },
                       colors: ["#2563EB"],
                       dataLabels: { enabled: false },
@@ -347,6 +369,31 @@ export default function TenantCompaniesWorkspaceDashboard() {
                 ) : (
                   <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
                     No tenant billing data recorded yet.
+                  </div>
+                )}
+              </DashboardSection>
+            </div>
+
+            <div className="mb-4">
+              <DashboardSection
+                title="Tenant onboarding activity"
+                subtitle="Switch between fiscal-year, month, and week views to see new tenant companies onboarded."
+              >
+                {tenants.length ? (
+                  <ActivityPeriodChart
+                    period={activityPeriod}
+                    onPeriodChange={setActivityPeriod}
+                    onMove={moveActivityPeriod}
+                    periodLabel={activityPeriodLabel}
+                    categories={activityCategories}
+                    total={activityTotal}
+                    totalLabel="companies onboarded"
+                    height={320}
+                    series={[{ name: "Companies onboarded", data: activitySeriesMap.onboarded, color: "#2563EB" }]}
+                  />
+                ) : (
+                  <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
+                    No tenant onboarding activity recorded yet.
                   </div>
                 )}
               </DashboardSection>

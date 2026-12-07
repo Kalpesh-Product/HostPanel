@@ -377,7 +377,7 @@ export function DepartmentMonthExpensesPage() {
 
   if (isLoading && !month) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <TablePageSkeleton rows={8} columns={6} />
       </div>
     );
@@ -385,7 +385,7 @@ export function DepartmentMonthExpensesPage() {
 
   if (!month) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
             <AlertCircle size={28} className="text-red-400" />
@@ -414,7 +414,7 @@ export function DepartmentMonthExpensesPage() {
   const monthActualTotal = approvedMonthExpenses.reduce((sum, expense) => sum + Number(expense.actualSpent || 0), 0);
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* Header — back arrow beside title */}

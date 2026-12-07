@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
@@ -242,7 +242,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
     chart: {
       toolbar: { show: false },
       zoom: { enabled: false },
-      fontFamily: "Poppins, sans-serif",
+      fontFamily: "Poppins-SemiBold, sans-serif",
     },
     colors: ["#10B981", "#F59E0B"],
     dataLabels: { enabled: false },
@@ -488,7 +488,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
               >
                 <GroupedBarGraph
                   options={{
-                    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+                    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
                     colors: ["#10B981", "#F59E0B"],
                     dataLabels: { enabled: false },
                     grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },

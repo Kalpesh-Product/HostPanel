@@ -2721,7 +2721,7 @@ export function TasksPage() {
             : "Work through tasks currently assigned to you.";
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         {isInitialLoading && <TasksSkeleton />}
         {!isInitialLoading && (

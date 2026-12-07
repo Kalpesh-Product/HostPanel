@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import resignationBannerImage from "@/assets/resignation-management-dashboard-banner.png";
 import { getResignationRequests } from "@/services/resignation-management";
@@ -23,6 +24,7 @@ import {
   DashboardSection,
   DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
+import { useActivityPeriods, type ActivityBand } from "@/hooks/useActivityPeriods";
 
 type ResignationRecord = Record<string, any>;
 
@@ -49,11 +51,14 @@ const dateValue = (value: unknown) => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const monthKey = (value: unknown) => {
-  const date = dateValue(value);
-  if (!date) return "";
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-};
+type ResignationActivityEvent = { kind: "submitted" | "completed"; date: string };
+
+const getResignationActivityDate = (event: ResignationActivityEvent) => event.date;
+
+const RESIGNATION_ACTIVITY_BANDS: ActivityBand<ResignationActivityEvent>[] = [
+  { key: "submitted", label: "Requests submitted", predicate: (event) => event.kind === "submitted" },
+  { key: "completed", label: "Exits completed", predicate: (event) => event.kind === "completed" },
+];
 
 export default function HRResignationManagementWorkspaceDashboard() {
   const [requests, setRequests] = useState<ResignationRecord[]>([]);
@@ -130,31 +135,31 @@ export default function HRResignationManagementWorkspaceDashboard() {
     return [...groups.entries()].sort((left, right) => right[1] - left[1]);
   }, [requests]);
 
-  const monthlyActivity = useMemo(() => {
-    const now = new Date();
-    const months = Array.from({ length: 6 }, (_, index) => {
-      const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
-      return {
-        key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
-        label: date.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }),
-        submitted: 0,
-        completed: 0,
-      };
-    });
-    const byMonth = new Map(months.map((month) => [month.key, month]));
-
+  const resignationActivityEvents = useMemo(() => {
+    const events: ResignationActivityEvent[] = [];
     requests.forEach((request) => {
-      const month = byMonth.get(monthKey(request.createdAt));
-      if (month) month.submitted += 1;
+      events.push({ kind: "submitted", date: request.createdAt || "" });
     });
     history.forEach((request) => {
       if (normalize(request.status) !== "completed") return;
-      const month = byMonth.get(monthKey(request.completedAt || request.updatedAt));
-      if (month) month.completed += 1;
+      events.push({ kind: "completed", date: request.completedAt || request.updatedAt || "" });
     });
-
-    return months;
+    return events;
   }, [history, requests]);
+
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods<ResignationActivityEvent>({
+    records: resignationActivityEvents,
+    getDate: getResignationActivityDate,
+    bands: RESIGNATION_ACTIVITY_BANDS,
+  });
 
   const checklistProgressRows = useMemo(
     () =>
@@ -167,6 +172,29 @@ export default function HRResignationManagementWorkspaceDashboard() {
         .slice(0, 8),
     [activeNotice],
   );
+
+  const noticeWindowRows = useMemo(() => {
+    const buckets: Array<{ label: string; min: number; max: number; count: number }> = [
+      { label: "0–7 days", min: 0, max: 7, count: 0 },
+      { label: "8–14 days", min: 8, max: 14, count: 0 },
+      { label: "15–30 days", min: 15, max: 30, count: 0 },
+      { label: "30+ days", min: 31, max: Infinity, count: 0 },
+    ];
+    activeNotice.forEach((request) => {
+      const exitDate = dateValue(
+        request.noticeEndAt || request.noticeEndDate || request.expectedLastWorkingDate,
+      );
+      if (!exitDate) return;
+      const daysRemaining = Math.ceil((Number(exitDate) - Date.now()) / 86400000);
+      const bucket =
+        buckets.find((item) => daysRemaining >= item.min && daysRemaining <= item.max) ||
+        buckets[buckets.length - 1];
+      bucket.count += 1;
+    });
+    return buckets
+      .filter((bucket) => bucket.count > 0)
+      .map((bucket) => [bucket.label, bucket.count] as [string, number]);
+  }, [activeNotice]);
 
   const upcomingExits = useMemo(() => {
     const today = new Date();
@@ -184,44 +212,10 @@ export default function HRResignationManagementWorkspaceDashboard() {
       .slice(0, 6);
   }, [activeNotice]);
 
-  const activityChartOptions = useMemo(
-    () => ({
-      chart: {
-        toolbar: { show: false },
-        zoom: { enabled: false },
-        fontFamily: "Poppins, sans-serif",
-      },
-      colors: ["#2563EB", "#10B981"],
-      dataLabels: { enabled: false },
-      stroke: { curve: "smooth" as const, width: 3 },
-      fill: {
-        type: "gradient",
-        gradient: { opacityFrom: 0.26, opacityTo: 0.04, stops: [0, 95, 100] },
-      },
-      grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
-      legend: { position: "top" as const, horizontalAlign: "right" as const },
-      xaxis: {
-        categories: monthlyActivity.map((month) => month.label),
-        labels: { style: { colors: "#64748B", fontSize: "10px" } },
-        axisBorder: { show: false },
-        axisTicks: { show: false },
-      },
-      yaxis: {
-        min: 0,
-        forceNiceScale: true,
-        labels: {
-          style: { colors: "#64748B", fontSize: "10px" },
-          formatter: (value: number) => String(Math.round(value)),
-        },
-      },
-      tooltip: { shared: true, intersect: false },
-    }),
-    [monthlyActivity],
-  );
 
   const checklistChartOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
       colors: ["#2563EB"],
       plotOptions: {
         bar: {
@@ -235,7 +229,7 @@ export default function HRResignationManagementWorkspaceDashboard() {
         enabled: true,
         offsetX: 22,
         formatter: (value: number) => `${Math.round(value)}%`,
-        style: { colors: ["#475569"], fontSize: "10px", fontWeight: 500 },
+        style: { colors: ["#475569"], fontSize: "10px" },
       },
       grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
       xaxis: {
@@ -267,7 +261,7 @@ export default function HRResignationManagementWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Resignation Management"
@@ -319,28 +313,29 @@ export default function HRResignationManagementWorkspaceDashboard() {
               </DashboardSection>
             </div>
 
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="mb-4">
               <DashboardSection
-                title="Six-month resignation activity"
-                subtitle="Requests submitted versus offboarding workflows completed each month."
+                title="Resignation activity"
+                subtitle="Switch between fiscal-year, month, and week views to see requests submitted versus offboarding completed."
               >
-                <ReactApexChart
-                  type="area"
+                <ActivityPeriodChart
+                  period={activityPeriod}
+                  onPeriodChange={setActivityPeriod}
+                  onMove={moveActivityPeriod}
+                  periodLabel={activityPeriodLabel}
+                  categories={activityCategories}
+                  total={activityTotal}
+                  totalLabel="requests submitted"
                   height={310}
-                  options={activityChartOptions}
                   series={[
-                    {
-                      name: "Requests submitted",
-                      data: monthlyActivity.map((month) => month.submitted),
-                    },
-                    {
-                      name: "Exits completed",
-                      data: monthlyActivity.map((month) => month.completed),
-                    },
+                    { name: "Requests submitted", data: activitySeriesMap.submitted, color: "#2563EB" },
+                    { name: "Exits completed", data: activitySeriesMap.completed, color: "#10B981" },
                   ]}
                 />
               </DashboardSection>
+            </div>
 
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
                 title="Active handover progress"
                 subtitle="Checklist completion for employees currently serving notice."
@@ -360,6 +355,27 @@ export default function HRResignationManagementWorkspaceDashboard() {
                 ) : (
                   <div className="flex h-[310px] items-center justify-center text-[11px] text-slate-500">
                     No active handover checklist data recorded yet.
+                  </div>
+                )}
+              </DashboardSection>
+              <DashboardSection
+                title="Notice window"
+                subtitle="Active notices grouped by how many days remain until the last working day."
+              >
+                {noticeWindowRows.length ? (
+                  <DonutChart
+                    centerLabel="Exits"
+                    labels={noticeWindowRows.map(([name]) => name)}
+                    series={noticeWindowRows.map(([, value]) => value)}
+                    colors={["#EF4444", "#F59E0B", "#2563EB", "#94A3B8"]}
+                    tooltipValue={noticeWindowRows.map(
+                      ([, value]) => `${value} exits`,
+                    )}
+                    wrapLabels
+                  />
+                ) : (
+                  <div className="flex h-[310px] items-center justify-center text-[11px] text-slate-500">
+                    No active notice periods recorded yet.
                   </div>
                 )}
               </DashboardSection>

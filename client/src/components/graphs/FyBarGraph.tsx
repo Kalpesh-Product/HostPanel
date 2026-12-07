@@ -109,7 +109,7 @@ const FyBarGraph = ({
         stacked: true,
         height: 350,
         toolbar: { show: false },
-        fontFamily: "Poppins-Regular",
+        fontFamily: "Poppins-SemiBold",
       },
       plotOptions: {
         bar: {

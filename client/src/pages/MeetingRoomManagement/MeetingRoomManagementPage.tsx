@@ -21,7 +21,7 @@ import {
 import PageFrame from "../../components/Pages/PageFrame";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
 import meetingRoomBannerImage from "../../assets/meeting-room-banner.jpg";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import { getResources } from "../../services/resources";
 import { getMeetingRoomBookings } from "../../services/meeting-room-bookings";
@@ -826,7 +826,7 @@ export default function MeetingRoomManagementPage() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
@@ -1076,7 +1076,7 @@ export default function MeetingRoomManagementPage() {
                   options={{
                     chart: {
                       toolbar: { show: false },
-                      fontFamily: "Poppins",
+                      fontFamily: "Poppins-SemiBold",
                       zoom: { enabled: false },
                     },
                     colors: ["#2563EB"],
@@ -1198,7 +1198,7 @@ export default function MeetingRoomManagementPage() {
                   },
                 ]}
                 options={{
-                  chart: { toolbar: { show: false }, fontFamily: "Poppins" },
+                  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
                   colors: ["#2563EB", "#93c5fd"],
                   plotOptions: {
                     bar: {
