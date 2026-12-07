@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
+  Building2,
   CalendarDays,
   CalendarClock,
   Clock,
@@ -266,13 +267,13 @@ export default function CashflowWorkspaceDashboard() {
           Cashflow & Calendar modules
         </p>
         <p className="mt-1 text-[10px] text-slate-500">
-          The movement ledger and the operational due calendar.
+          The movement ledger, the operational due calendar and the cash-out breakdown.
         </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <DashboardModuleCard
             icon={<TrendingUp size={19} />}
             title="Cashflow Ledger"
-            route="/department-accesses/finance-department/cashflow/cashflow"
+            route="/department-accesses/finance-department/cashflow/ledger"
             description="Month-by-month in and out, split by the ledger it came from"
             color="#10B981"
           />
@@ -282,6 +283,13 @@ export default function CashflowWorkspaceDashboard() {
             route="/department-accesses/finance-department/cashflow/calendar"
             description="Every open due date in and out, with the overdue ones flagged"
             color="#F59E0B"
+          />
+          <DashboardModuleCard
+            icon={<Building2 size={19} />}
+            title="Cash Out by Property / Unit"
+            route="/department-accesses/finance-department/cashflow/by-unit"
+            description="Landlord rent actually paid, grouped by the unit on the agreement"
+            color="#2563EB"
           />
         </div>
       </div>

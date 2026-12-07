@@ -884,7 +884,7 @@ export default function StatutoryCompliancePage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
+              {/* <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
                 <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Why this register exists</p>
                 <p className="mt-1 text-[11px] text-slate-600">
                   During an audit finance is asked "show me the signed agreement" for a tenant and for a landlord. Both
@@ -892,7 +892,7 @@ export default function StatutoryCompliancePage() {
                   gathers them without duplicating them: uploads still happen where the agreement is created, and this
                   view only reports what is filed, what is missing and what expires in the next 90 days.
                 </p>
-              </div>
+              </div> */}
             </>
           ) : null}
 

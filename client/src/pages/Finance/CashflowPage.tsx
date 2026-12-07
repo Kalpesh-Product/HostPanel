@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
+  Building2,
   CalendarDays,
   Clock,
   Download,
@@ -69,16 +70,18 @@ export default function CashflowPage() {
   // Reached directly as its own page (e.g. /cashflow/calendar) from a dashboard
   // card or a notification: the tab bar is hidden and the tab is locked to the
   // URL segment. Cashflow keeps opening on its own summary otherwise.
+  const SECTION_TO_TAB: Record<string, Tab> = { ledger: "cashflow", calendar: "calendar" };
+  const BY_UNIT_SECTION = "by-unit";
   const { section: routeSection } = useParams<{ section?: string }>();
-  const isDedicatedRoute = Boolean(
-    routeSection && ["cashflow", "calendar"].includes(routeSection),
-  );
-  const [tab, setTab] = useState<Tab>(
-    isDedicatedRoute ? (routeSection as Tab) : "cashflow",
-  );
+  const routeTab = routeSection ? SECTION_TO_TAB[routeSection] : undefined;
+  // The cash-out-by-unit report is its own page even though it reads the same
+  // cashflow payload; it is not a tab, so it has no entry in SECTION_TO_TAB.
+  const isByUnit = routeSection === BY_UNIT_SECTION;
+  const isDedicatedRoute = Boolean(routeTab) || isByUnit;
+  const [tab, setTab] = useState<Tab>(routeTab ?? "cashflow");
   useEffect(() => {
-    if (isDedicatedRoute) setTab(routeSection as Tab);
-  }, [isDedicatedRoute, routeSection]);
+    if (routeTab) setTab(routeTab);
+  }, [routeTab]);
   const [months, setMonths] = useState(6);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -122,46 +125,13 @@ export default function CashflowPage() {
   }, [from, to]);
 
   const load = useCallback(async () => {
-    if (tab === "cashflow") await loadCashflow();
+    if (isByUnit || tab === "cashflow") await loadCashflow();
     else await loadCalendar();
-  }, [tab, loadCashflow, loadCalendar]);
+  }, [isByUnit, tab, loadCashflow, loadCalendar]);
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  const positionCards = useMemo(
-    () => [
-      {
-        key: "receivables",
-        label: "Receivables Outstanding",
-        value: money(Number(summary.receivablesOutstanding || 0)),
-        sub: "Tenant rent still unpaid",
-        icon: ArrowDownRight,
-        accent: "border-l-emerald-500",
-        iconClass: "bg-emerald-50 text-emerald-600",
-      },
-      {
-        key: "landlord",
-        label: "Landlord Outstanding",
-        value: money(Number(summary.landlordOutstanding || 0)),
-        sub: "Rent owed to property owners",
-        icon: Wallet,
-        accent: "border-l-amber-500",
-        iconClass: "bg-amber-50 text-amber-600",
-      },
-      {
-        key: "statutory",
-        label: "Statutory Pending",
-        value: money(Number(summary.statutoryPending || 0)),
-        sub: "Unpaid GST / TDS / PF / ESI",
-        icon: AlertTriangle,
-        accent: "border-l-rose-500",
-        iconClass: "bg-rose-50 text-rose-600",
-      },
-    ],
-    [summary],
-  );
 
   const cashCards = [
     {
@@ -202,6 +172,38 @@ export default function CashflowPage() {
     },
   ];
 
+  const unitTotalPaid = byUnit.reduce((sum, unit) => sum + Number(unit.amount || 0), 0);
+  const unitPaymentCount = byUnit.reduce((sum, unit) => sum + Number(unit.count || 0), 0);
+  const unitCards = [
+    {
+      key: "paid",
+      label: `Total cash out (${months}m)`,
+      value: money(unitTotalPaid),
+      sub: "Landlord rent actually paid",
+      icon: TrendingDown,
+      accent: "border-l-rose-500",
+      iconClass: "bg-rose-50 text-rose-600",
+    },
+    {
+      key: "units",
+      label: "Properties / units",
+      value: String(byUnit.length),
+      sub: "Units with a payment in this window",
+      icon: Building2,
+      accent: "border-l-blue-500",
+      iconClass: "bg-blue-50 text-blue-600",
+    },
+    {
+      key: "payments",
+      label: "Payments",
+      value: String(unitPaymentCount),
+      sub: "Individual rent disbursements",
+      icon: Wallet,
+      accent: "border-l-amber-500",
+      iconClass: "bg-amber-50 text-amber-600",
+    },
+  ];
+
   if (isLoading && !rows.length && !events.length) {
     return <TablePageSkeleton rows={6} columns={6} />;
   }
@@ -214,14 +216,16 @@ export default function CashflowPage() {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
             <div>
               <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Cashflow & Calendar
+                {isByUnit ? "Cash Out by Property / Unit" : "Cashflow & Calendar"}
               </h2>
               <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Core Module | Money in vs money out each month, and every open due date on one timeline
+                {isByUnit
+                  ? "Core Module | Landlord rent actually paid, grouped by the unit on the agreement"
+                  : "Core Module | Money in vs money out each month, and every open due date on one timeline"}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              {tab === "cashflow" ? (
+              {tab === "cashflow" || isByUnit ? (
                 <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
                   <CalendarDays size={18} className="text-[#2563EB]" />
                   <select
@@ -256,31 +260,47 @@ export default function CashflowPage() {
               <button
                 type="button"
                 onClick={() => {
-                  const columns: ExportColumn[] = [
-                    { header: "Month", key: "periodLabel", width: 1.2 },
-                    { header: "Inflow", key: "inflow", width: 1 },
-                    { header: "Outflow", key: "outflow", width: 1 },
-                    { header: "Net", key: "net", width: 1 },
-                    { header: "Landlord rent", key: "landlordRent", width: 1 },
-                    { header: "Payroll", key: "payroll", width: 1 },
-                    { header: "Expenses", key: "expenses", width: 1 },
-                    { header: "Statutory", key: "statutory", width: 1 },
-                  ];
-                  const exportRows = rows.map((row) => ({
-                    periodLabel: row.periodLabel,
-                    inflow: row.inflow,
-                    outflow: row.outflow,
-                    net: row.net,
-                    landlordRent: row.breakdown?.landlordRent ?? 0,
-                    payroll: row.breakdown?.payroll ?? 0,
-                    expenses: row.breakdown?.expenses ?? 0,
-                    statutory: row.breakdown?.statutory ?? 0,
-                  }));
+                  const columns: ExportColumn[] = isByUnit
+                    ? [
+                        { header: "Unit / property", key: "label", width: 1.6 },
+                        { header: "Payments", key: "count", width: 1 },
+                        { header: "Paid", key: "amount", width: 1 },
+                      ]
+                    : [
+                        { header: "Month", key: "periodLabel", width: 1.2 },
+                        { header: "Inflow", key: "inflow", width: 1 },
+                        { header: "Outflow", key: "outflow", width: 1 },
+                        { header: "Net", key: "net", width: 1 },
+                        { header: "Landlord rent", key: "landlordRent", width: 1 },
+                        { header: "Payroll", key: "payroll", width: 1 },
+                        { header: "Expenses", key: "expenses", width: 1 },
+                        { header: "Statutory", key: "statutory", width: 1 },
+                      ];
+                  const exportRows = isByUnit
+                    ? byUnit.map((unit) => ({
+                        label: unit.label,
+                        count: unit.count,
+                        amount: unit.amount,
+                      }))
+                    : rows.map((row) => ({
+                        periodLabel: row.periodLabel,
+                        inflow: row.inflow,
+                        outflow: row.outflow,
+                        net: row.net,
+                        landlordRent: row.breakdown?.landlordRent ?? 0,
+                        payroll: row.breakdown?.payroll ?? 0,
+                        expenses: row.breakdown?.expenses ?? 0,
+                        statutory: row.breakdown?.statutory ?? 0,
+                      }));
                   if (!exportRows.length) {
                     toast.error("Nothing to export yet.");
                     return;
                   }
-                  exportRowsAsCsv(`cashflow-${new Date().toISOString().slice(0, 10)}`, columns, exportRows);
+                  exportRowsAsCsv(
+                    `${isByUnit ? "cash-out-by-unit" : "cashflow"}-${new Date().toISOString().slice(0, 10)}`,
+                    columns,
+                    exportRows,
+                  );
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
               >
@@ -345,8 +365,14 @@ export default function CashflowPage() {
           </div>
 
           {/* ── Stats ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-            {(tab === "cashflow"
+          <div
+            className={`grid gap-3 shrink-0 ${
+              isByUnit ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 md:grid-cols-4"
+            }`}
+          >
+            {(isByUnit
+              ? unitCards
+              : tab === "cashflow"
               ? cashCards
               : [
                   {
@@ -407,9 +433,8 @@ export default function CashflowPage() {
           </div>
 
           {/* ── Cashflow by month ── */}
-          {tab === "cashflow" ? (
-            <>
-              <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+          {tab === "cashflow" && !isByUnit ? (
+            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[900px] border-collapse text-left">
                     <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
@@ -453,67 +478,49 @@ export default function CashflowPage() {
                     </tbody>
                   </table>
                 </div>
-              </div>
+            </div>
+          ) : null}
 
-              <div className="grid gap-3 lg:grid-cols-2">
-                <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-                  <div className="border-b border-slate-100 px-5 py-3">
-                    <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                      Cash out by property / unit
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-slate-400">
-                      Landlord rent actually paid in this window, grouped by the unit on the agreement.
-                    </p>
-                  </div>
-                  <table className="w-full border-collapse text-left">
-                    <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                      <tr>
-                        <th className="px-5 py-2.5">Unit / property</th>
-                        <th className="px-3 py-2.5 text-right">Payments</th>
-                        <th className="px-5 py-2.5 text-right">Paid</th>
+          {/* ── Cash out by property / unit ── */}
+          {isByUnit ? (
+            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] border-collapse text-left">
+                  <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
+                    <tr>
+                      <th className="px-5 py-3">Unit / property</th>
+                      <th className="px-3 py-3 text-right">Payments</th>
+                      <th className="px-5 py-3 text-right">Paid</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {byUnit.map((unit) => (
+                      <tr key={unit.label} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
+                        <td className="px-5 py-3 font-pmedium text-slate-900">{unit.label}</td>
+                        <td className="px-3 py-3 text-right">{unit.count}</td>
+                        <td className="px-5 py-3 text-right font-pmedium text-slate-900">{money(unit.amount)}</td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {byUnit.map((unit) => (
-                        <tr key={unit.label} className="text-[11px] text-slate-600">
-                          <td className="px-5 py-2.5 font-pmedium text-slate-900">{unit.label}</td>
-                          <td className="px-3 py-2.5 text-right">{unit.count}</td>
-                          <td className="px-5 py-2.5 text-right font-pmedium text-slate-900">{money(unit.amount)}</td>
-                        </tr>
-                      ))}
-                      {!byUnit.length ? (
-                        <tr>
-                          <td colSpan={3} className="px-5 py-8 text-center text-[11px] text-slate-400">
-                            No landlord rent paid in this window. Record a payment in Landlord Payables to populate this.
-                          </td>
-                        </tr>
-                      ) : null}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="grid gap-3">
-                  {positionCards.map((card) => {
-                    const Icon = card.icon;
-                    return (
-                      <div
-                        key={card.key}
-                        className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center border-l-4 ${card.accent}`}
-                      >
-                        <div className="min-w-0">
-                          <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{card.label}</p>
-                          <p className="mt-1 truncate text-[16px] font-pmedium text-slate-900">{card.value}</p>
-                          <p className="mt-0.5 truncate text-[10px] text-slate-400">{card.sub}</p>
-                        </div>
-                        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${card.iconClass}`}>
-                          <Icon size={18} />
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                    ))}
+                    {!byUnit.length ? (
+                      <tr>
+                        <td colSpan={3} className="px-5 py-10 text-center text-[11px] text-slate-400">
+                          No landlord rent paid in this window. Record a payment in Landlord Payables to populate this.
+                        </td>
+                      </tr>
+                    ) : null}
+                  </tbody>
+                  {byUnit.length ? (
+                    <tfoot className="border-t border-slate-200 bg-slate-50/70 text-[11px]">
+                      <tr>
+                        <td className="px-5 py-3 font-pmedium uppercase tracking-wider text-slate-500">Total</td>
+                        <td className="px-3 py-3 text-right font-pmedium text-slate-900">{unitPaymentCount}</td>
+                        <td className="px-5 py-3 text-right font-pmedium text-slate-900">{money(unitTotalPaid)}</td>
+                      </tr>
+                    </tfoot>
+                  ) : null}
+                </table>
               </div>
-            </>
+            </div>
           ) : null}
 
           {/* ── Payment calendar ── */}
