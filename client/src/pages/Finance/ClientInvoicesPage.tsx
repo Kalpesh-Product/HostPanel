@@ -596,24 +596,6 @@ export default function ClientInvoicesPage() {
             })}
           </div>
 
-          {/* ── Ageing ── */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {[
-              { key: "notDue", label: "Not due" },
-              { key: "days30", label: "1–30 days" },
-              { key: "days60", label: "31–60 days" },
-              { key: "days90", label: "61–90 days" },
-              { key: "days90Plus", label: "90+ days" },
-            ].map((bucket) => (
-              <div key={bucket.key} className="rounded-xl border border-slate-100 bg-white px-3 py-2.5 shadow-sm">
-                <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{bucket.label}</p>
-                <p className="mt-0.5 text-[12px] font-pmedium text-slate-900">
-                  {money(Number(summary.ageing?.[bucket.key] || 0))}
-                </p>
-              </div>
-            ))}
-          </div>
-
           {/* ── Filters ── */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:max-w-sm">
