@@ -19,6 +19,12 @@ import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import supportBannerImage from "../../assets/module-banners/customer-support-banner.webp";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { statusPillClass } from "../../lib/status-pill";
+import useDashboardAccess from "../../hooks/useDashboardAccess";
+import UnitScopeSelector, {
+  unitScopeQueryParam,
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
 
 type SupportTicketRecord = {
   id?: string;
@@ -94,6 +100,13 @@ function ChartCard({
 
 export default function CustomerSupportDashboard() {
   const axios = useAxiosPrivate();
+  const { plan, roleBand } = useDashboardAccess();
+  const { canSwitch: canSwitchUnits } = useUnitScopeOptions();
+  const canSelectUnit =
+    plan !== "basic" &&
+    (roleBand === "owner" || roleBand === "super_admin") &&
+    canSwitchUnits;
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const [raisedTickets, setRaisedTickets] = useState<SupportTicketRecord[]>([]);
   const [resolvedTickets, setResolvedTickets] = useState<SupportTicketRecord[]>(
     [],
@@ -106,7 +119,9 @@ export default function CustomerSupportDashboard() {
     setIsLoading(true);
 
     axios
-      .get(SUPPORT_TICKETS_API)
+      .get(SUPPORT_TICKETS_API, {
+        params: canSelectUnit ? unitScopeQueryParam(unitScope) : undefined,
+      })
       .then((response) => {
         if (cancelled) return;
         const payload = response?.data?.data || {};
@@ -129,7 +144,7 @@ export default function CustomerSupportDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [axios]);
+  }, [axios, canSelectUnit, unitScope]);
 
   const allTickets = useMemo(
     () => [...raisedTickets, ...resolvedTickets],
@@ -287,14 +302,28 @@ export default function CustomerSupportDashboard() {
 
   return (
     <PageShell>
-      <HeroBanner
-        tourId="cs-dashboard-banner"
-        image={supportBannerImage}
-        titlePrimary="Customer Support"
-        titleAccent="Dashboard"
-        description="Live visibility into raised issues, active resolution work, escalations, and completed support."
-        tags={["Raised", "Accepted", "In Progress", "Resolved"]}
-      />
+      <div className="relative">
+        {canSelectUnit ? (
+          <div
+            data-tour="cs-dashboard-unit-scope"
+            className="absolute right-6 top-5 z-10"
+          >
+            <UnitScopeSelector
+              value={unitScope}
+              onChange={setUnitScope}
+              variant="banner"
+            />
+          </div>
+        ) : null}
+        <HeroBanner
+          tourId="cs-dashboard-banner"
+          image={supportBannerImage}
+          titlePrimary="Customer Support"
+          titleAccent="Dashboard"
+          description="Live visibility into raised issues, active resolution work, escalations, and completed support."
+          tags={["Raised", "Accepted", "In Progress", "Resolved"]}
+        />
+      </div>
 
         {loadError ? (
           <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">

@@ -59,6 +59,7 @@ import { TasksSkeleton } from "@/components/ui/Skeleton";
 import { statusPillClass } from "../../lib/status-pill";
 import AttachmentDropzone from "@/components/AttachmentDropzone";
 import humanDate from "@/utils/humanDateForamt";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 
 const TASKS_PAGE_SIZE = 50;
 
@@ -183,6 +184,9 @@ export function TasksPage() {
     canAccessAdminDashboard(storedUser) || isAdminProfile;
   const isElevatedTaskProfile =
     isOwnerProfile || isSuperAdminProfile || isAdminTaskProfile;
+  const isFounderScope = isOwnerProfile || isSuperAdminProfile;
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isAllUnitsView = isFounderScope && unitScope === "all";
   // Some workspaces assign department managers a custom per-department role
   // name (e.g. "HR Manager"), which canAccessXDashboard's role-string check
   // already covers. Others use one generic "manager" role plus a
@@ -1853,7 +1857,12 @@ export function TasksPage() {
 
     async function loadTasks() {
       try {
-        const response = await getTasks({ page: 1, limit: TASKS_PAGE_SIZE });
+        setIsLoading(true);
+        const response = await getTasks({
+          page: 1,
+          limit: TASKS_PAGE_SIZE,
+          ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}),
+        });
         if (!isMounted) {
           return;
         }
@@ -1877,7 +1886,7 @@ export function TasksPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   useEffect(() => {
     let isMounted = true;
@@ -1907,6 +1916,7 @@ export function TasksPage() {
         const response = await getTasks({
           page: 1,
           limit: tasks.length || TASKS_PAGE_SIZE,
+          ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}),
         });
         setTasks(response?.tasks || []);
         setPagination(response?.pagination || null);
@@ -1916,7 +1926,7 @@ export function TasksPage() {
     }, 20000);
 
     return () => clearInterval(timerId);
-  }, [tasks.length]);
+  }, [tasks.length, isFounderScope, unitScope]);
 
   useEffect(() => {
     if (!viewingTask) {
@@ -2293,6 +2303,7 @@ export function TasksPage() {
       const response = await getTasks({
         page: pagination.page + 1,
         limit: pagination.limit || TASKS_PAGE_SIZE,
+        ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}),
       });
       const nextTasks: Task[] = response?.tasks || [];
       setTasks((current) => {
@@ -2343,7 +2354,11 @@ export function TasksPage() {
         attachments: uploadedAttachments,
       });
 
-      const refresh = await getTasks({ page: 1, limit: TASKS_PAGE_SIZE });
+      const refresh = await getTasks({
+        page: 1,
+        limit: TASKS_PAGE_SIZE,
+        ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}),
+      });
       setTasks(refresh?.tasks || []);
       setPagination(refresh?.pagination || null);
 
@@ -2792,7 +2807,14 @@ export function TasksPage() {
                       : "Track task routing across all departments and manage workloads."
               }
               actions={
-                <ReportExportButton onClick={() => setShowExportModal(true)} />
+                <div className="flex items-center gap-2 flex-wrap">
+                  {isFounderScope && (
+                    <div data-tour="tasks-page-unit-scope">
+                      <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+                    </div>
+                  )}
+                  <ReportExportButton onClick={() => setShowExportModal(true)} />
+                </div>
               }
             />
 
@@ -2939,7 +2961,9 @@ export function TasksPage() {
                   type="button"
                   data-tour="tasks-page-assign-btn"
                   onClick={() => setIsAssignModalOpen(true)}
-                  className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
+                  disabled={isAllUnitsView}
+                  title={isAllUnitsView ? "Select a specific unit to assign tasks" : undefined}
+                  className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Plus size={13} strokeWidth={3} /> ASSIGN TASK
                 </button>

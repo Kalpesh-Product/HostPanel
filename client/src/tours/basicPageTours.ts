@@ -742,12 +742,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-customer-support-dashboard",
-    version: 5,
+    version: 6,
     title: "Customer Support dashboard",
     description: "Your Customer Support dashboard card opens the page: the dashboard name, the support lifecycle tags (Raised, Accepted, In Progress, Resolved), and a one-line summary of what the page reports.",
     recordsDescription: "Summary tiles, charts, and the recent-ticket list summarize support activity across the workspace.",
     introSelector: '[data-tour="cs-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="cs-dashboard-unit-scope"]', title: "Choose a unit", description: "Professional and Custom founders with multiple units can switch this dashboard between the current unit, one linked unit, or all units. Basic workspaces keep the current-unit view." },
       { selector: '[data-tour="cs-dashboard-stats"]', title: "Your support summary card", description: "These totals summarize every ticket: Total tickets, Raised (awaiting support action), Accepted (acknowledged by the WoNo team), In progress, Escalated, and Resolved / closed. Each tile keeps its own colour, a status pill next to its one-line note, and a bar showing that status's share of all tickets." },
       { selector: '[data-tour="cs-dashboard-modules"]', title: "Open the ticket register", description: "Issues Raised opens the live register where you raise, edit, and track active tickets. Resolved Issues opens the history of resolved and closed tickets with its own search." },
       { selector: '[data-tour="cs-dashboard-activity"]', title: "Monthly ticket activity", description: "Compares raised and resolved tickets for each of the last 12 months so you can see whether support demand is rising and whether resolutions are keeping up." },
@@ -758,13 +759,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-customer-support",
-    version: 5,
+    version: 6,
     title: "Customer support",
     description: "Raise a support request to the WoNo team, track each ticket's status, and review how previous issues were resolved.",
     formDescription: "Describe the issue clearly and attach useful evidence before submitting a support request.",
     recordsDescription: "Summary cards, status filters, and the ticket table show the progress and history of support issues raised by your workspace.",
     introSelector: '[data-tour="cs-header"]',
     steps: [
+      { selector: '[data-tour="cs-unit-scope"]', title: "Choose a unit", description: "Professional and Custom founders with multiple units can view the current unit, a linked unit, or all units. When one linked unit is selected, new issues are raised for that unit. Basic workspaces keep the current-unit view." },
       { selector: '[data-tour="cs-summary"]', title: "Summary cards", description: "Each tab has its own totals. On Issues Raised they count Total Raised (including a saved draft), Open (Raised), Accepted, and In Progress. On Issue Resolved they count Total Resolved, Resolved, Closed, and Resolved This Month." },
       { selector: '[data-tour="cs-tabs"]', title: "Raised and resolved", description: "Issues Raised holds the tickets still being handled, including a locally saved draft. Issue Resolved holds the resolved and closed ticket history and offers search only." },
       { selector: '[data-tour="cs-status-filters"]', title: "Filter open tickets", description: "The status menu narrows Issues Raised to all statuses, Draft, Raised — tickets the WoNo team has not accepted yet — or In Progress." },
@@ -1030,12 +1032,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-tasks",
-    version: 2,
+    version: 3,
     autoStart: false,
     title: "Tasks dashboard",
     description: "One view of workload for your role: task counts, the queues you can open, activity, status mix, and work needing attention.",
     introSelector: '[data-tour="tasks-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="tasks-dashboard-unit-scope"]', title: "Choose a unit", description: "Owners and super admins with multiple units can switch this dashboard between the current unit, one linked unit, or all units. Basic workspaces keep the current-unit view." },
       { selector: '[data-tour="tasks-dashboard-stats"]', title: "Workload at a glance", description: "Eight colour-coded tiles count the tasks visible to you and break them into pending, in progress, completed, overdue, high priority, and unassigned work, plus the departments they span. Each tile carries a one-line note, a short badge, and a slim share bar." },
       { selector: '[data-tour="tasks-dashboard-modules"]', title: "Open a task queue", description: "These cards open the queues your role can use — Company Tasks, My Tasks, My Assigned Tasks, Assigned Department Tasks, and Department Tasks. The set changes with your role: owners see company work, admins see department work they assign, managers see their department queue, and employees see their own tasks." },
       { selector: '[data-tour="tasks-dashboard-activity"]', title: "Task activity", description: "Tasks created versus completed over the selected fiscal year, month, or week, so you can see whether the queue is keeping up." },
@@ -1047,11 +1050,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-tasks-page",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Task queues",
     description: "Track work routed between departments and people, assign new tasks when your role permits, and move each task through accept, progress, completion, and approval.",
     steps: [
+      { selector: '[data-tour="tasks-page-unit-scope"]', title: "Choose a unit", description: "Owners and super admins with multiple units can switch this task queue between the current unit, one linked unit, or all units. Basic workspaces keep the current-unit view." },
       { selector: '[data-tour="tasks-page-tabs"]', title: "Task queues", description: "My Tasks opens first with everything assigned to you personally. Department Tasks collects work routed to the departments you manage or belong to, and leadership roles also see the tasks they raised for others. Employees see the My Tasks queue only." },
       { selector: '[data-tour="tasks-page-summary"]', title: "Task counts at a glance", description: "These cards total the tasks in the active queue and break them down into Pending, In Progress, and Resolved / Done." },
       { selector: '[data-tour="tasks-page-status-filter"]', title: "Filter by status", description: "Focus the list on All, Pending, In Progress, Completed, or Approved tasks." },
