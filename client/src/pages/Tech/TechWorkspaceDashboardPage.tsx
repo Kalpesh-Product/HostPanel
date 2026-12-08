@@ -27,7 +27,7 @@ import { getWebsiteLeads } from "../../services/sales-leads";
 import { axiosPrivate } from "../../utils/axios";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
-import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isModuleUsable, getModuleGridClass } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 
 type Row = Record<string, any>;
 type DashboardData = { leads: Row[]; reviews: Row[]; finance: Row | null };
@@ -714,7 +714,7 @@ export default function TechWorkspaceDashboardPage() {
               <RefreshCw size={13} /> Refresh
             </button>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className={getModuleGridClass(modules.length)}>
             {modules.map((module) => {
               const Icon = module.icon;
               return (

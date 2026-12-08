@@ -467,7 +467,7 @@ export default function HRPayrollWorkspaceDashboard() {
           </p>
           <div
             className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": MODULES.length } as CSSProperties}
+            style={{ "--module-cols": Math.min(MODULES.length, 4) } as CSSProperties}
           >
             {MODULES.map((module) => {
               const Icon = module.icon;

@@ -564,7 +564,6 @@ const WebsiteBuilderDashboard = () => {
         tourId="wb-dashboard-modules"
         title="Manage website builder"
         description="Build or edit your website, and review the leads, reviews, and careers postings it brings in."
-        columns={4}
         items={modules}
       />
 

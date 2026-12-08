@@ -22,7 +22,7 @@ import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
-import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isModuleUsable, getModuleGridClass } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import hrBannerImage from "../../assets/hr-dashboard-banner.webp";
 import { DEFAULT_FISCAL_YEAR } from "../../features/finance/utils/fiscalYear";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
@@ -993,7 +993,7 @@ export default function HRWorkspaceDashboardPage() {
               Refresh
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          <div className={getModuleGridClass(enabledModules.length)}>
             {enabledModules.map((module) => {
               const Icon = module.icon;
               return (

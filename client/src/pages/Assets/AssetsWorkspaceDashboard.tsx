@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import ActivityPeriodChart from "../../components/graphs/ActivityPeriodChart";
 import PageFrame from "../../components/Pages/PageFrame";
 import assetBannerImage from "../../assets/assets-management-banner.jpg";
@@ -565,7 +566,7 @@ export default function AssetsWorkspaceDashboard() {
           <p className="mt-1 text-[10px] text-slate-500">
             Open the asset views available for your role and department scope.
           </p>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className={getModuleGridClass(modules.length)}>
             {modules.map((module) => {
               const Icon = module.icon;
               return (

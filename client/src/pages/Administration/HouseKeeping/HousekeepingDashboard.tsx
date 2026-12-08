@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
 import DashboardModuleCard from "../../../components/DashboardModuleCard";
+import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import administrationBannerImage from "../../../assets/module-banners/housekeeping-management-banner.png";
@@ -540,7 +541,7 @@ export default function HousekeepingDashboard() {
               booking-driven tasks, history, and performance.
             </p>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className={getModuleGridClass(modules.length)}>
             {modules.map((module) => {
               const Icon = module.icon;
               return (

@@ -3,6 +3,7 @@ import { Bed, Building2, CalendarCheck, CalendarClock, CheckCircle2, CreditCard,
 import PageFrame from '@/components/Pages/PageFrame';
 import DashboardModuleCard from '@/components/DashboardModuleCard';
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from '@/components/graphs/GroupedBarGraph';
 import { statusPillClass } from '@/lib/status-pill';
 import useModuleAccessMap from '@/hooks/useModuleAccessMap';
@@ -355,7 +356,7 @@ export default function BookingsDashboard() {
           <p className="mt-1 text-[10px] font-pmedium text-slate-500">
             Each card opens that vertical's own bookings list and history.
           </p>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className={getModuleGridClass(modules.length)}>
             {modules.map((module) => {
               const Icon = module.icon;
               return (

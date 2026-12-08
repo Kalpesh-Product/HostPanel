@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import DashboardModuleCard from "../DashboardModuleCard";
 
 /** One module tile in a shared module grid. */
@@ -27,12 +27,17 @@ export type ModuleGridItem = {
  * grid. The data-tour hook lives on this wrapper (not the inner grid) so a page
  * guide highlights the heading together with its cards. Pass `items` to have
  * the shared module card rendered for you, or `children` for custom cards.
+ *
+ * The column count defaults to the actual tile count (plan/role already
+ * filtered it down before it gets here), capped at 4 and wrapping beyond
+ * that, so a workspace with fewer enabled modules never shows a stretched
+ * empty gap. Pass `columns` only to force a specific count instead.
  */
 const ModuleGridSection = ({
   title,
   description,
   tourId,
-  columns = 1,
+  columns,
   items,
   children,
 }: {
@@ -40,17 +45,22 @@ const ModuleGridSection = ({
   description?: string;
   /** Required for pages that have a guide; the wrapper is the tour target. */
   tourId?: string;
+  /** Forces a fixed column count; omit to size from the tile count instead. */
   columns?: 1 | 2 | 3 | 4;
   /** Module tiles rendered with the shared card. */
   items?: ModuleGridItem[];
   children?: ReactNode;
 }) => {
+  const tileCount = items ? items.length : Children.count(children);
+  const resolvedColumns = columns ?? (Math.min(Math.max(tileCount, 1), 4) as 1 | 2 | 3 | 4);
   const gridColumns =
-    columns === 3
-      ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
-      : columns === 4
-        ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
-        : "grid-cols-1";
+    resolvedColumns === 4
+      ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+      : resolvedColumns === 3
+        ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
+        : resolvedColumns === 2
+          ? "grid-cols-1 sm:grid-cols-2"
+          : "grid-cols-1";
 
   return (
     <section data-tour={tourId}>

@@ -358,7 +358,6 @@ const AllLeadsDashboard = () => {
         tourId="al-dashboard-modules"
         title="Manage all leads"
         description="Open the combined leads table to review, filter, and follow up on every enquiry."
-        columns={2}
         items={modules}
       />
 

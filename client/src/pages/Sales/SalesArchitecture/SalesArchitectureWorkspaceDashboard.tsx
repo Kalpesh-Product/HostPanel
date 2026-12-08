@@ -683,7 +683,7 @@ export default function SalesArchitectureWorkspaceDashboard() {
           </p>
           <div
             className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": visibleModules.length } as CSSProperties}
+            style={{ "--module-cols": Math.min(visibleModules.length, 4) } as CSSProperties}
           >
             {visibleModules.map((module) => {
               const Icon = module.icon;

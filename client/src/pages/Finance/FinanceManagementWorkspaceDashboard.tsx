@@ -829,7 +829,7 @@ export default function FinanceManagementWorkspaceDashboard() {
         <div
           data-tour="finance-management-modules"
           className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-          style={{ "--module-cols": modules.length } as CSSProperties}
+          style={{ "--module-cols": Math.min(modules.length, 4) } as CSSProperties}
         >
           {modules.map((module) => {
             const Icon = module.icon;

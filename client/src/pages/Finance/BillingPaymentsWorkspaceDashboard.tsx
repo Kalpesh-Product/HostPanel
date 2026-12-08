@@ -15,6 +15,7 @@ import {
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
@@ -360,7 +361,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
         <p className="mt-1 text-[10px] text-slate-500">
           Every working tab is available as a direct module entry.
         </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className={getModuleGridClass(MODULES.length)}>
           {MODULES.map((module) => {
             const Icon = module.icon;
             return (

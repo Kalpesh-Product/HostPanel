@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import leaveBannerImage from "../../assets/module-banners/leave-requests-banner.webp";
@@ -561,7 +562,7 @@ export default function LeaveRequestsDashboard() {
           <p className="mt-1 text-[10px] text-slate-500">
             Open the leave views available for your role and approval scope.
           </p>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className={getModuleGridClass(modules.length)}>
             {modules.map((module) => {
               const Icon = module.icon;
               return (

@@ -444,7 +444,6 @@ const WebsiteBuilderTypeActions = ({ type = "dynamic" }) => {
         <ModuleGridSection
           title="Manage website builder"
           description="Open the builder, or review the leads, reviews, and careers postings your website collects."
-          columns={4}
           items={[
             {
               icon: <LuHardDriveUpload size={19} />,

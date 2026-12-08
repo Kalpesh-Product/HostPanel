@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import HeatMap from "../../components/graphs/HeatMap";
 import PageFrame from "../../components/Pages/PageFrame";
@@ -524,7 +525,7 @@ export default function MeetingRoomBookingDashboard() {
         <div data-tour="meetings-dashboard-modules" className="mb-6">
           <p className="text-sm font-pmedium text-slate-900">Manage booking operations</p>
           <p className="mt-1 text-[10px] text-slate-500">Open a booking module to access its tabs, summary cards, filters, and records.</p>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className={getModuleGridClass(modules.length)}>
             {modules.map((module) => {
               if (!module.enabled) {
                 return <LockedModuleCard key={module.id} title={module.label} description={module.description} />;
