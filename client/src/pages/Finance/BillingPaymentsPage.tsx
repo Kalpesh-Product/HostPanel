@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import {
   Receipt, Building2, Calendar, CreditCard, CheckCircle2,
   XCircle, Search, FileText, ArrowRight, X, Clock, Eye,
-  PieChart, Users, LayoutGrid, FileCheck, Send, Banknote, Globe, User, Download,
+  PieChart, Users, LayoutGrid, FileCheck, Send, Banknote, User, Download,
   ReceiptIndianRupee, Briefcase, Coins, Plus,
 } from 'lucide-react';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
@@ -1716,7 +1716,7 @@ export function BillingPaymentsPage() {
           {/* ── Pill Tabs (DESIGN.md: pill-style with blue active bg) — only when reached without a dedicated section route ── */}
           {!isDedicatedRoute && (
             <div className="mb-3 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <div className="flex min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Billing and payment sections">
+              <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Billing and payment sections">
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
                   return (
@@ -1726,7 +1726,7 @@ export function BillingPaymentsPage() {
                       role="tab"
                       aria-selected={activeTab === tab.key}
                       onClick={() => { setActiveTab(tab.key); setStatusFilter('All'); }}
-                      className={`flex min-w-[8.5rem] flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all sm:min-w-[10rem] ${
+                      className={`flex min-w-[8.5rem] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all sm:min-w-[10rem] ${
                         activeTab === tab.key
                           ? 'bg-[#2563EB] text-white shadow-sm'
                           : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'

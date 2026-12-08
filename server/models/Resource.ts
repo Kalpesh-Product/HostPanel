@@ -20,6 +20,9 @@ export interface IResource extends Document {
     location: string;
     wing: string;
     capacity: number;
+    // Leasable floor area in square feet. Finance reads it to report revenue
+    // and expense per sq ft; 0 means "area not measured yet".
+    sqft: number;
     pricing: string;
     pricePerHour: number;
     pricePerDay: number;
@@ -172,6 +175,12 @@ const resourceSchema = new Schema<IResource>(
             type: Number,
             required: true,
             min: 1,
+        },
+        sqft: {
+            type: Number,
+            default: 0,
+            min: 0,
+            max: 1000000,
         },
         pricing: {
             type: String,

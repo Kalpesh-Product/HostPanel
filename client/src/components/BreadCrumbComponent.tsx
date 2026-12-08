@@ -2531,6 +2531,29 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
     ],
   },
   {
+    pattern: "/department-accesses/finance-department/cashflow",
+    crumbs: [
+      {
+        label: SECTION_LABELS.departmentAccesses,
+        path: "/department-accesses",
+      },
+      {
+        label: "Finance Department",
+        path: "/department-accesses/finance-department",
+      },
+      { label: "Cashflow & Calendar" },
+    ],
+  },
+  {
+    pattern: "/department-accesses/finance-department/cashflow/:section",
+    crumbs: [
+      { label: SECTION_LABELS.departmentAccesses, path: "/department-accesses" },
+      { label: "Finance Department", path: "/department-accesses/finance-department" },
+      { label: "Cashflow & Calendar", path: "/department-accesses/finance-department/cashflow" },
+      { label: "Manage" },
+    ],
+  },
+  {
     pattern: "/department-accesses/maintenance-department/repair-logs",
     crumbs: [
       {
@@ -3048,6 +3071,11 @@ const BreadCrumbComponent = () => {
       ledger: "General Ledger",
       departments: "Department Review",
       pnl: "Profit & Loss",
+    },
+    "/department-accesses/finance-department/cashflow": {
+      ledger: "Cashflow Ledger",
+      calendar: "Payment Calendar",
+      "by-unit": "Cash Out by Property / Unit",
     },
     "/department-accesses/maintenance-department/repair-logs": {
       "team-active": "Team Active Logs",

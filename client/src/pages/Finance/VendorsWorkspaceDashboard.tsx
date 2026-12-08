@@ -1,0 +1,372 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  FileText,
+  Layers,
+  Receipt,
+  Users,
+  Wallet,
+} from "lucide-react";
+import DashboardModuleCard from "@/components/DashboardModuleCard";
+import DonutChart from "@/components/graphs/DonutChart";
+import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
+import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
+import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import vendorsBannerImage from "@/assets/assets-management-banner.jpg";
+import {
+  DashboardBanner,
+  DashboardSection,
+  DashboardStatTile,
+} from "../Administration/AdministrationModuleDashboardShared";
+import {
+  FinanceDashboardEmpty,
+  FinanceDashboardFrame,
+  FinanceDashboardLoading,
+  numeric,
+  prettyLabel,
+  rows,
+  type FinanceRow,
+} from "./FinanceModuleDashboardShared";
+import { getFinanceVendorLedger } from "@/services/financeOps";
+
+type VendorDashboardData = {
+  vendors: FinanceRow[];
+  unregistered: FinanceRow[];
+  summary: FinanceRow;
+};
+
+const EMPTY: VendorDashboardData = {
+  vendors: [],
+  unregistered: [],
+  summary: {},
+};
+
+/**
+ * Vendors & Payables workspace dashboard.
+ *
+ * One endpoint (the vendor ledger) drives every tile, chart and the summary
+ * table, so the page stays cheap to open regardless of how many bills exist.
+ */
+export default function VendorsWorkspaceDashboard() {
+  const [data, setData] = useState<VendorDashboardData>(EMPTY);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const preferences = useWorkspacePreferences();
+  const money = (value: number) =>
+    formatWorkspaceCurrency(value, preferences.currency, {
+      maximumFractionDigits: 0,
+    });
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    setLoadError("");
+    Promise.allSettled([
+      getFinanceVendorLedger({ includeArchived: "true" }),
+    ]).then((results) => {
+      if (cancelled) return;
+      const result = results[0];
+      const payload: FinanceRow =
+        result.status === "fulfilled"
+          ? (result as PromiseFulfilledResult<any>).value || {}
+          : {};
+      setData({
+        vendors: rows(payload.vendors),
+        unregistered: rows(payload.unregisteredVendors),
+        summary: payload.summary || {},
+      });
+      if (result.status === "rejected") {
+        setLoadError(
+          "The vendor ledger could not be refreshed. Available values are shown below.",
+        );
+      }
+      setIsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
+
+  const totalPaid = data.vendors.reduce(
+    (sum, vendor) => sum + numeric(vendor.paid),
+    0,
+  );
+  const archivedVendors = data.vendors.filter(
+    (vendor) => vendor.isActive === false,
+  ).length;
+  const vendorsWithDues = data.vendors.filter(
+    (vendor) => numeric(vendor.outstanding) > 0,
+  );
+
+  const topBySpend = useMemo(
+    () =>
+      [...data.vendors]
+        .sort((left, right) => numeric(right.billed) - numeric(left.billed))
+        .slice(0, 8),
+    [data.vendors],
+  );
+
+  const paymentSplit = useMemo(() => {
+    const settled = data.vendors.filter(
+      (vendor) =>
+        numeric(vendor.billed) > 0 &&
+        numeric(vendor.outstanding) <= 0.005,
+    ).length;
+    const partial = data.vendors.filter(
+      (vendor) =>
+        numeric(vendor.paid) > 0 && numeric(vendor.outstanding) > 0.005,
+    ).length;
+    const unpaid = data.vendors.filter(
+      (vendor) =>
+        numeric(vendor.billed) > 0 && numeric(vendor.paid) <= 0.005,
+    ).length;
+    const unbilled = data.vendors.filter(
+      (vendor) => numeric(vendor.billed) <= 0.005,
+    ).length;
+    return { settled, partial, unpaid, unbilled };
+  }, [data.vendors]);
+
+  const outstandingRows = useMemo(
+    () =>
+      [...vendorsWithDues]
+        .sort((left, right) => numeric(right.outstanding) - numeric(left.outstanding))
+        .slice(0, 10),
+    [vendorsWithDues],
+  );
+
+  const chartOptions = {
+    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    colors: ["#2563EB", "#10B981"],
+    dataLabels: { enabled: false },
+    grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
+    plotOptions: { bar: { borderRadius: 5, columnWidth: "46%" } },
+    xaxis: {
+      categories: topBySpend.map((vendor) => String(vendor.name || "Vendor")),
+      labels: {
+        rotate: -30,
+        style: { colors: "#64748B", fontSize: "10px" },
+      },
+    },
+    yaxis: {
+      labels: {
+        style: { colors: "#64748B", fontSize: "10px" },
+        formatter: (value: number) => money(value),
+      },
+    },
+    tooltip: {
+      shared: true,
+      intersect: false,
+      y: { formatter: (value: number) => money(value) },
+    },
+  };
+
+  return (
+    <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
+      <DashboardBanner
+        title="Vendors & Payables"
+        description="Who the workspace buys from, what has been billed, what is settled, and which bills are still waiting for a payment."
+        tags={["Vendor Master", "Bills Ledger", "Outstanding Dues", "Tax & Bank"]}
+        image={vendorsBannerImage}
+      />
+      {isLoading ? (
+        <FinanceDashboardLoading />
+      ) : (
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <DashboardStatTile
+            icon={<Users size={20} />}
+            label="Active Vendors"
+            value={numeric(data.summary.active)}
+            sub={`${numeric(data.summary.total)} in the master`}
+            tone="blue"
+          />
+          <DashboardStatTile
+            icon={<Receipt size={20} />}
+            label="Total Billed"
+            value={money(numeric(data.summary.totalBilled))}
+            sub="Every recorded vendor bill"
+            tone="violet"
+          />
+          <DashboardStatTile
+            icon={<CheckCircle2 size={20} />}
+            label="Total Paid"
+            value={money(totalPaid)}
+            sub="Settled against those bills"
+            tone="green"
+          />
+          <DashboardStatTile
+            icon={<Wallet size={20} />}
+            label="Outstanding"
+            value={money(numeric(data.summary.totalOutstanding))}
+            sub={`${numeric(data.summary.vendorsWithDues)} vendors with dues`}
+            tone={numeric(data.summary.totalOutstanding) ? "amber" : "green"}
+          />
+          <DashboardStatTile
+            icon={<Layers size={20} />}
+            label="Archived Vendors"
+            value={archivedVendors}
+            sub="Kept for history, hidden from pickers"
+            tone="slate"
+          />
+          <DashboardStatTile
+            icon={<AlertTriangle size={20} />}
+            label="Not in Master"
+            value={numeric(data.summary.unregisteredCount)}
+            sub="Bill payees without a vendor record"
+            tone={numeric(data.summary.unregisteredCount) ? "rose" : "green"}
+          />
+          <DashboardStatTile
+            icon={<Building2 size={20} />}
+            label="Vendors With Dues"
+            value={vendorsWithDues.length}
+            sub="At least one bill still open"
+            tone={vendorsWithDues.length ? "amber" : "green"}
+          />
+          <DashboardStatTile
+            icon={<FileText size={20} />}
+            label="Bills Recorded"
+            value={data.vendors.reduce(
+              (sum, vendor) => sum + numeric(vendor.billCount),
+              0,
+            )}
+            sub="Across the whole vendor ledger"
+            tone="cyan"
+          />
+        </div>
+      )}
+
+      <div className="mb-6">
+        <p className="text-sm font-pmedium text-slate-900">
+          Vendors & Payables modules
+        </p>
+        <p className="mt-1 text-[10px] text-slate-500">
+          The vendor master and every bill behind it live in one register.
+        </p>
+        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <DashboardModuleCard
+            icon={<Users size={19} />}
+            title="Vendor Master & Bills Ledger"
+            route="/department-accesses/finance-department/vendors/register"
+            description="Tax, bank and contact details with every bill raised against the vendor"
+            color="#2563EB"
+          />
+        </div>
+      </div>
+
+      {!isLoading ? (
+        <>
+          <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <DashboardSection
+              title="Top vendors by spend"
+              subtitle="Billed value against settled value for the eight largest vendors."
+            >
+              {topBySpend.length ? (
+                <GroupedBarGraph
+                  options={chartOptions}
+                  series={[
+                    {
+                      name: "Billed",
+                      data: topBySpend.map((vendor) => numeric(vendor.billed)),
+                    },
+                    {
+                      name: "Paid",
+                      data: topBySpend.map((vendor) => numeric(vendor.paid)),
+                    },
+                  ]}
+                />
+              ) : (
+                <FinanceDashboardEmpty>
+                  No vendor has been recorded yet.
+                </FinanceDashboardEmpty>
+              )}
+            </DashboardSection>
+            <DashboardSection
+              title="Payment status"
+              subtitle="Vendors grouped by how much of their billed value is settled."
+            >
+              {data.vendors.length ? (
+                <DonutChart
+                  centerLabel="Vendors"
+                  labels={["Fully paid", "Partly paid", "Unpaid", "No bills"]}
+                  series={[
+                    paymentSplit.settled,
+                    paymentSplit.partial,
+                    paymentSplit.unpaid,
+                    paymentSplit.unbilled,
+                  ]}
+                  colors={["#10B981", "#2563EB", "#F59E0B", "#94A3B8"]}
+                  tooltipValue={[
+                    `${paymentSplit.settled} vendors`,
+                    `${paymentSplit.partial} vendors`,
+                    `${paymentSplit.unpaid} vendors`,
+                    `${paymentSplit.unbilled} vendors`,
+                  ]}
+                  wrapLabels
+                />
+              ) : (
+                <FinanceDashboardEmpty>
+                  No vendor master records are available yet.
+                </FinanceDashboardEmpty>
+              )}
+            </DashboardSection>
+          </div>
+          <DashboardSection
+            title="Vendors with an open balance"
+            subtitle="Largest outstanding vendor payables, highest first."
+            bodyClassName="max-h-[420px] overflow-y-auto p-0"
+          >
+            {outstandingRows.length ? (
+              <table className="w-full table-fixed border-collapse text-left">
+                <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
+                  <tr>
+                    <th className="w-[28%] px-5 py-3">Vendor</th>
+                    <th className="w-[16%] px-3 py-3">Type</th>
+                    <th className="w-[16%] px-3 py-3">Billed</th>
+                    <th className="w-[14%] px-3 py-3">Paid</th>
+                    <th className="w-[14%] px-3 py-3">Outstanding</th>
+                    <th className="w-[12%] px-5 py-3 text-right">Last bill</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {outstandingRows.map((vendor, index) => (
+                    <tr
+                      key={vendor.id || index}
+                      className="bg-white text-[11px] text-slate-600"
+                    >
+                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                        {vendor.name || "Vendor"}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {prettyLabel(vendor.vendorType || "Company")}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {money(numeric(vendor.billed))}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {money(numeric(vendor.paid))}
+                      </td>
+                      <td className="truncate px-3 py-3 font-pmedium text-slate-900">
+                        {money(numeric(vendor.outstanding))}
+                      </td>
+                      <td className="truncate px-5 py-3 text-right">
+                        {vendor.lastBillDateLabel || "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <FinanceDashboardEmpty>
+                No vendor is carrying an open balance.
+              </FinanceDashboardEmpty>
+            )}
+          </DashboardSection>
+        </>
+      ) : null}
+    </FinanceDashboardFrame>
+  );
+}

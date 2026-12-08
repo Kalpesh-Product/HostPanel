@@ -53,6 +53,7 @@ interface Resource {
   wing?: string;
   locationLabel?: string;
   capacity?: number;
+  sqft?: number;
   pricing?: string;
   pricePerHour?: number;
   pricePerDay?: number;
@@ -75,6 +76,7 @@ interface FormState {
   floor: string;
   wing: string;
   capacity: string;
+  sqft: string;
   description: string;
   status: string;
 }
@@ -154,6 +156,7 @@ const initialFormState: FormState = {
   floor: '',
   wing: '',
   capacity: '6',
+  sqft: '',
   description: '',
   status: 'Active',
 };
@@ -722,6 +725,7 @@ function ResourceManagementPageInner() {
       floor: resource.floor || '',
       wing: resource.wing || '',
       capacity: normalizeCapacityForSelection(resource.resourceCategory || 'open_desk', inventoryMode, String(resource.capacity)),
+      sqft: resource.sqft !== undefined && resource.sqft !== null ? String(resource.sqft) : '',
       description: resource.description || '',
       status: resource.status || 'Active',
     });
@@ -932,6 +936,7 @@ function ResourceManagementPageInner() {
         floor: form.floor.trim(),
         wing: form.wing.trim(),
         capacity: Number(form.capacity),
+        sqft: Number(form.sqft || 0),
         description: form.description.trim(),
         status: form.status,
       };
@@ -1585,6 +1590,22 @@ function ResourceManagementPageInner() {
                             onChange={(event) => setForm((current) => ({ ...current, capacity: event.target.value }))}
                           />
                         )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Area (sq ft)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          placeholder="e.g. 420"
+                          className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500"
+                          value={form.sqft}
+                          onChange={(event) => setForm((current) => ({ ...current, sqft: event.target.value }))}
+                        />
+                        <p className="text-[9px] text-slate-400">
+                          Used by Finance for revenue and cost per sq ft. Leave blank when the area has not been measured.
+                        </p>
                       </div>
                     </div>
 

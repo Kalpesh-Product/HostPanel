@@ -9,6 +9,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity,
+  AlertTriangle,
+  ArrowDownRight,
   ArrowRight,
   Calculator,
   CreditCard,
@@ -38,6 +40,7 @@ import DepartmentBudgetPanel from "@/pages/Dashboard/FrontendDashboard/dashboard
 import { TeamLiveStatusCard } from "@/pages/Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
 import { DepartmentVisitorsCard } from "@/pages/Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { getTenantBillingSnapshot, getPayrollSnapshot } from "@/services/finance";
+import { getFinanceCashflow } from "@/services/financeOps";
 import { DEFAULT_FISCAL_YEAR } from "@/features/finance/utils/fiscalYear";
 
 /* ───────────────────────────── Types ───────────────────────────── */
@@ -70,14 +73,22 @@ interface PayrollSnapshotRecord {
   } | null;
 }
 
+interface CashflowSummary {
+  receivablesOutstanding?: number;
+  landlordOutstanding?: number;
+  statutoryPending?: number;
+}
+
 interface DashboardState {
   billing: BillingRecord[];
   payrollEmployees: PayrollEmployeeRecord[];
+  cashflowSummary: CashflowSummary;
 }
 
 const DEFAULT_DASHBOARD: DashboardState = {
   billing: [],
   payrollEmployees: [],
+  cashflowSummary: {},
 };
 
 /* ───────────────────────────── Component ───────────────────────────── */
@@ -159,9 +170,10 @@ export function FinanceDashboardWidgets() {
       setError("");
 
       try {
-        const [billingResponse, payrollResponse] = await Promise.allSettled([
+        const [billingResponse, payrollResponse, cashflowResponse] = await Promise.allSettled([
           getTenantBillingSnapshot({ fiscalYear: DEFAULT_FISCAL_YEAR }),
           getPayrollSnapshot(),
+          getFinanceCashflow({ months: 6 }),
         ]);
 
         if (!isMounted) {
@@ -180,9 +192,12 @@ export function FinanceDashboardWidgets() {
           ? (payrollData?.currentCycle?.employees as PayrollEmployeeRecord[])
           : [];
 
-        setDashboard({ billing, payrollEmployees });
+        const cashflowData = cashflowResponse.status === "fulfilled" ? (cashflowResponse.value as any) : null;
+        const cashflowSummary = (cashflowData?.summary || {}) as CashflowSummary;
 
-        const failures = [billingResponse, payrollResponse].filter((result) => result.status === "rejected");
+        setDashboard({ billing, payrollEmployees, cashflowSummary });
+
+        const failures = [billingResponse, payrollResponse, cashflowResponse].filter((result) => result.status === "rejected");
         setError(failures.length > 0 ? ((failures[0] as PromiseRejectedResult).reason?.message || "Some finance data could not be loaded.") : "");
       } catch (loadError) {
         if (!isMounted) {
@@ -207,6 +222,7 @@ export function FinanceDashboardWidgets() {
 
   const billing = dashboard.billing;
   const payrollEmployees = dashboard.payrollEmployees;
+  const cashflowSummary = dashboard.cashflowSummary;
 
   const depositsPaid = useMemo(() => billing.filter((b) => /paid/i.test(b.securityDepositPaidStatus || "")).length, [billing]);
   const depositsPending = billing.length - depositsPaid;
@@ -280,6 +296,55 @@ export function FinanceDashboardWidgets() {
             <MetricTile icon={Wallet} label="Net Payable" value={fmtINR(netPayable, workspacePreferences.currency)} sub={`${employeesPaid}/${payrollEmployees.length} employees paid`} route="/department-accesses/finance-department/billing-payments" color="#7c3aed" />
             <MetricTile icon={UserCheck} label="Employees Paid" value={`${employeesPaid}/${payrollEmployees.length}`} sub={`${employeesPending} pending`} route="/department-accesses/finance-department/billing-payments" color="#22c55e" />
             <MetricTile icon={CreditCard} label="Security Deposits" value={`${depositsPaid}/${billing.length}`} sub={`${depositsPending} pending`} route="/department-accesses/finance-department/billing-payments" color="#1E3D73" />
+          </div>
+        </section>
+      </div>
+
+      {/* Cashflow snapshot — receivables, landlord payables and statutory dues
+          pulled from the Cashflow & Calendar module. */}
+      <div data-tour="finance-cashflow">
+        <section className="rounded-[1.75rem] border border-blue-100 bg-white p-5 shadow-[0_12px_34px_rgba(30,61,115,0.06)] sm:p-6">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#1E3D73] text-white shadow-sm">
+                <Wallet size={18} />
+              </div>
+              <div>
+                <p className="text-[9px] font-pmedium uppercase tracking-[0.2em] text-[#2563EB]">
+                  Cash position
+                </p>
+                <h3 className="mt-0.5 text-lg font-pmedium text-[#1E3D73]">
+                  Cashflow Snapshot
+                </h3>
+              </div>
+            </div>
+            <ViewAllButton route="/department-accesses/finance-department/cashflow" />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <MetricTile
+              icon={ArrowDownRight}
+              label="Receivables Outstanding"
+              value={fmtINR(Number(cashflowSummary.receivablesOutstanding || 0), workspacePreferences.currency)}
+              sub="Tenant rent still unpaid"
+              route="/department-accesses/finance-department/cashflow/ledger"
+              color="#22c55e"
+            />
+            <MetricTile
+              icon={Wallet}
+              label="Landlord Outstanding"
+              value={fmtINR(Number(cashflowSummary.landlordOutstanding || 0), workspacePreferences.currency)}
+              sub="Rent owed to property owners"
+              route="/department-accesses/finance-department/cashflow/ledger"
+              color="#f59e0b"
+            />
+            <MetricTile
+              icon={AlertTriangle}
+              label="Statutory Pending"
+              value={fmtINR(Number(cashflowSummary.statutoryPending || 0), workspacePreferences.currency)}
+              sub="Unpaid GST / TDS / PF / ESI"
+              route="/department-accesses/finance-department/cashflow/ledger"
+              color="#e11d48"
+            />
           </div>
         </section>
       </div>

@@ -9,6 +9,7 @@ import {
   Eye,
   FileText,
   Loader2,
+  Printer,
   Receipt,
   UploadCloud,
   X,
@@ -16,6 +17,7 @@ import {
 import { toast } from 'sonner';
 import { getStoredUser, normalizeUserRole } from '@/lib/auth-session';
 import { extractDepartmentLabel } from '@/utils/user-helpers';
+import { printPaymentVoucher } from '@/utils/printVoucher';
 import {
   getDepartmentFinanceData,
   recordAdditionalExpensePayment,
@@ -517,9 +519,38 @@ export function DepartmentMonthExpensesPage() {
               <h2 className="text-xl font-pmedium text-slate-900 flex items-center gap-2">
                 <Receipt size={20} className="text-[#2563EB]" /> Expense Details
               </h2>
-              <button onClick={() => setViewingExpense(null)} className="shrink-0 rounded-full bg-white p-2 text-slate-500 shadow-sm transition-transform hover:scale-110" aria-label="Close">
-                <X size={18} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const paymentStatusLabel = formatFinancePaymentStatus(
+                      viewingExpense.expense.paymentStatus || viewingExpense.expense.status,
+                      'Pending',
+                    );
+                    const opened = printPaymentVoucher({
+                      companyName: String((financeData as any)?.companyName || (financeData as any)?.workspaceName || 'WONO Host Panel'),
+                      department: String((financeData as any)?.plan?.department || ''),
+                      fiscalYear: String((financeData as any)?.plan?.fiscalYear || ''),
+                      monthLabel: monthLabels[viewingExpense.month.monthKey] || viewingExpense.month.month,
+                      voucherNo: `PV-${viewingExpense.expense.id || 'expense'}`,
+                      title: viewingExpense.expense.title,
+                      description: viewingExpense.expense.description,
+                      vendorName: viewingExpense.expense.vendorName,
+                      projectedAmount: Number(viewingExpense.expense.projectedAmount || 0),
+                      actualAmount: Number(viewingExpense.expense.actualSpent || 0),
+                      paymentStatus: paymentStatusLabel,
+                      invoices: getExpenseInvoices(viewingExpense.expense),
+                    });
+                    if (!opened) toast.error('Allow pop-ups for this site to print the voucher.');
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
+                >
+                  <Printer size={14} /> Voucher
+                </button>
+                <button onClick={() => setViewingExpense(null)} className="shrink-0 rounded-full bg-white p-2 text-slate-500 shadow-sm transition-transform hover:scale-110" aria-label="Close">
+                  <X size={18} />
+                </button>
+              </div>
             </div>
             <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto bg-white space-y-5">
               <div className="grid grid-cols-2 gap-4">

@@ -1,0 +1,472 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  Building2,
+  CalendarClock,
+  CheckCircle2,
+  CreditCard,
+  FileSignature,
+  Users,
+  Wallet,
+} from "lucide-react";
+import DashboardModuleCard from "@/components/DashboardModuleCard";
+import DonutChart from "@/components/graphs/DonutChart";
+import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
+import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
+import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import landlordBannerImage from "@/assets/co-living-banner.jpg";
+import {
+  DashboardBanner,
+  DashboardSection,
+  DashboardStatTile,
+} from "../Administration/AdministrationModuleDashboardShared";
+import {
+  FinanceDashboardEmpty,
+  FinanceDashboardFrame,
+  FinanceDashboardLoading,
+  financeDate,
+  formatDashboardDate,
+  numeric,
+  rows,
+  type FinanceRow,
+} from "./FinanceModuleDashboardShared";
+import { getFinanceLandlords, getLandlordRentRecords } from "@/services/finance";
+
+type LandlordDashboardData = {
+  payables: FinanceRow[];
+  paySummary: FinanceRow;
+  landlords: FinanceRow[];
+  landlordSummary: FinanceRow;
+};
+
+const EMPTY: LandlordDashboardData = {
+  payables: [],
+  paySummary: {},
+  landlords: [],
+  landlordSummary: {},
+};
+
+const currentPeriodKey = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+};
+
+const periodLabel = (periodKey: string) => {
+  const [year, month] = String(periodKey || "").split("-").map(Number);
+  if (!year || !month) return periodKey || "—";
+  return new Date(year, month - 1, 1).toLocaleDateString("en-IN", {
+    month: "short",
+    year: "numeric",
+  });
+};
+
+/**
+ * Landlord Payables workspace dashboard.
+ *
+ * Reads only the two registers this module owns (landlord master + rent
+ * payables) instead of the shared nine-endpoint finance hook, so opening this
+ * dashboard cannot slow down or break the core finance dashboards.
+ */
+export default function LandlordPayablesWorkspaceDashboard() {
+  const [data, setData] = useState<LandlordDashboardData>(EMPTY);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const preferences = useWorkspacePreferences();
+  const money = (value: number) =>
+    formatWorkspaceCurrency(value, preferences.currency, {
+      maximumFractionDigits: 0,
+    });
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    setLoadError("");
+    Promise.allSettled([
+      getLandlordRentRecords(),
+      getFinanceLandlords({ status: "All" }),
+    ]).then((results) => {
+      if (cancelled) return;
+      const payload = (index: number): FinanceRow =>
+        results[index].status === "fulfilled"
+          ? ((results[index] as PromiseFulfilledResult<any>).value || {})
+          : {};
+      const payablesPayload = payload(0);
+      const landlordsPayload = payload(1);
+      setData({
+        payables: rows(payablesPayload.records),
+        paySummary: payablesPayload.summary || {},
+        landlords: rows(landlordsPayload.landlords),
+        landlordSummary: landlordsPayload.summary || {},
+      });
+      if (results.some((result) => result.status === "rejected")) {
+        setLoadError(
+          "Some landlord records could not be refreshed. Available values are shown below.",
+        );
+      }
+      setIsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
+
+  const activeLandlords = useMemo(
+    () => data.landlords.filter((landlord) => landlord.status === "Active"),
+    [data.landlords],
+  );
+
+  const monthlyCommitment = numeric(
+    data.landlordSummary.monthlyCommitment ??
+      activeLandlords.reduce(
+        (sum, landlord) => sum + numeric(landlord.monthlyRent),
+        0,
+      ),
+  );
+
+  const depositsHeld = activeLandlords.reduce(
+    (sum, landlord) => sum + numeric(landlord.securityDepositHeld),
+    0,
+  );
+
+  const expiringAgreements = useMemo(
+    () =>
+      activeLandlords.filter((landlord) => {
+        const days =
+          typeof landlord.daysToExpiry === "number"
+            ? landlord.daysToExpiry
+            : Math.round(
+                (new Date(String(landlord.agreementEndDate || "")).getTime() -
+                  Date.now()) /
+                  86400000,
+              );
+        return Number.isFinite(days) && days >= 0 && days <= 60;
+      }),
+    [activeLandlords],
+  );
+
+  const period = currentPeriodKey();
+  const paidThisMonth = data.payables
+    .filter((record) => record.periodKey === period)
+    .reduce((sum, record) => sum + numeric(record.paidAmount), 0);
+
+  const openPayables = data.payables.filter(
+    (record) => record.status !== "Paid",
+  );
+  const pendingAmount = openPayables.reduce(
+    (sum, record) => sum + numeric(record.balance),
+    0,
+  );
+  const overdueCount = data.payables.filter(
+    (record) => record.isOverdue === true,
+  ).length;
+
+  const byLandlord = useMemo(() => {
+    const map = new Map<
+      string,
+      { name: string; committed: number; paid: number }
+    >();
+    data.payables.forEach((record) => {
+      const key = String(record.landlordId || record.landlordName || "landlord");
+      const entry = map.get(key) || {
+        name: String(record.landlordName || "Landlord"),
+        committed: 0,
+        paid: 0,
+      };
+      entry.committed += numeric(record.totalAmount);
+      entry.paid += numeric(record.paidAmount);
+      map.set(key, entry);
+    });
+    return [...map.values()]
+      .sort((left, right) => right.committed - left.committed)
+      .slice(0, 8);
+  }, [data.payables]);
+
+  const statusSplit = useMemo(() => {
+    const paid = data.payables.filter(
+      (record) => record.status === "Paid",
+    ).length;
+    const partial = data.payables.filter(
+      (record) => record.status === "Partial",
+    ).length;
+    const overdue = data.payables.filter(
+      (record) => record.isOverdue === true,
+    ).length;
+    const due = Math.max(
+      0,
+      data.payables.length - paid - partial - overdue,
+    );
+    return { paid, partial, overdue, due };
+  }, [data.payables]);
+
+  const obligations = useMemo(
+    () =>
+      [...openPayables]
+        .sort(
+          (left, right) =>
+            new Date(String(financeDate(left) || 0)).getTime() -
+            new Date(String(financeDate(right) || 0)).getTime(),
+        )
+        .slice(0, 10),
+    [openPayables],
+  );
+
+  const chartOptions = {
+    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    colors: ["#2563EB", "#10B981"],
+    dataLabels: { enabled: false },
+    grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
+    plotOptions: { bar: { borderRadius: 5, columnWidth: "46%" } },
+    xaxis: {
+      categories: byLandlord.map((landlord) => landlord.name),
+      labels: {
+        rotate: -30,
+        style: { colors: "#64748B", fontSize: "10px" },
+      },
+    },
+    yaxis: {
+      labels: {
+        style: { colors: "#64748B", fontSize: "10px" },
+        formatter: (value: number) => money(value),
+      },
+    },
+    tooltip: {
+      shared: true,
+      intersect: false,
+      y: { formatter: (value: number) => money(value) },
+    },
+  };
+
+  return (
+    <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
+      <DashboardBanner
+        title="Landlord Payables"
+        description="Rent the workspace owes to property owners: commitments, settlements, deposits held, and lease windows in one working view."
+        tags={[
+          "Rent Payables",
+          "Lease Register",
+          "Deposits Held",
+          "Lease Expiry",
+        ]}
+        image={landlordBannerImage}
+      />
+      {isLoading ? (
+        <FinanceDashboardLoading />
+      ) : (
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <DashboardStatTile
+            icon={<Users size={20} />}
+            label="Active Landlords"
+            value={activeLandlords.length}
+            sub={`${data.landlords.length} in the lease master`}
+            tone="blue"
+          />
+          <DashboardStatTile
+            icon={<Wallet size={20} />}
+            label="Monthly Commitment"
+            value={money(monthlyCommitment)}
+            sub="Standing rent across active leases"
+            tone="violet"
+          />
+          <DashboardStatTile
+            icon={<CheckCircle2 size={20} />}
+            label="Paid This Month"
+            value={money(paidThisMonth)}
+            sub={periodLabel(period)}
+            tone={paidThisMonth ? "green" : "slate"}
+          />
+          <DashboardStatTile
+            icon={<CreditCard size={20} />}
+            label="Pending Payables"
+            value={money(pendingAmount)}
+            sub={`${overdueCount} past the due date`}
+            tone={pendingAmount ? "amber" : "green"}
+          />
+          <DashboardStatTile
+            icon={<Building2 size={20} />}
+            label="Deposits Held"
+            value={money(depositsHeld)}
+            sub="Refundable to owners at exit"
+            tone="cyan"
+          />
+          <DashboardStatTile
+            icon={<FileSignature size={20} />}
+            label="Agreements Expiring"
+            value={expiringAgreements.length}
+            sub="Leases ending in the next 60 days"
+            tone={expiringAgreements.length ? "rose" : "green"}
+          />
+          <DashboardStatTile
+            icon={<AlertTriangle size={20} />}
+            label="Overdue Value"
+            value={money(numeric(data.paySummary.overdueAmount))}
+            sub={`${numeric(data.paySummary.overdueCount)} months breached`}
+            tone={numeric(data.paySummary.overdueAmount) ? "rose" : "green"}
+          />
+          <DashboardStatTile
+            icon={<CalendarClock size={20} />}
+            label="Open Months"
+            value={openPayables.length}
+            sub={`${data.payables.length} rent months recorded`}
+            tone="slate"
+          />
+        </div>
+      )}
+
+      <div className="mb-6">
+        <p className="text-sm font-pmedium text-slate-900">
+          Landlord Payables modules
+        </p>
+        <p className="mt-1 text-[10px] text-slate-500">
+          Open each register directly; every card is a working area of this
+          module.
+        </p>
+        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
+          <DashboardModuleCard
+            icon={<CreditCard size={19} />}
+            title="Rent Payables Ledger"
+            route="/department-accesses/finance-department/landlord-payables/payables"
+            description="Raise monthly rent, record part payments, void a mistake with a reason"
+            color="#2563EB"
+          />
+          <DashboardModuleCard
+            icon={<Users size={19} />}
+            title="Landlords & Leases"
+            route="/department-accesses/finance-department/landlord-payables/landlords"
+            description="Owner master with rent, deposit, due day and agreement window"
+            color="#0D9488"
+          />
+        </div>
+      </div>
+
+      {!isLoading ? (
+        <>
+          <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <DashboardSection
+              title="Committed versus paid rent"
+              subtitle="Every lease's raised obligation against what has actually been settled."
+            >
+              {byLandlord.length ? (
+                <GroupedBarGraph
+                  options={chartOptions}
+                  series={[
+                    {
+                      name: "Committed",
+                      data: byLandlord.map((landlord) => landlord.committed),
+                    },
+                    {
+                      name: "Paid",
+                      data: byLandlord.map((landlord) => landlord.paid),
+                    },
+                  ]}
+                />
+              ) : (
+                <FinanceDashboardEmpty>
+                  No rent payable has been raised yet. Raise a month from the
+                  ledger to populate this chart.
+                </FinanceDashboardEmpty>
+              )}
+            </DashboardSection>
+            <DashboardSection
+              title="Payable status"
+              subtitle="Rent months grouped by settlement state."
+            >
+              {data.payables.length ? (
+                <DonutChart
+                  centerLabel="Rent months"
+                  labels={["Paid", "Partially paid", "Due", "Overdue"]}
+                  series={[
+                    statusSplit.paid,
+                    statusSplit.partial,
+                    statusSplit.due,
+                    statusSplit.overdue,
+                  ]}
+                  colors={["#10B981", "#6366F1", "#F59E0B", "#EF4444"]}
+                  tooltipValue={[
+                    `${statusSplit.paid} months`,
+                    `${statusSplit.partial} months`,
+                    `${statusSplit.due} months`,
+                    `${statusSplit.overdue} months`,
+                  ]}
+                  wrapLabels
+                />
+              ) : (
+                <FinanceDashboardEmpty>
+                  No landlord payables are recorded yet.
+                </FinanceDashboardEmpty>
+              )}
+            </DashboardSection>
+          </div>
+          <DashboardSection
+            title="Upcoming and overdue obligations"
+            subtitle="Open rent months ordered by due date, with the balance still to pay."
+            bodyClassName="max-h-[420px] overflow-y-auto p-0"
+          >
+            {obligations.length ? (
+              <table className="w-full table-fixed border-collapse text-left">
+                <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
+                  <tr>
+                    <th className="w-[26%] px-5 py-3">Landlord</th>
+                    <th className="w-[22%] px-3 py-3">Property / unit</th>
+                    <th className="w-[15%] px-3 py-3">Month</th>
+                    <th className="w-[14%] px-3 py-3">Due date</th>
+                    <th className="w-[13%] px-3 py-3">Balance</th>
+                    <th className="w-[10%] px-3 py-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {obligations.map((record, index) => (
+                    <tr
+                      key={record.id || record.recordId || index}
+                      className="bg-white text-[11px] text-slate-600"
+                    >
+                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                        {record.landlordName || "Landlord"}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {record.propertyName || "—"}
+                        {record.unitLabel ? ` · ${record.unitLabel}` : ""}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {record.periodLabel || "—"}
+                      </td>
+                      <td className="truncate px-3 py-3">
+                        {formatDashboardDate(record.dueDate)}
+                      </td>
+                      <td className="truncate px-3 py-3 font-pmedium text-slate-900">
+                        {money(numeric(record.balance))}
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        <span
+                          className={`rounded-full px-2 py-1 text-[9px] ${
+                            record.isOverdue
+                              ? "bg-rose-50 text-rose-700"
+                              : record.status === "Partial"
+                                ? "bg-indigo-50 text-indigo-700"
+                                : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {record.isOverdue
+                            ? "Overdue"
+                            : record.status === "Partial"
+                              ? "Part paid"
+                              : "Due"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <FinanceDashboardEmpty>
+                No open rent obligation. Every raised month is settled.
+              </FinanceDashboardEmpty>
+            )}
+          </DashboardSection>
+        </>
+      ) : null}
+    </FinanceDashboardFrame>
+  );
+}
