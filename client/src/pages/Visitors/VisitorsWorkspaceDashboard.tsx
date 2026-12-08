@@ -8,12 +8,13 @@ import {
   CheckCircle2,
   Clock,
   ContactRound,
-  Lock,
   Users,
 } from "lucide-react";
 import visitorBannerImage from "../../assets/module-banners/visitor-management-banner.webp";
-import PageFrame from "../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import PageShell from "../../components/page/PageShell";
+import HeroBanner from "../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import ActivityPeriodChart from "../../components/graphs/ActivityPeriodChart";
 import useAuth from "../../hooks/useAuth";
@@ -126,91 +127,7 @@ function RecordCountChip({ count }: { count: number }) {
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
 
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function LockedVisitorModuleCard({
-  module,
-  isBasicPlan,
-}: {
-  module: VisitorDashboardModule;
-  isBasicPlan: boolean;
-}) {
-  const Icon = module.icon;
-  const reason = isBasicPlan
-    ? "Available on Professional and eligible Custom plans"
-    : "This tab has not been granted for your access";
-
-  return (
-    <button
-      type="button"
-      disabled
-      title={reason}
-      className="relative flex min-h-[154px] min-w-0 cursor-not-allowed flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-5 text-center opacity-75 shadow-[0_2px_8px_rgba(15,23,42,0.04)]"
-    >
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-1 bg-slate-300"
-      />
-      <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-[9px] font-pmedium text-slate-500">
-        <Lock size={11} />
-        Locked
-      </span>
-      <span className="mb-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-200/70 text-slate-500">
-        <Icon size={19} />
-      </span>
-      <span className="max-w-full text-[13px] font-pmedium leading-[1.35] text-slate-600 [overflow-wrap:anywhere]">
-        {module.label}
-      </span>
-      <span className="mt-1.5 line-clamp-2 max-w-[210px] text-[9px] font-pmedium leading-4 text-slate-400">
-        {reason}
-      </span>
-    </button>
-  );
-}
 
 const statusTone = (visitor: any) => {
   const value = normalize(
@@ -408,65 +325,104 @@ export default function VisitorsWorkspaceDashboard() {
     return "—";
   };
 
-  return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <div
-          data-tour="visitors-dashboard-banner"
-          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
-        >
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={visitorBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[68%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Visitor Management</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Live check-ins, approvals, visitor history, bookings, and client
-                activity across the front desk workspace.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Daily Visitors", "History", "Bookings", "Clients"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+  const metricCounts = [
+    lists.liveVisitors.length,
+    lists.pendingVisitors.length,
+    lists.approvedVisitors.length,
+    lists.visitorHistory.length,
+    lists.clients.length,
+    lists.tenantCompanies.length,
+    bookings.length,
+    lists.employeeRoster.length,
+  ];
+  const metricPeak = Math.max(1, ...metricCounts);
+  const metricShare = (value: number) => Math.round((value / metricPeak) * 100);
 
+  const metricCards: MetricCard[] = [
+    {
+      label: "Live visitors",
+      value: lists.liveVisitors.length,
+      note: "Currently checked in",
+      badge: `${lists.liveVisitors.length} inside`,
+      progress: metricShare(lists.liveVisitors.length),
+      icon: ContactRound,
+      tone: "emerald",
+    },
+    {
+      label: "Pending approvals",
+      value: lists.pendingVisitors.length,
+      note: "Requests awaiting a decision",
+      badge: lists.pendingVisitors.length ? "Action needed" : "Clear",
+      progress: metricShare(lists.pendingVisitors.length),
+      icon: Clock,
+      tone: "amber",
+    },
+    {
+      label: "Approved upcoming",
+      value: lists.approvedVisitors.length,
+      note: "Scheduled visits ahead",
+      badge: `${lists.approvedVisitors.length} scheduled`,
+      progress: metricShare(lists.approvedVisitors.length),
+      icon: CheckCircle2,
+      tone: "blue",
+    },
+    {
+      label: "Visitor history",
+      value: lists.visitorHistory.length,
+      note: "Completed visitor logs",
+      badge: `${lists.visitorHistory.length} logged`,
+      progress: metricShare(lists.visitorHistory.length),
+      icon: Users,
+      tone: "violet",
+    },
+    {
+      label: "External clients",
+      value: lists.clients.length,
+      note: "Client companies on record",
+      badge: `${lists.clients.length} clients`,
+      progress: metricShare(lists.clients.length),
+      icon: Building2,
+      tone: "cyan",
+    },
+    {
+      label: "Tenant companies",
+      value: lists.tenantCompanies.length,
+      note: "Host companies mapped",
+      badge: `${lists.tenantCompanies.length} mapped`,
+      progress: metricShare(lists.tenantCompanies.length),
+      icon: Building2,
+      tone: "slate",
+    },
+    {
+      label: "Meeting bookings",
+      value: bookings.length,
+      note: "Walk-in and booked meetings",
+      badge: `${bookings.length} bookings`,
+      progress: metricShare(bookings.length),
+      icon: BadgeCheck,
+      tone: "rose",
+    },
+    {
+      label: "Available hosts",
+      value: lists.employeeRoster.length,
+      note: "Employees available for visits",
+      badge: `${lists.employeeRoster.length} hosts`,
+      progress: metricShare(lists.employeeRoster.length),
+      icon: Users,
+      tone: "blue",
+    },
+  ];
+
+  return (
+    <PageShell>
+      <HeroBanner
+        tourId="visitors-dashboard-banner"
+        image={visitorBannerImage}
+        titlePrimary="Visitor Management"
+        titleAccent="Dashboard"
+        description="Live check-ins, approvals, visitor history, bookings, and client activity across the front desk workspace."
+        tags={["Daily Visitors", "History", "Bookings", "Clients"]}
+      />
         {isError && !isLoading ? (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
             <AlertTriangle size={16} />
@@ -476,111 +432,52 @@ export default function VisitorsWorkspaceDashboard() {
         ) : null}
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, key) => (
               <div
                 key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div
-            data-tour="visitors-dashboard-stats"
-            className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <StatTile
-              icon={<ContactRound size={20} />}
-              label="Live visitors"
-              value={lists.liveVisitors.length}
-              sub="Currently checked in"
-              status={lists.liveVisitors.length ? "success" : "default"}
-            />
-            <StatTile
-              icon={<Clock size={20} />}
-              label="Pending approvals"
-              value={lists.pendingVisitors.length}
-              sub="Requests awaiting a decision"
-              status={lists.pendingVisitors.length ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Approved upcoming"
-              value={lists.approvedVisitors.length}
-              sub="Scheduled visits ahead"
-            />
-            <StatTile
-              icon={<Users size={20} />}
-              label="Visitor history"
-              value={lists.visitorHistory.length}
-              sub="Completed visitor logs"
-            />
-            <StatTile
-              icon={<Building2 size={20} />}
-              label="External clients"
-              value={lists.clients.length}
-              sub="Client companies on record"
-            />
-            <StatTile
-              icon={<Building2 size={20} />}
-              label="Tenant companies"
-              value={lists.tenantCompanies.length}
-              sub="Host companies mapped"
-            />
-            <StatTile
-              icon={<BadgeCheck size={20} />}
-              label="Meeting bookings"
-              value={bookings.length}
-              sub="Walk-in and booked meetings"
-            />
-            <StatTile
-              icon={<Users size={20} />}
-              label="Available hosts"
-              value={lists.employeeRoster.length}
-              sub="Employees available for visits"
-            />
-          </div>
+          <MetricCardGrid
+            cards={metricCards}
+            columns={4}
+            tourId="visitors-dashboard-stats"
+          />
         )}
-
-        <div data-tour="visitors-dashboard-modules" className="mb-6">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">
-              Manage visitor operations
-            </p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-              Open the Visitor Management sections enabled for your plan and
-              access.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {VISITOR_DASHBOARD_MODULES.map((module) => {
-              if (!isVisitorTabEnabled(module)) {
-                return (
-                  <LockedVisitorModuleCard
-                    key={module.id}
-                    module={module}
-                    isBasicPlan={access.plan === "basic"}
-                  />
-                );
-              }
-              const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{
-                    fromSection: "visitors-dashboard",
-                  }}
-                />
-              );
-            })}
-          </div>
-        </div>
-
+        <ModuleGridSection
+          tourId="visitors-dashboard-modules"
+          title="Manage visitor operations"
+          description="Open the Visitor Management sections enabled for your plan and access."
+          columns={4}
+          items={VISITOR_DASHBOARD_MODULES.map((module) => {
+            const Icon = module.icon;
+            const moduleMeta: Record<string, string> = {
+              "visitor-daily": `${lists.liveVisitors.length + lists.pendingVisitors.length + lists.approvedVisitors.length} today`,
+              "visitor-history": `${lists.visitorHistory.length} logged`,
+              "visitor-bookings": `${bookings.length} bookings`,
+              "visitor-clients": `${lists.clients.length} clients`,
+            };
+            return {
+              icon: <Icon size={19} />,
+              title: module.label,
+              route: module.route,
+              description: module.description,
+              color: module.color,
+              meta: moduleMeta[module.id],
+              locked: !isVisitorTabEnabled(module),
+              lockedReason:
+                access.plan === "basic"
+                  ? "Available on Professional and eligible Custom plans"
+                  : "This tab has not been granted for your access",
+              state: {
+                fromSection: "visitors-dashboard",
+              },
+            };
+          })}
+        />
         {!isLoading ? (
           <>
             <div className="mb-4">
@@ -831,7 +728,6 @@ export default function VisitorsWorkspaceDashboard() {
             </div>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }

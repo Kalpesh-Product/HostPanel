@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, Eye, EyeOff, FileText, Globe, Search, Sparkles, Star, Target, X, XCircle,
+  AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, Eye, EyeOff, FileText, Globe, ChevronDown, Sparkles, Star, Target, X, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "react-redux";
 import { format, isValid } from "date-fns";
 import PageFrame from "../../../../components/Pages/PageFrame";
+import PageShell from "../../../../components/page/PageShell";
+import ModuleHeader from "../../../../components/page/ModuleHeader";
+import MetricCardGrid from "../../../../components/page/MetricCardGrid";
+import DataTable from "../../../../components/page/DataTable";
 import useAuth from "../../../../hooks/useAuth";
 import useAxiosPrivate from "../../../../hooks/useAxiosPrivate";
 import { statusPillClass } from '../../../../lib/status-pill';
@@ -243,208 +247,222 @@ export default function WebsiteBuilderReviews() {
   }
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4 text-slate-700 font-sans">
+    <PageShell>
 
-          {/* HEADER */}
-          <div className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5" data-tour="wb-reviews-header">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Website Review
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Visitor-submitted reviews for your website.
-              </p>
-            </div>
-          </div>
+          <ModuleHeader
+            tourId="wb-reviews-header"
+            icon={Star}
+            title="Website Review"
+            subtitle="Visitor-submitted reviews for your website."
+          />
 
           {/* STAT CARDS */}
-          <div data-tour="wb-reviews-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-1 shrink-0">
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Total Reviews</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{reviewStats[0]?.value ?? 0}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-slate-50 text-slate-600 shrink-0"><Target size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Pending</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{reviewStats[1]?.value ?? 0}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-amber-50 text-amber-600 shrink-0"><Sparkles size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Approved</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{reviewStats[2]?.value ?? 0}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><BadgeCheck size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-rose-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-rose-600 uppercase tracking-widest mb-1">Rejected</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{reviewStats[3]?.value ?? 0}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-rose-50 text-rose-600 shrink-0"><X size={16} /></div>
-            </div>
-          </div>
+          <MetricCardGrid
+            tourId="wb-reviews-summary"
+            columns={4}
+            cards={[
+              {
+                label: "Total Reviews",
+                value: reviewStats[0]?.value ?? 0,
+                note: "Every review received",
+                badge: "Website",
+                progress: reviews.length ? 100 : 0,
+                icon: Target,
+                tone: "blue",
+              },
+              {
+                label: "Pending",
+                value: reviewStats[1]?.value ?? 0,
+                note: "Awaiting moderation",
+                badge: "Needs review",
+                progress: reviews.length
+                  ? Math.round(((reviewStats[1]?.value ?? 0) / reviews.length) * 100)
+                  : 0,
+                icon: Sparkles,
+                tone: "amber",
+              },
+              {
+                label: "Approved",
+                value: reviewStats[2]?.value ?? 0,
+                note: "Allowed on your website",
+                badge: "Published",
+                progress: reviews.length
+                  ? Math.round(((reviewStats[2]?.value ?? 0) / reviews.length) * 100)
+                  : 0,
+                icon: BadgeCheck,
+                tone: "emerald",
+              },
+              {
+                label: "Rejected",
+                value: reviewStats[3]?.value ?? 0,
+                note: "Hidden from your website",
+                badge: "Hidden",
+                progress: reviews.length
+                  ? Math.round(((reviewStats[3]?.value ?? 0) / reviews.length) * 100)
+                  : 0,
+                icon: X,
+                tone: "rose",
+              },
+            ]}
+          />
 
           {/* TABLE */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              {/* STATUS FILTER PILLS */}
-              <div className="w-full overflow-x-auto mb-3 [&::-webkit-scrollbar]:hidden" data-tour="wb-reviews-status-filter">
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  <button onClick={() => setStageFilter("all")}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${stageFilter === "all" ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-                  >All</button>
-                  {STATUSES.map((status) => {
-                    return (
-                      <button key={status} onClick={() => setStageFilter(status)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${stageFilter === status ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-                      >{status.charAt(0).toUpperCase() + status.slice(1)}</button>
-                    );
-                  })}
-                </div>
+          <DataTable
+            tableTourId="wb-reviews-table"
+            searchTourId="wb-reviews-search"
+            searchPlaceholder="Search by name, source, description..."
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            rows={visibleReviews}
+            rowKey={(review) => review._id}
+            pageSize={15}
+            emptyIcon={Star}
+            emptyText={
+              reviews.length === 0
+                ? "No reviews yet. New visitor reviews will appear here."
+                : "No matching reviews found."
+            }
+            filters={
+              <div data-tour="wb-reviews-status-filter" className="relative flex items-center">
+                <select
+                  aria-label="Filter reviews by status"
+                  value={stageFilter}
+                  onChange={(event) => setStageFilter(event.target.value)}
+                  className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                >
+                  <option value="all">All statuses</option>
+                  {STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {status.charAt(0).toUpperCase() + status.slice(1)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={13}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 text-slate-400"
+                />
               </div>
-              <div />
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input type="text" placeholder="Search by name, source, description..." data-tour="wb-reviews-search"
-                    value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500" />
-                </div>
-              </div>
-            </div>
-
-            {visibleReviews.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-                <div className={`mb-4 flex h-16 w-16 items-center justify-center rounded-full ${reviews.length === 0 ? "bg-blue-50 text-[#2563EB]" : "bg-slate-50 text-slate-400"}`}><Target size={28} /></div>
-                <h3 className="text-[15px] font-pmedium text-slate-900">
-                  {reviews.length === 0 ? "No reviews yet" : "No matching reviews found"}
-                </h3>
-                <p className="mt-2 max-w-md text-[12px] font-pmedium leading-relaxed text-slate-500">
-                  {reviews.length === 0
-                    ? websiteAction.kind === "pending"
-                      ? "Checking your website so we can show the right next step."
-                      : websiteAction.kind === "error"
-                        ? "Open Website Builder to check your website and choose the next step."
-                        : !website
-                          ? "Create your website to start collecting reviews. New reviews will appear here automatically."
-                          : websiteAction.isWebsitePublished
-                            ? "Your website is live and ready to collect reviews. New reviews will appear here automatically."
-                            : "Your website is saved but not live yet. Finish editing and publish it to start collecting reviews."
-                    : "Try another search term or clear the current status and search filters."}
-                </p>
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                  {reviews.length === 0 ? (
-                    <>
-                      <Link
-                        to={websiteAction.to}
-                        aria-disabled={websiteAction.disabled}
-                        className={`${EMPTY_PRIMARY_ACTION_CLASS} ${websiteAction.disabled ? "pointer-events-none opacity-60" : ""}`}
-                      >
-                        <Globe size={14} /> {websiteAction.label}
-                      </Link>
-                      {websiteAction.isWebsitePublished && websiteAction.publishedWebsiteUrl && (
-                        <a
-                          href={websiteAction.publishedWebsiteUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[11px] font-pmedium text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
-                        >
-                          <Eye size={14} /> View Live Website
-                        </a>
-                      )}
-                    </>
+            }
+            toolbarActions={
+              stageFilter !== "all" || searchQuery ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="h-10 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 transition hover:border-blue-200 hover:text-[#2563EB]"
+                >
+                  Clear filters
+                </button>
+              ) : undefined
+            }
+            columns={[
+              {
+                key: "reviewer",
+                header: "Reviewer",
+                render: (review) => (
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-[10px] font-pmedium text-white shadow-sm">
+                      {getInitials(review.name)}
+                    </div>
+                    <p className="text-[12px] font-pmedium text-slate-900">{review.name || "—"}</p>
+                  </div>
+                ),
+              },
+              {
+                key: "rating",
+                header: "Rating",
+                render: (review) => <StarRating count={review.starCount} />,
+              },
+              {
+                key: "description",
+                header: "Description",
+                render: (review) => (
+                  <p className="max-w-[260px] truncate text-[12px] font-pmedium text-slate-600">
+                    {review.description || "—"}
+                  </p>
+                ),
+              },
+              {
+                key: "source",
+                header: "Source",
+                render: () => (
+                  <span className="text-[12px] font-pmedium text-slate-700">
+                    {getWebsiteReviewSource()}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (review) => (
+                  <span className={statusPillClass(review.status || "pending")}>
+                    {review.status || "pending"}
+                  </span>
+                ),
+              },
+              {
+                key: "display",
+                header: "Website Display",
+                render: (review) =>
+                  review.status === "approved" ? (
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wide ${
+                        review.isEnabled === true
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-slate-200 bg-slate-50 text-slate-600"
+                      }`}
+                    >
+                      {review.isEnabled === true ? "Enabled" : "Disabled"}
+                    </span>
                   ) : (
-                    <button type="button" onClick={clearFilters} className={EMPTY_PRIMARY_ACTION_CLASS}>
-                      Clear Filters
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="overflow-x-auto flex-1">
-                <table className="w-full text-left min-w-[920px]" data-tour="wb-reviews-table">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4">Reviewer</th>
-                      <th className="px-5 py-4">Rating</th>
-                      <th className="px-5 py-4">Description</th>
-                      <th className="px-5 py-4">Source</th>
-                      <th className="px-5 py-4">Status</th>
-                      <th className="px-5 py-4">Website Display</th>
-                      <th className="px-5 py-4">Received Date</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {visibleReviews.map((review) => {
-                      const statusTone = {
-                        pending: "bg-amber-50 text-amber-700 border-amber-100",
-                        approved: "bg-emerald-50 text-emerald-700 border-emerald-100",
-                        rejected: "bg-rose-50 text-rose-700 border-rose-100",
-                      }[review.status || "pending"] || "bg-slate-50 text-slate-600 border-slate-200";
-                      return (
-                        <tr key={review._id} className="hover:bg-slate-50/50 transition-colors group">
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-2.5">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-[10px] font-pmedium text-white shadow-sm">{getInitials(review.name)}</div>
-                              <div>
-                                <p className="text-[12px] font-pmedium text-slate-900">{review.name || "—"}</p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-5 py-4">
-                            <StarRating count={review.starCount} />
-                          </td>
-                          <td className="px-5 py-4 max-w-[260px]">
-                            <p className="text-[12px] font-pmedium text-slate-600 truncate">{review.description || "—"}</p>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className="text-[12px] font-pmedium text-slate-700">{getWebsiteReviewSource()}</span>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className={statusPillClass(review.status || "pending")}>
-                              {review.status || "pending"}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4">
-                            {review.status === "approved" ? (
-                              <span
-                                className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wide ${
-                                  review.isEnabled === true
-                                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                    : "border-slate-200 bg-slate-50 text-slate-600"
-                                }`}
-                              >
-                                {review.isEnabled === true ? "Enabled" : "Disabled"}
-                              </span>
-                            ) : (
-                              <span className="text-[12px] font-pmedium text-slate-400">—</span>
-                            )}
-                          </td>
-                          <td className="px-5 py-4">
-                            <p className="text-[12px] font-pmedium text-slate-700">{formatDate(review.createdAt)}</p>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button type="button" onClick={() => setSelectedReviewId(review._id)} data-tour="wb-reviews-view"
-                                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"><Eye size={15} strokeWidth={2.5} /></button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                    <span className="text-[12px] font-pmedium text-slate-400">—</span>
+                  ),
+              },
+              {
+                key: "received",
+                header: "Received Date",
+                render: (review) => (
+                  <p className="text-[12px] font-pmedium text-slate-700">
+                    {formatDate(review.createdAt)}
+                  </p>
+                ),
+              },
+            ]}
+            actions={(review) => (
+              <button
+                type="button"
+                data-tour="wb-reviews-view"
+                onClick={() => setSelectedReviewId(review._id)}
+                title="View review"
+                aria-label={`View review from ${review.name || "visitor"}`}
+                className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+              >
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
             )}
-          </div>
+          />
+
+          {reviews.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link
+                to={websiteAction.to}
+                aria-disabled={websiteAction.disabled}
+                className={`${EMPTY_PRIMARY_ACTION_CLASS} ${websiteAction.disabled ? "pointer-events-none opacity-60" : ""}`}
+              >
+                <Globe size={14} /> {websiteAction.label}
+              </Link>
+              {websiteAction.isWebsitePublished && websiteAction.publishedWebsiteUrl && (
+                <a
+                  href={websiteAction.publishedWebsiteUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[11px] font-pmedium text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                >
+                  <Eye size={14} /> View Live Website
+                </a>
+              )}
+            </div>
+          ) : null}
 
           {/* DETAIL MODAL */}
           {selectedReview && (
@@ -599,8 +617,6 @@ export default function WebsiteBuilderReviews() {
             </div>
           )}
 
-        </div>
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }
