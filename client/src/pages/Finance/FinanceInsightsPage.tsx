@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -12,6 +12,7 @@ import {
   Download,
   Building2,
   Plus,
+  Search,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -73,6 +74,83 @@ const EMPTY_READING = { periodKey: "", currentReading: "", ratePerUnit: "", fixe
 const errorMessage = (error: any, fallback: string) =>
   error?.response?.data?.message || error?.message || fallback;
 
+function StatusPill({ status }: { status?: string }) {
+  const value = String(status || "").trim() || "—";
+  const key = value.toLowerCase();
+  const tone =
+    key === "approved" || key === "closed"
+      ? "bg-emerald-100 text-emerald-700"
+      : key === "pending" || key === "in progress"
+        ? "bg-amber-100 text-amber-700"
+        : key === "rejected"
+          ? "bg-rose-100 text-rose-700"
+          : key === "discuss"
+            ? "bg-indigo-100 text-indigo-700"
+            : "bg-slate-100 text-slate-600";
+  return (
+    <span className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider ${tone}`}>
+      {value}
+    </span>
+  );
+}
+
+function Modal({
+  title,
+  subtitle,
+  badge,
+  icon,
+  onClose,
+  children,
+  footer,
+  maxWidth = "max-w-2xl",
+}: {
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  icon?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  maxWidth?: string;
+}) {
+  return (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/80 backdrop-blur-sm">
+      <div className={`bg-white rounded-[1.75rem] w-full ${maxWidth} shadow-2xl overflow-hidden flex flex-col max-h-[90vh]`}>
+        <div className="px-6 py-5 bg-slate-50 border-b border-slate-100 flex justify-between items-start shrink-0">
+          <div className="min-w-0">
+            {badge ? (
+              <span className="px-2 py-0.5 rounded border text-[9px] font-pmedium uppercase tracking-widest bg-blue-50 text-blue-600 border-blue-200 mb-2 inline-block">
+                {badge}
+              </span>
+            ) : null}
+            <h2 className="text-lg font-pmedium text-slate-900 flex items-center gap-2 mt-1">
+              {icon}
+              <span className="truncate">{title}</span>
+            </h2>
+            {subtitle ? (
+              <p className="text-[10px] font-pmedium text-slate-400 uppercase mt-0.5">{subtitle}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="shrink-0 rounded-full bg-white p-2 text-slate-500 shadow-sm transition-transform hover:scale-110"
+            aria-label="Close"
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <div className="overflow-y-auto flex-1 bg-white px-6 sm:px-8 py-5">{children}</div>
+        {footer ? (
+          <div className="shrink-0 border-t border-slate-100 bg-slate-50 px-6 py-4 flex items-center justify-end gap-2">
+            {footer}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export default function FinanceInsightsPage() {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
@@ -126,6 +204,13 @@ export default function FinanceInsightsPage() {
   const [readingForm, setReadingForm] = useState<any>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [search, setSearch] = useState("");
+
+  // Each tab keeps its own table, so a leftover query from one tab should not
+  // silently filter the next one.
+  useEffect(() => {
+    setSearch("");
+  }, [tab]);
 
   // The department view reads frozen department plans, so it is loaded on its
   // own instead of mixing a plan/spend read into the ledger-based load().
@@ -591,6 +676,55 @@ export default function FinanceInsightsPage() {
     utilityData,
   ]);
 
+  const filteredDeptRows = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return deptRows;
+    return deptRows.filter((row) =>
+      `${row.department || ""} ${row.status || ""}`.toLowerCase().includes(query),
+    );
+  }, [deptRows, search]);
+
+  const filteredBuildings = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const buildings = spaceData?.buildings || [];
+    if (!query) return buildings;
+    return buildings.filter((row: any) => String(row.name || "").toLowerCase().includes(query));
+  }, [spaceData, search]);
+
+  const filteredSpaces = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const spaces = spaceData?.spaces || [];
+    if (!query) return spaces;
+    return spaces.filter((row: any) =>
+      [row.name, row.type, row.code, row.building, row.floor, row.wing, row.tenantLabel]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(query),
+    );
+  }, [spaceData, search]);
+
+  const filteredMeters = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const meters = utilityData?.meters || [];
+    if (!query) return meters;
+    return meters.filter((meter: any) =>
+      [
+        meter.name,
+        meter.meterNumber,
+        meter.meterKey,
+        meter.meterType,
+        meter.building,
+        meter.floor,
+        meter.unitLabel,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(query),
+    );
+  }, [utilityData, search]);
+
   if (isLoading && !trendRows.length && !projectionRows.length) {
     return <TablePageSkeleton rows={6} columns={6} />;
   }
@@ -601,16 +735,15 @@ export default function FinanceInsightsPage() {
         <div className="flex flex-col gap-4">
           {/* ── Header ── */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
                 Finance Insights
               </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Core Module | Cash-basis operating result and committed money ahead. Statutory deposits are shown in
-                Cashflow, not here.
+              <p className="mt-1 text-xs font-pmedium text-slate-500">
+                Core Module | Operating result and committed money ahead.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 md:flex-nowrap md:shrink-0">
               {tab === "trend" ? (
                 <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
                   <CalendarClock size={18} className="text-[#2563EB]" />
@@ -622,6 +755,22 @@ export default function FinanceInsightsPage() {
                     <option value={3}>Last 3 months</option>
                     <option value={6}>Last 6 months</option>
                     <option value={12}>Last 12 months</option>
+                  </select>
+                </div>
+              ) : null}
+              {tab === "utilities" ? (
+                <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
+                  <CalendarClock size={18} className="text-[#2563EB]" />
+                  <select
+                    value={utilityFy ?? utilityData?.fiscalYear?.startYear ?? ""}
+                    onChange={(event) => setUtilityFy(Number(event.target.value))}
+                    className="bg-transparent font-pmedium text-[#0F172A] outline-none cursor-pointer border-none text-xs"
+                  >
+                    {(utilityData?.fiscalYear?.startYears || []).map((option: any) => (
+                      <option key={option.startYear} value={option.startYear}>
+                        {option.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               ) : null}
@@ -646,8 +795,101 @@ export default function FinanceInsightsPage() {
                     exportRowsAsCsv(`finance-3-year-${stamp}`, columns, snapshotRows as Record<string, any>[]);
                     return;
                   }
-                  if (tab === "space" || tab === "spaces" || tab === "utilities") {
-                    toast.error("Space metrics are exported from the unit master, not this view.");
+                  if (tab === "space") {
+                    const columns: ExportColumn[] = [
+                      { header: "Building", key: "building", width: 1.6 },
+                      { header: "Area (sq ft)", key: "area", width: 1 },
+                      { header: "Occupancy %", key: "occupancy", width: 1 },
+                      { header: "Revenue", key: "revenue", width: 1 },
+                      { header: "Allocated cost", key: "allocatedCost", width: 1 },
+                      { header: "Profit", key: "profit", width: 1 },
+                      { header: "Rev / sq ft", key: "revenuePerSqft", width: 1 },
+                      { header: "Profit / sq ft", key: "profitPerSqft", width: 1 },
+                    ];
+                    if (!filteredBuildings.length) {
+                      toast.error("Nothing to export yet.");
+                      return;
+                    }
+                    exportRowsAsCsv(
+                      `finance-space-metrics-${stamp}`,
+                      columns,
+                      filteredBuildings.map((row: any) => ({
+                        building: row.name,
+                        area: Number(row.sqft || 0),
+                        occupancy: `${row.occupancyPct ?? 0}%`,
+                        revenue: Number(row.revenue || 0),
+                        allocatedCost: Number(row.allocatedExpense || 0),
+                        profit: Number(row.profit || 0),
+                        revenuePerSqft: Number(row.revenuePerSqft || 0),
+                        profitPerSqft: Number(row.profitPerSqft || 0),
+                      })),
+                    );
+                    return;
+                  }
+                  if (tab === "spaces") {
+                    const columns: ExportColumn[] = [
+                      { header: "Space", key: "space", width: 1.6 },
+                      { header: "Type", key: "type", width: 1 },
+                      { header: "Code", key: "code", width: 1 },
+                      { header: "Building", key: "building", width: 1 },
+                      { header: "Floor / wing", key: "floorWing", width: 1 },
+                      { header: "Area (sq ft)", key: "area", width: 1 },
+                      { header: "Occupant", key: "occupant", width: 1.2 },
+                      { header: "Revenue (12m)", key: "revenue", width: 1 },
+                      { header: "Rev / sq ft", key: "revenuePerSqft", width: 1 },
+                    ];
+                    if (!filteredSpaces.length) {
+                      toast.error("Nothing to export yet.");
+                      return;
+                    }
+                    exportRowsAsCsv(
+                      `finance-space-detail-${stamp}`,
+                      columns,
+                      filteredSpaces.map((row: any) => ({
+                        space: row.name,
+                        type: row.type,
+                        code: row.code,
+                        building: row.building,
+                        floorWing: [row.floor, row.wing].filter(Boolean).join(" · "),
+                        area: row.sqft > 0 ? Number(row.sqft) : "Not measured",
+                        occupant: row.tenantLabel || "Vacant",
+                        revenue: Number(row.revenue || 0),
+                        revenuePerSqft: row.sqft > 0 ? Number(row.revenuePerSqft || 0) : "—",
+                      })),
+                    );
+                    return;
+                  }
+                  if (tab === "utilities") {
+                    const columns: ExportColumn[] = [
+                      { header: "Meter", key: "meter", width: 1.6 },
+                      { header: "Meter number", key: "meterNumber", width: 1.2 },
+                      { header: "Type", key: "type", width: 1 },
+                      { header: "Location", key: "location", width: 1.4 },
+                      { header: "Tariff", key: "tariff", width: 1 },
+                      { header: "Reading unit", key: "readingUnit", width: 1 },
+                      { header: "Units consumed", key: "units", width: 1 },
+                      { header: "Billed", key: "billed", width: 1 },
+                      { header: "Status", key: "status", width: 1 },
+                    ];
+                    if (!filteredMeters.length) {
+                      toast.error("Nothing to export yet.");
+                      return;
+                    }
+                    exportRowsAsCsv(
+                      `finance-utility-meters-${stamp}`,
+                      columns,
+                      filteredMeters.map((meter: any) => ({
+                        meter: meter.name,
+                        meterNumber: meter.meterNumber || meter.meterKey,
+                        type: meter.meterType,
+                        location: [meter.building, meter.floor, meter.unitLabel].filter(Boolean).join(" · "),
+                        tariff: Number(meter.ratePerUnit || 0),
+                        readingUnit: meter.readingUnit,
+                        units: Number(meter.totals?.unitsConsumed || 0),
+                        billed: Number(meter.totals?.amount || 0),
+                        status: meter.isActive ? "Active" : "Archived",
+                      })),
+                    );
                     return;
                   }
                   if (tab === "trend") {
@@ -709,6 +951,15 @@ export default function FinanceInsightsPage() {
               >
                 <RefreshCw size={14} /> Refresh
               </button>
+              {tab === "utilities" ? (
+                <button
+                  type="button"
+                  onClick={() => setMeterForm({ ...EMPTY_METER })}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
+                >
+                  <Plus size={14} /> Meter
+                </button>
+              ) : null}
             </div>
           </div>
 
@@ -786,6 +1037,39 @@ export default function FinanceInsightsPage() {
               );
             })}
           </div>
+
+          {/* ── Filters ── */}
+          {tab === "departments" || tab === "space" || tab === "spaces" || tab === "utilities" ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:max-w-sm">
+                <Search size={15} className="text-slate-400" />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={
+                    tab === "departments"
+                      ? "Search department or status"
+                      : tab === "space"
+                        ? "Search building"
+                        : tab === "spaces"
+                          ? "Search space, building, occupant"
+                          : "Search meter, number or location"
+                  }
+                  className="w-full bg-transparent text-[12px] font-pmedium text-slate-900 outline-none placeholder:text-slate-400"
+                />
+              </div>
+              <p className="text-[10px] font-pmedium uppercase tracking-wider text-slate-400">
+                {tab === "departments"
+                  ? `${filteredDeptRows.length} departments`
+                  : tab === "space"
+                    ? `${filteredBuildings.length} buildings`
+                    : tab === "spaces"
+                      ? `${filteredSpaces.length} spaces`
+                      : `${filteredMeters.length} meters`}
+                {search.trim() ? ` matching "${search.trim()}"` : ""}
+              </p>
+            </div>
+          ) : null}
 
           {/* ── Trend table ── */}
           {tab === "trend" ? (
@@ -915,7 +1199,7 @@ export default function FinanceInsightsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {deptRows.map((row) => (
+                      {filteredDeptRows.map((row) => (
                         <tr
                           key={row.planId || row.department}
                           className={`text-[11px] hover:bg-slate-50/60 ${
@@ -923,7 +1207,9 @@ export default function FinanceInsightsPage() {
                           }`}
                         >
                           <td className="px-5 py-3 font-pmedium text-slate-900">{row.department}</td>
-                          <td className="px-3 py-3 text-slate-500">{row.status || "—"}</td>
+                          <td className="px-3 py-3">
+                            <StatusPill status={row.status} />
+                          </td>
                           <td className="px-3 py-3 text-right">{money(Number(row.plannedTotal || 0))}</td>
                           <td className="px-3 py-3 text-right">{money(Number(row.actualTotal || 0))}</td>
                           <td
@@ -936,10 +1222,12 @@ export default function FinanceInsightsPage() {
                           <td className="px-5 py-3 text-right">{Number(row.utilization || 0)}%</td>
                         </tr>
                       ))}
-                      {!deptRows.length ? (
+                      {!filteredDeptRows.length ? (
                         <tr>
                           <td colSpan={6} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                            No department plans on file yet. Once a department budget is created, its planned vs actual spend appears here.
+                            {search.trim()
+                              ? "No departments match your search."
+                              : "No department plans on file yet. Once a department budget is created, its planned vs actual spend appears here."}
                           </td>
                         </tr>
                       ) : null}
@@ -979,9 +1267,9 @@ export default function FinanceInsightsPage() {
                         <tr key={row.fiscalYear} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
                           <td className="px-5 py-3">
                             <p className="font-pmedium text-slate-900">{row.label}</p>
-                            <p className="text-[9px] uppercase tracking-wider text-slate-400">
-                              {row.isCurrent ? "In progress" : "Closed"}
-                            </p>
+                            <span className="mt-1 inline-flex">
+                              <StatusPill status={row.isCurrent ? "In progress" : "Closed"} />
+                            </span>
                           </td>
                           <td className="px-3 py-3 text-right text-emerald-700">{money(Number(row.revenue || 0))}</td>
                           <td className="px-3 py-3 text-right">{money(Number(row.landlordRent || 0))}</td>
@@ -1039,7 +1327,7 @@ export default function FinanceInsightsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {(spaceData?.buildings || []).map((row: any) => (
+                      {filteredBuildings.map((row: any) => (
                         <tr key={row.name} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
                           <td className="px-5 py-3">
                             <p className="font-pmedium text-slate-900">{row.name}</p>
@@ -1062,11 +1350,12 @@ export default function FinanceInsightsPage() {
                           <td className="px-5 py-3 text-right">{money(Number(row.profitPerSqft || 0))}</td>
                         </tr>
                       ))}
-                      {!(spaceData?.buildings || []).length ? (
+                      {!filteredBuildings.length ? (
                         <tr>
                           <td colSpan={8} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                            No spaces with a recorded area yet. Add area (sq ft) on the unit master to unlock per-sq-ft
-                            reporting.
+                            {search.trim()
+                              ? "No buildings match your search."
+                              : "No spaces with a recorded area yet. Add area (sq ft) on the unit master to unlock per-sq-ft reporting."}
                           </td>
                         </tr>
                       ) : null}
@@ -1112,7 +1401,7 @@ export default function FinanceInsightsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {(spaceData?.spaces || []).slice(0, 100).map((row: any) => (
+                      {filteredSpaces.slice(0, 100).map((row: any) => (
                         <tr key={row.id || row.name} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
                           <td className="px-5 py-3">
                             <p className="font-pmedium text-slate-900">{row.name}</p>
@@ -1132,10 +1421,10 @@ export default function FinanceInsightsPage() {
                           </td>
                         </tr>
                       ))}
-                      {!(spaceData?.spaces || []).length ? (
+                      {!filteredSpaces.length ? (
                         <tr>
                           <td colSpan={7} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                            No spaces on the unit master yet.
+                            {search.trim() ? "No spaces match your search." : "No spaces on the unit master yet."}
                           </td>
                         </tr>
                       ) : null}
@@ -1151,37 +1440,6 @@ export default function FinanceInsightsPage() {
             <>
               {/* ── Utility sub-meter billing ── */}
               <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-                <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                      Utility &amp; energy billing
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-slate-400">
-                      Reading deltas become the bill: units used × tariff + fixed charge.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={utilityFy ?? utilityData?.fiscalYear?.startYear ?? ""}
-                      onChange={(event) => setUtilityFy(Number(event.target.value))}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-                    >
-                      {(utilityData?.fiscalYear?.startYears || []).map((option: any) => (
-                        <option key={option.startYear} value={option.startYear}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => setMeterForm({ ...EMPTY_METER })}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3 py-2 text-[10px] font-pmedium uppercase tracking-wider text-white shadow-sm hover:bg-primary/95"
-                    >
-                      <Plus size={13} /> Meter
-                    </button>
-                  </div>
-                </div>
-
                 <div className="overflow-x-auto border-t border-slate-100">
                   <table className="w-full min-w-[980px] border-collapse text-left">
                     <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
@@ -1197,7 +1455,7 @@ export default function FinanceInsightsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {(utilityData?.meters || []).map((meter: any) => (
+                      {filteredMeters.map((meter: any) => (
                         <tr key={meter.id} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
                           <td className="px-5 py-3">
                             <p className="font-pmedium text-slate-900">{meter.name}</p>
@@ -1251,10 +1509,12 @@ export default function FinanceInsightsPage() {
                           </td>
                         </tr>
                       ))}
-                      {!(utilityData?.meters || []).length ? (
+                      {!filteredMeters.length ? (
                         <tr>
                           <td colSpan={8} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                            No meters yet. Add a meter, then record its monthly reading to generate a bill.
+                            {search.trim()
+                              ? "No meters match your search."
+                              : "No meters yet. Add a meter, then record its monthly reading to generate a bill."}
                           </td>
                         </tr>
                       ) : null}
@@ -1265,120 +1525,19 @@ export default function FinanceInsightsPage() {
 
 
               {meterForm ? (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/40 p-4">
-                  <div className="w-full max-w-xl rounded-2xl bg-white p-5 shadow-xl">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-[13px] font-pmedium text-slate-900">Add utility meter</p>
-                        <p className="text-[10px] text-slate-400">Tariff here is only the default for future readings.</p>
-                      </div>
-                      <button type="button" onClick={() => setMeterForm(null)} className="text-slate-400 hover:text-slate-700">
-                        <X size={16} />
-                      </button>
-                    </div>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Name
-                        <input
-                          value={meterForm.name}
-                          onChange={(event) => setMeterForm({ ...meterForm, name: event.target.value })}
-                          className={fieldClass}
-                          placeholder="Tower A main meter"
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Meter number
-                        <input
-                          value={meterForm.meterNumber}
-                          onChange={(event) => setMeterForm({ ...meterForm, meterNumber: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Type
-                        <select
-                          value={meterForm.meterType}
-                          onChange={(event) =>
-                            setMeterForm({
-                              ...meterForm,
-                              meterType: event.target.value,
-                              readingUnit: event.target.value === "Water" ? "kL" : "kWh",
-                            })
-                          }
-                          className={fieldClass}
-                        >
-                          {["Electricity", "Water", "Gas", "Other"].map((type) => (
-                            <option key={type} value={type}>
-                              {type}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Building
-                        <input
-                          value={meterForm.building}
-                          onChange={(event) => setMeterForm({ ...meterForm, building: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Floor / wing
-                        <input
-                          value={meterForm.floor}
-                          onChange={(event) => setMeterForm({ ...meterForm, floor: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Unit label
-                        <input
-                          value={meterForm.unitLabel}
-                          onChange={(event) => setMeterForm({ ...meterForm, unitLabel: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Tariff per unit
-                        <input
-                          type="number"
-                          value={meterForm.ratePerUnit}
-                          onChange={(event) => setMeterForm({ ...meterForm, ratePerUnit: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Fixed charge
-                        <input
-                          type="number"
-                          value={meterForm.fixedCharge}
-                          onChange={(event) => setMeterForm({ ...meterForm, fixedCharge: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Opening reading
-                        <input
-                          type="number"
-                          value={meterForm.openingReading}
-                          onChange={(event) => setMeterForm({ ...meterForm, openingReading: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Unit of measure
-                        <input
-                          value={meterForm.readingUnit}
-                          onChange={(event) => setMeterForm({ ...meterForm, readingUnit: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                    </div>
-                    <div className="mt-5 flex justify-end gap-2">
+                <Modal
+                  title="Add utility meter"
+                  subtitle="Tariff here is only the default for future readings"
+                  badge="Utility"
+                  icon={<Building2 size={16} className="text-[#2563EB]" />}
+                  maxWidth="max-w-2xl"
+                  onClose={() => setMeterForm(null)}
+                  footer={
+                    <>
                       <button
                         type="button"
                         onClick={() => setMeterForm(null)}
-                        className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-wider text-slate-600"
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600"
                       >
                         Cancel
                       </button>
@@ -1386,89 +1545,128 @@ export default function FinanceInsightsPage() {
                         type="button"
                         disabled={isSaving}
                         onClick={() => void submitMeter()}
-                        className="rounded-xl bg-[#2563EB] px-4 py-2 text-[10px] font-pmedium uppercase tracking-wider text-white disabled:opacity-60"
+                        className="rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white disabled:opacity-60"
                       >
                         {isSaving ? "Saving…" : "Add meter"}
                       </button>
-                    </div>
+                    </>
+                  }
+                >
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Name
+                      <input
+                        value={meterForm.name}
+                        onChange={(event) => setMeterForm({ ...meterForm, name: event.target.value })}
+                        className={fieldClass}
+                        placeholder="Tower A main meter"
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Meter number
+                      <input
+                        value={meterForm.meterNumber}
+                        onChange={(event) => setMeterForm({ ...meterForm, meterNumber: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Type
+                      <select
+                        value={meterForm.meterType}
+                        onChange={(event) =>
+                          setMeterForm({
+                            ...meterForm,
+                            meterType: event.target.value,
+                            readingUnit: event.target.value === "Water" ? "kL" : "kWh",
+                          })
+                        }
+                        className={fieldClass}
+                      >
+                        {["Electricity", "Water", "Gas", "Other"].map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Building
+                      <input
+                        value={meterForm.building}
+                        onChange={(event) => setMeterForm({ ...meterForm, building: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Floor / wing
+                      <input
+                        value={meterForm.floor}
+                        onChange={(event) => setMeterForm({ ...meterForm, floor: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Unit label
+                      <input
+                        value={meterForm.unitLabel}
+                        onChange={(event) => setMeterForm({ ...meterForm, unitLabel: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Tariff per unit
+                      <input
+                        type="number"
+                        value={meterForm.ratePerUnit}
+                        onChange={(event) => setMeterForm({ ...meterForm, ratePerUnit: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Fixed charge
+                      <input
+                        type="number"
+                        value={meterForm.fixedCharge}
+                        onChange={(event) => setMeterForm({ ...meterForm, fixedCharge: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Opening reading
+                      <input
+                        type="number"
+                        value={meterForm.openingReading}
+                        onChange={(event) => setMeterForm({ ...meterForm, openingReading: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Unit of measure
+                      <input
+                        value={meterForm.readingUnit}
+                        onChange={(event) => setMeterForm({ ...meterForm, readingUnit: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
                   </div>
-                </div>
+                </Modal>
               ) : null}
 
               {readingForm ? (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/40 p-4">
-                  <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-[13px] font-pmedium text-slate-900">Record reading — {readingForm.meter.name}</p>
-                        <p className="text-[10px] text-slate-400">
-                          Bill = (current − previous) × tariff + fixed charge. Readings never move backwards.
-                        </p>
-                      </div>
-                      <button type="button" onClick={() => setReadingForm(null)} className="text-slate-400 hover:text-slate-700">
-                        <X size={16} />
-                      </button>
-                    </div>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Billing period
-                        <input
-                          type="month"
-                          value={readingForm.periodKey}
-                          onChange={(event) => setReadingForm({ ...readingForm, periodKey: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Current reading
-                        <input
-                          type="number"
-                          value={readingForm.currentReading}
-                          onChange={(event) => setReadingForm({ ...readingForm, currentReading: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Tariff per unit
-                        <input
-                          type="number"
-                          value={readingForm.ratePerUnit}
-                          onChange={(event) => setReadingForm({ ...readingForm, ratePerUnit: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Fixed charge
-                        <input
-                          type="number"
-                          value={readingForm.fixedCharge}
-                          onChange={(event) => setReadingForm({ ...readingForm, fixedCharge: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Reading date
-                        <input
-                          type="date"
-                          value={readingForm.readingDate}
-                          onChange={(event) => setReadingForm({ ...readingForm, readingDate: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                      <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        Note
-                        <input
-                          value={readingForm.note}
-                          onChange={(event) => setReadingForm({ ...readingForm, note: event.target.value })}
-                          className={fieldClass}
-                        />
-                      </label>
-                    </div>
-                    <div className="mt-5 flex justify-end gap-2">
+                <Modal
+                  title={`Record reading — ${readingForm.meter.name}`}
+                  subtitle="Bill computed from meter movement"
+                  badge="Utility"
+                  icon={<CalendarClock size={16} className="text-[#2563EB]" />}
+                  maxWidth="max-w-xl"
+                  onClose={() => setReadingForm(null)}
+                  footer={
+                    <>
                       <button
                         type="button"
                         onClick={() => setReadingForm(null)}
-                        className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-wider text-slate-600"
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600"
                       >
                         Cancel
                       </button>
@@ -1476,13 +1674,72 @@ export default function FinanceInsightsPage() {
                         type="button"
                         disabled={isSaving}
                         onClick={() => void submitReading()}
-                        className="rounded-xl bg-[#2563EB] px-4 py-2 text-[10px] font-pmedium uppercase tracking-wider text-white disabled:opacity-60"
+                        className="rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white disabled:opacity-60"
                       >
                         {isSaving ? "Saving…" : "Record reading"}
                       </button>
-                    </div>
+                    </>
+                  }
+                >
+                  <p className="mb-4 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[10px] text-slate-500">
+                    Bill = (current − previous) × tariff + fixed charge. Readings never move backwards.
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Billing period
+                      <input
+                        type="month"
+                        value={readingForm.periodKey}
+                        onChange={(event) => setReadingForm({ ...readingForm, periodKey: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Current reading
+                      <input
+                        type="number"
+                        value={readingForm.currentReading}
+                        onChange={(event) => setReadingForm({ ...readingForm, currentReading: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Tariff per unit
+                      <input
+                        type="number"
+                        value={readingForm.ratePerUnit}
+                        onChange={(event) => setReadingForm({ ...readingForm, ratePerUnit: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Fixed charge
+                      <input
+                        type="number"
+                        value={readingForm.fixedCharge}
+                        onChange={(event) => setReadingForm({ ...readingForm, fixedCharge: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Reading date
+                      <input
+                        type="date"
+                        value={readingForm.readingDate}
+                        onChange={(event) => setReadingForm({ ...readingForm, readingDate: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="space-y-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                      Note
+                      <input
+                        value={readingForm.note}
+                        onChange={(event) => setReadingForm({ ...readingForm, note: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
                   </div>
-                </div>
+                </Modal>
               ) : null}
             </>
           ) : null}
