@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -23,13 +24,13 @@ import UnitScopeSelector, {
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
   financeDate,
+  financeShare,
   financeUnitReads,
   formatDashboardDate,
   numeric,
@@ -324,62 +325,83 @@ export default function LandlordPayablesWorkspaceDashboard() {
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<Users size={20} />}
-            label="Active Landlords"
-            value={activeLandlords.length}
-            sub={`${data.landlords.length} in the lease master`}
-            tone="blue"
-          />
-          <DashboardStatTile
-            icon={<Wallet size={20} />}
-            label="Monthly Commitment"
-            value={money(monthlyCommitment)}
-            sub="Standing rent across active leases"
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Paid This Month"
-            value={money(paidThisMonth)}
-            sub={periodLabel(period)}
-            tone={paidThisMonth ? "green" : "slate"}
-          />
-          <DashboardStatTile
-            icon={<CreditCard size={20} />}
-            label="Pending Payables"
-            value={money(pendingAmount)}
-            sub={`${overdueCount} past the due date`}
-            tone={pendingAmount ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Building2 size={20} />}
-            label="Deposits Held"
-            value={money(depositsHeld)}
-            sub="Refundable to owners at exit"
-            tone="cyan"
-          />
-          <DashboardStatTile
-            icon={<FileSignature size={20} />}
-            label="Agreements Expiring"
-            value={expiringAgreements.length}
-            sub="Leases ending in the next 60 days"
-            tone={expiringAgreements.length ? "rose" : "green"}
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Overdue Value"
-            value={money(numeric(data.paySummary.overdueAmount))}
-            sub={`${numeric(data.paySummary.overdueCount)} months breached`}
-            tone={numeric(data.paySummary.overdueAmount) ? "rose" : "green"}
-          />
-          <DashboardStatTile
-            icon={<CalendarClock size={20} />}
-            label="Open Months"
-            value={openPayables.length}
-            sub={`${data.payables.length} rent months recorded`}
-            tone="slate"
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Active Landlords",
+                value: activeLandlords.length,
+                note: `${data.landlords.length} in the lease master`,
+                badge: `${financeShare(activeLandlords.length, data.landlords.length)}% live`,
+                icon: Users,
+                tone: "blue",
+                progress: financeShare(activeLandlords.length, data.landlords.length),
+              },
+              {
+                label: "Monthly Commitment",
+                value: money(monthlyCommitment),
+                note: "Standing rent across active leases",
+                badge: "Monthly",
+                icon: Wallet,
+                tone: "violet",
+                progress: financeShare(paidThisMonth, monthlyCommitment),
+              },
+              {
+                label: "Paid This Month",
+                value: money(paidThisMonth),
+                note: periodLabel(period),
+                badge: paidThisMonth ? "Settled" : "Unpaid",
+                icon: CheckCircle2,
+                tone: paidThisMonth ? "emerald" : "slate",
+                progress: financeShare(paidThisMonth, monthlyCommitment),
+              },
+              {
+                label: "Pending Payables",
+                value: money(pendingAmount),
+                note: `${overdueCount} past the due date`,
+                badge: pendingAmount ? "Open" : "Clear",
+                icon: CreditCard,
+                tone: pendingAmount ? "amber" : "emerald",
+                progress: financeShare(pendingAmount, monthlyCommitment),
+              },
+              {
+                label: "Deposits Held",
+                value: money(depositsHeld),
+                note: "Refundable to owners at exit",
+                badge: depositsHeld ? "Held" : "None",
+                icon: Building2,
+                tone: "cyan",
+                progress: depositsHeld ? 100 : 0,
+              },
+              {
+                label: "Agreements Expiring",
+                value: expiringAgreements.length,
+                note: "Leases ending in the next 60 days",
+                badge: expiringAgreements.length ? "Expiring" : "None",
+                icon: FileSignature,
+                tone: expiringAgreements.length ? "rose" : "emerald",
+                progress: financeShare(expiringAgreements.length, data.landlords.length),
+              },
+              {
+                label: "Overdue Value",
+                value: money(numeric(data.paySummary.overdueAmount)),
+                note: `${numeric(data.paySummary.overdueCount)} months breached`,
+                badge: numeric(data.paySummary.overdueAmount) ? "Past due" : "None",
+                icon: AlertTriangle,
+                tone: numeric(data.paySummary.overdueAmount) ? "rose" : "emerald",
+                progress: financeShare(numeric(data.paySummary.overdueCount), data.payables.length),
+              },
+              {
+                label: "Open Months",
+                value: openPayables.length,
+                note: `${data.payables.length} rent months recorded`,
+                badge: openPayables.length ? "Open" : "Clear",
+                icon: CalendarClock,
+                tone: "slate",
+                progress: financeShare(openPayables.length, data.payables.length),
+              },
+            ]}
           />
         </div>
       )}

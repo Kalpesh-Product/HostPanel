@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -24,12 +25,12 @@ import UnitScopeSelector, {
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
   financeUnitReads,
   formatDashboardDate,
   numeric,
@@ -297,74 +298,111 @@ export default function StatutoryComplianceWorkspaceDashboard() {
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<Receipt size={20} />}
-            label="Pending Filings"
-            value={numeric(data.statutorySummary.pendingCount)}
-            sub={money(numeric(data.statutorySummary.pendingAmount))}
-            tone={numeric(data.statutorySummary.pendingCount) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Overdue Filings"
-            value={numeric(data.statutorySummary.overdueCount)}
-            sub={money(numeric(data.statutorySummary.overdueAmount))}
-            tone={numeric(data.statutorySummary.overdueCount) ? "rose" : "green"}
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Paid Statutory YTD"
-            value={money(numeric(data.statutorySummary.paidThisYear))}
-            sub="Filed and paid this financial year"
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<BookOpen size={20} />}
-            label="Active SOPs & Policies"
-            value={numeric(data.sopSummary.active)}
-            sub={`${numeric(data.sopSummary.reviewOverdue)} past review date`}
-            tone={numeric(data.sopSummary.reviewOverdue) ? "amber" : "violet"}
-          />
-          <DashboardStatTile
-            icon={<FileSignature size={20} />}
-            label="Agreement Vault"
-            value={vaultCount}
-            sub={`${numeric(data.vaultSummary.landlordsMissingDocuments)} without a filed copy`}
-            tone="cyan"
-          />
-          <DashboardStatTile
-            icon={<History size={20} />}
-            label="Audit Events"
-            value={numeric(data.auditSummary.total)}
-            sub={`${numeric(data.auditSummary.todayCount)} logged today`}
-            tone="slate"
-          />
-          <DashboardStatTile
-            icon={<ShieldCheck size={20} />}
-            label="Payments Without Reference"
-            value={numeric(data.statutorySummary.missingReferenceCount)}
-            sub="Paid filings missing a challan number"
-            tone={
-              numeric(data.statutorySummary.missingReferenceCount)
-                ? "rose"
-                : "green"
-            }
-          />
-          <DashboardStatTile
-            icon={<CalendarClock size={20} />}
-            label="Leases Expiring"
-            value={
-              numeric(data.vaultSummary.tenantsExpiringIn90) +
-              numeric(data.vaultSummary.landlordsExpiringIn90)
-            }
-            sub="Tenant and landlord agreements in 90 days"
-            tone={
-              numeric(data.vaultSummary.tenantsExpiringIn90) +
-                numeric(data.vaultSummary.landlordsExpiringIn90)
-                ? "amber"
-                : "green"
-            }
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Pending Filings",
+                value: numeric(data.statutorySummary.pendingCount),
+                note: money(numeric(data.statutorySummary.pendingAmount)),
+                badge: numeric(data.statutorySummary.pendingCount) ? "Pending" : "Clear",
+                icon: Receipt,
+                tone: numeric(data.statutorySummary.pendingCount) ? "amber" : "emerald",
+                progress: financeShare(
+                  numeric(data.statutorySummary.pendingCount),
+                  numeric(data.statutorySummary.pendingCount) +
+                    numeric(data.statutorySummary.overdueCount),
+                ),
+              },
+              {
+                label: "Overdue Filings",
+                value: numeric(data.statutorySummary.overdueCount),
+                note: money(numeric(data.statutorySummary.overdueAmount)),
+                badge: numeric(data.statutorySummary.overdueCount) ? "Past due" : "None",
+                icon: AlertTriangle,
+                tone: numeric(data.statutorySummary.overdueCount) ? "rose" : "emerald",
+                progress: financeShare(
+                  numeric(data.statutorySummary.overdueCount),
+                  numeric(data.statutorySummary.pendingCount) +
+                    numeric(data.statutorySummary.overdueCount),
+                ),
+              },
+              {
+                label: "Paid Statutory YTD",
+                value: money(numeric(data.statutorySummary.paidThisYear)),
+                note: "Filed and paid this financial year",
+                badge: numeric(data.statutorySummary.paidThisYear) ? "Settled" : "None",
+                icon: CheckCircle2,
+                tone: "emerald",
+                progress: numeric(data.statutorySummary.paidThisYear) ? 100 : 0,
+              },
+              {
+                label: "Active SOPs & Policies",
+                value: numeric(data.sopSummary.active),
+                note: `${numeric(data.sopSummary.reviewOverdue)} past review date`,
+                badge: numeric(data.sopSummary.active) ? "In force" : "None",
+                icon: BookOpen,
+                tone: numeric(data.sopSummary.reviewOverdue) ? "amber" : "violet",
+                progress: financeShare(
+                  numeric(data.sopSummary.active),
+                  numeric(data.sopSummary.active) + numeric(data.sopSummary.reviewOverdue),
+                ),
+              },
+              {
+                label: "Agreement Vault",
+                value: vaultCount,
+                note: `${numeric(data.vaultSummary.landlordsMissingDocuments)} without a filed copy`,
+                badge: vaultCount ? "Filed" : "Empty",
+                icon: FileSignature,
+                tone: "cyan",
+                progress: vaultCount ? 100 : 0,
+              },
+              {
+                label: "Audit Events",
+                value: numeric(data.auditSummary.total),
+                note: `${numeric(data.auditSummary.todayCount)} logged today`,
+                badge: "Trail",
+                icon: History,
+                tone: "slate",
+                progress: financeShare(
+                  numeric(data.auditSummary.todayCount),
+                  numeric(data.auditSummary.total),
+                ),
+              },
+              {
+                label: "Payments Without Reference",
+                value: numeric(data.statutorySummary.missingReferenceCount),
+                note: "Paid filings missing a challan number",
+                badge: numeric(data.statutorySummary.missingReferenceCount) ? "No ref" : "None",
+                icon: ShieldCheck,
+                tone: numeric(data.statutorySummary.missingReferenceCount) ? "rose" : "emerald",
+                progress: numeric(data.statutorySummary.missingReferenceCount) ? 100 : 0,
+              },
+              {
+                label: "Leases Expiring",
+                value:
+                  numeric(data.vaultSummary.tenantsExpiringIn90) +
+                  numeric(data.vaultSummary.landlordsExpiringIn90),
+                note: "Tenant and landlord agreements in 90 days",
+                badge:
+                  numeric(data.vaultSummary.tenantsExpiringIn90) +
+                  numeric(data.vaultSummary.landlordsExpiringIn90)
+                    ? "Expiring"
+                    : "None",
+                icon: CalendarClock,
+                tone:
+                  numeric(data.vaultSummary.tenantsExpiringIn90) +
+                    numeric(data.vaultSummary.landlordsExpiringIn90)
+                    ? "amber"
+                    : "emerald",
+                progress: financeShare(
+                  numeric(data.vaultSummary.tenantsExpiringIn90) +
+                    numeric(data.vaultSummary.landlordsExpiringIn90),
+                  vaultCount,
+                ),
+              },
+            ]}
           />
         </div>
       )}

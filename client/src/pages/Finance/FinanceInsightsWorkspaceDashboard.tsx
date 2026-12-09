@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -24,12 +25,12 @@ import UnitScopeSelector, {
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
   financeUnitReads,
   mergeFinanceMonths,
   numeric,
@@ -315,68 +316,113 @@ export default function FinanceInsightsWorkspaceDashboard() {
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<ArrowUpRight size={20} />}
-            label="Revenue (12 months)"
-            value={money(numeric(data.trendSummary.revenue))}
-            sub={`Avg ${money(numeric(data.trendSummary.avgMonthlyRevenue))} a month`}
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<ArrowDownRight size={20} />}
-            label="Operating Cost"
-            value={money(numeric(data.trendSummary.operatingCost))}
-            sub="Rent paid, payroll and bills"
-            tone="rose"
-          />
-          <DashboardStatTile
-            icon={<TrendingUp size={20} />}
-            label="Net Operating Result"
-            value={money(numeric(data.trendSummary.netOperating))}
-            sub="Cash basis, not accrual profit"
-            tone={numeric(data.trendSummary.netOperating) >= 0 ? "green" : "rose"}
-          />
-          <DashboardStatTile
-            icon={<BarChart3 size={20} />}
-            label="Margin"
-            value={`${numeric(data.trendSummary.margin)}%`}
-            sub="Net result as a share of revenue"
-            tone={numeric(data.trendSummary.margin) >= 0 ? "blue" : "rose"}
-          />
-          <DashboardStatTile
-            icon={<CalendarClock size={20} />}
-            label="Committed Out"
-            value={money(numeric(data.projectionSummary.totalCommittedOut))}
-            sub="Next 3 months, documents only"
-            tone={numeric(data.projectionSummary.totalCommittedOut) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Landmark size={20} />}
-            label="Committed In"
-            value={money(numeric(data.projectionSummary.totalCommittedIn))}
-            sub="Unpaid rent already raised"
-            tone="cyan"
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Coverage"
-            value={coverage === null ? "—" : `${coverage}x`}
-            sub={`${numeric(data.projectionSummary.shortfallMonths)} shortfall months ahead`}
-            tone={
-              coverage !== null && coverage < 1
-                ? "rose"
-                : numeric(data.projectionSummary.shortfallMonths)
-                  ? "amber"
-                  : "green"
-            }
-          />
-          <DashboardStatTile
-            icon={<Building2 size={20} />}
-            label="Run-rate Net"
-            value={money(numeric(data.runRate.avgNet))}
-            sub={`${money(numeric(data.runRate.avgInflow))} in · ${money(numeric(data.runRate.avgOutflow))} out, 3-month avg`}
-            tone={numeric(data.runRate.avgNet) >= 0 ? "violet" : "rose"}
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Revenue (12 months)",
+                value: money(numeric(data.trendSummary.revenue)),
+                note: `Avg ${money(numeric(data.trendSummary.avgMonthlyRevenue))} a month`,
+                badge: "12 months",
+                icon: ArrowUpRight,
+                tone: "emerald",
+                progress: 100,
+              },
+              {
+                label: "Operating Cost",
+                value: money(numeric(data.trendSummary.operatingCost)),
+                note: "Rent paid, payroll and bills",
+                badge: `${financeShare(
+                  numeric(data.trendSummary.operatingCost),
+                  numeric(data.trendSummary.revenue),
+                )}% of revenue`,
+                icon: ArrowDownRight,
+                tone: "rose",
+                progress: financeShare(
+                  numeric(data.trendSummary.operatingCost),
+                  numeric(data.trendSummary.revenue),
+                ),
+              },
+              {
+                label: "Net Operating Result",
+                value: money(numeric(data.trendSummary.netOperating)),
+                note: "Cash basis, not accrual profit",
+                badge: numeric(data.trendSummary.netOperating) >= 0 ? "Profit" : "Loss",
+                icon: TrendingUp,
+                tone: numeric(data.trendSummary.netOperating) >= 0 ? "emerald" : "rose",
+                progress: financeShare(
+                  Math.abs(numeric(data.trendSummary.netOperating)),
+                  numeric(data.trendSummary.revenue),
+                ),
+              },
+              {
+                label: "Margin",
+                value: `${numeric(data.trendSummary.margin)}%`,
+                note: "Net result as a share of revenue",
+                badge: "Margin",
+                icon: BarChart3,
+                tone: numeric(data.trendSummary.margin) >= 0 ? "blue" : "rose",
+                progress: financeShare(numeric(data.trendSummary.margin), 100),
+              },
+              {
+                label: "Committed Out",
+                value: money(numeric(data.projectionSummary.totalCommittedOut)),
+                note: "Next 3 months, documents only",
+                badge: "Committed",
+                icon: CalendarClock,
+                tone: numeric(data.projectionSummary.totalCommittedOut) ? "amber" : "emerald",
+                progress: financeShare(
+                  numeric(data.projectionSummary.totalCommittedOut),
+                  numeric(data.projectionSummary.totalCommittedOut) +
+                    numeric(data.projectionSummary.totalCommittedIn),
+                ),
+              },
+              {
+                label: "Committed In",
+                value: money(numeric(data.projectionSummary.totalCommittedIn)),
+                note: "Unpaid rent already raised",
+                badge: "Raised",
+                icon: Landmark,
+                tone: "cyan",
+                progress: financeShare(
+                  numeric(data.projectionSummary.totalCommittedIn),
+                  numeric(data.projectionSummary.totalCommittedOut) +
+                    numeric(data.projectionSummary.totalCommittedIn),
+                ),
+              },
+              {
+                label: "Coverage",
+                value: coverage === null ? "—" : `${coverage}x`,
+                note: `${numeric(data.projectionSummary.shortfallMonths)} shortfall months ahead`,
+                badge:
+                  coverage === null
+                    ? "None"
+                    : coverage >= 1
+                      ? "Covered"
+                      : "Short",
+                icon: AlertTriangle,
+                tone:
+                  coverage !== null && coverage < 1
+                    ? "rose"
+                    : numeric(data.projectionSummary.shortfallMonths)
+                      ? "amber"
+                      : "emerald",
+                progress: financeShare(coverage ?? 0, 2),
+              },
+              {
+                label: "Run-rate Net",
+                value: money(numeric(data.runRate.avgNet)),
+                note: `${money(numeric(data.runRate.avgInflow))} in · ${money(numeric(data.runRate.avgOutflow))} out, 3-month avg`,
+                badge: numeric(data.runRate.avgNet) >= 0 ? "Positive" : "Negative",
+                icon: Building2,
+                tone: numeric(data.runRate.avgNet) >= 0 ? "violet" : "rose",
+                progress: financeShare(
+                  Math.abs(numeric(data.runRate.avgNet)),
+                  numeric(data.runRate.avgInflow) + numeric(data.runRate.avgOutflow),
+                ),
+              },
+            ]}
           />
         </div>
       )}

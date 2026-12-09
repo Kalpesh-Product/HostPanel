@@ -197,6 +197,13 @@ export function mergeFinanceMonths<T extends Record<string, any>>(list: T[]): T[
   return order.map((key) => merged.get(key) as T);
 }
 
+/** Percent a value is of a total, clamped to 0–100, for a stat card's slim
+ * share bar. A zero or missing total gives an empty bar, never NaN. */
+export function financeShare(value: number, total: number): number {
+  if (!total || !Number.isFinite(value) || !Number.isFinite(total)) return 0;
+  return Math.max(0, Math.min(100, Math.round((value / total) * 100)));
+}
+
 // Shared by every page that calls getFinanceSnapshot directly (not through
 // useFinanceModuleDashboardData) and wants an "All Units" view: fetch each
 // accessible unit's snapshot in parallel, then concatenate its array fields,

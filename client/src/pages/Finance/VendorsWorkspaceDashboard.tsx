@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -23,12 +24,12 @@ import UnitScopeSelector, {
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
   financeUnitReads,
   numeric,
   prettyLabel,
@@ -242,65 +243,89 @@ export default function VendorsWorkspaceDashboard() {
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<Users size={20} />}
-            label="Active Vendors"
-            value={numeric(data.summary.active)}
-            sub={`${numeric(data.summary.total)} in the master`}
-            tone="blue"
-          />
-          <DashboardStatTile
-            icon={<Receipt size={20} />}
-            label="Total Billed"
-            value={money(numeric(data.summary.totalBilled))}
-            sub="Every recorded vendor bill"
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Total Paid"
-            value={money(totalPaid)}
-            sub="Settled against those bills"
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<Wallet size={20} />}
-            label="Outstanding"
-            value={money(numeric(data.summary.totalOutstanding))}
-            sub={`${numeric(data.summary.vendorsWithDues)} vendors with dues`}
-            tone={numeric(data.summary.totalOutstanding) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Layers size={20} />}
-            label="Archived Vendors"
-            value={archivedVendors}
-            sub="Kept for history, hidden from pickers"
-            tone="slate"
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Not in Master"
-            value={numeric(data.summary.unregisteredCount)}
-            sub="Bill payees without a vendor record"
-            tone={numeric(data.summary.unregisteredCount) ? "rose" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Building2 size={20} />}
-            label="Vendors With Dues"
-            value={vendorsWithDues.length}
-            sub="At least one bill still open"
-            tone={vendorsWithDues.length ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<FileText size={20} />}
-            label="Bills Recorded"
-            value={data.vendors.reduce(
-              (sum, vendor) => sum + numeric(vendor.billCount),
-              0,
-            )}
-            sub="Across the whole vendor ledger"
-            tone="cyan"
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Active Vendors",
+                value: numeric(data.summary.active),
+                note: `${numeric(data.summary.total)} in the master`,
+                badge: `${financeShare(numeric(data.summary.active), numeric(data.summary.total))}% active`,
+                icon: Users,
+                tone: "blue",
+                progress: financeShare(numeric(data.summary.active), numeric(data.summary.total)),
+              },
+              {
+                label: "Total Billed",
+                value: money(numeric(data.summary.totalBilled)),
+                note: "Every recorded vendor bill",
+                badge: "Billed",
+                icon: Receipt,
+                tone: "violet",
+                progress: financeShare(totalPaid, numeric(data.summary.totalBilled)),
+              },
+              {
+                label: "Total Paid",
+                value: money(totalPaid),
+                note: "Settled against those bills",
+                badge: `${financeShare(totalPaid, numeric(data.summary.totalBilled))}% paid`,
+                icon: CheckCircle2,
+                tone: "emerald",
+                progress: financeShare(totalPaid, numeric(data.summary.totalBilled)),
+              },
+              {
+                label: "Outstanding",
+                value: money(numeric(data.summary.totalOutstanding)),
+                note: `${numeric(data.summary.vendorsWithDues)} vendors with dues`,
+                badge: numeric(data.summary.totalOutstanding) ? "Open" : "Clear",
+                icon: Wallet,
+                tone: numeric(data.summary.totalOutstanding) ? "amber" : "emerald",
+                progress: financeShare(numeric(data.summary.totalOutstanding), numeric(data.summary.totalBilled)),
+              },
+              {
+                label: "Archived Vendors",
+                value: archivedVendors,
+                note: "Kept for history, hidden from pickers",
+                badge: "Archived",
+                icon: Layers,
+                tone: "slate",
+                progress: financeShare(archivedVendors, numeric(data.summary.total)),
+              },
+              {
+                label: "Not in Master",
+                value: numeric(data.summary.unregisteredCount),
+                note: "Bill payees without a vendor record",
+                badge: numeric(data.summary.unregisteredCount) ? "Unlinked" : "None",
+                icon: AlertTriangle,
+                tone: numeric(data.summary.unregisteredCount) ? "rose" : "emerald",
+                progress: financeShare(numeric(data.summary.unregisteredCount), numeric(data.summary.total)),
+              },
+              {
+                label: "Vendors With Dues",
+                value: vendorsWithDues.length,
+                note: "At least one bill still open",
+                badge: vendorsWithDues.length ? "Due" : "Clear",
+                icon: Building2,
+                tone: vendorsWithDues.length ? "amber" : "emerald",
+                progress: financeShare(vendorsWithDues.length, numeric(data.summary.total)),
+              },
+              {
+                label: "Bills Recorded",
+                value: data.vendors.reduce(
+                  (sum, vendor) => sum + numeric(vendor.billCount),
+                  0,
+                ),
+                note: "Across the whole vendor ledger",
+                badge: "Ledger",
+                icon: FileText,
+                tone: "cyan",
+                progress: financeShare(
+                  vendorsWithDues.length,
+                  numeric(data.summary.total),
+                ),
+              },
+            ]}
           />
         </div>
       )}

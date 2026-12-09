@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -26,12 +27,12 @@ import UnitScopeSelector, {
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
   financeUnitReads,
   formatDashboardDate,
   mergeFinanceMonths,
@@ -276,66 +277,111 @@ export default function CashflowWorkspaceDashboard() {
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<TrendingUp size={20} />}
-            label="Cash In (12m)"
-            value={money(numeric(data.summary.totalIn))}
-            sub={`${money(numeric(data.summary.avgMonthlyIn))} a month`}
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<TrendingDown size={20} />}
-            label="Cash Out (12m)"
-            value={money(numeric(data.summary.totalOut))}
-            sub={`${money(numeric(data.summary.avgMonthlyOut))} monthly burn`}
-            tone="rose"
-          />
-          <DashboardStatTile
-            icon={<Wallet size={20} />}
-            label="Net Movement"
-            value={money(numeric(data.summary.net))}
-            sub={
-              data.summary.isCashPositive
-                ? "Cash positive in this window"
-                : "Cash negative in this window"
-            }
-            tone={data.summary.isCashPositive ? "green" : "rose"}
-          />
-          <DashboardStatTile
-            icon={<Clock size={20} />}
-            label="This Month Net"
-            value={money(numeric(data.summary.currentNet))}
-            sub={`${money(numeric(data.summary.currentInflow))} in · ${money(numeric(data.summary.currentOutflow))} out`}
-            tone={numeric(data.summary.currentNet) >= 0 ? "blue" : "rose"}
-          />
-          <DashboardStatTile
-            icon={<ArrowDownRight size={20} />}
-            label="Receivables Outstanding"
-            value={money(numeric(data.summary.receivablesOutstanding))}
-            sub="Tenant rent still unpaid"
-            tone={numeric(data.summary.receivablesOutstanding) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Landmark size={20} />}
-            label="Landlord Outstanding"
-            value={money(numeric(data.summary.landlordOutstanding))}
-            sub="Rent owed to property owners"
-            tone={numeric(data.summary.landlordOutstanding) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<CalendarClock size={20} />}
-            label="Due Out (45 days)"
-            value={money(numeric(data.calendarSummary.outflowDue))}
-            sub={`${money(numeric(data.calendarSummary.inflowDue))} due in`}
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Overdue Items"
-            value={money(numeric(data.calendarSummary.overdueAmount))}
-            sub={`${numeric(data.calendarSummary.overdueCount)} due dates already passed`}
-            tone={numeric(data.calendarSummary.overdueAmount) ? "rose" : "green"}
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Cash In (12m)",
+                value: money(numeric(data.summary.totalIn)),
+                note: `${money(numeric(data.summary.avgMonthlyIn))} a month`,
+                badge: "Inflow",
+                icon: TrendingUp,
+                tone: "emerald",
+                progress: financeShare(
+                  numeric(data.summary.totalIn),
+                  numeric(data.summary.totalIn) + numeric(data.summary.totalOut),
+                ),
+              },
+              {
+                label: "Cash Out (12m)",
+                value: money(numeric(data.summary.totalOut)),
+                note: `${money(numeric(data.summary.avgMonthlyOut))} monthly burn`,
+                badge: "Outflow",
+                icon: TrendingDown,
+                tone: "rose",
+                progress: financeShare(
+                  numeric(data.summary.totalOut),
+                  numeric(data.summary.totalIn) + numeric(data.summary.totalOut),
+                ),
+              },
+              {
+                label: "Net Movement",
+                value: money(numeric(data.summary.net)),
+                note: data.summary.isCashPositive
+                  ? "Cash positive in this window"
+                  : "Cash negative in this window",
+                badge: data.summary.isCashPositive ? "Positive" : "Negative",
+                icon: Wallet,
+                tone: data.summary.isCashPositive ? "emerald" : "rose",
+                progress: financeShare(
+                  Math.abs(numeric(data.summary.net)),
+                  Math.abs(numeric(data.summary.totalIn)) +
+                    Math.abs(numeric(data.summary.totalOut)),
+                ),
+              },
+              {
+                label: "This Month Net",
+                value: money(numeric(data.summary.currentNet)),
+                note: `${money(numeric(data.summary.currentInflow))} in · ${money(numeric(data.summary.currentOutflow))} out`,
+                badge: numeric(data.summary.currentNet) >= 0 ? "Positive" : "Negative",
+                icon: Clock,
+                tone: numeric(data.summary.currentNet) >= 0 ? "blue" : "rose",
+                progress: financeShare(
+                  Math.abs(numeric(data.summary.currentNet)),
+                  numeric(data.summary.currentInflow) + numeric(data.summary.currentOutflow),
+                ),
+              },
+              {
+                label: "Receivables Outstanding",
+                value: money(numeric(data.summary.receivablesOutstanding)),
+                note: "Tenant rent still unpaid",
+                badge: numeric(data.summary.receivablesOutstanding) ? "Due" : "Clear",
+                icon: ArrowDownRight,
+                tone: numeric(data.summary.receivablesOutstanding) ? "amber" : "emerald",
+                progress: financeShare(
+                  numeric(data.summary.receivablesOutstanding),
+                  numeric(data.summary.totalIn),
+                ),
+              },
+              {
+                label: "Landlord Outstanding",
+                value: money(numeric(data.summary.landlordOutstanding)),
+                note: "Rent owed to property owners",
+                badge: numeric(data.summary.landlordOutstanding) ? "Due" : "Clear",
+                icon: Landmark,
+                tone: numeric(data.summary.landlordOutstanding) ? "amber" : "emerald",
+                progress: financeShare(
+                  numeric(data.summary.landlordOutstanding),
+                  numeric(data.summary.totalOut),
+                ),
+              },
+              {
+                label: "Due Out (45 days)",
+                value: money(numeric(data.calendarSummary.outflowDue)),
+                note: `${money(numeric(data.calendarSummary.inflowDue))} due in`,
+                badge: "45 days",
+                icon: CalendarClock,
+                tone: "violet",
+                progress: financeShare(
+                  numeric(data.calendarSummary.outflowDue),
+                  numeric(data.calendarSummary.outflowDue) +
+                    numeric(data.calendarSummary.inflowDue),
+                ),
+              },
+              {
+                label: "Overdue Items",
+                value: money(numeric(data.calendarSummary.overdueAmount)),
+                note: `${numeric(data.calendarSummary.overdueCount)} due dates already passed`,
+                badge: numeric(data.calendarSummary.overdueAmount) ? "Past due" : "None",
+                icon: AlertTriangle,
+                tone: numeric(data.calendarSummary.overdueAmount) ? "rose" : "emerald",
+                progress: financeShare(
+                  numeric(data.calendarSummary.overdueAmount),
+                  numeric(data.calendarSummary.outflowDue),
+                ),
+              },
+            ]}
           />
         </div>
       )}

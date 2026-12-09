@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -23,12 +24,12 @@ import UnitScopeSelector, {
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
   financeUnitReads,
   formatDashboardDate,
   numeric,
@@ -237,62 +238,98 @@ export default function ClientInvoicesWorkspaceDashboard() {
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<FileText size={20} />}
-            label="Total Invoices"
-            value={numeric(data.summary.total)}
-            sub={`${statusSplit.draft} still in draft`}
-            tone="blue"
-          />
-          <DashboardStatTile
-            icon={<Receipt size={20} />}
-            label="Total Billed"
-            value={money(numeric(data.summary.totalInvoiced))}
-            sub="Issued invoices, excluding cancelled"
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Collected"
-            value={money(numeric(data.summary.collected))}
-            sub="Posted to the income ledger"
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<Wallet size={20} />}
-            label="Outstanding AR"
-            value={money(numeric(data.summary.outstanding))}
-            sub={`${openInvoices.length} invoices still open`}
-            tone={numeric(data.summary.outstanding) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Overdue Invoices"
-            value={numeric(data.summary.overdueCount)}
-            sub={money(numeric(data.summary.overdueAmount))}
-            tone={numeric(data.summary.overdueCount) ? "rose" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Clock size={20} />}
-            label="Draft Invoices"
-            value={statusSplit.draft}
-            sub="Prepared but not issued to the customer"
-            tone={statusSplit.draft ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<TrendingUp size={20} />}
-            label="Partially Collected"
-            value={statusSplit.partiallyPaid}
-            sub="Part payments awaiting the balance"
-            tone={statusSplit.partiallyPaid ? "cyan" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Users size={20} />}
-            label="Customers Billed"
-            value={byClient.length}
-            sub="Distinct customers on this register view"
-            tone="slate"
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Total Invoices",
+                value: numeric(data.summary.total),
+                note: `${statusSplit.draft} still in draft`,
+                badge: "Register",
+                icon: FileText,
+                tone: "blue",
+                progress: 100,
+              },
+              {
+                label: "Total Billed",
+                value: money(numeric(data.summary.totalInvoiced)),
+                note: "Issued invoices, excluding cancelled",
+                badge: "Billed",
+                icon: Receipt,
+                tone: "violet",
+                progress: financeShare(
+                  numeric(data.summary.collected),
+                  numeric(data.summary.totalInvoiced),
+                ),
+              },
+              {
+                label: "Collected",
+                value: money(numeric(data.summary.collected)),
+                note: "Posted to the income ledger",
+                badge: `${financeShare(
+                  numeric(data.summary.collected),
+                  numeric(data.summary.totalInvoiced),
+                )}% in`,
+                icon: CheckCircle2,
+                tone: "emerald",
+                progress: financeShare(
+                  numeric(data.summary.collected),
+                  numeric(data.summary.totalInvoiced),
+                ),
+              },
+              {
+                label: "Outstanding AR",
+                value: money(numeric(data.summary.outstanding)),
+                note: `${openInvoices.length} invoices still open`,
+                badge: numeric(data.summary.outstanding) ? "Open" : "Clear",
+                icon: Wallet,
+                tone: numeric(data.summary.outstanding) ? "amber" : "emerald",
+                progress: financeShare(
+                  numeric(data.summary.outstanding),
+                  numeric(data.summary.totalInvoiced),
+                ),
+              },
+              {
+                label: "Overdue Invoices",
+                value: numeric(data.summary.overdueCount),
+                note: money(numeric(data.summary.overdueAmount)),
+                badge: numeric(data.summary.overdueCount) ? "Past due" : "None",
+                icon: AlertTriangle,
+                tone: numeric(data.summary.overdueCount) ? "rose" : "emerald",
+                progress: financeShare(
+                  numeric(data.summary.overdueCount),
+                  numeric(data.summary.total),
+                ),
+              },
+              {
+                label: "Draft Invoices",
+                value: statusSplit.draft,
+                note: "Prepared but not issued to the customer",
+                badge: statusSplit.draft ? "Draft" : "None",
+                icon: Clock,
+                tone: statusSplit.draft ? "amber" : "emerald",
+                progress: financeShare(statusSplit.draft, numeric(data.summary.total)),
+              },
+              {
+                label: "Partially Collected",
+                value: statusSplit.partiallyPaid,
+                note: "Part payments awaiting the balance",
+                badge: statusSplit.partiallyPaid ? "Partial" : "None",
+                icon: TrendingUp,
+                tone: statusSplit.partiallyPaid ? "cyan" : "emerald",
+                progress: financeShare(statusSplit.partiallyPaid, numeric(data.summary.total)),
+              },
+              {
+                label: "Customers Billed",
+                value: byClient.length,
+                note: "Distinct customers on this register view",
+                badge: "Clients",
+                icon: Users,
+                tone: "slate",
+                progress: financeShare(byClient.length, numeric(data.summary.total)),
+              },
+            ]}
           />
         </div>
       )}
