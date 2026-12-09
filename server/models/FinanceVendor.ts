@@ -4,6 +4,13 @@ export interface IFinanceVendor extends Document {
     workspaceId: mongoose.Types.ObjectId;
     vendorKey: string; // matches the unique string 'id' from original
     name: string;
+    // "Company" | "Individual" | "Government" — drives TDS section and whether
+    // a GSTIN is expected. Finance could not tell a proprietorship from a Pvt Ltd
+    // before this, which is exactly what a vendor audit picks on first.
+    vendorType?: string;
+    // Soft archive: a vendor used in history can never be hard-deleted, but it
+    // must stop appearing in pickers once the relationship ends.
+    isActive?: boolean;
     contactPerson?: string;
     phone?: string;
     email?: string;
@@ -40,6 +47,8 @@ const financeVendorSchema = new Schema<IFinanceVendor>(
             index: true,
         },
         name: { type: String, trim: true, required: true, maxlength: 160, index: true },
+        vendorType: { type: String, trim: true, default: "Company", maxlength: 40 },
+        isActive: { type: Boolean, default: true, index: true },
         contactPerson: { type: String, trim: true, default: "", maxlength: 120 },
         phone: { type: String, trim: true, default: "", maxlength: 40 },
         email: { type: String, trim: true, default: "", maxlength: 180 },

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -7,22 +7,34 @@ import {
   BadgeCheck,
   Briefcase,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Globe,
   Magnet,
   Sparkles,
   Star,
   Target,
 } from "lucide-react";
-import PageFrame from "../../../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../../../components/DashboardModuleCard";
-import DonutChart from "../../../../components/graphs/DonutChart";
+import PageShell from "../../../../components/page/PageShell";
+import HeroBanner from "../../../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../../../components/page/MetricCardGrid";
+import ModuleGridSection, { type ModuleGridItem } from "../../../../components/page/ModuleGridSection";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../../../components/graphs/GroupedBarGraph";
 import techBannerImage from "../../../../assets/tech-dashboard-banner.webp";
 import useAxiosPrivate from "../../../../hooks/useAxiosPrivate";
 import useAuth from "../../../../hooks/useAuth";
 import { getRecruitmentOverview } from "../../../../services/recruitment";
 
+type ActivityPeriod = "Yearly" | "Monthly" | "Weekly";
+
 const DONUT_PALETTE = ["#2563EB", "#7C3AED", "#F59E0B", "#10B981", "#EF4444", "#64748B"];
+
+const asDate = (value?: unknown) => {
+  if (!value) return null;
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? null : date;
+};
 
 const readableLabel = (value?: string) =>
   String(value || "Pending")
@@ -61,16 +73,21 @@ function ChartCard({
   subtitle,
   action,
   bodyClassName = "p-5",
+  dataTour,
   children,
 }: {
   title: string;
   subtitle?: string;
   action?: ReactNode;
   bodyClassName?: string;
+  dataTour?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div
+      data-tour={dataTour}
+      className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
@@ -95,65 +112,12 @@ function RecordCountChip({ count }: { count: number }) {
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-type WebsiteBuilderModule = {
-  id: string;
-  label: string;
-  icon: ReactNode;
-  route: string;
-  description: string;
-  color: string;
-};
-
 const WebsiteBuilderDashboard = () => {
   const axiosPrivate = useAxiosPrivate();
   const { auth } = useAuth();
   const navigate = useNavigate();
+  const [activityPeriod, setActivityPeriod] = useState<ActivityPeriod>("Yearly");
+  const [activityAnchor, setActivityAnchor] = useState(() => new Date());
   const user = auth?.user;
   const selectedCompany = useSelector(
     (state: { company?: { selectedCompany?: { companyId?: string; workspaceId?: string; companyName?: string } } }) =>
@@ -285,27 +249,107 @@ const WebsiteBuilderDashboard = () => {
     return Object.entries(buckets);
   }, [reviews]);
 
-  const monthLabels = useMemo(() => {
-    const anchor = new Date();
-    return Array.from({ length: 12 }, (_, index) => {
-      const date = new Date(anchor.getFullYear(), anchor.getMonth() - (11 - index), 1);
-      return date.toLocaleDateString("en-US", { month: "short" });
-    });
-  }, []);
+  // Same fiscal-year / month / week windows as the ticket activity and
+  // printouts activity charts, so the modules read the same way.
+  const activityData = useMemo(() => {
+    let start: Date;
+    let end: Date;
+    let categories: string[];
 
-  const monthlyLeads = useMemo(() => {
-    const anchor = new Date();
-    const counts = new Array(12).fill(0);
+    if (activityPeriod === "Yearly") {
+      const fiscalStartYear =
+        activityAnchor.getMonth() < 3
+          ? activityAnchor.getFullYear() - 1
+          : activityAnchor.getFullYear();
+      start = new Date(fiscalStartYear, 3, 1, 0, 0, 0, 0);
+      end = new Date(fiscalStartYear + 1, 2, 31, 23, 59, 59, 999);
+      categories = Array.from({ length: 12 }, (_, index) =>
+        new Date(fiscalStartYear, 3 + index, 1).toLocaleDateString("en-IN", {
+          month: "short",
+          year: "2-digit",
+        }),
+      );
+    } else if (activityPeriod === "Monthly") {
+      start = new Date(
+        activityAnchor.getFullYear(),
+        activityAnchor.getMonth(),
+        1,
+        0,
+        0,
+        0,
+        0,
+      );
+      end = new Date(
+        activityAnchor.getFullYear(),
+        activityAnchor.getMonth() + 1,
+        0,
+        23,
+        59,
+        59,
+        999,
+      );
+      categories = Array.from({ length: end.getDate() }, (_, index) =>
+        String(index + 1).padStart(2, "0"),
+      );
+    } else {
+      const day = activityAnchor.getDay();
+      const mondayOffset = day === 0 ? -6 : 1 - day;
+      start = new Date(activityAnchor);
+      start.setDate(activityAnchor.getDate() + mondayOffset);
+      start.setHours(0, 0, 0, 0);
+      end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(23, 59, 59, 999);
+      categories = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    }
+
+    const counts = new Array(categories.length).fill(0);
     leads.forEach((lead: any) => {
-      const created = new Date(String(lead.recievedDate || lead.receivedDate || lead.createdAt || ""));
-      if (Number.isNaN(created.getTime())) return;
-      const difference =
-        (anchor.getFullYear() - created.getFullYear()) * 12 + anchor.getMonth() - created.getMonth();
-      const index = 11 - difference;
-      if (index >= 0 && index < 12) counts[index] += 1;
+      const created = asDate(lead.recievedDate || lead.receivedDate || lead.createdAt);
+      if (!created || created < start || created > end) return;
+      let index = 0;
+      if (activityPeriod === "Yearly") {
+        index = (created.getMonth() - 3 + 12) % 12;
+      } else if (activityPeriod === "Monthly") {
+        index = created.getDate() - 1;
+      } else {
+        index = Math.floor((created.getTime() - start.getTime()) / 86400000);
+      }
+      if (index < 0 || index >= categories.length) return;
+      counts[index] += 1;
     });
-    return counts;
-  }, [leads]);
+
+    let periodLabel = "";
+    if (activityPeriod === "Yearly") {
+      periodLabel = `FY ${start.getFullYear()}-${String(end.getFullYear()).slice(-2)}`;
+    } else if (activityPeriod === "Monthly") {
+      periodLabel = activityAnchor.toLocaleDateString("en-IN", {
+        month: "long",
+        year: "numeric",
+      });
+    } else {
+      periodLabel = `${start.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} – ${end.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
+    }
+
+    return {
+      categories,
+      counts,
+      total: counts.reduce((sum, value) => sum + value, 0),
+      periodLabel,
+    };
+  }, [activityAnchor, activityPeriod, leads]);
+
+  const moveActivityPeriod = (direction: -1 | 1) => {
+    setActivityAnchor((current) => {
+      const next = new Date(current);
+      if (activityPeriod === "Yearly")
+        next.setFullYear(current.getFullYear() + direction);
+      else if (activityPeriod === "Monthly")
+        next.setMonth(current.getMonth() + direction);
+      else next.setDate(current.getDate() + direction * 7);
+      return next;
+    });
+  };
 
   const recentLeads = useMemo(
     () =>
@@ -319,12 +363,20 @@ const WebsiteBuilderDashboard = () => {
     [leads],
   );
 
-  const chartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: "44%" } },
+  const trendOptions = {
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
+    plotOptions: {
+      bar: {
+        borderRadius: 4,
+        columnWidth: activityPeriod === "Monthly" ? "45%" : "55%",
+      },
+    },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
-    xaxis: { categories: monthLabels },
+    xaxis: {
+      categories: activityData.categories,
+      labels: { style: { colors: "#64748B", fontSize: "10px" } },
+    },
     colors: ["#2563EB"],
     stroke: { show: true, width: 2, colors: ["transparent"] },
     tooltip: { theme: "light" },
@@ -353,237 +405,231 @@ const WebsiteBuilderDashboard = () => {
           companyName: website?.companyName,
         };
 
-  const modules: WebsiteBuilderModule[] = [
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+
+  const modules: ModuleGridItem[] = [
     {
-      id: "website-create-edit",
-      label: website ? "Edit Website" : "Create Website",
       icon: <Globe size={19} />,
+      title: website ? "Edit Website" : "Create Website",
       route: createOrEditRoute,
       description: website
         ? "Update your published site and page content"
         : "Build your company website from a template",
       color: "#2563EB",
+      meta: website ? (isWebsitePublished ? "Live site" : "Saved draft") : "No site yet",
+      tourId: "wb-create-edit",
+      state: createOrEditState,
     },
     {
-      id: "website-leads",
-      label: "Website Leads",
       icon: <Magnet size={19} />,
+      title: "Website Leads",
       route: `${builderBasePath}/dynamic/leads`,
       description: "Enquiries received from your live website",
       color: "#0F766E",
+      meta: `${leads.length} leads`,
+      tourId: "wb-leads",
+      state: { fromSection: "website-builder" },
     },
     {
-      id: "website-reviews",
-      label: "Website Review",
       icon: <Star size={19} />,
+      title: "Website Review",
       route: `${builderBasePath}/dynamic/reviews`,
       description: "Visitor-submitted reviews awaiting moderation",
       color: "#7C3AED",
+      meta: `${reviews.length} reviews`,
+      tourId: "wb-reviews",
+      state: { fromSection: "website-builder" },
     },
     {
-      id: "website-careers",
-      label: "Careers",
       icon: <Briefcase size={19} />,
+      title: "Careers",
       route: `${builderBasePath}/dynamic/careers`,
       description: "Job openings posted on your careers page",
       color: "#F59E0B",
+      meta: `${careerJobs.length} postings`,
+      tourId: "wb-careers",
+      state: { fromSection: "website-builder" },
     },
   ];
 
-  const moduleMetric = (moduleId: string) => {
-    if (moduleId === "website-leads") return leads.length;
-    if (moduleId === "website-reviews") return reviews.length;
-    if (moduleId === "website-careers") return careerJobs.length;
-    if (moduleId === "website-create-edit") return website ? (isWebsitePublished ? "Live" : "Draft") : "Not created";
-    return "—";
-  };
+  const metricCards: MetricCard[] = [
+    {
+      label: "Website status",
+      value: !website ? "Not created" : isWebsitePublished ? "Live" : "Draft",
+      note: isWebsitePublished
+        ? publishedWebsiteUrl || "Visible to visitors"
+        : website
+          ? "Saved but not published yet"
+          : "Create your website to go live",
+      badge: isWebsitePublished ? "Published" : website ? "Draft" : "No site",
+      progress: isWebsitePublished ? 100 : website ? 50 : 0,
+      icon: Globe,
+      tone: "blue",
+    },
+    {
+      label: "Website leads",
+      value: leads.length,
+      note: `${stats.pendingLeads} awaiting follow-up`,
+      badge: stats.pendingLeads ? "Follow up" : "Clear",
+      progress: leads.length ? 100 : 0,
+      icon: Magnet,
+      tone: "amber",
+    },
+    {
+      label: "Closed leads",
+      value: stats.closedLeads,
+      note: "Enquiries marked closed",
+      badge: `${share(stats.closedLeads, leads.length)}% closed`,
+      progress: share(stats.closedLeads, leads.length),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Lead response",
+      value: `${share(stats.closedLeads, leads.length)}%`,
+      note: `${leads.length} enquiries received`,
+      badge: "Closed vs total",
+      progress: share(stats.closedLeads, leads.length),
+      icon: Target,
+      tone: "cyan",
+    },
+    {
+      label: "Guest reviews",
+      value: reviews.length,
+      note: `${stats.approvedReviews} approved, visible on site`,
+      badge: `${stats.approvedReviews} live`,
+      progress: reviews.length ? 100 : 0,
+      icon: Star,
+      tone: "violet",
+    },
+    {
+      label: "Reviews pending",
+      value: stats.pendingReviews,
+      note: "Awaiting moderation",
+      badge: stats.pendingReviews ? "Needs review" : "Clear",
+      progress: share(stats.pendingReviews, reviews.length),
+      icon: Sparkles,
+      tone: "rose",
+    },
+    {
+      label: "Careers postings",
+      value: careerJobs.length,
+      note: `${stats.activeCareerJobs} currently active`,
+      badge: "On website",
+      progress: careerJobs.length ? 100 : 0,
+      icon: Briefcase,
+      tone: "blue",
+    },
+    {
+      label: "Active openings",
+      value: stats.activeCareerJobs,
+      note: "Visible on your careers page",
+      badge: stats.activeCareerJobs ? "Live" : "None",
+      progress: share(stats.activeCareerJobs, careerJobs.length),
+      icon: BadgeCheck,
+      tone: "emerald",
+    },
+  ];
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
-      <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={techBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[68%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Website Builder</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Build and publish your company website, and track leads, reviews,
-                and careers postings coming from it.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Website", "Leads", "Reviews", "Careers"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+    <PageShell>
+      <HeroBanner
+        tourId="wb-dashboard-banner"
+        image={techBannerImage}
+        titlePrimary="Website Builder"
+        titleAccent="Dashboard"
+        description="Build and publish your company website, and track leads, reviews, and careers postings coming from it."
+        tags={["Website", "Leads", "Reviews", "Careers"]}
+      />
+
+      {isWebsiteError && !isLoading ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+          <AlertTriangle size={16} />
+          Website data could not be refreshed just now — existing values may be incomplete.
         </div>
+      ) : null}
 
-        {isWebsiteError && !isLoading ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
-            <AlertTriangle size={16} />
-            Website data could not be refreshed just now — existing values may be
-            incomplete.
-          </div>
-        ) : null}
-
-        {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 8 }, (_, key) => (
-              <div key={key} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />
-            ))}
-          </div>
-        ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile
-              icon={<Globe size={20} />}
-              label="Website status"
-              value={!website ? "Not created" : isWebsitePublished ? "Live" : "Draft"}
-              sub={
-                isWebsitePublished
-                  ? publishedWebsiteUrl || "Published and visible to visitors"
-                  : website
-                    ? "Saved but not published yet"
-                    : "Create your website to go live"
-              }
-              status={isWebsitePublished ? "success" : website ? "attention" : "default"}
-            />
-            <StatTile
-              icon={<Magnet size={20} />}
-              label="Website leads"
-              value={leads.length}
-              sub={`${stats.pendingLeads} awaiting follow-up`}
-              status={stats.pendingLeads > 0 ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Closed leads"
-              value={stats.closedLeads}
-              sub="Enquiries marked closed"
-              status={stats.closedLeads ? "success" : "default"}
-            />
-            <StatTile
-              icon={<Target size={20} />}
-              label="Lead response rate"
-              value={leads.length ? `${Math.round((stats.closedLeads / leads.length) * 100)}%` : "0%"}
-              sub={`${leads.length} total enquiries received`}
-            />
-            <StatTile
-              icon={<Star size={20} />}
-              label="Guest reviews"
-              value={reviews.length}
-              sub={`${stats.approvedReviews} approved, visible on site`}
-              status={reviews.length ? "success" : "default"}
-            />
-            <StatTile
-              icon={<Sparkles size={20} />}
-              label="Reviews pending"
-              value={stats.pendingReviews}
-              sub="Awaiting moderation"
-              status={stats.pendingReviews > 0 ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<Briefcase size={20} />}
-              label="Careers postings"
-              value={careerJobs.length}
-              sub={`${stats.activeCareerJobs} currently active`}
-            />
-            <StatTile
-              icon={<BadgeCheck size={20} />}
-              label="Active job openings"
-              value={stats.activeCareerJobs}
-              sub="Visible on your careers page"
-              status={stats.activeCareerJobs ? "success" : "default"}
-            />
-          </div>
-        )}
-
-        <div className="mb-6">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">Manage website builder</p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-              Build or edit your website, and review the leads, reviews, and
-              careers postings it brings in.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {modules.map((module) => (
-              <div
-                key={module.id}
-                data-tour={
-                  module.id === "website-create-edit"
-                    ? "wb-create-edit"
-                    : module.id === "website-leads"
-                      ? "wb-leads"
-                      : module.id === "website-reviews"
-                        ? "wb-reviews"
-                        : module.id === "website-careers"
-                          ? "wb-careers"
-                          : undefined
-                }
-                className="grid"
-              >
-                <DashboardModuleCard
-                  icon={module.icon}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={
-                    module.id === "website-create-edit"
-                      ? createOrEditState
-                      : { fromSection: "website-builder" }
-                  }
-                />
-              </div>
-            ))}
-          </div>
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {Array.from({ length: 8 }, (_, key) => (
+            <div key={key} className="h-[112px] animate-pulse rounded-2xl bg-slate-100" />
+          ))}
         </div>
+      ) : (
+        <MetricCardGrid tourId="wb-dashboard-stats" columns={4} cards={metricCards} />
+      )}
+
+      <ModuleGridSection
+        tourId="wb-dashboard-modules"
+        title="Manage website builder"
+        description="Build or edit your website, and review the leads, reviews, and careers postings it brings in."
+        items={modules}
+      />
 
         {!isLoading ? (
           <>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <div className="mb-4">
               <ChartCard
+                dataTour="wb-dashboard-lead-trend"
                 title="Website Leads Trend"
-                subtitle="Enquiries received through your website during the last 12 calendar months."
+                subtitle="Enquiries received through your website. Switch between fiscal-year, month, and week views."
               >
-                <GroupedBarGraph
-                  options={chartOptions}
-                  series={[{ name: "Website leads", data: monthlyLeads }]}
-                />
+                <div>
+                  <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div
+                      data-tour="wb-lead-trend-period"
+                      className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 p-1"
+                    >
+                      {(["Yearly", "Monthly", "Weekly"] as ActivityPeriod[]).map((period) => (
+                        <button
+                          key={period}
+                          type="button"
+                          onClick={() => setActivityPeriod(period)}
+                          className={`rounded-md px-3.5 py-2 text-[10px] font-pmedium transition ${activityPeriod === period ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-600 hover:bg-white hover:text-slate-900"}`}
+                        >
+                          {period}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2 text-[10px] font-pmedium text-slate-500">
+                      <span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">
+                        {activityData.total} leads
+                      </span>
+                      <span>in selected period</span>
+                    </div>
+                  </div>
+                  <GroupedBarGraph
+                    options={trendOptions}
+                    series={[{ name: "Website leads", data: activityData.counts }]}
+                  />
+                  <div className="mt-2 flex items-center justify-center gap-4">
+                    <button
+                      type="button"
+                      onClick={() => moveActivityPeriod(-1)}
+                      aria-label="Previous website leads period"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <span className="min-w-[160px] text-center text-[10px] font-pmedium text-[#1E3D73]">
+                      {activityData.periodLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => moveActivityPeriod(1)}
+                      aria-label="Next website leads period"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
               </ChartCard>
-              <ChartCard title="Lead Pipeline" subtitle="Current enquiry distribution by stage.">
+            </div>
+
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <ChartCard dataTour="wb-dashboard-lead-pipeline" title="Lead Pipeline" subtitle="Current enquiry distribution by stage.">
                 {leadPipeline.length ? (
                   <DonutChart
                     centerLabel="Leads"
@@ -597,10 +643,7 @@ const WebsiteBuilderDashboard = () => {
                   <Empty>No leads have been recorded from your website yet.</Empty>
                 )}
               </ChartCard>
-            </div>
-
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <ChartCard title="Review Status Breakdown" subtitle="Visitor reviews grouped by moderation status.">
+              <ChartCard dataTour="wb-dashboard-review-status" title="Review Status Breakdown" subtitle="Visitor reviews grouped by moderation status.">
                 {reviewBreakdown.length ? (
                   <DonutChart
                     centerLabel="Reviews"
@@ -614,35 +657,11 @@ const WebsiteBuilderDashboard = () => {
                   <Empty>No reviews have been submitted yet.</Empty>
                 )}
               </ChartCard>
-              <ChartCard title="Module Snapshot">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {modules.map((module, index) => (
-                    <div
-                      key={module.id}
-                      className="flex items-center justify-between rounded-2xl border border-slate-100 px-4 py-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white"
-                          style={{ backgroundColor: DONUT_PALETTE[index % DONUT_PALETTE.length] }}
-                        >
-                          {module.icon}
-                        </span>
-                        <span className="truncate text-[11px] font-pmedium text-slate-600">
-                          {module.label}
-                        </span>
-                      </div>
-                      <span className="ml-3 text-[13px] font-pmedium text-slate-900">
-                        {moduleMetric(module.id)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </ChartCard>
             </div>
 
             <div className="grid grid-cols-1 gap-4">
               <ChartCard
+                dataTour="wb-dashboard-recent"
                 title="Recent Website Leads"
                 subtitle="The latest enquiries received through your website."
                 action={<RecordCountChip count={leads.length} />}
@@ -704,8 +723,7 @@ const WebsiteBuilderDashboard = () => {
             </div>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 };
 

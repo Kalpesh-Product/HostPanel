@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertCircle,
   Building2,
@@ -10,21 +10,25 @@ import {
   TrendingDown,
   Wallet,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import financeBannerImage from "@/assets/finance-dashboard-banner.png";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
   numeric,
   rows,
   useFinanceModuleDashboardData,
@@ -32,14 +36,20 @@ import {
 
 type DepartmentBudget = {
   name: string;
+  unitName?: string;
   projected: number;
   actual: number;
   requests: number;
 };
 
 export default function ExpensesBudgetWorkspaceDashboard() {
-  const { data, isLoading, loadError, refresh } =
-    useFinanceModuleDashboardData();
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
+  const { data, isLoading, loadError, refresh } = useFinanceModuleDashboardData(
+    isFounder ? unitScope : "current",
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -74,6 +84,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
       );
       return {
         name: String(plan.department || plan.departmentName || "Department"),
+        unitName: String(plan.unitName || ""),
         projected,
         actual,
         requests: expenses.length,
@@ -95,6 +106,20 @@ export default function ExpensesBudgetWorkspaceDashboard() {
       utilization: projected ? Math.round((actual / projected) * 100) : 0,
     };
   }, [data.snapshot]);
+
+  const isAllUnitsView = isFounder && unitScope === "all";
+  const byUnit = useMemo(() => {
+    if (!isAllUnitsView) return [];
+    const totals = new Map<string, { unitName: string; projected: number; actual: number }>();
+    for (const department of budget.departments) {
+      const unitName = department.unitName || "Unknown unit";
+      const entry = totals.get(unitName) || { unitName, projected: 0, actual: 0 };
+      entry.projected += department.projected;
+      entry.actual += department.actual;
+      totals.set(unitName, entry);
+    }
+    return Array.from(totals.values()).sort((a, b) => b.projected - a.projected);
+  }, [isAllUnitsView, budget.departments]);
 
   const annualRequests = rows(data.snapshot.annualRequests);
   const extraRequests = rows(data.snapshot.extraRequests);
@@ -127,7 +152,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
   ).length;
 
   const chartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#2563EB", "#10B981"],
     dataLabels: { enabled: false },
     grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
@@ -161,100 +186,136 @@ export default function ExpensesBudgetWorkspaceDashboard() {
           "Invoices",
         ]}
         image={financeBannerImage}
+        rightSlot={
+          isFounder ? (
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+          ) : undefined
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<PiggyBank size={20} />}
-            label="Projected Budget"
-            value={money(budget.projected)}
-            sub="Approved department plans"
-            tone="blue"
-          />
-          <DashboardStatTile
-            icon={<TrendingDown size={20} />}
-            label="Actual Spend"
-            value={money(budget.actual)}
-            sub={`${budget.utilization}% of projected budget`}
-            tone={budget.utilization > 90 ? "rose" : "violet"}
-          />
-          <DashboardStatTile
-            icon={<Wallet size={20} />}
-            label="Budget Remaining"
-            value={money(budget.remaining)}
-            sub="Projected less actual spend"
-            tone={budget.remaining >= 0 ? "green" : "rose"}
-          />
-          <DashboardStatTile
-            icon={<Building2 size={20} />}
-            label="Departments"
-            value={budget.departments.length}
-            sub="Departments with finance plans"
-            tone="cyan"
-          />
-          <DashboardStatTile
-            icon={<Receipt size={20} />}
-            label="Annual Requests"
-            value={annualRequests.length}
-            sub="Submitted projected budgets"
-            tone="slate"
-          />
-          <DashboardStatTile
-            icon={<AlertCircle size={20} />}
-            label="Extra Requests"
-            value={extraRequests.length}
-            sub="Additional budget requests"
-            tone="amber"
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Pending Approval"
-            value={pendingRequests.length}
-            sub="Requests needing finance action"
-            tone={pendingRequests.length ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<FileWarning size={20} />}
-            label="Invoice Pending"
-            value={invoicePending}
-            sub="Spent entries without an invoice"
-            tone={invoicePending ? "rose" : "green"}
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Projected Budget",
+                value: money(budget.projected),
+                note: "Approved department plans",
+                badge: "Planned",
+                icon: PiggyBank,
+                tone: "blue",
+                progress: 100,
+              },
+              {
+                label: "Actual Spend",
+                value: money(budget.actual),
+                note: `${budget.utilization}% of projected budget`,
+                badge: `${budget.utilization}% used`,
+                icon: TrendingDown,
+                tone: budget.utilization > 90 ? "rose" : "violet",
+                progress: financeShare(budget.actual, budget.projected),
+              },
+              {
+                label: "Budget Remaining",
+                value: money(budget.remaining),
+                note: "Projected less actual spend",
+                badge: budget.remaining >= 0 ? "Left" : "Over",
+                icon: Wallet,
+                tone: budget.remaining >= 0 ? "emerald" : "rose",
+                progress: financeShare(budget.remaining, budget.projected),
+              },
+              {
+                label: "Departments",
+                value: budget.departments.length,
+                note: "Departments with finance plans",
+                badge: "Plans",
+                icon: Building2,
+                tone: "cyan",
+                progress: budget.departments.length ? 100 : 0,
+              },
+              {
+                label: "Annual Requests",
+                value: annualRequests.length,
+                note: "Submitted projected budgets",
+                badge: "Submitted",
+                icon: Receipt,
+                tone: "slate",
+                progress: financeShare(
+                  annualRequests.length,
+                  annualRequests.length + extraRequests.length,
+                ),
+              },
+              {
+                label: "Extra Requests",
+                value: extraRequests.length,
+                note: "Additional budget requests",
+                badge: "Extra",
+                icon: AlertCircle,
+                tone: "amber",
+                progress: financeShare(
+                  extraRequests.length,
+                  annualRequests.length + extraRequests.length,
+                ),
+              },
+              {
+                label: "Pending Approval",
+                value: pendingRequests.length,
+                note: "Requests needing finance action",
+                badge: pendingRequests.length ? "Action" : "Clear",
+                icon: CheckCircle2,
+                tone: pendingRequests.length ? "amber" : "emerald",
+                progress: financeShare(
+                  pendingRequests.length,
+                  annualRequests.length + extraRequests.length,
+                ),
+              },
+              {
+                label: "Invoice Pending",
+                value: invoicePending,
+                note: "Spent entries without an invoice",
+                badge: invoicePending ? "Missing" : "None",
+                icon: FileWarning,
+                tone: invoicePending ? "rose" : "emerald",
+                progress: invoicePending ? 100 : 0,
+              },
+            ]}
           />
         </div>
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Expenses & Budget modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          Open each finance working area directly from this dashboard.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
-          <DashboardModuleCard
-            icon={<PiggyBank size={19} />}
-            title="Projected Annual Budget"
-            route="/department-accesses/finance-department/expenses-budget/estimated"
-            description="Review department annual plans and monthly projections"
-            color="#2563EB"
-          />
-          <DashboardModuleCard
-            icon={<AlertCircle size={19} />}
-            title="Extra Budget Requests"
-            route="/department-accesses/finance-department/expenses-budget/extra"
-            description="Approve or return additional funding requests"
-            color="#F59E0B"
-          />
-          <DashboardModuleCard
-            icon={<History size={19} />}
-            title="Expense History & Invoices"
-            route="/department-accesses/finance-department/expenses-budget/ledger"
-            description="Track actual spend, payment state, and invoices"
-            color="#0D9488"
-          />
-        </div>
+        <ModuleGridSection
+          title="Expenses & Budget modules"
+          description="Open each finance working area directly from this dashboard."
+          items={[
+            {
+              icon: <PiggyBank size={19} />,
+              title: "Projected Annual Budget",
+              route: "/department-accesses/finance-department/expenses-budget/estimated",
+              description: "Review department annual plans and monthly projections",
+              color: "#2563EB",
+              meta: "Annual plan",
+            },
+            {
+              icon: <AlertCircle size={19} />,
+              title: "Extra Budget Requests",
+              route: "/department-accesses/finance-department/expenses-budget/extra",
+              description: "Approve or return additional funding requests",
+              color: "#F59E0B",
+              meta: "Approvals",
+            },
+            {
+              icon: <History size={19} />,
+              title: "Expense History & Invoices",
+              route: "/department-accesses/finance-department/expenses-budget/ledger",
+              description: "Track actual spend, payment state, and invoices",
+              color: "#0D9488",
+              meta: "Spend",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (
@@ -316,6 +377,39 @@ export default function ExpensesBudgetWorkspaceDashboard() {
               )}
             </DashboardSection>
           </div>
+
+          {isAllUnitsView && byUnit.length > 0 ? (
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+              <DashboardSection
+                title="Projected vs actual spend by unit"
+                subtitle="Budget control compared across every unit."
+              >
+                <GroupedBarGraph
+                  options={{
+                    ...chartOptions,
+                    xaxis: { ...chartOptions.xaxis, categories: byUnit.map((unit) => unit.unitName) },
+                  }}
+                  series={[
+                    { name: "Projected", data: byUnit.map((unit) => unit.projected) },
+                    { name: "Actual", data: byUnit.map((unit) => unit.actual) },
+                  ]}
+                />
+              </DashboardSection>
+              <DashboardSection
+                title="Actual spend share by unit"
+                subtitle="Which units account for the most recorded spend."
+              >
+                <DonutChart
+                  centerLabel="Spend"
+                  labels={byUnit.map((unit) => unit.unitName)}
+                  series={byUnit.map((unit) => unit.actual)}
+                  tooltipValue={byUnit.map((unit) => money(unit.actual))}
+                  wrapLabels
+                />
+              </DashboardSection>
+            </div>
+          ) : null}
+
           <DashboardSection
             title="Department utilisation"
             subtitle="Budget position, utilisation, and expense-entry volume by department."

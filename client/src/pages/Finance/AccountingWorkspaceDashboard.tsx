@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -9,16 +9,19 @@ import {
   Receipt,
   TrendingUp,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import accountingBannerImage from "@/assets/module-banners/accounting-finance-banner.png";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
@@ -26,6 +29,7 @@ import {
   FinanceDashboardLoading,
   financeAmount,
   financeDate,
+  financeShare,
   financeStatus,
   formatDashboardDate,
   isSettled,
@@ -44,8 +48,13 @@ type LedgerRow = Record<string, any> & {
 };
 
 export default function AccountingWorkspaceDashboard() {
-  const { data, isLoading, loadError, refresh } =
-    useFinanceModuleDashboardData();
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
+  const { data, isLoading, loadError, refresh } = useFinanceModuleDashboardData(
+    isFounder ? unitScope : "current",
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -70,12 +79,27 @@ export default function AccountingWorkspaceDashboard() {
         );
         return {
           name: String(plan.department || plan.departmentName || "Department"),
+          unitName: String(plan.unitName || ""),
           projected,
           actual,
         };
       }),
     [data.snapshot],
   );
+
+  const isAllUnitsView = isFounder && unitScope === "all";
+  const byUnit = useMemo(() => {
+    if (!isAllUnitsView) return [];
+    const totals = new Map<string, { unitName: string; projected: number; actual: number }>();
+    for (const plan of departmentRows) {
+      const unitName = plan.unitName || "Unknown unit";
+      const entry = totals.get(unitName) || { unitName, projected: 0, actual: 0 };
+      entry.projected += plan.projected;
+      entry.actual += plan.actual;
+      totals.set(unitName, entry);
+    }
+    return Array.from(totals.values()).sort((a, b) => b.projected - a.projected);
+  }, [isAllUnitsView, departmentRows]);
 
   const ledger = useMemo<LedgerRow[]>(() => {
     const income = [...data.income, ...data.revenue]
@@ -194,7 +218,7 @@ export default function AccountingWorkspaceDashboard() {
   }, [ledger]);
 
   const trendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#10B981", "#EF4444"],
     plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
     dataLabels: { enabled: false },
@@ -218,7 +242,7 @@ export default function AccountingWorkspaceDashboard() {
     },
   };
   const departmentOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#2563EB", "#F59E0B"],
     plotOptions: {
       bar: { horizontal: true, borderRadius: 4, barHeight: "52%" },
@@ -253,101 +277,127 @@ export default function AccountingWorkspaceDashboard() {
         description="A reconciled view of revenue, expenses, departmental spend, payroll costs, ledger movement, and profit performance."
         tags={["Ledger", "Departments", "Profit & Loss", "Reconciliation"]}
         image={accountingBannerImage}
+        rightSlot={
+          isFounder ? (
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+          ) : undefined
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<ArrowUpRight size={20} />}
-            label="Revenue"
-            value={money(totalRevenue)}
-            sub="Posted and confirmed income"
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<ArrowDownRight size={20} />}
-            label="Expenses"
-            value={money(totalExpenses)}
-            sub="Department and payroll costs"
-            tone="rose"
-          />
-          <DashboardStatTile
-            icon={<TrendingUp size={20} />}
-            label="Net Profit"
-            value={money(netProfit)}
-            sub="Revenue less recorded expenses"
-            tone={netProfit >= 0 ? "green" : "rose"}
-          />
-          <DashboardStatTile
-            icon={<BarChart3 size={20} />}
-            label="Margin"
-            value={`${margin}%`}
-            sub="Net profit as share of revenue"
-            tone={margin >= 0 ? "blue" : "rose"}
-          />
-          <DashboardStatTile
-            icon={<Receipt size={20} />}
-            label="Ledger Entries"
-            value={ledger.length}
-            sub="Income and expense postings"
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<Landmark size={20} />}
-            label="Payroll Expense"
-            value={money(payrollExpense)}
-            sub="Processed employee payroll"
-            tone="amber"
-          />
-          <DashboardStatTile
-            icon={<Building2 size={20} />}
-            label="Department Spend"
-            value={money(departmentExpense)}
-            sub={`${departmentRows.length} department plans`}
-            tone="cyan"
-          />
-          <DashboardStatTile
-            icon={<Calculator size={20} />}
-            label="Pending Payables"
-            value={money(pendingPayables)}
-            sub="Outstanding rent obligations"
-            tone={pendingPayables ? "amber" : "green"}
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Revenue",
+                value: money(totalRevenue),
+                note: "Posted and confirmed income",
+                badge: "Income",
+                icon: ArrowUpRight,
+                tone: "emerald",
+                progress: 100,
+              },
+              {
+                label: "Expenses",
+                value: money(totalExpenses),
+                note: "Department and payroll costs",
+                badge: `${financeShare(totalExpenses, totalRevenue)}% of revenue`,
+                icon: ArrowDownRight,
+                tone: "rose",
+                progress: financeShare(totalExpenses, totalRevenue),
+              },
+              {
+                label: "Net Profit",
+                value: money(netProfit),
+                note: "Revenue less recorded expenses",
+                badge: netProfit >= 0 ? "Profit" : "Loss",
+                icon: TrendingUp,
+                tone: netProfit >= 0 ? "emerald" : "rose",
+                progress: financeShare(Math.abs(netProfit), totalRevenue),
+              },
+              {
+                label: "Margin",
+                value: `${margin}%`,
+                note: "Net profit as share of revenue",
+                badge: "Margin",
+                icon: BarChart3,
+                tone: margin >= 0 ? "blue" : "rose",
+                progress: financeShare(margin, 100),
+              },
+              {
+                label: "Ledger Entries",
+                value: ledger.length,
+                note: "Income and expense postings",
+                badge: "Ledger",
+                icon: Receipt,
+                tone: "violet",
+                progress: ledger.length ? 100 : 0,
+              },
+              {
+                label: "Payroll Expense",
+                value: money(payrollExpense),
+                note: "Processed employee payroll",
+                badge: `${financeShare(payrollExpense, totalExpenses)}% of spend`,
+                icon: Landmark,
+                tone: "amber",
+                progress: financeShare(payrollExpense, totalExpenses),
+              },
+              {
+                label: "Department Spend",
+                value: money(departmentExpense),
+                note: `${departmentRows.length} department plans`,
+                badge: "Plans",
+                icon: Building2,
+                tone: "cyan",
+                progress: financeShare(departmentExpense, totalExpenses),
+              },
+              {
+                label: "Pending Payables",
+                value: money(pendingPayables),
+                note: "Outstanding rent obligations",
+                badge: pendingPayables ? "Open" : "Clear",
+                icon: Calculator,
+                tone: pendingPayables ? "amber" : "emerald",
+                progress: financeShare(pendingPayables, totalExpenses),
+              },
+            ]}
           />
         </div>
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Accounting modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          Open the ledger, department reconciliation, or profit-and-loss
-          workspace.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
-          <DashboardModuleCard
-            icon={<Receipt size={19} />}
-            title="General Ledger"
-            route="/department-accesses/finance-department/accounting/ledger"
-            description="Review income and expense entries with source references"
-            color="#2563EB"
-          />
-          <DashboardModuleCard
-            icon={<Building2 size={19} />}
-            title="Department Review"
-            route="/department-accesses/finance-department/accounting/departments"
-            description="Compare allocated budgets, spend, and utilisation"
-            color="#F59E0B"
-          />
-          <DashboardModuleCard
-            icon={<TrendingUp size={19} />}
-            title="Profit & Loss"
-            route="/department-accesses/finance-department/accounting/pnl"
-            description="Understand revenue, COGS, OPEX, margin, and net profit"
-            color="#10B981"
-          />
-        </div>
+        <ModuleGridSection
+          title="Accounting modules"
+          description="Open the ledger, department reconciliation, or profit-and-loss workspace."
+          items={[
+            {
+              icon: <Receipt size={19} />,
+              title: "General Ledger",
+              route: "/department-accesses/finance-department/accounting/ledger",
+              description: "Review income and expense entries with source references",
+              color: "#2563EB",
+              meta: "Ledger",
+            },
+            {
+              icon: <Building2 size={19} />,
+              title: "Department Review",
+              route: "/department-accesses/finance-department/accounting/departments",
+              description: "Compare allocated budgets, spend, and utilisation",
+              color: "#F59E0B",
+              meta: "Departments",
+            },
+            {
+              icon: <TrendingUp size={19} />,
+              title: "Profit & Loss",
+              route: "/department-accesses/finance-department/accounting/pnl",
+              description: "Understand revenue, COGS, OPEX, margin, and net profit",
+              color: "#10B981",
+              meta: "P&L",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (
@@ -427,6 +477,39 @@ export default function AccountingWorkspaceDashboard() {
               )}
             </DashboardSection>
           </div>
+
+          {isAllUnitsView && byUnit.length > 0 ? (
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+              <DashboardSection
+                title="Projected vs actual spend by unit"
+                subtitle="How each unit's accounting position compares."
+              >
+                <GroupedBarGraph
+                  options={{
+                    ...departmentOptions,
+                    xaxis: { ...departmentOptions.xaxis, categories: byUnit.map((unit) => unit.unitName) },
+                  }}
+                  series={[
+                    { name: "Projected", data: byUnit.map((unit) => unit.projected) },
+                    { name: "Actual", data: byUnit.map((unit) => unit.actual) },
+                  ]}
+                />
+              </DashboardSection>
+              <DashboardSection
+                title="Actual spend share by unit"
+                subtitle="Which units account for the most posted spend."
+              >
+                <DonutChart
+                  centerLabel="Spend"
+                  labels={byUnit.map((unit) => unit.unitName)}
+                  series={byUnit.map((unit) => unit.actual)}
+                  tooltipValue={byUnit.map((unit) => money(unit.actual))}
+                  wrapLabels
+                />
+              </DashboardSection>
+            </div>
+          ) : null}
+
           <DashboardSection
             title="Recent ledger activity"
             subtitle="Latest posted income and expense entries across finance sources."

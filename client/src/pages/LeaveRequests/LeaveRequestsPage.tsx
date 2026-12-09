@@ -1643,7 +1643,7 @@ export function LeaveRequestsPage() {
           : "Review and action leave requests available within your approval scope.";
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         {isLoadingLeaveRequests && <LeaveSkeleton />}
         {!isLoadingLeaveRequests && (
@@ -1728,7 +1728,7 @@ export function LeaveRequestsPage() {
               })}
             </div>
 
-            {/* 4. DEPARTMENT ABSENCE CARDS */}
+            {/* 4. DEPARTMENT ABSENCE CARDS
             {showDepartmentCards && (
               <div
                 data-tour="leaves-department-cards"
@@ -1766,7 +1766,7 @@ export function LeaveRequestsPage() {
                   );
                 })}
               </div>
-            )}
+            )} */}
 
             {/* 5. DATA PANEL */}
             <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
@@ -3056,7 +3056,7 @@ export function LeaveRequestsPage() {
                         >
                           CANCEL
                         </button>
-                        <button
+                        <button data-readonly-write
                           type="submit"
                           disabled={isSubmittingLeave}
                           className="flex-1 py-3 bg-[#2563EB] text-white rounded-xl font-pmedium shadow-lg shadow-blue-500/20 hover:bg-blue-700 transition-all text-[10px] flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed uppercase tracking-wider"

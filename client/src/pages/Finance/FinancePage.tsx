@@ -16,6 +16,9 @@ import { statusPillClass } from '../../lib/status-pill';
 import { ApprovalFlowBadges, hasApprovalProgress } from '../../components/finance/ApprovalFlowBadges';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
+import useReadOnlySession from '@/hooks/useReadOnlySession';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import { mergeFinanceSnapshotsAcrossUnits } from './FinanceModuleDashboardShared';
 
 // Axios errors carry the API's real message inside response.data.message.
 function getApiErrorMessage(error: any, fallback: string): string {
@@ -26,8 +29,11 @@ function getApiErrorMessage(error: any, fallback: string): string {
   return fallback;
 }
 
-export function FinancePage() {
+export type FinanceModulePage = "approvals" | "overview";
+
+export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } = {}) {
   const navigate = useNavigate();
+  const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const location = useLocation();
   const currentUser = getStoredUser();
   const profile = {
@@ -51,7 +57,16 @@ export function FinancePage() {
   // --- STATE ---
   const fiscalYearOptions = getFiscalYearOptions();
   const [selectedFY, setSelectedFY] = useState(DEFAULT_FISCAL_YEAR);
-  const [activeTab, setActiveTab] = useState((location.state as any)?.activeTab === 'overview' ? 'overview' : 'approvals');
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const [activeTab, setActiveTab] = useState<FinanceModulePage>(
+    modulePage || ((location.state as any)?.activeTab === 'overview' ? 'overview' : 'approvals'),
+  );
+
+  // A module card opens this page directly, so keep the local tab in sync with
+  // the route while leaving the in-page tabs available for normal navigation.
+  useEffect(() => {
+    if (modulePage) setActiveTab(modulePage);
+  }, [modulePage]);
   const [approvalSubTab, setApprovalSubTab] = useState('annual');
   const [isLoadingFinance, setIsLoadingFinance] = useState(false);
   const [hasLoadedFinanceSnapshot, setHasLoadedFinanceSnapshot] = useState(false);
@@ -85,6 +100,12 @@ export function FinancePage() {
       .replace(/^-+|-+$/g, '');
 
   const buildDepartmentsWithApprovedRequests = (departmentsList = [], annualRequestsList = [], departmentFinanceList = []) => {
+    // "All Units" concatenates every unit's own departments/requests/plans —
+    // two units can both have an "IT" department, so the join key must fold
+    // in the unit (when tagged by the all-units merge) or two unrelated
+    // departments would get matched to each other's requests.
+    const scopedKey = (row: any, name: string) =>
+      `${row?.unitName ? String(row.unitName) + '::' : ''}${normalizeDepartmentKey(name)}`;
     const approvedRequestsByDepartment = new Map();
     const approvedRequestsById = new Map();
     const departmentFinanceByDepartment = new Map();
@@ -95,22 +116,22 @@ export function FinancePage() {
         String(request?.approvalFlow?.owner?.status || '').toLowerCase() === 'approved',
       )
       .forEach((request: any) => {
-        const key = normalizeDepartmentKey(request?.department || '');
-        if (!key) return;
+        const key = scopedKey(request, request?.department || '');
+        if (!normalizeDepartmentKey(request?.department || '')) return;
         approvedRequestsByDepartment.set(key, request);
         if (request?.id) approvedRequestsById.set(String(request.id), request);
       });
 
     departmentFinanceList.forEach((plan: any) => {
-      const key = normalizeDepartmentKey(plan?.department || '');
-      if (!key) return;
+      const key = scopedKey(plan, plan?.department || '');
+      if (!normalizeDepartmentKey(plan?.department || '')) return;
       departmentFinanceByDepartment.set(key, plan);
     });
 
     const baseRows = departmentsList.length > 0 ? departmentsList : departmentFinanceList;
 
     return baseRows.map((department: any) => {
-      const key = normalizeDepartmentKey(department?.name || department?.department || '');
+      const key = scopedKey(department, department?.name || department?.department || '');
       const departmentPlan = departmentFinanceByDepartment.get(key) || null;
       const requestFromDepartment = approvedRequestsByDepartment.get(key) || null;
       const requestFromPlan = departmentPlan?.requestId ? approvedRequestsById.get(String(departmentPlan.requestId)) : null;
@@ -182,6 +203,29 @@ export function FinancePage() {
     setAuditTrail(Array.isArray(payload.auditTrail) ? payload.auditTrail : []);
   };
 
+  const { units: accessibleUnits } = useUnitScopeOptions();
+
+  // Shared by the load effect and every post-write refresh below, so
+  // approving/paying a record while viewing "All Units" doesn't drop back
+  // to a single unit's data.
+  const fetchSnapshotForScope = async (fiscalYear: string) => {
+    if (unitScope === 'all' && accessibleUnits.length > 1) {
+      const results = await Promise.allSettled(
+        accessibleUnits.map((unit) => getFinanceSnapshot(fiscalYear, unit.id)),
+      );
+      const perUnit = results.flatMap((result, index) =>
+        result.status === 'fulfilled'
+          ? [{ unitId: accessibleUnits[index].id, unitName: accessibleUnits[index].workspaceName, snapshot: result.value || {} }]
+          : [],
+      );
+      if (results.some((result) => result.status === 'rejected')) {
+        setErrorMessage('Some units’ finance data could not be refreshed. Available values are shown below.');
+      }
+      return mergeFinanceSnapshotsAcrossUnits(perUnit);
+    }
+    return getFinanceSnapshot(fiscalYear, unitScope !== 'current' ? unitScope : undefined);
+  };
+
   useEffect(() => {
     let isMounted = true;
 
@@ -189,7 +233,7 @@ export function FinancePage() {
       setIsLoadingFinance(true);
       setErrorMessage('');
       try {
-        const response = await getFinanceSnapshot(selectedFY);
+        const response = await fetchSnapshotForScope(selectedFY);
         if (isMounted) applyFinanceData(response || {});
       } catch (error: any) {
         if (isMounted) setErrorMessage(getApiErrorMessage(error, 'Failed to load finance dashboard data.'));
@@ -209,7 +253,7 @@ export function FinancePage() {
       isMounted = false;
       window.removeEventListener('finance:snapshot-updated', handleFinanceSnapshotUpdated);
     };
-  }, [selectedFY]);
+  }, [selectedFY, unitScope, accessibleUnits.length]);
 
   // --- STATS ---
   const totalAllocated = departments.reduce((acc, curr) => acc + (curr.approvedBudget || 0) + (curr.extraGrantedYTD || 0), 0);
@@ -334,12 +378,21 @@ export function FinancePage() {
   }, [viewingDeptOverview, viewingDepartmentFinancePlan, departmentFinance]);
 
   // --- HANDLERS ---
-  const handleAction = async (type: string, id: string, action: string, note = '') => {
+  const handleAction = async (type: string, id: string, action: string, note = '', requestWorkspaceId?: string) => {
     setIsSavingDecision(true);
     setErrorMessage('');
     try {
-      await applyFinanceApprovalDecision(type, id, { status: action, fiscalYear: selectedFY, note });
-      const response = await getFinanceSnapshot(selectedFY);
+      // The row being acted on already knows its own unit (tagged when "All
+      // Units" merged it in) — use that instead of the view's own scope,
+      // which would be the literal string "all" in that mode.
+      const targetWorkspaceId = unitScope === 'all' ? requestWorkspaceId : (unitScope !== 'current' ? unitScope : undefined);
+      await applyFinanceApprovalDecision(type, id, {
+        status: action,
+        fiscalYear: selectedFY,
+        note,
+        ...(targetWorkspaceId ? { workspaceId: targetWorkspaceId } : {}),
+      });
+      const response = await fetchSnapshotForScope(selectedFY);
       applyFinanceData(response || {});
       setViewingRequest(null);
       setDecisionPrompt(null);
@@ -365,8 +418,16 @@ export function FinancePage() {
     setIsMarkingPaid(true);
     setErrorMessage('');
     try {
-      await updateMonthlyExpenseStatus({ fiscalYear: selectedFY, monthKey, expenseId, status: 'Paid' });
-      const response = await getFinanceSnapshot(selectedFY);
+      const requestWorkspaceId = expense?.workspaceId || viewingExpense?.workspaceId;
+      const targetWorkspaceId = unitScope === 'all' ? requestWorkspaceId : (unitScope !== 'current' ? unitScope : undefined);
+      await updateMonthlyExpenseStatus({
+        fiscalYear: selectedFY,
+        monthKey,
+        expenseId,
+        status: 'Paid',
+        ...(targetWorkspaceId ? { workspaceId: targetWorkspaceId } : {}),
+      });
+      const response = await fetchSnapshotForScope(selectedFY);
       applyFinanceData(response || {});
       setViewingExpense((current: any) => (current ? { ...current, paymentStatus: 'Paid', status: 'Paid' } : current));
       window.dispatchEvent(new Event('finance:snapshot-updated'));
@@ -397,11 +458,10 @@ export function FinancePage() {
   };
 
   // Shared UI logic
-  const tabs = [
+  const tabs: Array<{ key: FinanceModulePage; label: string }> = [
     { key: 'approvals', label: 'Approval Center' },
-    { key: 'overview', label: 'Master Overview' },
+    { key: 'overview', label: 'Budget Overview' },
   ];
-
   const subTabsApprovals = [
     { key: 'annual', label: 'Projected Annual Budget Requests' },
     { key: 'extra', label: 'Extra Budget Requests' },
@@ -420,46 +480,55 @@ export function FinancePage() {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           
-          {/* HEADER */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+          {/* HEADER — same title block on the dashboard and curated module routes */}
+          <div
+            data-tour={modulePage ? 'finance-tabs' : undefined}
+            data-active-tab={modulePage ? activeTab : undefined}
+            className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5"
+          >
             <div>
               <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Executive Finance Hub
+                {modulePage ? tabs.find((tab) => tab.key === modulePage)?.label : 'Executive Finance Hub'}
               </h2>
               <p className="text-xs font-pmedium text-slate-500 mt-1">
                 Master control over budgets, spending audits, and document tracking.
               </p>
             </div>
-            {errorMessage && (
-              <div className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-xs font-semibold border border-red-200">
-                {errorMessage}
-              </div>
-            )}
+            <div className="flex items-center gap-2 flex-wrap">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+              {errorMessage && (
+                <div className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-xs font-semibold border border-red-200">
+                  {errorMessage}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* MAIN TABS */}
-          <div data-tour="finance-tabs" className="mb-3 flex w-full gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm shrink-0 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex-1 min-w-[160px] py-2 px-4 rounded-full text-[10px] font-pmedium uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 whitespace-nowrap ${
-                  activeTab === tab.key
-                    ? 'text-white'
-                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                {activeTab === tab.key && (
-                  <motion.div layoutId="financeMainTabs" className="absolute inset-0 bg-[#2563EB] rounded-full shadow-sm z-[-1]" />
-                )}
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          {/* MAIN TABS — hidden when opened from a module card */}
+          {!modulePage && (
+            <div data-tour="finance-tabs" data-active-tab={activeTab} className="mb-3 flex w-full gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm shrink-0 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex-1 min-w-[160px] py-2 px-4 rounded-full text-[10px] font-pmedium uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 whitespace-nowrap ${
+                    activeTab === tab.key
+                      ? 'text-white'
+                      : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  {activeTab === tab.key && (
+                    <motion.div layoutId="financeMainTabs" className="absolute inset-0 bg-[#2563EB] rounded-full shadow-sm z-[-1]" />
+                  )}
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* STAT CARDS */}
           <div data-tour="finance-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
@@ -587,6 +656,7 @@ export function FinancePage() {
                     {approvalSubTab === 'annual' ? (
                       <tr>
                         <th className="px-5 py-4">Department</th>
+                        {unitScope !== 'current' && <th className="px-5 py-4">Unit</th>}
                         <th className="px-5 py-4">Total Requested Budget</th>
                         <th className="px-5 py-4">Actual Spend (FY)</th>
                         <th className="px-5 py-4">Status</th>
@@ -595,6 +665,7 @@ export function FinancePage() {
                     ) : (
                       <tr>
                         <th className="px-5 py-4">Department</th>
+                        {unitScope !== 'current' && <th className="px-5 py-4">Unit</th>}
                         <th className="px-5 py-4">Amount Requested</th>
                         <th className="px-5 py-4">Justification</th>
                         <th className="px-5 py-4">Status</th>
@@ -607,6 +678,7 @@ export function FinancePage() {
                       visibleAnnualRequests.map((req) => (
                         <tr key={req.id} className="hover:bg-slate-50/50 transition-colors group">
                           <td className="px-5 py-4 font-pmedium text-slate-900">{req.department}</td>
+                          {unitScope !== 'current' && <td className="px-5 py-4 text-slate-600">{req.unitName || '—'}</td>}
                           <td className="px-5 py-4 font-pmedium text-slate-900">{formatCurrency(req.requestedBudget)}</td>
                           <td className="px-5 py-4 font-pmedium text-slate-500">{formatCurrency(getDepartmentActualSpend(req.department))}</td>
                           <td className="px-5 py-4">
@@ -627,10 +699,10 @@ export function FinancePage() {
                                   <button onClick={() => { setDecisionComment(''); setDecisionPrompt({ action: 'Discuss', request: { ...req, type: 'annual' } }); }} className="p-2 bg-white border border-blue-200 text-blue-600 hover:bg-blue-50 rounded-lg transition-all shadow-sm" title="Discuss">
                                     <MessageSquare size={14} />
                                   </button>
-                                  <button onClick={() => { setDecisionComment(''); setDecisionPrompt({ action: 'Rejected', request: { ...req, type: 'annual' } }); }} className="p-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-all shadow-sm" title="Reject">
+                                  <button onClick={() => { setDecisionComment(''); setDecisionPrompt({ action: 'Rejected', request: { ...req, type: 'annual' } }); }} disabled={isReadOnly} className="p-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-all shadow-sm" title="Reject">
                                     <XCircle size={14} />
                                   </button>
-                                  <button onClick={() => setShowApproveConfirm({ ...req, type: 'annual' })} className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm" title="Approve">
+                                  <button onClick={() => setShowApproveConfirm({ ...req, type: 'annual' })} disabled={isReadOnly} className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm" title="Approve">
                                     <CheckCircle2 size={14} />
                                   </button>
                                 </>
@@ -643,6 +715,7 @@ export function FinancePage() {
                       visibleExtraRequests.map((req) => (
                         <tr key={req.id} className="hover:bg-slate-50/50 transition-colors group">
                           <td className="px-5 py-4 font-pmedium text-slate-900">{req.department}</td>
+                          {unitScope !== 'current' && <td className="px-5 py-4 text-slate-600">{req.unitName || '—'}</td>}
                           <td className="px-5 py-4 font-pmedium text-slate-900">{formatCurrency(req.amount)}</td>
                           <td className="px-5 py-4">
                             <div className="text-xs font-pmedium text-slate-800 max-w-[250px] truncate">{req.title || req.targetTitle || 'Extra Budget'}</div>
@@ -666,10 +739,10 @@ export function FinancePage() {
                                   <button onClick={() => { setDecisionComment(''); setDecisionPrompt({ action: 'Discuss', request: { ...req, type: 'extra' } }); }} className="p-2 bg-white border border-blue-200 text-blue-600 hover:bg-blue-50 rounded-lg transition-all shadow-sm" title="Discuss">
                                     <MessageSquare size={14} />
                                   </button>
-                                  <button onClick={() => { setDecisionComment(''); setDecisionPrompt({ action: 'Rejected', request: { ...req, type: 'extra' } }); }} className="p-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-all shadow-sm" title="Reject">
+                                  <button onClick={() => { setDecisionComment(''); setDecisionPrompt({ action: 'Rejected', request: { ...req, type: 'extra' } }); }} disabled={isReadOnly} className="p-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-all shadow-sm" title="Reject">
                                     <XCircle size={14} />
                                   </button>
-                                  <button onClick={() => setShowApproveConfirm({ ...req, type: 'extra' })} className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm" title="Approve">
+                                  <button onClick={() => setShowApproveConfirm({ ...req, type: 'extra' })} disabled={isReadOnly} className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm" title="Approve">
                                     <CheckCircle2 size={14} />
                                   </button>
                                 </>
@@ -681,7 +754,7 @@ export function FinancePage() {
                     )}
                     {((approvalSubTab === 'annual' && visibleAnnualRequests.length === 0) || (approvalSubTab === 'extra' && visibleExtraRequests.length === 0)) && (
                        <tr>
-                         <td colSpan={5} className="text-center py-20 text-slate-400 font-pmedium">
+                         <td colSpan={unitScope !== 'current' ? 6 : 5} className="text-center py-20 text-slate-400 font-pmedium">
                            No items found.
                          </td>
                        </tr>
@@ -696,6 +769,7 @@ export function FinancePage() {
                   <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                     <tr>
                       <th className="px-5 py-4">Department Name</th>
+                      {unitScope !== 'current' && <th className="px-5 py-4">Unit</th>}
                       <th className="px-5 py-4">Approved Annual Budget</th>
                       <th className="px-5 py-4">Total Spent (YTD)</th>
                       <th className="px-5 py-4">Remaining Balance</th>
@@ -712,6 +786,7 @@ export function FinancePage() {
                       return (
                         <tr key={dept.id} className="hover:bg-slate-50/50 transition-colors group">
                           <td className="px-5 py-4 font-pmedium text-slate-900"><Building2 size={14} className="inline mr-2 text-slate-400"/>{dept.name}</td>
+                          {unitScope !== 'current' && <td className="px-5 py-4 text-slate-600">{dept.unitName || '—'}</td>}
                           <td className="px-5 py-4">
                             <div className="font-pmedium text-slate-700">{formatCurrency(approvedBudget)}</div>
                             {dept.extraGrantedYTD > 0 && <div className="text-[10px] font-pmedium text-slate-500">+ {formatCurrency(dept.extraGrantedYTD)} Extra</div>}
@@ -750,7 +825,7 @@ export function FinancePage() {
                     })}
                     {visibleDepartments.length === 0 && (
                        <tr>
-                         <td colSpan={6} className="text-center py-20 text-slate-400 font-pmedium">
+                         <td colSpan={unitScope !== 'current' ? 7 : 6} className="text-center py-20 text-slate-400 font-pmedium">
                            No departments found.
                          </td>
                        </tr>
@@ -845,7 +920,7 @@ export function FinancePage() {
                 event.preventDefault();
                 const comment = decisionComment.trim();
                 if (!comment) return;
-                handleAction(decisionPrompt.request.type, decisionPrompt.request.id, decisionPrompt.action, comment);
+                handleAction(decisionPrompt.request.type, decisionPrompt.request.id, decisionPrompt.action, comment, decisionPrompt.request.workspaceId);
               }}
             >
               <div>
@@ -897,8 +972,9 @@ export function FinancePage() {
                 </button>
                 <button
                   type="button"
-                  disabled={isSavingDecision}
-                  onClick={() => { const req = showApproveConfirm; setShowApproveConfirm(null); handleAction(req.type, req.id, 'Approved'); }}
+                  disabled={isReadOnly || isSavingDecision}
+                  title={readOnlyTooltip}
+                  onClick={() => { const req = showApproveConfirm; setShowApproveConfirm(null); handleAction(req.type, req.id, 'Approved', '', req.workspaceId); }}
                   className="flex-1 rounded-xl bg-green-600 py-3 text-xs font-pmedium text-white shadow-sm hover:bg-green-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSavingDecision ? 'Approving…' : <>Approve Budget <CheckCircle2 size={14} /></>}

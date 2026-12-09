@@ -18,6 +18,7 @@ import { downloadReportFile } from "@/utils/report-download";
 import ExportReportModal, { type ExportParams } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
 import BulkUploadModal from "@/components/BulkUploadModal";
+import useReadOnlySession from "../../hooks/useReadOnlySession";
 import {
   createRecruitmentCandidate,
   bulkUploadRecruitmentJobOpenings,
@@ -270,6 +271,7 @@ interface CandidateDetailModalProps {
 function CandidateDetailModal({
   candidate, onClose, onReject, onAccept, onSendEmail, onConvert, busyId,
 }: CandidateDetailModalProps) {
+  const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const fd = candidate.formData || {};
   const resumeUrl = candidate.resumeUrl || candidate.resumeMeta?.url || "";
   const customFieldEntries = parseCustomFields(fd.customFields || "");
@@ -394,7 +396,8 @@ function CandidateDetailModal({
             <>
               <button
                 onClick={() => candidate.id && onReject(candidate.id)}
-                disabled={busyId === candidate.id}
+                disabled={isReadOnly || busyId === candidate.id}
+                title={readOnlyTooltip}
                 className="flex-1 py-2.5 bg-white border border-red-200 text-red-600 rounded-xl font-pmedium text-[12px] hover:bg-red-50 transition-colors shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-60"
               >
                 <XCircle size={14} /> Reject
@@ -1531,12 +1534,15 @@ export default function HRRecruitmentPage({
   if (isLoading) return <HRRecruitmentSkeleton />;
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4" data-active-tab={activeTab}>
 
           {/* ── Header ── */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+          <div
+            data-tour="hr-recruit-header"
+            className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5"
+          >
             <div>
               <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
                 {mode === "careers"

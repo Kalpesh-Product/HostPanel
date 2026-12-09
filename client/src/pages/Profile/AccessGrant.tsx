@@ -1487,7 +1487,7 @@ export default function AccessGrantsPage() {
 
   if (isLoading) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col gap-4 animate-pulse">
             <div className="h-8 bg-slate-200 rounded w-1/4" />
@@ -1503,12 +1503,12 @@ export default function AccessGrantsPage() {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* 1. HEADER */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+          <div data-tour="access-grants-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
             <div>
               <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
                 Access Grants
@@ -1687,7 +1687,7 @@ export default function AccessGrantsPage() {
                             {getStatusBadge(user.status)}
                           </td>
                           <td className="px-5 py-4">
-                            <div className="flex items-center justify-end gap-2">
+                            <div data-tour="access-grants-row-actions" className="flex items-center justify-end gap-2">
                               {user.roleGroup === 'Founder' ? (
                                 <span
                                   className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2 text-[9px] font-pmedium uppercase leading-none tracking-wide text-emerald-700"
@@ -1798,7 +1798,7 @@ export default function AccessGrantsPage() {
                 </div>
 
                 <div className="space-y-3">
-                    <h3 className="font-pmedium text-slate-700 text-sm uppercase ">Available Actions</h3>
+                    <h3 className="font-pmedium text-slate-700 text-sm uppercase">Available Actions</h3>
 
                     {canEditAccessGrants && (
                       <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-pmedium text-blue-800">

@@ -76,6 +76,14 @@ export const addPayrollAdjustment = async (cycleId: string, profileId: string, p
   return axiosPrivate.post(`/api/hr/payroll/cycles/${cycleId}/employees/${profileId}/adjustments`, payload);
 };
 
+export const undoPayrollAdjustment = async (cycleId: string, profileId: string) => {
+  return axiosPrivate.post(`/api/hr/payroll/cycles/${cycleId}/employees/${profileId}/adjustments/undo`);
+};
+
+export const togglePayrollEmployeeExclusion = async (cycleId: string, profileId: string, excluded: boolean) => {
+  return axiosPrivate.patch(`/api/hr/payroll/cycles/${cycleId}/employees/${profileId}/exclude`, { excluded });
+};
+
 export const getPayrollPayslipTemplatePreview = async (templateId: string) => {
   return axiosPrivate.get('/api/hr/payroll/payslip-template-preview/' + encodeURIComponent(templateId), {
     responseType: 'blob',
@@ -84,4 +92,8 @@ export const getPayrollPayslipTemplatePreview = async (templateId: string) => {
 
 export const selectPayrollPayslipTemplate = async (templateId: string) => {
   return axiosPrivate.post('/api/hr/payroll/payslip-template', { templateId });
+};
+
+export const updatePayrollStatutorySettings = async (enabled: boolean) => {
+  return axiosPrivate.patch('/api/hr/payroll/statutory-settings', { enabled });
 };

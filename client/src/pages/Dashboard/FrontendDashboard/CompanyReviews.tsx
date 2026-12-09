@@ -215,7 +215,7 @@ export default function CompanyReviews() {
 
   if (isPending) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col gap-4">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
@@ -270,7 +270,7 @@ export default function CompanyReviews() {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4 text-slate-700 font-sans">
 
@@ -287,7 +287,7 @@ export default function CompanyReviews() {
           </div>
 
           {/* STAT CARDS */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-1 shrink-0">
+          <div data-tour="nomad-reviews-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-1 shrink-0">
             <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md">
               <div className="min-w-0">
                 <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Total Reviews</p>
@@ -337,7 +337,7 @@ export default function CompanyReviews() {
                 </div>
               </div>
               <div />
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
+              <div data-tour="nomad-reviews-filters" className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
                 <select
                   value={ratingFilter}
                   onChange={(e) => setRatingFilter(e.target.value)}

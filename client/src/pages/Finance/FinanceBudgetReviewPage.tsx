@@ -10,7 +10,6 @@ import {
   FileText,
   MessageSquare,
   PieChart,
-  Search,
   X,
   XCircle,
 } from 'lucide-react';
@@ -19,9 +18,13 @@ import { applyFinanceApprovalDecision, getFinanceSnapshot } from '@/services/fin
 import { getStoredUser } from '@/lib/auth-session';
 import { DEFAULT_FISCAL_YEAR } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
+import DataTable from '@/components/page/DataTable';
+import MetricCardGrid from '@/components/page/MetricCardGrid';
+import ModuleHeader from '@/components/page/ModuleHeader';
 import { ApprovalFlowBadges, hasApprovalProgress } from '@/components/finance/ApprovalFlowBadges';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
+import useReadOnlySession from '@/hooks/useReadOnlySession';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
 import {
   enrichAnnualRequestWithDepartmentPlan,
@@ -91,6 +94,7 @@ export function FinanceBudgetReviewPage() {
   const [monthSearchQuery, setMonthSearchQuery] = useState('');
 
   const workspacePreferences = useWorkspacePreferences();
+  const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const formatCurrency = useCallback(
     (val: number) => formatWorkspaceCurrency(Number(val || 0), workspacePreferences.currency, { maximumFractionDigits: 0 }),
     [workspacePreferences.currency],
@@ -278,7 +282,7 @@ export function FinanceBudgetReviewPage() {
 
   if (isLoading && !request) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <TablePageSkeleton rows={8} columns={5} />
       </div>
     );
@@ -286,7 +290,7 @@ export function FinanceBudgetReviewPage() {
 
   if (!request) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
             <AlertCircle size={28} className="text-red-400" />
@@ -314,74 +318,51 @@ export function FinanceBudgetReviewPage() {
     ? String(fmBudget?.details || '')
     : String(rawRequest?.reason || rawRequest?.breakdown || '');
 
+  const statusLabel = (() => {
+    const label = overallStatus || 'Pending';
+    if (!['pending', 'discuss'].includes(label.toLowerCase())) return label;
+    const ownerStatus = String(approvalFlow?.owner?.status || '').toLowerCase();
+    const fmStatus = String(approvalFlow?.financeManager?.status || '').toLowerCase();
+    if (ownerStatus === 'approved' && fmStatus !== 'approved') return `${label} Finance Manager`;
+    if (fmStatus === 'approved' && ownerStatus !== 'approved') return `${label} Founder`;
+    return label;
+  })();
+
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
-          {/* Header — back arrow beside title (matches Visitor Management frontdesk pattern) */}
-          <div className="flex items-center gap-3">
-            <button onClick={exitToBack} className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm" title="Back">
-              <ArrowLeft size={16} />
-            </button>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {request.department} Annual Budget Review
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {reviewer === 'owner' ? 'Founder approval desk' : 'Finance Manager approval desk'} | {request.department}
-              </p>
-            </div>
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 shrink-0">
-              <Calendar size={12} /> {fiscalYear}
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={exitToBack}
+            title="Back"
+            className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-500 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+          >
+            <ArrowLeft size={13} /> Back
+          </button>
+          <ModuleHeader
+            icon={PieChart}
+            title={`${request.department} Annual Budget Review`}
+            subtitle={`${reviewer === 'owner' ? 'Founder approval desk' : 'Finance Manager approval desk'} | ${request.department}`}
+            actions={
+              <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 shrink-0">
+                  <Calendar size={12} /> {fiscalYear}
+                </span>
+                {hasApprovalProgress(approvalFlow) ? <ApprovalFlowBadges flow={approvalFlow} /> : null}
+              </div>
+            }
+          />
 
-          {/* Summary stat cards (app stat-card pattern) */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-blue-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Department</p>
-                <p className="text-[15px] font-pmedium text-slate-900 truncate">{request.department}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><Building2 size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-amber-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Total Requested</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(totalRequested)}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-amber-50 text-amber-600 shrink-0"><PieChart size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-slate-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Submitted By</p>
-                <p className="text-[15px] font-pmedium text-slate-900 truncate">{request.submittedByName || 'Not available'}</p>
-                <p className="text-[10px] font-pmedium text-slate-400">{submittedLabel}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-slate-50 text-slate-600 shrink-0"><FileText size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-emerald-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Status</p>
-                {hasApprovalProgress(approvalFlow) ? (
-                  <span className="block mt-1"><ApprovalFlowBadges flow={approvalFlow} /></span>
-                ) : (
-                  <span className={`inline-flex w-fit px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-widest border ${overallStatus.toLowerCase() === 'approved' || overallStatus === 'Active' ? 'bg-green-50 text-green-700 border-green-200' : overallStatus.toLowerCase() === 'rejected' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                    {(() => {
-                      const label = overallStatus || 'Pending';
-                      if (!['pending', 'discuss'].includes(label.toLowerCase())) return label;
-                      const ownerStatus = String(approvalFlow?.owner?.status || '').toLowerCase();
-                      const fmStatus = String(approvalFlow?.financeManager?.status || '').toLowerCase();
-                      if (ownerStatus === 'approved' && fmStatus !== 'approved') return `${label} Finance Manager`;
-                      if (fmStatus === 'approved' && ownerStatus !== 'approved') return `${label} Founder`;
-                      return label;
-                    })()}
-                  </span>
-                )}
-              </div>
-              <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><CheckCircle2 size={16} /></div>
-            </div>
-          </div>
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              { label: 'Department', value: request.department, note: 'Budget owner', icon: Building2, tone: 'blue' as const },
+              { label: 'Total Requested', value: formatCurrency(totalRequested), note: `Fiscal year ${fiscalYear}`, icon: PieChart, tone: 'amber' as const },
+              { label: 'Submitted By', value: request.submittedByName || 'Not available', note: submittedLabel || 'Date not recorded', icon: FileText, tone: 'slate' as const },
+              { label: 'Status', value: statusLabel, note: revealPaymentColumns ? 'Payment detail unlocked' : 'Payment detail unlocks after approval', icon: CheckCircle2, tone: revealPaymentColumns ? ('emerald' as const) : ('rose' as const) },
+            ]}
+          />
 
           {/* Decision actions — right after the summary cards */}
           {(() => {
@@ -436,116 +417,109 @@ export function FinanceBudgetReviewPage() {
             </div>
           )}
 
-          {/* Monthly expense plan — data panel */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
-            {reviewer === 'financeManager' && String(fmBudget?.status || '') === 'Pending Review' && (
-              <div className="px-3 sm:px-4 lg:px-5 pt-3 sm:pt-4 lg:pt-5 bg-slate-50/50">
-                <span className="inline-flex text-[9px] font-pmedium uppercase tracking-widest text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
-                  Vendor &amp; payment details unlock after approval
-                </span>
-              </div>
-            )}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 bg-slate-50/50 flex flex-col xl:flex-row xl:items-center gap-3">
-              <div className="flex flex-1 items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+          {/* Monthly expense plan — shared table */}
+          {reviewer === 'financeManager' && String(fmBudget?.status || '') === 'Pending Review' && (
+            <div>
+              <span className="inline-flex text-[9px] font-pmedium uppercase tracking-widest text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                Vendor &amp; payment details unlock after approval
+              </span>
+            </div>
+          )}
+
+          <DataTable
+            rows={filteredMonths}
+            rowKey={(month: any) => String(month.key)}
+            pageSize={15}
+            emptyText={
+              months.length === 0
+                ? 'No monthly breakdown has been submitted for this request.'
+                : 'No months match this filter.'
+            }
+            searchValue={monthSearchQuery}
+            onSearchChange={setMonthSearchQuery}
+            searchPlaceholder="Search month..."
+            filters={
+              <select
+                value={monthStatusFilter}
+                onChange={(event) => setMonthStatusFilter(event.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+              >
                 {MONTH_STATUS_FILTERS.map((pill) => (
-                  <button
-                    key={pill.key}
-                    onClick={() => setMonthStatusFilter(pill.key)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      monthStatusFilter === pill.key
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
+                  <option key={pill.key} value={pill.key}>
                     {pill.label}
-                  </button>
+                  </option>
                 ))}
-              </div>
-              <div className="relative w-full sm:w-64 shrink-0">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input
-                  type="text" placeholder="Search month..."
-                  value={monthSearchQuery} onChange={(e) => setMonthSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                />
-              </div>
-            </div>
-            <div className="flex-1 overflow-x-auto">
-            {months.length === 0 ? (
-              <p className="m-4 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-400">No monthly breakdown has been submitted for this request.</p>
-            ) : (
-                <table className="w-full text-left min-w-[900px]">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="w-[60px] px-5 py-4 text-center">Sr No</th>
-                      <th className="px-5 py-4">Month</th>
-                      <th className="w-[140px] px-5 py-4 text-right">Projected</th>
-                      <th className="w-[140px] px-5 py-4 text-right">Actual</th>
-                      <th className="w-[110px] px-5 py-4 text-center">Expenses</th>
-                      <th className="w-[140px] px-5 py-4">Status</th>
-                      <th className="w-[90px] px-5 py-4 text-center">View</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredMonths.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="text-center py-16 text-slate-400 font-pmedium text-xs">No months match this filter.</td>
-                      </tr>
-                    )}
-                    {filteredMonths.map((month, mIdx) => {
-                      const expenses = Array.isArray(month.expenses) ? month.expenses : [];
-                      const monthStatus = getMonthStatusKey(month) === 'over-budget'
-                        ? { label: 'Over Budget', className: 'bg-rose-50 text-rose-700 border-rose-200' }
-                        : getMonthStatusKey(month) === 'in-progress'
-                          ? { label: 'In Progress', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
-                          : { label: 'Not Started', className: 'bg-slate-100 text-slate-500 border-slate-200' };
-                      return (
-                        <tr key={month.key} className="hover:bg-slate-50/50 transition-colors group">
-                          <td className="px-5 py-4 text-center">
-                            <p className="text-xs font-pmedium text-slate-400">{mIdx + 1}</p>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-2">
-                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                                <Calendar size={13} />
-                              </span>
-                              <p className="text-xs font-pmedium text-slate-900">{month.label}{month.title ? ` — ${month.title}` : ''}</p>
-                            </div>
-                          </td>
-                          <td className="px-5 py-4 text-right">
-                            <p className="whitespace-nowrap text-xs font-pmedium text-slate-900">{formatCurrency(month.projected)}</p>
-                          </td>
-                          <td className="px-5 py-4 text-right">
-                            <p className={`whitespace-nowrap text-xs font-pmedium ${month.actualSpent > month.projected ? 'text-rose-600' : month.actualSpent > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
-                              {formatCurrency(month.actualSpent)}
-                            </p>
-                          </td>
-                          <td className="px-5 py-4 text-center">
-                            <p className="text-xs font-pmedium text-slate-600">{expenses.length}</p>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className={`inline-flex px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-widest border ${monthStatus.className}`}>{monthStatus.label}</span>
-                          </td>
-                          <td className="px-5 py-4 text-center">
-                            <button
-                              type="button"
-                              onClick={() => navigate(`${reviewBasePath}/review/annual/${encodeURIComponent(requestId)}/month/${encodeURIComponent(month.key)}`, {
-                                state: { month, request, reviewer, revealPaymentColumns, extraRequests, fiscalYear, requestId },
-                              })}
-                              className="mx-auto flex items-center justify-center p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                              title="View Month Expenses"
-                            >
-                              <Eye size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              </select>
+            }
+            columns={[
+              {
+                key: 'month',
+                header: 'Month',
+                render: (month: any) => (
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                      <Calendar size={13} />
+                    </span>
+                    <p className="text-xs font-pmedium text-slate-900">
+                      {month.label}{month.title ? ` — ${month.title}` : ''}
+                    </p>
+                  </div>
+                ),
+              },
+              {
+                key: 'projected',
+                header: 'Projected',
+                className: 'text-right font-pmedium text-slate-900',
+                render: (month: any) => formatCurrency(month.projected),
+              },
+              {
+                key: 'actual',
+                header: 'Actual',
+                className: 'text-right font-pmedium',
+                render: (month: any) => (
+                  <span className={month.actualSpent > month.projected ? 'text-rose-600' : month.actualSpent > 0 ? 'text-emerald-600' : 'text-slate-400'}>
+                    {formatCurrency(month.actualSpent)}
+                  </span>
+                ),
+              },
+              {
+                key: 'expenses',
+                header: 'Expenses',
+                className: 'text-center font-pmedium text-slate-600',
+                render: (month: any) => (Array.isArray(month.expenses) ? month.expenses.length : 0),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                render: (month: any) => {
+                  const key = getMonthStatusKey(month);
+                  const preset =
+                    key === 'over-budget'
+                      ? { label: 'Over Budget', className: 'bg-rose-50 text-rose-700 border-rose-200' }
+                      : key === 'in-progress'
+                        ? { label: 'In Progress', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+                        : { label: 'Not Started', className: 'bg-slate-100 text-slate-500 border-slate-200' };
+                  return (
+                    <span className={`inline-flex px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-widest border ${preset.className}`}>
+                      {preset.label}
+                    </span>
+                  );
+                },
+              },
+            ]}
+            actions={(month: any) => (
+              <button
+                type="button"
+                onClick={() => navigate(`${reviewBasePath}/review/annual/${encodeURIComponent(requestId)}/month/${encodeURIComponent(month.key)}`, {
+                  state: { month, request, reviewer, revealPaymentColumns, extraRequests, fiscalYear, requestId },
+                })}
+                className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                title="View Month Expenses"
+              >
+                <Eye size={13} />
+              </button>
             )}
-            </div>
-          </div>
+          />
 
         </div>
       </PageFrame>
@@ -621,7 +595,8 @@ export function FinanceBudgetReviewPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={isSavingDecision}
+                  disabled={isReadOnly || isSavingDecision}
+                  title={readOnlyTooltip}
                   onClick={() => { setShowApproveConfirm(false); submitDecision('Approved'); }}
                   className="flex-1 rounded-xl bg-green-600 py-3 text-xs font-pmedium text-white shadow-sm hover:bg-green-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                 >

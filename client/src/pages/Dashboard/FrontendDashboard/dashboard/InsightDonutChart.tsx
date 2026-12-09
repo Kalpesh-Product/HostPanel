@@ -158,7 +158,7 @@ const InsightDonutChart = ({
         },
       },
       tooltip: {
-        theme: "light",
+        theme: "dark",
         y: {
           formatter: (value: number, ctx: { seriesIndex?: number }) => {
             const index = ctx?.seriesIndex ?? 0;

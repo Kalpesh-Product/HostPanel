@@ -9,13 +9,16 @@ import {
   Eye,
   FileText,
   Loader2,
+  Printer,
   Receipt,
+  Search,
   UploadCloud,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getStoredUser, normalizeUserRole } from '@/lib/auth-session';
 import { extractDepartmentLabel } from '@/utils/user-helpers';
+import { printPaymentVoucher } from '@/utils/printVoucher';
 import {
   getDepartmentFinanceData,
   recordAdditionalExpensePayment,
@@ -160,6 +163,7 @@ export function DepartmentMonthExpensesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [expenseSearch, setExpenseSearch] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -377,7 +381,7 @@ export function DepartmentMonthExpensesPage() {
 
   if (isLoading && !month) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <TablePageSkeleton rows={8} columns={6} />
       </div>
     );
@@ -385,7 +389,7 @@ export function DepartmentMonthExpensesPage() {
 
   if (!month) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
             <AlertCircle size={28} className="text-red-400" />
@@ -412,9 +416,21 @@ export function DepartmentMonthExpensesPage() {
   });
   const monthProjectedTotal = approvedMonthExpenses.reduce((sum, expense) => sum + Number(expense.projectedAmount || 0), 0);
   const monthActualTotal = approvedMonthExpenses.reduce((sum, expense) => sum + Number(expense.actualSpent || 0), 0);
+  const expenseTerm = expenseSearch.trim().toLowerCase();
+  const visibleMonthExpenses = expenseTerm
+    ? approvedMonthExpenses.filter((expense) =>
+        [
+          expense.title,
+          formatFinancePaymentStatus(expense.paymentStatus, 'Unpaid'),
+          String((expense as any)?.vendorName || ''),
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(expenseTerm)),
+      )
+    : approvedMonthExpenses;
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* Header — back arrow beside title */}
@@ -457,10 +473,20 @@ export function DepartmentMonthExpensesPage() {
 
           {/* Expense table */}
           <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 bg-slate-50/50">
+            <div className="flex flex-col gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4 lg:p-5">
               <h4 className="text-[10px] sm:text-xs font-pmedium text-slate-900 uppercase tracking-widest flex items-center gap-2">
                 <Receipt size={13} className="text-[#2563EB]" /> Expense Line Items
               </h4>
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                <input
+                  type="search"
+                  value={expenseSearch}
+                  onChange={(event) => setExpenseSearch(event.target.value)}
+                  placeholder="Search expense or status..."
+                  className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none placeholder:text-slate-400 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                />
+              </div>
             </div>
             <div className="flex-1 overflow-x-auto">
               <table className="w-full text-left min-w-[700px]">
@@ -475,7 +501,7 @@ export function DepartmentMonthExpensesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100/60">
-                  {approvedMonthExpenses.map((expense, eIdx) => (
+                  {visibleMonthExpenses.map((expense, eIdx) => (
                     <tr key={expense.id || eIdx} className="hover:bg-slate-50/50 transition-colors group">
                       <td className="px-5 py-4 text-center">
                         <p className="text-xs font-pmedium text-slate-400">{eIdx + 1}</p>
@@ -497,9 +523,13 @@ export function DepartmentMonthExpensesPage() {
                       </td>
                     </tr>
                   ))}
-                  {approvedMonthExpenses.length === 0 && (
+                  {visibleMonthExpenses.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="text-center py-16 text-slate-400 font-pmedium text-xs">No expenses listed for this month.</td>
+                      <td colSpan={6} className="text-center py-16 text-slate-400 font-pmedium text-xs">
+                        {approvedMonthExpenses.length === 0
+                          ? 'No expenses listed for this month.'
+                          : 'No expenses match your search.'}
+                      </td>
                     </tr>
                   )}
                 </tbody>
@@ -517,9 +547,38 @@ export function DepartmentMonthExpensesPage() {
               <h2 className="text-xl font-pmedium text-slate-900 flex items-center gap-2">
                 <Receipt size={20} className="text-[#2563EB]" /> Expense Details
               </h2>
-              <button onClick={() => setViewingExpense(null)} className="shrink-0 rounded-full bg-white p-2 text-slate-500 shadow-sm transition-transform hover:scale-110" aria-label="Close">
-                <X size={18} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const paymentStatusLabel = formatFinancePaymentStatus(
+                      viewingExpense.expense.paymentStatus || viewingExpense.expense.status,
+                      'Pending',
+                    );
+                    const opened = printPaymentVoucher({
+                      companyName: String((financeData as any)?.companyName || (financeData as any)?.workspaceName || 'WONO Host Panel'),
+                      department: String((financeData as any)?.plan?.department || ''),
+                      fiscalYear: String((financeData as any)?.plan?.fiscalYear || ''),
+                      monthLabel: monthLabels[viewingExpense.month.monthKey] || viewingExpense.month.month,
+                      voucherNo: `PV-${viewingExpense.expense.id || 'expense'}`,
+                      title: viewingExpense.expense.title,
+                      description: viewingExpense.expense.description,
+                      vendorName: viewingExpense.expense.vendorName,
+                      projectedAmount: Number(viewingExpense.expense.projectedAmount || 0),
+                      actualAmount: Number(viewingExpense.expense.actualSpent || 0),
+                      paymentStatus: paymentStatusLabel,
+                      invoices: getExpenseInvoices(viewingExpense.expense),
+                    });
+                    if (!opened) toast.error('Allow pop-ups for this site to print the voucher.');
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
+                >
+                  <Printer size={14} /> Voucher
+                </button>
+                <button onClick={() => setViewingExpense(null)} className="shrink-0 rounded-full bg-white p-2 text-slate-500 shadow-sm transition-transform hover:scale-110" aria-label="Close">
+                  <X size={18} />
+                </button>
+              </div>
             </div>
             <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto bg-white space-y-5">
               <div className="grid grid-cols-2 gap-4">

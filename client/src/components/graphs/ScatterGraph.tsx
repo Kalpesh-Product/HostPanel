@@ -82,7 +82,7 @@ const ScatterGraph = () => {
   const options = {
     chart: {
       type: "scatter",
-      fontFamily:'Poppins-Regular',
+      fontFamily:'Poppins-SemiBold',
       zoom: {
         enabled: true,
         type: "xy",

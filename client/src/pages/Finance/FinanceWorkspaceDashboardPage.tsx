@@ -19,6 +19,7 @@ import {
 import { Link } from "react-router-dom";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
 import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import financeBannerImage from "../../assets/finance-dashboard-banner.webp";
@@ -79,6 +80,54 @@ const MODULES = [
     route: "/department-accesses/finance-department/accounting",
     description: "Review ledgers, entries, and financial records",
     color: "#7C3AED",
+  },
+  {
+    id: "landlord-payables",
+    label: "Landlord Payables",
+    icon: Landmark,
+    route: "/department-accesses/finance-department/landlord-payables",
+    description: "Manage property owners, lease agreements, and rent payables",
+    color: "#EA580C",
+  },
+  {
+    id: "statutory-payments",
+    label: "Statutory Payments",
+    icon: Receipt,
+    route: "/department-accesses/finance-department/statutory-payments",
+    description: "Track GST, TDS, PF and ESI filings, dues and challans",
+    color: "#DC2626",
+  },
+  {
+    id: "cashflow",
+    label: "Cashflow & Calendar",
+    icon: TrendingUp,
+    route: "/department-accesses/finance-department/cashflow",
+    description: "Money in vs out, due calendar, P&L trend and forecast",
+    color: "#0891B2",
+  },
+  {
+    id: "vendors",
+    label: "Vendors & Payables",
+    icon: WalletCards,
+    route: "/department-accesses/finance-department/vendors",
+    description: "Vendor master with tax and bank details, plus bill ledgers",
+    color: "#65A30D",
+  },
+  {
+    id: "client-invoices",
+    label: "Client Invoices",
+    icon: Receipt,
+    route: "/department-accesses/finance-department/client-invoices",
+    description: "Numbered receivables, tax, ageing and collections",
+    color: "#1E3D73",
+  },
+  {
+    id: "insights",
+    label: "Finance Insights",
+    icon: TrendingUp,
+    route: "/department-accesses/finance-department/insights",
+    description: "Month-by-month operating result and committed-dues forecast",
+    color: "#9333EA",
   },
 ] as const;
 const PALETTE = [
@@ -470,7 +519,7 @@ export default function FinanceWorkspaceDashboardPage() {
       )
       .slice(0, 8);
   const chartBase = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -492,7 +541,7 @@ export default function FinanceWorkspaceDashboardPage() {
   };
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
@@ -657,7 +706,7 @@ export default function FinanceWorkspaceDashboardPage() {
               <RefreshCw size={13} /> Refresh
             </button>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className={getModuleGridClass(modules.length)}>
             {modules.map((module) => {
               const Icon = module.icon;
               return (

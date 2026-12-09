@@ -46,6 +46,46 @@ import { VisitorManagementSkeleton } from '../../components/ui/Skeleton';
 import { statusPillClass } from '../../lib/status-pill';
 import { rowsToReportRows } from '../../utils/exportTable';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
+import PageShell from '../../components/page/PageShell';
+import ModuleHeader from '../../components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard, type MetricTone } from '../../components/page/MetricCardGrid';
+import DataTable from '../../components/page/DataTable';
+
+// One supporting line per stat card so the shared tile always shows a note.
+const VISITOR_METRIC_NOTES: Record<string, string> = {
+  'Checked-In Now': 'Visitors inside right now',
+  'Pending Approval': 'Awaiting a host decision',
+  'Approved / Upcoming': 'Approved and due to arrive',
+  'Checked Out Today': 'Visits completed today',
+  'Total Tours': 'Unit tours recorded',
+  'Tours In Progress': 'Tours happening now',
+  'Upcoming Tours': 'Tours due to start',
+  'Completed Tours': 'Tours already finished',
+  'Bookings Today': "Today's booking requests",
+  'Total Bookings': 'All meeting bookings',
+  'In Progress': 'Currently running',
+  'Completed': 'Finished records',
+  'Cancelled': 'Called off bookings',
+  'Awaiting Payment': 'Payment proof pending',
+  'Confirmed': 'Payment confirmed',
+  'Checked Out': 'Visitors who have left',
+  'Rejected': 'Requests turned down',
+  'Payments Due': 'Payment still pending',
+  'Total Clients': 'Client companies on record',
+  'Walk-in Clients': 'Created at the front desk',
+  'Converted Visitors': 'Visitors turned into clients',
+  'Total Booked Value': 'Value of all bookings',
+};
+
+// The stat cards carry a border-l-* accent; reuse it as the shared tile tone.
+const metricToneFromAccent = (accent?: string): MetricTone => {
+  const match = String(accent || '').match(/border-l-(blue|amber|violet|emerald|rose|cyan|slate|red|indigo|teal)/);
+  const key = match?.[1];
+  if (!key) return 'slate';
+  if (key === 'red') return 'rose';
+  if (key === 'indigo' || key === 'teal') return 'violet';
+  return key as MetricTone;
+};
 import ReportExportButton from '@/components/ReportExportButton';
 import DayPassBookingModal from '../../components/DayPassBookingModal';
 import { Ticket } from 'lucide-react';
@@ -91,6 +131,13 @@ const VISITOR_TYPE_LABELS = {
   standard: 'Standard Visitor',
   department: 'Department Visitor',
   tenant: 'Tenant Company Visitor',
+};
+
+const VISITOR_MODULE_PAGE_TITLES: Record<string, string> = {
+  daily: 'Daily Visitors',
+  history: 'Visitor History',
+  bookings: 'Bookings',
+  clients: 'Clients',
 };
 
 function getVisitorTypeLabel(visitor = {}) {
@@ -1089,22 +1136,36 @@ function normalizeDailyBooking(booking) {
   };
 }
 
-function RecordSubTabs({ items = [], activeKey, onChange }) {
+function VisitorFilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
   return (
-    <div className="flex flex-1 items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          onClick={() => onChange(item.key)}
-          className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium transition-all sm:text-[12px] ${activeKey === item.key
-            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-          }`}
-        >
-          {item.label}
-        </button>
-      ))}
+    <div className="relative flex items-center">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        size={13}
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 text-slate-400"
+      />
     </div>
   );
 }
@@ -1138,7 +1199,9 @@ function ValidationSummary({ errors = {} }) {
   );
 }
 
-export default function VisitorsManagementPage() {
+type VisitorManagementModulePage = 'daily' | 'history' | 'bookings' | 'clients';
+
+export default function VisitorsManagementPage({ modulePage }: { modulePage?: VisitorManagementModulePage } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const { auth } = useAuth();
@@ -1320,6 +1383,7 @@ export default function VisitorsManagementPage() {
     [hasGrant],
   );
   const [activeTab, setActiveTab] = useState(() => {
+    if (modulePage) return modulePage;
     const requestedTab = String(
       new URLSearchParams(location.search).get('tab') || location.state?.tab || 'daily',
     );
@@ -1392,13 +1456,17 @@ export default function VisitorsManagementPage() {
   // Runs once per arrival at the page (not on every URL tweak below), so it
   // never fights the leadId cleanup in the next effect or a manual tab click.
   useEffect(() => {
+    if (modulePage) {
+      setActiveTab(modulePage);
+      return;
+    }
     const requestedTab = String(
       new URLSearchParams(location.search).get('tab') || location.state?.tab || '',
     );
     if (['daily', 'history', 'bookings', 'clients'].includes(requestedTab)) {
       setActiveTab(requestedTab);
     }
-  }, [location.search, location.state?.tab]);
+  }, [location.search, location.state?.tab, modulePage]);
 
   useEffect(() => {
     if (!isFrontdeskPage) return;
@@ -4850,17 +4918,112 @@ export default function VisitorsManagementPage() {
     );
   }
 
-  return (
-    <>
-      <PageFrame>
-      <div className={`p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px] ${isFrontdeskPage ? 'flex flex-col' : ''}`}>
+  const metricCardsFor = (cards: any[]): MetricCard[] =>
+    (cards || []).map((card) => ({
+      label: String(card.label),
+      value: card.value,
+      note: VISITOR_METRIC_NOTES[String(card.label)] || 'Records in this view',
+      icon: card.icon,
+      tone: metricToneFromAccent(card.accent),
+    }));
 
+  const visitorFilterNode = (
+    <div data-tour="visitors-filters" className="flex flex-wrap items-center gap-1.5">
+      {activeTab === 'daily' && (
+        <VisitorFilterSelect
+          label="Filter visitors by status"
+          value={dailyStatusTab}
+          onChange={setDailyStatusTab}
+          options={[
+            { value: 'all', label: `All visitors` },
+            { value: 'pending', label: `Pending` },
+            { value: 'approved', label: `Approved` },
+            { value: 'checked_in', label: `Checked in` },
+            { value: 'checked_out', label: `Checked out` },
+            { value: 'rejected', label: `Rejected` },
+          ]}
+        />
+      )}
+      {activeTab === 'history' && (
+        <>
+          <VisitorFilterSelect
+            label="History month"
+            value={historyMonth}
+            onChange={setHistoryMonth}
+            options={historyMonthOptions.map((month) => ({ value: String(month), label: String(month) }))}
+          />
+          <VisitorFilterSelect
+            label="History year"
+            value={historyYear}
+            onChange={setHistoryYear}
+            options={historyYearOptions.map((year) => ({ value: String(year), label: String(year) }))}
+          />
+        </>
+      )}
+      {activeTab === 'bookings' && (
+        <VisitorFilterSelect
+          label="Filter bookings by status"
+          value={bookingStatusTab}
+          onChange={setBookingStatusTab}
+          options={[
+            { value: 'all', label: `All bookings` },
+            { value: 'upcoming', label: `Upcoming` },
+            { value: 'in_progress', label: `In progress` },
+            { value: 'completed', label: `Completed` },
+            { value: 'cancelled', label: `Cancelled` },
+          ]}
+        />
+      )}
+      {activeTab === 'clients' && (
+        <VisitorFilterSelect
+          label="Filter clients by source"
+          value={clientSourceTab}
+          onChange={setClientSourceTab}
+          options={[
+            { value: 'all', label: `All clients` },
+            { value: 'walk_in', label: `Walk-in` },
+            { value: 'converted', label: `Converted visitors` },
+          ]}
+        />
+      )}
+    </div>
+  );
+  const visitorActionNode = (
+    <div className="flex items-center gap-2">
+      <button
+        data-tour="visitors-day-pass-action"
+        type="button"
+        title="Issue a coworking day pass (daily flexi desk) at the front desk"
+        onClick={() => openDayPassModal({ visitor: null })}
+        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-[10px] font-pmedium text-blue-700 shadow-sm transition-all hover:bg-blue-100 active:scale-95"
+      >
+        <Ticket size={13} strokeWidth={3} /> + WALK-IN DAY PASS
+      </button>
+      <button
+        data-tour="visitors-new-action"
+        type="button"
+        disabled={!canOpenFrontdeskAction}
+        title={!canOpenFrontdeskAction ? 'You do not have permission for frontdesk action tabs.' : undefined}
+        onClick={() => navigate('/visitors/visitor-management/frontdesk-action')}
+        className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-[10px] font-pmedium shadow-sm transition-all whitespace-nowrap ${
+          canOpenFrontdeskAction
+            ? 'bg-[#2563EB] text-white hover:bg-blue-700 active:scale-95'
+            : 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+        }`}
+      >
+        <UserPlus size={13} strokeWidth={3} /> NEW FRONTDESK ACTION
+      </button>
+    </div>
+  );
+
+  return (
+      <PageShell>
         <div className="flex flex-col gap-4">
 
         {isFrontdeskPage && (
           <div className="flex flex-col gap-4">
             {/* full-page header — mirrors tenant-company view header */}
-            <div className="flex items-center gap-3">
+            <div data-tour="frontdesk-header" className="flex items-center gap-3">
               <button type="button" onClick={navigateBackToManagement}
                 className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm"><ArrowLeft size={16} /></button>
               <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -4919,23 +5082,11 @@ export default function VisitorsManagementPage() {
             {/* stat cards — 4 per active tab (tenant-company style). Skipped
                 for Website Booking: a single-lead flow, not a list to summarize. */}
             {visitorMode !== 'website_booking' && (
-            <div data-tour="frontdesk-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-              {(frontdeskStatCards[visitorMode] || frontdeskStatCards.standard).map((card) => {
-                const Icon = card.icon;
-                const textColor = (card.iconBg.match(/text-\S+/) || [])[0] || 'text-slate-900';
-                return (
-                  <div
-                    key={card.label}
-                    className={`bg-white p-5 rounded-[2rem] border border-slate-100 border-l-4 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.accent}`}
-                  >
-                    <div className="min-w-0">
-                      <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${textColor}`}>{card.label}</p>
-                      <p className={`text-[15px] font-pmedium ${textColor}`}>{card.value}</p>
-                    </div>
-                    <div className={`p-2 rounded-2xl ${card.iconBg} shrink-0`}><Icon size={16} /></div>
-                  </div>
-                );
-              })}
+            <div data-tour="frontdesk-stats">
+              <MetricCardGrid
+                cards={metricCardsFor(frontdeskStatCards[visitorMode] || frontdeskStatCards.standard)}
+                columns={4}
+              />
             </div>
             )}
           </div>
@@ -4944,18 +5095,24 @@ export default function VisitorsManagementPage() {
         {!isFrontdeskPage && (<>
 
         {/* 1. HEADER */}
-        <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">Visitor Management</h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">Daily visitors, walk-in bookings, client conversion, payment proof, and invoice handoff in one front desk unit.</p>
-          </div>
-          {(activeTab === 'history' || activeTab === 'bookings' || activeTab === 'clients') && (
-            <ReportExportButton onClick={() => setShowExportModal(true)} />
-          )}
-        </div>
+        <ModuleHeader
+          tourId="visitors-header"
+          icon={Users}
+          title={modulePage ? VISITOR_MODULE_PAGE_TITLES[modulePage] : 'Visitor Management'}
+          subtitle="Daily visitors, walk-in bookings, client conversion, payment proof, and invoice handoff in one front desk unit."
+          actions={
+            (activeTab === 'history' || activeTab === 'bookings' || activeTab === 'clients') ? (
+              <ReportExportButton onClick={() => setShowExportModal(true)} />
+            ) : undefined
+          }
+        />
 
-        {/* 2. MAIN PILL TABS */}
-        <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+        {/* 2. MAIN PILL TABS — hidden when opened from a module card */}
+        {!modulePage && (
+        <div
+          data-tour="visitors-tabs"
+          className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
+        >
           <button
             type="button"
             data-tour="visitors-tab-daily"
@@ -5009,564 +5166,501 @@ export default function VisitorsManagementPage() {
             {!visitorAccess.tabs.clients && <Lock size={12} />} CLIENTS
           </button>
         </div>
+        )}
 
         {/* 3. STATS OVERVIEW — changes with the active tab */}
-        <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-          {(visitorTabStatCards[activeTab] || visitorTabStatCards.daily).map((card) => {
-            const Icon = card.icon;
-            const textColor = (card.iconBg.match(/text-\S+/) || [])[0] || 'text-slate-900';
-            return (
-              <div
-                key={card.label}
-                className={`bg-white p-5 rounded-[2rem] border border-slate-100 border-l-4 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.accent}`}
-              >
-                <div className="min-w-0">
-                  <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${textColor}`}>{card.label}</p>
-                  <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                </div>
-                <div className={`p-2 rounded-2xl ${card.iconBg} shrink-0`}><Icon size={16} /></div>
-              </div>
-            );
-          })}
-        </div>
+        <MetricCardGrid
+          tourId="visitors-stats"
+          columns={4}
+          cards={metricCardsFor(visitorTabStatCards[activeTab] || visitorTabStatCards.daily)}
+        />
 
         {/* 4. TABLE WORKSPACE */}
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-
-          <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-
-            <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-              {activeTab === 'daily' && (
-                <RecordSubTabs
-                  activeKey={dailyStatusTab}
-                  onChange={setDailyStatusTab}
-                  items={[
-                    { key: 'all', label: 'All', count: dailyVisitorCollections.all.length },
-                    { key: 'pending', label: 'Pending', count: dailyVisitorCollections.pending.length },
-                    { key: 'approved', label: 'Approved', count: dailyVisitorCollections.approved.length },
-                    { key: 'checked_in', label: 'Checked In', count: dailyVisitorCollections.checked_in.length },
-                    { key: 'checked_out', label: 'Checked Out', count: dailyVisitorCollections.checked_out.length },
-                    { key: 'rejected', label: 'Rejected', count: dailyVisitorCollections.rejected.length },
-                  ]}
-                />
-              )}
-              {activeTab === 'history' && (
-                <>
-                  <select className="px-3 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none cursor-pointer transition-all" value={historyMonth} onChange={(e) => setHistoryMonth(e.target.value)}>
-                    {historyMonthOptions.map((month) => <option key={month} value={month}>{month}</option>)}
-                  </select>
-                  <select className="px-3 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none cursor-pointer transition-all" value={historyYear} onChange={(e) => setHistoryYear(e.target.value)}>
-                    {historyYearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
-                  </select>
-                </>
-              )}
-              {activeTab === 'bookings' && (
-                <RecordSubTabs
-                  activeKey={bookingStatusTab}
-                  onChange={setBookingStatusTab}
-                  items={[
-                    { key: 'all', label: 'All', count: bookingCollections.all.length },
-                    { key: 'upcoming', label: 'Upcoming', count: bookingCollections.upcoming.length },
-                    { key: 'in_progress', label: 'In Progress', count: bookingCollections.in_progress.length },
-                    { key: 'completed', label: 'Completed', count: bookingCollections.completed.length },
-                    { key: 'cancelled', label: 'Cancelled', count: bookingCollections.cancelled.length },
-                  ]}
-                />
-              )}
-              {activeTab === 'clients' && (
-                <RecordSubTabs
-                  activeKey={clientSourceTab}
-                  onChange={setClientSourceTab}
-                  items={[
-                    { key: 'all', label: 'All Clients', count: clientCollections.all.length },
-                    { key: 'walk_in', label: 'Walk-in', count: clientCollections.walk_in.length },
-                    { key: 'converted', label: 'Converted Visitors', count: clientCollections.converted.length },
-                  ]}
-                />
-              )}
-            </div>
-
-            <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-              {(activeTab === 'daily' || activeTab === 'history' || activeTab === 'bookings' || activeTab === 'clients') && (
-                <div className="relative flex-1 min-w-[160px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input type="text" placeholder="Search records..." className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500" onChange={(e) => setSearchQuery(e.target.value)} />
-                </div>
-              )}
-              <button
-                type="button"
-                title="Issue a coworking day pass (daily flexi desk) at the front desk"
-                onClick={() => openDayPassModal({ visitor: null })}
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-[10px] font-pmedium text-blue-700 shadow-sm transition-all hover:bg-blue-100 active:scale-95 whitespace-nowrap"
-              >
-                <Ticket size={13} strokeWidth={3} /> + WALK-IN DAY PASS
-              </button>
-              <button
-                type="button"
-                disabled={!canOpenFrontdeskAction}
-                title={!canOpenFrontdeskAction ? 'You do not have permission for frontdesk action tabs.' : undefined}
-                onClick={() => navigate('/visitors/visitor-management/frontdesk-action')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-[10px] font-pmedium shadow-sm transition-all whitespace-nowrap ${
-                  canOpenFrontdeskAction
-                    ? 'bg-[#2563EB] text-white hover:bg-blue-700 active:scale-95'
-                    : 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
-                }`}
-              >
-                <UserPlus size={13} strokeWidth={3} /> NEW FRONTDESK ACTION
-              </button>
-            </div>
-          </div>
-
-          {/* --- TAB: DAILY VISITORS --- */}
-          {activeTab === 'daily' && (
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-5 py-4">Badge ID</th>
-                    <th className="px-5 py-4">Visitor Info</th>
-                    <th className="px-5 py-4">Date</th>
-                    <th className="px-5 py-4">Visitor Type</th>
-                    <th className="px-5 py-4">Host</th>
-                    <th className="px-5 py-4">Check-In / Out</th>
-                    <th className="px-5 py-4 text-center">Status</th>
-                    <th className="px-5 py-4 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {selectedDailyVisitors.map((vis) => {
-                    const visitorId = vis.recordId || vis.id;
-                    const normalizedStatus = normalizeText(vis.status || '').replace(/[_-]+/g, ' ');
-                    const normalizedStatusKey = normalizeText(vis.statusKey || '').replace(/[_-]+/g, ' ');
-                    const normalizedApprovalStatus = normalizeText(vis.approvalStatus || '');
-                    const hasCheckInTime = Boolean(vis.checkInAt || (String(vis.checkIn || '').trim() && String(vis.checkIn).trim() !== '--:--'));
-                    const isCheckedOut = isVisitorCheckedOut(vis);
-                    const isCheckedIn = !isCheckedOut && (checkedInVisitorIds.has(String(visitorId)) || hasCheckInTime || normalizedStatus === 'checked in' || normalizedStatusKey === 'checked in');
-                    const isApproved = normalizedApprovalStatus === 'approved' && !isCheckedIn && !isCheckedOut;
-                    const isRejected = normalizedApprovalStatus === 'rejected' || normalizedStatus === 'rejected' || normalizedStatusKey === 'rejected';
-
-                    return (
-                      <tr key={visitorId} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-4 align-top">
-                          <div className="font-pmedium text-slate-600 inline-flex items-center gap-1 whitespace-nowrap">
-                            <BadgeCheck size={14} /> {vis.badgeNo || 'N/A'}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap truncate max-w-[180px]">{vis.name}</div>
-                          <div className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest mt-0.5 flex items-center gap-1 whitespace-nowrap">
-                            <Building size={10} /> {vis.company}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="font-pmedium text-[#0F172A] text-[13px] flex items-center gap-1.5 whitespace-nowrap">
-                            <CalendarDays size={14} className="text-slate-400" /> {vis.date || formatDisplayDate(vis.createdAt)}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <span className={statusPillClass(getVisitorTypeLabel(vis))}>{getVisitorTypeLabel(vis)}</span>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="text-xs font-pmedium text-slate-600 flex items-center gap-1 whitespace-nowrap">
-                            <User size={12} /> <span className="font-pmedium text-[#0F172A] truncate max-w-[150px]">{vis.host}</span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="flex items-center gap-2 font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap">
-                            <span className="text-slate-600">{vis.checkIn || formatTimeLabel(vis.checkInAt) || '--:--'}</span>
-                            <span className="text-slate-300">-</span>
-                            <span className={(vis.checkOut || '--:--') === '--:--' ? 'text-slate-400' : 'text-[#0F172A]'}>{vis.checkOut || formatTimeLabel(vis.checkOutAt) || '--:--'}</span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="flex flex-col items-start gap-0.5">
-                            <span className={statusPillClass(vis.status)}>
-                              {vis.status}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="flex flex-col items-center gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <button title="View details" onClick={() => setViewingVisitor(vis)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all">
-                                <Eye size={15} strokeWidth={2.5} />
-                              </button>
-                              {!isCheckedOut && (
-                                <button title="Print badge" onClick={() => handlePrintBadge(vis)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-700 rounded-lg transition-all">
-                                  <Printer size={15} strokeWidth={2.5} />
-                                </button>
-                              )}
-                              {isCheckedIn ? (
-                                <button title="Check out visitor" onClick={() => setConfirmingCheckout(vis)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all">
-                                  <LogOut size={15} strokeWidth={2.5} />
-                                </button>
-                              ) : isApproved ? (
-                                <button title="Check in visitor" onClick={() => handleAllowEntry(vis)} className="p-1.5 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 rounded-lg transition-all">
-                                  <CheckCircle2 size={15} strokeWidth={2.5} />
-                                </button>
-                              ) : isCheckedOut ? null : (
-                                <button title={isRejected ? 'Rejected' : 'Awaiting approval'} type="button" disabled className={`p-1.5 rounded-lg transition-all ${isRejected ? 'bg-red-50 text-red-400' : 'bg-amber-50 text-amber-500'} cursor-not-allowed`}>
-                                  {isRejected ? <XCircle size={15} strokeWidth={2.5} /> : <Clock size={15} strokeWidth={2.5} />}
-                                </button>
-                              )}
-                            </div>
-                            {(isCheckedIn || isCheckedOut) ? (
-                              <button
-                                type="button"
-                                title={
-                                  isCheckedOut
-                                    ? "Open a walk-in booking pre-filled with this visitor's details. Completing the booking converts them to a client."
-                                    : visitorAccess.modes.walkin_booking
-                                      ? "Open a walk-in booking pre-filled with this visitor's details. Completing the booking checks them out and converts them to a client."
-                                      : "Upgrade your plan to convert visitors to clients."
-                                }
-                                onClick={() => {
-                                  if (!visitorAccess.modes.walkin_booking) {
-                                    toast.error('Upgrade your plan to convert visitors to clients.');
-                                    return;
-                                  }
-                                  openBookingFromVisitor(vis);
-                                }}
-                                disabled={!visitorAccess.modes.walkin_booking}
-                                className={`px-2.5 py-1 border rounded-lg text-[9px] font-pmedium uppercase transition-all inline-flex items-center gap-1 shadow-sm whitespace-nowrap ${
-                                  visitorAccess.modes.walkin_booking
-                                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'
-                                    : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
-                                }`}
-                              >
-                                <UserCheck size={11} /> Convert to Client
-                              </button>
-                            ) : null}
-                            {!isCheckedOut ? (
-                              <button
-                                type="button"
-                                title="Issue a coworking day pass (daily flexi desk) pre-filled with this visitor's details."
-                                onClick={() => openDayPassModal({ visitor: vis })}
-                                className="px-2.5 py-1 border rounded-lg text-[9px] font-pmedium uppercase transition-all inline-flex items-center gap-1 shadow-sm whitespace-nowrap bg-teal-50 border-teal-200 text-teal-700 hover:bg-teal-100"
-                              >
-                                <Ticket size={11} /> Issue Day Pass
-                              </button>
-                            ) : null}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {selectedDailyVisitors.length === 0 && (
-                    <tr><td colSpan={7} className="text-center py-20 text-slate-400 font-pmedium">No visitors found for this status.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* --- TAB: BOOKINGS --- */}
-          {activeTab === 'bookings' && (
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full min-w-[1080px] text-left border-collapse">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-5 py-4">Booking / Client</th>
-                    <th className="px-5 py-4">Resource</th>
-                    <th className="px-5 py-4">Schedule</th>
-                    <th className="px-5 py-4">Payment</th>
-                    <th className="px-5 py-4">Amount</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {selectedBookingList.map((bkg) => (
-                    <tr key={`table-${bkg.recordId || bkg.id}`} className="group hover:bg-slate-50/50 transition-colors">
-                      <td className="px-5 py-4 align-top">
-                        <p className="text-[13px] font-pmedium text-slate-950">{bkg.bookedBy || 'External Client'}</p>
-                        <p className="mt-0.5 text-[11px] font-pmedium text-slate-500">{bkg.company || 'Individual'}</p>
-                        <p className="mt-1 text-[10px] font-pmedium text-blue-600">{bkg.id || bkg.bookingCode}</p>
-                      </td>
-                      <td className="px-5 py-4 align-top">
-                        <p className="text-[13px] font-pmedium text-slate-900">{bkg.resource || 'Meeting Room'}</p>
-                        <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-pmedium text-slate-500">{bkg.source === 'Website' ? <Globe size={11} /> : <Smartphone size={11} />} {bkg.source || 'Frontdesk'}</span>
-                      </td>
-                      <td className="px-5 py-4 align-top whitespace-nowrap">
-                        {bkg.isExtended ? (
-                          <div className="space-y-1">
-                            <p className="flex items-center gap-1.5 text-[10px] font-pmedium text-slate-400 line-through decoration-slate-300">
-                              <CalendarDays size={11} /> {bkg.originalDateLabel || bkg.dateLabel}{bkg.originalEndDateLabel ? ` → ${bkg.originalEndDateLabel}` : ''} • {bkg.originalTime || bkg.time}
-                            </p>
-                            <p className={`flex items-center gap-1.5 text-[12px] font-pmedium ${bkg.isRescheduled ? 'text-blue-700' : 'text-purple-700'}`}>
-                              <CalendarDays size={13} /> {bkg.dateLabel || formatDisplayDate(bkg.date)}{bkg.isMultiDay ? ` → ${bkg.endDateLabel}` : ''} • {bkg.time}
-                            </p>
-                          </div>
-                        ) : (
-                          <>
-                            <p className="flex items-center gap-1.5 text-[12px] font-pmedium text-slate-800">
-                              <CalendarDays size={13} className="text-slate-400" /> {bkg.dateLabel || formatDisplayDate(bkg.date)}{bkg.isMultiDay ? ` → ${bkg.endDateLabel}` : ''}
-                            </p>
-                            <p className="mt-1 flex items-center gap-1.5 text-[11px] font-pmedium text-slate-500"><Clock size={12} /> {bkg.time || 'Time not set'}</p>
-                          </>
-                        )}
-                      </td>
-                      <td className="px-5 py-4 align-top"><span className={statusPillClass(bkg.paymentStatus || 'Pending')}>{bkg.paymentStatus || 'Pending'}</span><p className="mt-1.5 text-[10px] font-pmedium text-slate-500">{bkg.paymentMode || 'Not set'}</p></td>
-                      <td className="px-5 py-4 align-top"><p className="text-[13px] font-pmedium text-slate-950">{formatCurrency(bkg.totalAmount || bkg.amountDue || 0)}</p>{Number(bkg.discountAmount || 0) > 0 && <p className="mt-1 text-[10px] font-pmedium text-emerald-600">Discount {formatCurrency(bkg.discountAmount)}</p>}</td>
-                      <td className="px-5 py-4 align-top"><span className={statusPillClass(bkg.status)}>{bkg.status}</span>{bkg.isExtended && <span className={statusPillClass(bkg.scheduleChangeLabel)}>{bkg.scheduleChangeLabel}</span>}</td>
-                      <td className="px-5 py-4 align-top">
-                        <div className="flex items-center gap-1.5">
-                          {bkg.bookingKind === 'roomStay' ? (
-                            <button type="button" title="View booking" onClick={() => setViewingRoomStayBooking(bkg)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"><Eye size={15} strokeWidth={2.5} /></button>
-                          ) : (
-                            <>
-                              <button type="button" title="View booking" onClick={() => setViewingBooking(bkg)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"><Eye size={15} strokeWidth={2.5} /></button>
-                              {bkg.invoiceFileUrl && <button type="button" title="Download invoice" onClick={() => window.open(bkg.invoiceFileUrl, '_blank', 'noopener,noreferrer')} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 rounded-lg transition-all"><Download size={15} strokeWidth={2.5} /></button>}
-                              {bkg.status === 'In Progress' && <button type="button" title="Extend slot" onClick={() => { setExtendingBooking(bkg); setExtendAvailability('idle'); setExtendForm({ newEndTime: '', paymentMode: 'Cash' }); setIsExtendModalOpen(true); }} className="p-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition-all"><Clock size={15} strokeWidth={2.5} /></button>}
-                              {bkg.status !== 'In Progress' && bkg.status !== 'Completed' && bkg.status !== 'Cancelled' && <><button type="button" title="Reschedule booking" onClick={() => { setReschedulingBooking(bkg); setRescheduleForm({ newDate: '', newEndDate: '', newStartTime: '', newEndTime: '', paymentMode: 'Cash' }); }} className="p-1.5 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg transition-all"><CalendarIcon size={15} strokeWidth={2.5} /></button><button type="button" title="Cancel booking" onClick={() => setCancellingBooking(bkg)} className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-all"><XCircle size={15} strokeWidth={2.5} /></button></>}
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {selectedBookingList.length === 0 && <tr><td colSpan={7} className="py-20 text-center font-pmedium text-slate-400">No bookings found for this status.</td></tr>}
-                </tbody>
-              </table>
-              <div className="hidden">
-                {selectedBookingList.map((bkg) => (
-                  <div key={bkg.id} className="w-full bg-white border border-slate-200 rounded-[15px] p-3.5 md:p-4 flex flex-col lg:grid lg:grid-cols-[minmax(0,1.95fr)_auto] gap-3 lg:gap-4 items-start lg:items-stretch hover:shadow-md hover:border-blue-300 transition-all group">
-
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center shrink-0 border border-blue-100 shadow-sm">
-                        <CalendarDays size={16} />
-                      </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="font-pmedium text-[#0F172A] text-[15px]">{bkg.resource}</h3>
-                          <div className="flex items-center gap-1.5">
-                            <span className={statusPillClass(bkg.status)}>{bkg.status}</span>
-                            {bkg.isExtended && (
-                              <span className="px-1.5 py-0.5 rounded text-[8px] font-pmedium uppercase border bg-purple-50 text-purple-700 border-purple-200 flex items-center gap-1">
-                                <Clock size={9} /> Extended
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col gap-1 mt-2 text-[11px] font-bold text-slate-600">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="flex items-center gap-1 text-slate-800"><User size={12} /> {bkg.bookedBy} ({bkg.company})</span>
-                            <span className="w-1 h-1 rounded-full bg-slate-300 shrink-0"></span>
-                            <span className={`flex items-center gap-1 px-2 py-0.5 rounded-lg ${bkg.source === 'Website' ? 'bg-indigo-50 text-indigo-700' : 'bg-orange-50 text-orange-700'}`}>
-                              {bkg.source === 'Website' ? <Globe size={9} /> : <Smartphone size={9} />} {bkg.source}
-                            </span>
-                          </div>
-
-                          {bkg.isExtended ? (
-                            <div className="flex flex-col mt-1 space-y-1.5">
-                              <span className="flex items-center gap-1 text-slate-400 line-through decoration-slate-300"><Clock size={12} /> Original: {(bkg.originalDateLabel || bkg.dateLabel || bkg.date)} • {bkg.originalTime || bkg.time}</span>
-                              <span className="flex items-center gap-1 text-purple-600 font-black"><Clock size={12} /> Extended: {(bkg.dateLabel || bkg.date)} • {bkg.time}</span>
-                            </div>
-                          ) : (
-                            <span className="flex items-center gap-1 mt-1"><Clock size={12} /> {bkg.dateLabel || bkg.date} • {bkg.time}</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="w-full border-t border-slate-100 pt-3 mt-auto flex flex-wrap justify-end gap-1">
-                      {Number(bkg.discountAmount || 0) > 0 && (
-                        <span className={statusPillClass("Discount")}>
-                          Discount {formatCurrency(bkg.discountAmount)}{bkg.discountType === 'percent' ? ` (${Number(bkg.discountValue || 0)}%)` : ''}
-                        </span>
-                      )}
-                      {bkg.invoiceFileUrl && (
-                        <>
-                          <button onClick={() => window.open(bkg.invoiceFileUrl, '_blank', 'noopener,noreferrer')} className="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-2xl text-[7px] font-pmedium uppercase tracking-widest transition-all flex items-center gap-1 whitespace-nowrap">
-                            <Download size={12} /> Invoice
-                          </button>
-                          <button onClick={() => { const win = window.open(bkg.invoiceFileUrl, '_blank', 'noopener,noreferrer'); if (win) window.setTimeout(() => win.print?.(), 800); }} className="px-2.5 py-1 bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 rounded-2xl text-[7px] font-pmedium uppercase tracking-widest transition-all flex items-center gap-1 whitespace-nowrap">
-                            <Printer size={12} /> Print
-                          </button>
-                        </>
-                      )}
-                      {bkg.status === 'In Progress' ? (
-                        <>
-                          <button onClick={() => setViewingBooking(bkg)} className="px-2.5 py-1 bg-white border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 rounded-2xl text-[7px] font-pmedium uppercase transition-all flex items-center gap-1 shadow-sm whitespace-nowrap">
-                            <Eye size={12} /> View
-                          </button>
-                          <button onClick={() => { setExtendingBooking(bkg); setExtendAvailability('idle'); setExtendForm({ newEndTime: '', paymentMode: 'Cash' }); setIsExtendModalOpen(true); }} className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 rounded-2xl text-[7px] font-pmedium uppercase tracking-widest transition-all flex items-center gap-1 whitespace-nowrap">
-                            <Clock size={12} /> Extend Slot
-                          </button>
-                        </>
-                      ) : bkg.status === 'Completed' || bkg.status === 'Cancelled' || bkg.status === 'Confirmed' ? (
-                        <button onClick={() => setViewingBooking(bkg)} className="px-2.5 py-1 bg-white border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 rounded-2xl text-[7px] font-pmedium uppercase transition-all flex items-center gap-1 shadow-sm whitespace-nowrap">
-                          <Eye size={14} /> View
-                        </button>
-                      ) : (
-                        <>
-                          <button onClick={() => setViewingBooking(bkg)} className="px-2.5 py-1 bg-white border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 rounded-2xl text-[7px] font-pmedium uppercase transition-all flex items-center gap-1 shadow-sm whitespace-nowrap">
-                            <Eye size={14} /> View
-                          </button>
-                          <button onClick={() => { setReschedulingBooking(bkg); setRescheduleForm({ newDate: '', newEndDate: '', newStartTime: '', newEndTime: '', paymentMode: 'Cash' }); }} className="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 rounded-2xl text-[7px] font-pmedium uppercase tracking-widest transition-all flex items-center gap-1 whitespace-nowrap">
-                            <CalendarIcon size={12} /> Reschedule
-                          </button>
-                          {bkg.status !== 'In Progress' && (
-                            <button onClick={() => setCancellingBooking(bkg)} className="p-1.5 bg-white border border-slate-200 text-slate-400 rounded-2xl hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-all" title="Cancel Booking">
-                              <XCircle size={16} />
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </div>
-
+        {/* --- TAB: DAILY VISITORS --- */}
+        {activeTab === 'daily' && (
+          <DataTable<any>
+            tableTourId="visitors-table"
+            searchTourId="visitors-search"
+            rows={selectedDailyVisitors}
+            rowKey={(vis) => String(vis.recordId || vis.id)}
+            pageSize={15}
+            emptyText="No visitors found for this status."
+            emptyIcon={Users}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search records..."
+            filters={visitorFilterNode}
+            toolbarActions={visitorActionNode}
+            columns={[
+              {
+                key: 'badge',
+                header: 'Badge ID',
+                render: (vis) => (
+                  <div className="inline-flex items-center gap-1 whitespace-nowrap font-pmedium text-slate-600">
+                    <BadgeCheck size={14} /> {vis.badgeNo || 'N/A'}
                   </div>
-                ))}
-                {selectedBookingList.length === 0 && (
-                  <div className="text-center py-20 text-slate-400 font-semibold">No {bookingStatusTab} external bookings found.</div>
-                )}
-              </div>
-            </div>
-          )}
+                ),
+              },
+              {
+                key: 'visitor',
+                header: 'Visitor Info',
+                render: (vis) => (
+                  <>
+                    <div className="max-w-[180px] truncate whitespace-nowrap text-[13px] font-pmedium text-[#0F172A]">{vis.name}</div>
+                    <div className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
+                      <Building size={10} /> {vis.company}
+                    </div>
+                  </>
+                ),
+              },
+              {
+                key: 'date',
+                header: 'Date',
+                render: (vis) => (
+                  <div className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-pmedium text-[#0F172A]">
+                    <CalendarDays size={14} className="text-slate-400" /> {vis.date || formatDisplayDate(vis.createdAt)}
+                  </div>
+                ),
+              },
+              {
+                key: 'type',
+                header: 'Visitor Type',
+                render: (vis) => (
+                  <span className={statusPillClass(getVisitorTypeLabel(vis))}>{getVisitorTypeLabel(vis)}</span>
+                ),
+              },
+              {
+                key: 'host',
+                header: 'Host',
+                render: (vis) => (
+                  <div className="flex items-center gap-1 whitespace-nowrap text-xs font-pmedium text-slate-600">
+                    <User size={12} /> <span className="max-w-[150px] truncate font-pmedium text-[#0F172A]">{vis.host}</span>
+                  </div>
+                ),
+              },
+              {
+                key: 'times',
+                header: 'Check-In / Out',
+                render: (vis) => (
+                  <div className="flex items-center gap-2 whitespace-nowrap text-[13px] font-pmedium text-[#0F172A]">
+                    <span className="text-slate-600">{vis.checkIn || formatTimeLabel(vis.checkInAt) || '--:--'}</span>
+                    <span className="text-slate-300">-</span>
+                    <span className={(vis.checkOut || '--:--') === '--:--' ? 'text-slate-400' : 'text-[#0F172A]'}>{vis.checkOut || formatTimeLabel(vis.checkOutAt) || '--:--'}</span>
+                  </div>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                className: 'text-center',
+                render: (vis) => (
+                  <div className="flex flex-col items-center gap-0.5">
+                    <span className={statusPillClass(vis.status)}>{vis.status}</span>
+                  </div>
+                ),
+              },
+            ]}
+            actions={(vis) => {
+              const visitorId = vis.recordId || vis.id;
+              const normalizedStatus = normalizeText(vis.status || '').replace(/[_-]+/g, ' ');
+              const normalizedStatusKey = normalizeText(vis.statusKey || '').replace(/[_-]+/g, ' ');
+              const normalizedApprovalStatus = normalizeText(vis.approvalStatus || '');
+              const hasCheckInTime = Boolean(vis.checkInAt || (String(vis.checkIn || '').trim() && String(vis.checkIn).trim() !== '--:--'));
+              const isCheckedOut = isVisitorCheckedOut(vis);
+              const isCheckedIn = !isCheckedOut && (checkedInVisitorIds.has(String(visitorId)) || hasCheckInTime || normalizedStatus === 'checked in' || normalizedStatusKey === 'checked in');
+              const isApproved = normalizedApprovalStatus === 'approved' && !isCheckedIn && !isCheckedOut;
+              const isRejected = normalizedApprovalStatus === 'rejected' || normalizedStatus === 'rejected' || normalizedStatusKey === 'rejected';
 
-          {/* --- TAB: CLIENTS --- */}
-          {activeTab === 'clients' && (
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-5 py-4">Client Info</th>
-                    <th className="px-5 py-4">Contact</th>
-                    <th className="px-5 py-4">Source</th>
-                    <th className="px-5 py-4 text-center">Bookings</th>
-                    <th className="px-5 py-4 text-center">Total Value</th>
-                    <th className="px-5 py-4 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {selectedClientRows.map((client) => (
-                    <tr key={client.id || client.recordId || client.clientCode} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4 align-top">
-                        <div className="font-pmedium text-[#0F172A] text-[13px]">{client.name || client.company || 'Unnamed Client'}</div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          {client.company && <span className="text-[11px] font-pmedium text-slate-500">{client.company}</span>}
-                          {!client.company && <span className="text-[11px] font-pmedium text-slate-400">Individual</span>}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 align-top">
-                        <div className="text-xs font-pmedium text-slate-600 flex items-center gap-1"><Phone size={12} /> {client.phone || '—'}</div>
-                        <div className="text-xs font-pmedium text-slate-600 flex items-center gap-1 mt-0.5"><Mail size={12} /> {client.email || '—'}</div>
-                      </td>
-                      <td className="px-5 py-4 align-top">
-                        {normalizeText(client.source) === 'visitor-conversion' ? (
-                          <span className={statusPillClass("Converted")}>
-                            Converted
-                          </span>
-                        ) : (
-                          <span className={statusPillClass("Walk-in")}>
-                            Walk-in
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-4 align-top text-center">
-                        <span className="font-pmedium text-[#0F172A] text-[13px]">{client.bookingCount || 0}</span>
-                      </td>
-                      <td className="px-5 py-4 align-top text-center">
-                        <span className="font-pmedium text-[#0F172A] text-[13px]">{formatCurrency(client.totalBookedAmount || 0)}</span>
-                      </td>
-                      <td className="px-5 py-4 align-top text-center">
-                        <button
-                          type="button"
-                          onClick={() => setViewingClient(client)}
-                          className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                        >
-                          <Eye size={15} strokeWidth={2.5} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {selectedClientRows.length === 0 && (
-                    <tr><td colSpan={6} className="text-center py-20 text-slate-400 font-pmedium">No clients found for this source.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+              return (
+                <div className="flex flex-col items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button title="View details" onClick={() => setViewingVisitor(vis)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                      <Eye size={15} strokeWidth={2.5} />
+                    </button>
+                    {!isCheckedOut && (
+                      <button title="Print badge" onClick={() => handlePrintBadge(vis)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-slate-200/70 hover:text-slate-700">
+                        <Printer size={15} strokeWidth={2.5} />
+                      </button>
+                    )}
+                    {isCheckedIn ? (
+                      <button title="Check out visitor" onClick={() => setConfirmingCheckout(vis)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-red-100 hover:text-red-600">
+                        <LogOut size={15} strokeWidth={2.5} />
+                      </button>
+                    ) : isApproved ? (
+                      <button title="Check in visitor" onClick={() => handleAllowEntry(vis)} className="rounded-lg bg-emerald-100 p-1.5 text-emerald-700 transition-all hover:bg-emerald-200">
+                        <CheckCircle2 size={15} strokeWidth={2.5} />
+                      </button>
+                    ) : isCheckedOut ? null : (
+                      <button title={isRejected ? 'Rejected' : 'Awaiting approval'} type="button" disabled className={`cursor-not-allowed rounded-lg p-1.5 transition-all ${isRejected ? 'bg-red-50 text-red-400' : 'bg-amber-50 text-amber-500'}`}>
+                        {isRejected ? <XCircle size={15} strokeWidth={2.5} /> : <Clock size={15} strokeWidth={2.5} />}
+                      </button>
+                    )}
+                  </div>
+                  {(isCheckedIn || isCheckedOut) ? (
+                    <button
+                      type="button"
+                      title={
+                        isCheckedOut
+                          ? "Open a walk-in booking pre-filled with this visitor's details. Completing the booking converts them to a client."
+                          : visitorAccess.modes.walkin_booking
+                            ? "Open a walk-in booking pre-filled with this visitor's details. Completing the booking checks them out and converts them to a client."
+                            : "Upgrade your plan to convert visitors to clients."
+                      }
+                      onClick={() => {
+                        if (!visitorAccess.modes.walkin_booking) {
+                          toast.error('Upgrade your plan to convert visitors to clients.');
+                          return;
+                        }
+                        openBookingFromVisitor(vis);
+                      }}
+                      disabled={!visitorAccess.modes.walkin_booking}
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[9px] font-pmedium uppercase shadow-sm transition-all ${
+                        visitorAccess.modes.walkin_booking
+                          ? 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                          : 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'
+                      }`}
+                    >
+                      <UserCheck size={11} /> Convert to Client
+                    </button>
+                  ) : null}
+                  {!isCheckedOut ? (
+                    <button
+                      type="button"
+                      title="Issue a coworking day pass (daily flexi desk) pre-filled with this visitor's details."
+                      onClick={() => openDayPassModal({ visitor: vis })}
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[9px] font-pmedium uppercase text-teal-700 shadow-sm transition-all hover:bg-teal-100"
+                    >
+                      <Ticket size={11} /> Issue Day Pass
+                    </button>
+                  ) : null}
+                </div>
+              );
+            }}
+          />
+        )}
 
-          {/* --- TAB: HISTORY TABLE --- */}
-          {activeTab === 'history' && (
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-5 py-4">Badge ID</th>
-                    <th className="px-5 py-4">Date</th>
-                    <th className="px-5 py-4">Visitor Info</th>
-                    <th className="px-5 py-4">Visitor Type</th>
-                    <th className="px-5 py-4">Host</th>
-                    <th className="px-5 py-4">In - Out Time</th>
-                    <th className="px-5 py-4 text-center">Status</th>
-                    <th className="px-5 py-4 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {displayedHistory.map((vis) => {
-                    return (
-                    <tr key={vis.id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4 align-top">
-                        <div className="font-pmedium text-slate-600 inline-flex items-center gap-1 whitespace-nowrap">
-                          <BadgeCheck size={14} /> {vis.badgeNo || 'N/A'}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 align-top">
-                        <div className="font-pmedium text-[#0F172A] text-[13px] flex items-center gap-1.5 whitespace-nowrap"><CalendarDays size={14} className="text-slate-400" /> {vis.date || formatDisplayDate(vis.createdAt)}</div>
-                      </td>
-                      <td className="px-5 py-4 align-top">
-                        <div className="font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap truncate max-w-[180px]">{vis.name}</div>
-                        <div className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest mt-0.5 flex items-center gap-1 whitespace-nowrap">
-                          <Building size={10} /> {vis.company}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 align-top">
-                        <span className={statusPillClass(getVisitorTypeLabel(vis))}>{getVisitorTypeLabel(vis)}</span>
-                      </td>
-                      <td className="px-5 py-4 align-top">
-                        <div className="text-xs font-pmedium text-slate-600 flex items-center gap-1 whitespace-nowrap">
-                          <User size={12} /> <span className="font-pmedium text-[#0F172A] truncate max-w-[150px]">{vis.host}</span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 align-top">
-                        <div className="flex items-center gap-2 font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap">
-                          <span>{vis.checkIn || formatTimeLabel(vis.checkInAt) || '--:--'}</span>
-                          <span className="text-slate-300">-</span>
-                          <span>{vis.checkOut || formatTimeLabel(vis.checkOutAt) || '--:--'}</span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 align-top text-center">
-                        <span className={statusPillClass(vis.status)}>
-                          {vis.status}
-                        </span>
-                        {vis.convertedToClient && (
-                          <div className="mt-2">
-                            <span className={statusPillClass("Converted to Client")}>
-                              Converted to Client
-                            </span>
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-5 py-4 align-top text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <button title="View details" onClick={() => setViewingVisitor(vis)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all">
-                            <Eye size={15} strokeWidth={2.5} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )})}
-                  {displayedHistory.length === 0 && (
-                    <tr><td colSpan={8} className="text-center py-20 text-slate-400 font-pmedium">No historical data found for {historyMonth} {historyYear}.</td></tr>
+        {/* --- TAB: BOOKINGS --- */}
+        {activeTab === 'bookings' && (
+          <DataTable<any>
+            tableTourId="visitors-table"
+            searchTourId="visitors-search"
+            rows={selectedBookingList}
+            rowKey={(bkg) => String(bkg.recordId || bkg.id)}
+            pageSize={15}
+            emptyText="No bookings found for this status."
+            emptyIcon={CalendarDays}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search records..."
+            filters={visitorFilterNode}
+            toolbarActions={visitorActionNode}
+            columns={[
+              {
+                key: 'client',
+                header: 'Booking / Client',
+                render: (bkg) => (
+                  <>
+                    <p className="text-[13px] font-pmedium text-slate-950">{bkg.bookedBy || 'External Client'}</p>
+                    <p className="mt-0.5 text-[11px] font-pmedium text-slate-500">{bkg.company || 'Individual'}</p>
+                    <p className="mt-1 text-[10px] font-pmedium text-blue-600">{bkg.id || bkg.bookingCode}</p>
+                  </>
+                ),
+              },
+              {
+                key: 'resource',
+                header: 'Resource',
+                render: (bkg) => (
+                  <>
+                    <p className="text-[13px] font-pmedium text-slate-900">{bkg.resource || 'Meeting Room'}</p>
+                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-pmedium text-slate-500">
+                      {bkg.source === 'Website' ? <Globe size={11} /> : <Smartphone size={11} />} {bkg.source || 'Frontdesk'}
+                    </span>
+                  </>
+                ),
+              },
+              {
+                key: 'schedule',
+                header: 'Schedule',
+                render: (bkg) =>
+                  bkg.isExtended ? (
+                    <div className="space-y-1">
+                      <p className="flex items-center gap-1.5 text-[10px] font-pmedium text-slate-400 line-through decoration-slate-300">
+                        <CalendarDays size={11} /> {bkg.originalDateLabel || bkg.dateLabel}
+                        {bkg.originalEndDateLabel ? ` → ${bkg.originalEndDateLabel}` : ''} • {bkg.originalTime || bkg.time}
+                      </p>
+                      <p className={`flex items-center gap-1.5 text-[12px] font-pmedium ${bkg.isRescheduled ? 'text-blue-700' : 'text-purple-700'}`}>
+                        <CalendarDays size={13} /> {bkg.dateLabel || formatDisplayDate(bkg.date)}
+                        {bkg.isMultiDay ? ` → ${bkg.endDateLabel}` : ''} • {bkg.time}
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="flex items-center gap-1.5 text-[12px] font-pmedium text-slate-800">
+                        <CalendarDays size={13} className="text-slate-400" /> {bkg.dateLabel || formatDisplayDate(bkg.date)}
+                        {bkg.isMultiDay ? ` → ${bkg.endDateLabel}` : ''}
+                      </p>
+                      <p className="mt-1 flex items-center gap-1.5 text-[11px] font-pmedium text-slate-500">
+                        <Clock size={12} /> {bkg.time || 'Time not set'}
+                      </p>
+                    </>
+                  ),
+              },
+              {
+                key: 'payment',
+                header: 'Payment',
+                render: (bkg) => (
+                  <>
+                    <span className={statusPillClass(bkg.paymentStatus || 'Pending')}>{bkg.paymentStatus || 'Pending'}</span>
+                    <p className="mt-1.5 text-[10px] font-pmedium text-slate-500">{bkg.paymentMode || 'Not set'}</p>
+                  </>
+                ),
+              },
+              {
+                key: 'amount',
+                header: 'Amount',
+                render: (bkg) => (
+                  <>
+                    <p className="text-[13px] font-pmedium text-slate-950">{formatCurrency(bkg.totalAmount || bkg.amountDue || 0)}</p>
+                    {Number(bkg.discountAmount || 0) > 0 && (
+                      <p className="mt-1 text-[10px] font-pmedium text-emerald-600">Discount {formatCurrency(bkg.discountAmount)}</p>
+                    )}
+                  </>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                render: (bkg) => (
+                  <>
+                    <span className={statusPillClass(bkg.status)}>{bkg.status}</span>
+                    {bkg.isExtended && <span className={statusPillClass(bkg.scheduleChangeLabel)}>{bkg.scheduleChangeLabel}</span>}
+                  </>
+                ),
+              },
+            ]}
+            actions={(bkg) =>
+              bkg.bookingKind === 'roomStay' ? (
+                <button type="button" title="View booking" onClick={() => setViewingRoomStayBooking(bkg)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                  <Eye size={15} strokeWidth={2.5} />
+                </button>
+              ) : (
+                <>
+                  <button type="button" title="View booking" onClick={() => setViewingBooking(bkg)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                    <Eye size={15} strokeWidth={2.5} />
+                  </button>
+                  {bkg.invoiceFileUrl && (
+                    <button type="button" title="Download invoice" onClick={() => window.open(bkg.invoiceFileUrl, '_blank', 'noopener,noreferrer')} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-emerald-100 hover:text-emerald-700">
+                      <Download size={15} strokeWidth={2.5} />
+                    </button>
                   )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                  {bkg.invoiceFileUrl && (
+                    <button type="button" title="Print invoice" onClick={() => { const win = window.open(bkg.invoiceFileUrl, '_blank', 'noopener,noreferrer'); if (win) window.setTimeout(() => win.print?.(), 800); }} className="rounded-lg bg-white p-1.5 text-slate-600 shadow-sm transition-all hover:bg-slate-50">
+                      <Printer size={15} strokeWidth={2.5} />
+                    </button>
+                  )}
+                  {bkg.status === 'In Progress' && (
+                    <button type="button" title="Extend slot" onClick={() => { setExtendingBooking(bkg); setExtendAvailability('idle'); setExtendForm({ newEndTime: '', paymentMode: 'Cash' }); setIsExtendModalOpen(true); }} className="rounded-lg bg-indigo-50 p-1.5 text-indigo-700 transition-all hover:bg-indigo-100">
+                      <Clock size={15} strokeWidth={2.5} />
+                    </button>
+                  )}
+                  {bkg.status !== 'In Progress' && bkg.status !== 'Completed' && bkg.status !== 'Cancelled' && (
+                    <>
+                      <button type="button" title="Reschedule booking" onClick={() => { setReschedulingBooking(bkg); setRescheduleForm({ newDate: '', newEndDate: '', newStartTime: '', newEndTime: '', paymentMode: 'Cash' }); }} className="rounded-lg bg-amber-50 p-1.5 text-amber-700 transition-all hover:bg-amber-100">
+                        <CalendarIcon size={15} strokeWidth={2.5} />
+                      </button>
+                      <button type="button" title="Cancel booking" onClick={() => setCancellingBooking(bkg)} className="rounded-lg bg-red-50 p-1.5 text-red-600 transition-all hover:bg-red-100">
+                        <XCircle size={15} strokeWidth={2.5} />
+                      </button>
+                    </>
+                  )}
+                </>
+              )
+            }
+          />
+        )}
+
+        {/* --- TAB: CLIENTS --- */}
+        {activeTab === 'clients' && (
+          <DataTable<any>
+            tableTourId="visitors-table"
+            searchTourId="visitors-search"
+            rows={selectedClientRows}
+            rowKey={(client) => String(client.id || client.recordId || client.clientCode)}
+            pageSize={15}
+            emptyText="No clients found for this source."
+            emptyIcon={Users}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search records..."
+            filters={visitorFilterNode}
+            toolbarActions={visitorActionNode}
+            columns={[
+              {
+                key: 'client',
+                header: 'Client Info',
+                render: (client) => (
+                  <>
+                    <div className="text-[13px] font-pmedium text-[#0F172A]">{client.name || client.company || 'Unnamed Client'}</div>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      {client.company ? (
+                        <span className="text-[11px] font-pmedium text-slate-500">{client.company}</span>
+                      ) : (
+                        <span className="text-[11px] font-pmedium text-slate-400">Individual</span>
+                      )}
+                    </div>
+                  </>
+                ),
+              },
+              {
+                key: 'contact',
+                header: 'Contact',
+                render: (client) => (
+                  <>
+                    <div className="flex items-center gap-1 text-xs font-pmedium text-slate-600">
+                      <Phone size={12} /> {client.phone || '—'}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1 text-xs font-pmedium text-slate-600">
+                      <Mail size={12} /> {client.email || '—'}
+                    </div>
+                  </>
+                ),
+              },
+              {
+                key: 'source',
+                header: 'Source',
+                render: (client) =>
+                  normalizeText(client.source) === 'visitor-conversion' ? (
+                    <span className={statusPillClass('Converted')}>Converted</span>
+                  ) : (
+                    <span className={statusPillClass('Walk-in')}>Walk-in</span>
+                  ),
+              },
+              {
+                key: 'bookings',
+                header: 'Bookings',
+                className: 'text-center',
+                render: (client) => (
+                  <span className="text-[13px] font-pmedium text-[#0F172A]">{client.bookingCount || 0}</span>
+                ),
+              },
+              {
+                key: 'value',
+                header: 'Total Value',
+                className: 'text-center',
+                render: (client) => (
+                  <span className="text-[13px] font-pmedium text-[#0F172A]">{formatCurrency(client.totalBookedAmount || 0)}</span>
+                ),
+              },
+            ]}
+            actions={(client) => (
+              <button
+                type="button"
+                title="View client"
+                onClick={() => setViewingClient(client)}
+                className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+              >
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          />
+        )}
+
+        {/* --- TAB: HISTORY --- */}
+        {activeTab === 'history' && (
+          <DataTable<any>
+            tableTourId="visitors-table"
+            searchTourId="visitors-search"
+            rows={displayedHistory}
+            rowKey={(vis) => String(vis.id)}
+            pageSize={15}
+            emptyText={`No historical data found for ${historyMonth} ${historyYear}.`}
+            emptyIcon={Users}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search records..."
+            filters={visitorFilterNode}
+            toolbarActions={visitorActionNode}
+            columns={[
+              {
+                key: 'badge',
+                header: 'Badge ID',
+                render: (vis) => (
+                  <div className="inline-flex items-center gap-1 whitespace-nowrap font-pmedium text-slate-600">
+                    <BadgeCheck size={14} /> {vis.badgeNo || 'N/A'}
+                  </div>
+                ),
+              },
+              {
+                key: 'date',
+                header: 'Date',
+                render: (vis) => (
+                  <div className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-pmedium text-[#0F172A]">
+                    <CalendarDays size={14} className="text-slate-400" /> {vis.date || formatDisplayDate(vis.createdAt)}
+                  </div>
+                ),
+              },
+              {
+                key: 'visitor',
+                header: 'Visitor Info',
+                render: (vis) => (
+                  <>
+                    <div className="max-w-[180px] truncate whitespace-nowrap text-[13px] font-pmedium text-[#0F172A]">{vis.name}</div>
+                    <div className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
+                      <Building size={10} /> {vis.company}
+                    </div>
+                  </>
+                ),
+              },
+              {
+                key: 'type',
+                header: 'Visitor Type',
+                render: (vis) => (
+                  <span className={statusPillClass(getVisitorTypeLabel(vis))}>{getVisitorTypeLabel(vis)}</span>
+                ),
+              },
+              {
+                key: 'host',
+                header: 'Host',
+                render: (vis) => (
+                  <div className="flex items-center gap-1 whitespace-nowrap text-xs font-pmedium text-slate-600">
+                    <User size={12} /> <span className="max-w-[150px] truncate font-pmedium text-[#0F172A]">{vis.host}</span>
+                  </div>
+                ),
+              },
+              {
+                key: 'times',
+                header: 'In - Out Time',
+                render: (vis) => (
+                  <div className="flex items-center gap-2 whitespace-nowrap text-[13px] font-pmedium text-[#0F172A]">
+                    <span>{vis.checkIn || formatTimeLabel(vis.checkInAt) || '--:--'}</span>
+                    <span className="text-slate-300">-</span>
+                    <span>{vis.checkOut || formatTimeLabel(vis.checkOutAt) || '--:--'}</span>
+                  </div>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                className: 'text-center',
+                render: (vis) => (
+                  <>
+                    <span className={statusPillClass(vis.status)}>{vis.status}</span>
+                    {vis.convertedToClient && (
+                      <div className="mt-2">
+                        <span className={statusPillClass('Converted to Client')}>Converted to Client</span>
+                      </div>
+                    )}
+                  </>
+                ),
+              },
+            ]}
+            actions={(vis) => (
+              <button title="View details" onClick={() => setViewingVisitor(vis)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          />
+        )}
         </>)}
         </div>
 
@@ -8923,7 +9017,6 @@ export default function VisitorsManagementPage() {
             </div>
           </div>
         )}
-      </div>
       {/* MODAL: COWORKING DAY PASS (Daily Flexi Desk) — header "+ Walk-in Day
           Pass" (blank form) and the per-row "Issue Day Pass" action (pre-filled
           from the visitor) both land here. On success the pass's DP- badge
@@ -8952,7 +9045,6 @@ export default function VisitorsManagementPage() {
           else await handleExportClients(exportFormat);
         }}
       />
-      </PageFrame>
-    </>
+      </PageShell>
   );
 }

@@ -479,6 +479,61 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
     ],
   },
   {
+    pattern: "/extra-common-modules/finance-management/approvals",
+    crumbs: [
+      { label: SECTION_LABELS.extraCommon, path: "/extra-common-modules" },
+      {
+        label: "Finance Management",
+        path: "/extra-common-modules/finance-management",
+      },
+      { label: "Approval Center" },
+    ],
+  },
+  {
+    pattern: "/extra-common-modules/finance-management/overview",
+    crumbs: [
+      { label: SECTION_LABELS.extraCommon, path: "/extra-common-modules" },
+      {
+        label: "Finance Management",
+        path: "/extra-common-modules/finance-management",
+      },
+      { label: "Budget Overview" },
+    ],
+  },
+  {
+    pattern: "/extra-common-modules/finance-management/projected",
+    crumbs: [
+      { label: SECTION_LABELS.extraCommon, path: "/extra-common-modules" },
+      {
+        label: "Finance Management",
+        path: "/extra-common-modules/finance-management",
+      },
+      { label: "Projected Budget" },
+    ],
+  },
+  {
+    pattern: "/extra-common-modules/finance-management/extra",
+    crumbs: [
+      { label: SECTION_LABELS.extraCommon, path: "/extra-common-modules" },
+      {
+        label: "Finance Management",
+        path: "/extra-common-modules/finance-management",
+      },
+      { label: "Extra Requested" },
+    ],
+  },
+  {
+    pattern: "/extra-common-modules/finance-management/history",
+    crumbs: [
+      { label: SECTION_LABELS.extraCommon, path: "/extra-common-modules" },
+      {
+        label: "Finance Management",
+        path: "/extra-common-modules/finance-management",
+      },
+      { label: "Expense History" },
+    ],
+  },
+  {
     pattern: "/extra-common-modules/reports/manage",
     crumbs: [
       { label: SECTION_LABELS.extraCommon, path: "/extra-common-modules" },
@@ -587,6 +642,38 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
       { label: SECTION_LABELS.keyApps, path: "/key-apps" },
       { label: "Visitor Management", path: "/visitors/dashboard" },
       { label: "Daily Visitors" },
+    ],
+  },
+  {
+    pattern: "/visitors/visitor-management/daily",
+    crumbs: [
+      { label: SECTION_LABELS.keyApps, path: "/key-apps" },
+      { label: "Visitor Management", path: "/visitors/dashboard" },
+      { label: "Daily Visitors" },
+    ],
+  },
+  {
+    pattern: "/visitors/visitor-management/history",
+    crumbs: [
+      { label: SECTION_LABELS.keyApps, path: "/key-apps" },
+      { label: "Visitor Management", path: "/visitors/dashboard" },
+      { label: "Visitor History" },
+    ],
+  },
+  {
+    pattern: "/visitors/visitor-management/bookings",
+    crumbs: [
+      { label: SECTION_LABELS.keyApps, path: "/key-apps" },
+      { label: "Visitor Management", path: "/visitors/dashboard" },
+      { label: "Bookings" },
+    ],
+  },
+  {
+    pattern: "/visitors/visitor-management/clients",
+    crumbs: [
+      { label: SECTION_LABELS.keyApps, path: "/key-apps" },
+      { label: "Visitor Management", path: "/visitors/dashboard" },
+      { label: "Clients" },
     ],
   },
   {
@@ -1215,6 +1302,28 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
         path: "/core-modules/organization-management",
       },
       { label: "Workspace" },
+    ],
+  },
+  {
+    pattern: "/core-modules/organization-management/users",
+    crumbs: [
+      { label: SECTION_LABELS.founderCore, path: "/core-modules" },
+      {
+        label: "Organization Management",
+        path: "/core-modules/organization-management",
+      },
+      { label: "Platform Users" },
+    ],
+  },
+  {
+    pattern: "/core-modules/organization-management/departments",
+    crumbs: [
+      { label: SECTION_LABELS.founderCore, path: "/core-modules" },
+      {
+        label: "Organization Management",
+        path: "/core-modules/organization-management",
+      },
+      { label: "Departments" },
     ],
   },
   {
@@ -2038,6 +2147,54 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
     ],
   },
   {
+    pattern: "/department-accesses/sales-department/sales-architecture/architecture",
+    crumbs: [
+      { label: SECTION_LABELS.departmentAccesses, path: "/department-accesses" },
+      { label: "Sales Dashboard", path: "/department-accesses/sales-department" },
+      {
+        label: "Sales Architecture",
+        path: "/department-accesses/sales-department/sales-architecture",
+      },
+      { label: "Architecture" },
+    ],
+  },
+  {
+    pattern: "/department-accesses/sales-department/sales-architecture/tenants",
+    crumbs: [
+      { label: SECTION_LABELS.departmentAccesses, path: "/department-accesses" },
+      { label: "Sales Dashboard", path: "/department-accesses/sales-department" },
+      {
+        label: "Sales Architecture",
+        path: "/department-accesses/sales-department/sales-architecture",
+      },
+      { label: "Tenants" },
+    ],
+  },
+  {
+    pattern: "/department-accesses/sales-department/sales-architecture/virtual-offices",
+    crumbs: [
+      { label: SECTION_LABELS.departmentAccesses, path: "/department-accesses" },
+      { label: "Sales Dashboard", path: "/department-accesses/sales-department" },
+      {
+        label: "Sales Architecture",
+        path: "/department-accesses/sales-department/sales-architecture",
+      },
+      { label: "Virtual Offices" },
+    ],
+  },
+  {
+    pattern: "/department-accesses/sales-department/sales-architecture/departments",
+    crumbs: [
+      { label: SECTION_LABELS.departmentAccesses, path: "/department-accesses" },
+      { label: "Sales Dashboard", path: "/department-accesses/sales-department" },
+      {
+        label: "Sales Architecture",
+        path: "/department-accesses/sales-department/sales-architecture",
+      },
+      { label: "Departments" },
+    ],
+  },
+  {
     pattern:
       "/department-accesses/hr-department/company-management/employee-management",
     crumbs: [
@@ -2156,6 +2313,38 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
       },
       { label: "HR Department", path: "/department-accesses/hr-department" },
       { label: "Attendance Review" },
+    ],
+  },
+  {
+    pattern:
+      "/department-accesses/hr-department/attendance-review/attendance-master",
+    crumbs: [
+      {
+        label: SECTION_LABELS.departmentAccesses,
+        path: "/department-accesses",
+      },
+      { label: "HR Department", path: "/department-accesses/hr-department" },
+      {
+        label: "Attendance Review",
+        path: "/department-accesses/hr-department/attendance-review",
+      },
+      { label: "Attendance Master" },
+    ],
+  },
+  {
+    pattern:
+      "/department-accesses/hr-department/attendance-review/correction-requests",
+    crumbs: [
+      {
+        label: SECTION_LABELS.departmentAccesses,
+        path: "/department-accesses",
+      },
+      { label: "HR Department", path: "/department-accesses/hr-department" },
+      {
+        label: "Attendance Review",
+        path: "/department-accesses/hr-department/attendance-review",
+      },
+      { label: "Correction Requests" },
     ],
   },
   {
@@ -2355,6 +2544,29 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
       { label: SECTION_LABELS.departmentAccesses, path: "/department-accesses" },
       { label: "Finance Department", path: "/department-accesses/finance-department" },
       { label: "Accounting", path: "/department-accesses/finance-department/accounting" },
+      { label: "Manage" },
+    ],
+  },
+  {
+    pattern: "/department-accesses/finance-department/cashflow",
+    crumbs: [
+      {
+        label: SECTION_LABELS.departmentAccesses,
+        path: "/department-accesses",
+      },
+      {
+        label: "Finance Department",
+        path: "/department-accesses/finance-department",
+      },
+      { label: "Cashflow & Calendar" },
+    ],
+  },
+  {
+    pattern: "/department-accesses/finance-department/cashflow/:section",
+    crumbs: [
+      { label: SECTION_LABELS.departmentAccesses, path: "/department-accesses" },
+      { label: "Finance Department", path: "/department-accesses/finance-department" },
+      { label: "Cashflow & Calendar", path: "/department-accesses/finance-department/cashflow" },
       { label: "Manage" },
     ],
   },
@@ -2877,6 +3089,11 @@ const BreadCrumbComponent = () => {
       departments: "Department Review",
       pnl: "Profit & Loss",
     },
+    "/department-accesses/finance-department/cashflow": {
+      ledger: "Cashflow Ledger",
+      calendar: "Payment Calendar",
+      "by-unit": "Cash Out by Property / Unit",
+    },
     "/department-accesses/maintenance-department/repair-logs": {
       "team-active": "Team Active Logs",
       "my-work": "My Work",
@@ -2965,7 +3182,7 @@ const BreadCrumbComponent = () => {
   }
 
   return (
-    <div className="rounded-t-md">
+    <div className="rounded-xl">
       <Breadcrumbs
         separator=">"
         aria-label="breadcrumb"

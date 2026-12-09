@@ -22,7 +22,7 @@ import { toast } from 'sonner';
 import { useLocation, useParams } from 'react-router-dom';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
 import { createReport } from '@/services/reports';
-import { getFinanceSnapshot, getPayrollSnapshot, getTenantBillingSnapshot, getFinanceIncomeLedger } from '@/services/finance';
+import { getFinanceSnapshot, getPayrollSnapshot, getTenantBillingSnapshot, getFinanceIncomeLedger, getLandlordRentRecords } from '@/services/finance';
 import { getMeetingRoomBookings } from '@/services/meeting-room-bookings';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions, getFiscalYearStartMonth } from '@/features/finance/utils/fiscalYear';
 import { downloadReportFile } from '@/utils/report-download';
@@ -32,6 +32,13 @@ import ReportExportButton from '@/components/ReportExportButton';
 import { isDateInExportPeriod } from '@/utils/export-period';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
+import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
+import { mergeFinanceSnapshotsAcrossUnits } from './FinanceModuleDashboardShared';
+import DataTable from '@/components/page/DataTable';
+import MetricCardGrid from '@/components/page/MetricCardGrid';
+import ModuleHeader from '@/components/page/ModuleHeader';
 
 const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FISCAL_YEAR_OPTIONS = getFiscalYearOptions();
@@ -224,16 +231,17 @@ interface LedgerEntry {
   source: string;
   entity: string;
   dept: string;
+  unitName?: string;
   amount: number;
   ref: string;
   status: string;
 }
 
 function ledgerRow({
-  id, date, type, source, entity, dept, amount, ref, status, periodKey,
+  id, date, type, source, entity, dept, unitName, amount, ref, status, periodKey,
 }: {
   id?: string; date?: string | Date; type?: string; source?: string; entity?: string;
-  dept?: string; amount?: number; ref?: string; status?: string; periodKey?: string;
+  dept?: string; unitName?: string; amount?: number; ref?: string; status?: string; periodKey?: string;
 }): LedgerEntry {
   const resolvedDate = toDate(date as string | Date | undefined);
   return {
@@ -245,6 +253,7 @@ function ledgerRow({
     source: source || '',
     entity: entity || '',
     dept: dept || '--',
+    unitName: unitName || '',
     amount: Number(amount || 0),
     ref: ref || '--',
     status: status || '',
@@ -254,6 +263,7 @@ function ledgerRow({
 interface DepartmentRow {
   id: string;
   name: string;
+  unitName?: string;
   assigned: number;
   used: number;
   extra: number;
@@ -271,6 +281,9 @@ interface PnlData {
   revenueTotal: number;
   cogsDepartment: number;
   cogsExtra: number;
+  // Rent paid to property owners — the workspace's largest recurring cost in
+  // co-living/workation verticals, previously absent from the P&L entirely.
+  cogsLandlordRent: number;
   cogsTotal: number;
   payroll: number;
   admin: number;
@@ -332,6 +345,10 @@ export default function AccountingPage(): React.ReactElement {
   }, [location.search, isDedicatedRoute, routeSection]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFiscalYear, setSelectedFiscalYear] = useState(DEFAULT_FISCAL_YEAR);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
   const [showExportModal, setShowExportModal] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(String(DEFAULT_MONTH));
   const [selectedYear, setSelectedYear] = useState(String(DEFAULT_YEAR));
@@ -339,6 +356,7 @@ export default function AccountingPage(): React.ReactElement {
   const [activeDepartmentSubTab, setActiveDepartmentSubTab] = useState('all');
   const [departmentSearchQuery, setDepartmentSearchQuery] = useState('');
   const [selectedDepartmentFilter, setSelectedDepartmentFilter] = useState('all');
+  const [landlordRentRecords, setLandlordRentRecords] = useState<Record<string, unknown>[]>([]);
   const [viewingLedgerEntry, setViewingLedgerEntry] = useState<LedgerEntry | null>(null);
   const [viewingDepartmentRow, setViewingDepartmentRow] = useState<DepartmentRow | null>(null);
   const [data, setData] = useState<{
@@ -357,30 +375,72 @@ export default function AccountingPage(): React.ReactElement {
 
   const activeAccountingReportLabel = activeTab === 'ledger' ? 'Ledger' : activeTab === 'departments' ? 'Departments' : 'P&L';
 
+  const { units: accessibleUnits } = useUnitScopeOptions();
+  const tag = <T extends Record<string, unknown>>(list: T[], unitName: string) =>
+    list.map((row) => ({ ...row, unitName }));
+
+  const fetchAccountingDataForUnit = async (fiscalYear: string, payrollMonth: string, payrollYear: string, workspaceId?: string) => {
+    const unitParam = workspaceId ? { workspaceId } : {};
+    const [financeRes, tenantRes, payrollRes, bookingRes, incomeRes] = await Promise.all([
+      getFinanceSnapshot(fiscalYear, workspaceId),
+      getTenantBillingSnapshot({ fiscalYear, ...unitParam }),
+      getPayrollSnapshot({ month: Number(payrollMonth), year: Number(payrollYear), ...unitParam }),
+      getMeetingRoomBookings({ fiscalYear, ...unitParam }),
+      getFinanceIncomeLedger({ fiscalYear, ...unitParam }),
+    ]);
+    const incomeData = (incomeRes as Record<string, unknown>)?.entries
+      ? { entries: (incomeRes as Record<string, unknown>).entries as Record<string, unknown>[] }
+      : Array.isArray(incomeRes as unknown[])
+        ? { entries: incomeRes as unknown[] as Record<string, unknown>[] }
+        : { entries: [] };
+    return {
+      finance: (financeRes as Record<string, unknown>) || {},
+      tenantBills: Array.isArray((tenantRes as Record<string, unknown>)?.tenantBills) ? (tenantRes as Record<string, unknown>).tenantBills as Record<string, unknown>[] : [],
+      payroll: (payrollRes as Record<string, unknown>) || {},
+      bookings: Array.isArray((bookingRes as Record<string, unknown>)?.bookings) ? (bookingRes as Record<string, unknown>).bookings as Record<string, unknown>[] : [],
+      incomeEntries: incomeData.entries || [],
+    };
+  };
+
   const loadData = useCallback(
     async ({ quiet = false, payrollMonth = selectedMonth, payrollYear = selectedYear, fiscalYear = selectedFiscalYear } = {}) => {
       setIsRefreshing(true);
       setLoadError('');
       try {
-        const [financeRes, tenantRes, payrollRes, bookingRes, incomeRes] = await Promise.all([
-          getFinanceSnapshot(fiscalYear),
-          getTenantBillingSnapshot({ fiscalYear }),
-          getPayrollSnapshot({ month: Number(payrollMonth), year: Number(payrollYear) }),
-          getMeetingRoomBookings({ fiscalYear }),
-          getFinanceIncomeLedger({ fiscalYear }),
-        ]);
-        const incomeData = (incomeRes as Record<string, unknown>)?.entries
-          ? { entries: (incomeRes as Record<string, unknown>).entries as Record<string, unknown>[] }
-          : Array.isArray(incomeRes as unknown[])
-            ? { entries: incomeRes as unknown[] as Record<string, unknown>[] }
-            : { entries: [] };
-        setData({
-          finance: (financeRes as Record<string, unknown>) || {},
-          tenantBills: Array.isArray((tenantRes as Record<string, unknown>)?.tenantBills) ? (tenantRes as Record<string, unknown>).tenantBills as Record<string, unknown>[] : [],
-          payroll: (payrollRes as Record<string, unknown>) || {},
-          bookings: Array.isArray((bookingRes as Record<string, unknown>)?.bookings) ? (bookingRes as Record<string, unknown>).bookings as Record<string, unknown>[] : [],
-          incomeEntries: incomeData.entries || [],
-        });
+        if (isFounder && unitScope === 'all' && accessibleUnits.length > 1) {
+          const results = await Promise.allSettled(
+            accessibleUnits.map((unit) => fetchAccountingDataForUnit(fiscalYear, payrollMonth, payrollYear, unit.id)),
+          );
+          const perUnit = results.flatMap((result, index) =>
+            result.status === 'fulfilled'
+              ? [{ unitName: accessibleUnits[index].workspaceName, unitData: result.value }]
+              : [],
+          );
+          setData({
+            finance: mergeFinanceSnapshotsAcrossUnits(perUnit.map(({ unitName, unitData }) => ({ unitName, snapshot: unitData.finance }))),
+            tenantBills: perUnit.flatMap(({ unitName, unitData }) => tag(unitData.tenantBills, unitName)),
+            payroll: {
+              currentCycle: {
+                employees: perUnit.flatMap(({ unitName, unitData }) =>
+                  tag((unitData.payroll as any)?.currentCycle?.employees || [], unitName),
+                ),
+              },
+            },
+            bookings: perUnit.flatMap(({ unitName, unitData }) => tag(unitData.bookings, unitName)),
+            incomeEntries: perUnit.flatMap(({ unitName, unitData }) => tag(unitData.incomeEntries, unitName)),
+          });
+          if (results.some((result) => result.status === 'rejected')) {
+            setLoadError('Some units’ accounting data could not be refreshed. Available values are shown below.');
+          }
+        } else {
+          const nextData = await fetchAccountingDataForUnit(
+            fiscalYear,
+            payrollMonth,
+            payrollYear,
+            isFounder && unitScope !== 'current' ? unitScope : undefined,
+          );
+          setData(nextData);
+        }
       } catch (error: unknown) {
         const message = (error as Error)?.message || 'Failed to load accounting data.';
         setLoadError(message);
@@ -390,7 +450,7 @@ export default function AccountingPage(): React.ReactElement {
         setIsLoading(false);
       }
     },
-    [selectedFiscalYear, selectedMonth, selectedYear],
+    [selectedFiscalYear, selectedMonth, selectedYear, isFounder, unitScope, accessibleUnits.length],
   );
 
   useEffect(() => {
@@ -398,16 +458,44 @@ export default function AccountingPage(): React.ReactElement {
   }, [loadData]);
 
   useEffect(() => {
+    // loadData already (re)fetches payroll for the current unit scope,
+    // including the "All Units" merge — re-fetching a single unit's payroll
+    // here on top of that would overwrite the merged result.
+    if (isFounder && unitScope === 'all') return;
     const syncPayroll = async () => {
       try {
-        const payrollRes = await getPayrollSnapshot({ month: Number(selectedMonth), year: Number(selectedYear) });
+        const payrollRes = await getPayrollSnapshot({
+          month: Number(selectedMonth),
+          year: Number(selectedYear),
+          ...(isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : {}),
+        });
         setData((current) => ({ ...current, payroll: (payrollRes as Record<string, unknown>) || {} }));
       } catch (error: unknown) {
         setLoadError((error as Error)?.message || 'Failed to load payroll data.');
       }
     };
     syncPayroll();
-  }, [selectedMonth, selectedYear]);
+  }, [selectedMonth, selectedYear, isFounder, unitScope]);
+
+  // Landlord rent paid, read straight from the append-only landlord payment
+  // ledger. Best-effort: a viewer without finance rights still sees the rest of
+  // Accounting instead of a hard failure.
+  useEffect(() => {
+    let cancelled = false;
+    const syncLandlordRent = async () => {
+      try {
+        const result: any = await getLandlordRentRecords({ status: 'All' });
+        if (cancelled) return;
+        setLandlordRentRecords(Array.isArray(result?.records) ? result.records : []);
+      } catch {
+        if (!cancelled) setLandlordRentRecords([]);
+      }
+    };
+    void syncLandlordRent();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFiscalYear]);
 
   const ledger: LedgerEntry[] = useMemo(() => {
     const rows: LedgerEntry[] = [];
@@ -424,6 +512,7 @@ export default function AccountingPage(): React.ReactElement {
         source: 'Tenant Company Onboarding',
         entity: bill?.companyName as string || 'Tenant Company',
         dept: 'Sales',
+        unitName: bill?.unitName as string,
         amount: bill?.securityDepositAmount as number || bill?.amount as number || 0,
         ref: bill?.invoiceNumber as string || bill?.id as string,
         status: (bill?.invoiceStatus as string) || 'Paid',
@@ -444,6 +533,7 @@ export default function AccountingPage(): React.ReactElement {
         source: bookingType === 'tenant' ? 'Tenant Booking' : 'Walk-in Booking',
         entity: booking?.clientCompany as string || booking?.bookedByName as string || 'Booking',
         dept: (booking?.department as string) || 'Front Desk',
+        unitName: booking?.unitName as string,
         amount,
         ref: (booking?.invoiceNumber as string) || (booking?.bookingCode as string) || (booking?.id as string),
         status: (booking?.invoiceStatus as string) || (booking?.financeStatus as string) || (booking?.paymentStatus as string) || 'Booked',
@@ -465,6 +555,7 @@ export default function AccountingPage(): React.ReactElement {
       const sourceLabel = isVo ? 'Virtual Office Rent'
         : source === 'workation-revenue' ? 'Workation Revenue'
         : source === 'alternate-revenue' ? 'Alternate Revenue'
+        : source === 'client-invoice' ? 'Client Invoice'
         : 'Tenant Rent';
       rows.push(ledgerRow({
         id: (entry?.id as string) || `rent-income-${source}-${String(entry?.periodKey || '')}`,
@@ -473,6 +564,7 @@ export default function AccountingPage(): React.ReactElement {
         source: sourceLabel,
         entity: (entry?.entityName as string) || (isVo ? 'Virtual Office' : 'Tenant Company'),
         dept: isVo || source !== 'tenant-rent' ? 'Billing' : 'Sales',
+        unitName: entry?.unitName as string,
         amount,
         ref: (entry?.periodLabel as string) || (entry?.periodKey as string) || '',
         status: status === 'reversal' ? 'Reversed' : 'Confirmed',
@@ -508,6 +600,7 @@ export default function AccountingPage(): React.ReactElement {
           source: 'Payroll Expense',
           entity: (employee?.employeeName || employee?.fullName || employee?.name || 'Employee') as string,
           dept: (employee?.department as string) || 'Payroll',
+          unitName: employee?.unitName as string,
           amount,
           ref: ((employee?.financials as Record<string, unknown>)?.paymentTransactionId as string) || ((employee?.financials as Record<string, unknown>)?.paymentRecordId as string) || (cycle?.cycleKey as string) || '--',
           status: ((employee?.financials as Record<string, unknown>)?.paymentStatus as string) || 'Paid',
@@ -530,6 +623,7 @@ export default function AccountingPage(): React.ReactElement {
             source: expense?.expenseTag === 'Add-on' ? 'Extra Budget Expense' : 'Department Budget Expense',
             entity: (expense?.vendorName as string) || (expense?.title as string) || 'Department expense',
             dept: (plan?.department as string) || 'Department',
+            unitName: plan?.unitName as string,
             amount,
             ref: (expense?.invoiceNumber as string) || (expense?.id as string) || '',
             status: String(expense?.paymentStatus || '') || 'Approved',
@@ -565,29 +659,36 @@ export default function AccountingPage(): React.ReactElement {
       ? data.finance.departments as Array<Record<string, unknown>>
       : [];
     const departmentPlans = Array.isArray(data.finance?.departmentFinance) ? data.finance.departmentFinance as Array<Record<string, unknown>> : [];
+    // "All Units" concatenates every unit's own departments/requests/plans —
+    // two units can both have an "IT" department, so the key must fold in
+    // the unit (tagged by the all-units merge) or unrelated departments
+    // would get matched to each other's budgets.
+    const scopedDeptKey = (row: Record<string, unknown>, name: string) =>
+      `${row?.unitName ? String(row.unitName) + '::' : ''}${deptKey(name)}`;
     const departmentRequestMap = new Map<string, Array<Record<string, unknown>>>();
     annualRequests.forEach((request) => {
-      const key = deptKey(String(request?.department || ''));
-      if (!key) return;
+      if (!deptKey(String(request?.department || ''))) return;
+      const key = scopedDeptKey(request, String(request?.department || ''));
       const current = departmentRequestMap.get(key) || [];
       current.push(request);
       departmentRequestMap.set(key, current);
     });
     const departmentPlanMap = new Map<string, Record<string, unknown>>();
     departmentPlans.forEach((plan) => {
-      const key = deptKey(String(plan?.department || plan?.name || ''));
-      if (!key) return;
+      if (!deptKey(String(plan?.department || plan?.name || ''))) return;
+      const key = scopedDeptKey(plan, String(plan?.department || plan?.name || ''));
       departmentPlanMap.set(key, plan);
     });
     const baseRows = departmentSource.length > 0
       ? departmentSource
       : Array.from(new Set([...departmentRequestMap.keys(), ...departmentPlanMap.keys()])).map((key) => ({
           department: (departmentPlanMap.get(key)?.department || (departmentRequestMap.get(key)?.[0]?.department) || key) as string,
+          unitName: departmentPlanMap.get(key)?.unitName || departmentRequestMap.get(key)?.[0]?.unitName,
         }));
 
     return baseRows.map((plan, index) => {
       const departmentName = String(plan?.department || plan?.name || 'Department');
-      const departmentKey = deptKey(departmentName);
+      const departmentKey = scopedDeptKey(plan, departmentName);
       const matchingRequests = departmentRequestMap.get(departmentKey) || [];
       const matchingRequest = matchingRequests[0] || null;
       const matchingPlan = departmentPlanMap.get(departmentKey) || null;
@@ -603,7 +704,7 @@ export default function AccountingPage(): React.ReactElement {
         Number(Array.isArray(matchingPlan?.monthlyPlan) ? (matchingPlan.monthlyPlan as Array<Record<string, unknown>>).reduce((sum, m) => sum + Number(m?.actualSpent || 0), 0) : 0);
       const extra = Number(
         plan?.extraGrantedYTD ?? matchingPlan?.extraGrantedYTD ??
-        extraRequests.filter((r) => deptKey(String(r?.department || '')) === departmentKey).filter((r) => text(String(r?.status || '')) === 'approved').reduce((sum, r) => sum + Number(r?.amount || 0), 0),
+        extraRequests.filter((r) => scopedDeptKey(r, String(r?.department || '')) === departmentKey).filter((r) => text(String(r?.status || '')) === 'approved').reduce((sum, r) => sum + Number(r?.amount || 0), 0),
       );
       const total = assigned + extra;
       const remaining = total - used;
@@ -611,6 +712,7 @@ export default function AccountingPage(): React.ReactElement {
       return {
         id: String(plan?.id || `DEPT-${index + 1}`),
         name: departmentName,
+        unitName: String(plan?.unitName || ''),
         assigned, used, extra, remaining, usage,
         monthKey: selectedPeriodKey,
       };
@@ -627,6 +729,7 @@ export default function AccountingPage(): React.ReactElement {
         source: 'Department Spend',
         entity: dept.name,
         dept: dept.name,
+        unitName: dept.unitName,
         amount: Number(dept.used || 0),
         ref: selectedPeriodLabel,
         status: 'Recorded',
@@ -635,11 +738,41 @@ export default function AccountingPage(): React.ReactElement {
       .filter((entry) => isDateInFiscalYear(entry.postedAt, selectedFiscalYear));
   }, [departmentRows, selectedPeriodKey, selectedMonth, selectedYear, selectedPeriodLabel, selectedFiscalYear]);
 
+  // One ledger row per landlord rent PAYMENT (cash basis), so the P&L and the
+  // transaction history agree with what actually left the bank. Voided payments
+  // and months outside the selected fiscal year are excluded.
+  const landlordLedgerRows: LedgerEntry[] = useMemo(() => {
+    const rows: LedgerEntry[] = [];
+    landlordRentRecords.forEach((record: any) => {
+      const payments = Array.isArray(record?.payments) ? record.payments : [];
+      payments.forEach((payment: any) => {
+        if (payment?.voided) return;
+        const amount = Number(payment?.amount || 0);
+        if (amount <= 0) return;
+        if (!isDateInFiscalYear(payment?.paidOn, selectedFiscalYear)) return;
+        const landlordName = String(record?.landlordName || 'Landlord');
+        rows.push(ledgerRow({
+          id: `landlord-rent-${record?.id || record?.recordId || landlordName}-${payment?.id || payment?.paidOn}`,
+          date: payment?.paidOn,
+          type: 'Expense',
+          source: 'Landlord Rent',
+          entity: landlordName,
+          dept: String(record?.unitLabel || record?.propertyName || 'Property'),
+          amount,
+          ref: String(record?.id || record?.recordId || ''),
+          status: 'Paid',
+          periodKey: String(record?.periodKey || ''),
+        }));
+      });
+    });
+    return rows;
+  }, [landlordRentRecords, selectedFiscalYear]);
+
   const displayLedger: LedgerEntry[] = useMemo(() => {
     const departmentExpenseSources = ['department budget expense', 'extra budget expense', 'department spend'];
     const baseLedger = selectedLedger.filter((entry) => !departmentExpenseSources.some((source) => text(entry.source).includes(source)));
-    return [...baseLedger, ...departmentSpendLedgerRows].sort((a, b) => (b.postedAt?.getTime?.() || 0) - (a.postedAt?.getTime?.() || 0));
-  }, [departmentSpendLedgerRows, selectedLedger]);
+    return [...baseLedger, ...departmentSpendLedgerRows, ...landlordLedgerRows].sort((a, b) => (b.postedAt?.getTime?.() || 0) - (a.postedAt?.getTime?.() || 0));
+  }, [departmentSpendLedgerRows, landlordLedgerRows, selectedLedger]);
 
   const pnlData: PnlData = useMemo(() => {
     const income = displayLedger.filter((entry) => entry.type === 'Income');
@@ -656,17 +789,18 @@ export default function AccountingPage(): React.ReactElement {
     const revenueOther = total(income) - revenueBookings - revenueTenant - revenueWorkation - revenueAlternate;
     const cogsDepartment = total(expense.filter((item) => isDepartmentCost(item)));
     const cogsExtra = total(expense.filter((item) => text(item.source).includes('extra budget')));
+    const cogsLandlordRent = total(expense.filter((item) => text(item.source).includes('landlord rent')));
     const payroll = total(expense.filter((item) => text(item.source).includes('payroll')));
-    const admin = total(expense) - cogsDepartment - cogsExtra - payroll;
+    const admin = total(expense) - cogsDepartment - cogsExtra - cogsLandlordRent - payroll;
     const revenueTotal = revenueBookings + revenueTenant + revenueOther;
-    const cogsTotal = cogsDepartment + cogsExtra;
+    const cogsTotal = cogsDepartment + cogsExtra + cogsLandlordRent;
     const opexTotal = payroll + Math.max(0, admin);
     const grossProfit = revenueTotal - cogsTotal;
     const netProfitVal = grossProfit - opexTotal;
     const margin = revenueTotal > 0 ? Math.round((netProfitVal / revenueTotal) * 100) : 0;
     return {
       revenueBookings, revenueTenant, revenueWorkation, revenueAlternate, revenueOther, revenueTotal,
-      cogsDepartment, cogsExtra, cogsTotal, payroll, admin: Math.max(0, admin),
+      cogsDepartment, cogsExtra, cogsLandlordRent, cogsTotal, payroll, admin: Math.max(0, admin),
       opexTotal, grossProfit, netProfit: netProfitVal, margin,
     };
   }, [displayLedger]);
@@ -818,37 +952,25 @@ export default function AccountingPage(): React.ReactElement {
 
   if (isLoading) return <TablePageSkeleton rows={6} columns={6} />;
 
+  const tableTools = (
+    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
+      <ReportExportButton onClick={() => setShowExportModal(true)} />
+    </div>
+  );
+
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* ═══ HEADER ═══ */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].title : 'Accounting'}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].subtitle : 'Core Module | Ledger, department budgets & P&L reports'}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/50 px-4 py-2.5 text-[#2563EB] shadow-sm">
-                <Calendar size={14} className="text-[#2563EB]" />
-                <select
-                  value={selectedFiscalYear}
-                  onChange={(e) => setSelectedFiscalYear(e.target.value)}
-                  className="cursor-pointer bg-transparent text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] outline-none"
-                >
-                  {FISCAL_YEAR_OPTIONS.map((fy: string) => (
-                    <option key={fy} value={fy}>{fy}</option>
-                  ))}
-                </select>
-              </div>
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
-          </div>
+          <ModuleHeader
+            icon={activeTab === 'ledger' ? Receipt : activeTab === 'departments' ? Building2 : BarChart3}
+            title={isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].title : 'Accounting'}
+            subtitle={isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].subtitle : 'Core Module | Ledger, department budgets & P&L reports'}
+            actions={tableTools}
+          />
 
           {/* ═══ ERROR BANNER ═══ */}
           {loadError && (
@@ -885,127 +1007,252 @@ export default function AccountingPage(): React.ReactElement {
             </div>
           )}
 
-          {(activeTab === 'ledger' || activeTab === 'departments') && (
-            <div className="mb-3 flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm shrink-0 [&::-webkit-scrollbar]:hidden">
-              {(activeTab === 'ledger' ? ledgerSubTabs : departmentSubTabs).map((tab) => {
-                const isActive = activeTab === 'ledger' ? activeLedgerSubTab === tab.key : activeDepartmentSubTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => {
-                      if (activeTab === 'ledger') {
-                        setActiveLedgerSubTab(tab.key);
-                      } else {
-                        setActiveDepartmentSubTab(tab.key);
-                      }
-                    }}
-                    className={`relative z-10 flex min-w-[150px] flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all whitespace-nowrap ${isActive ? 'text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
-                  >
-                    {isActive && (
-                      <motion.div layoutId={`accounting-${activeTab}-subtabs`} className="absolute inset-0 z-[-1] rounded-full bg-[#2563EB] shadow-sm" />
-                    )}
-                    <span>{tab.label}</span>
-                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>{tab.count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* ═══ STAT CARDS (DESIGN.md: border-l-4 accent per card, tab-aware) ═══ */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {(activeTab === 'ledger'
-              ? [
-                  { key: 'revenue', label: 'Revenue', value: money(totalRevenue), isCurrency: true, icon: ArrowUpRight },
-                  { key: 'expenses', label: 'Expenses', value: money(totalExpenses), isCurrency: true, icon: ArrowDownRight },
-                  { key: 'netProfit', label: 'Net Profit', value: money(netProfitVal), isCurrency: true, icon: TrendingUp },
-                  { key: 'transactions', label: 'Transactions', value: String(displayLedger.length), icon: Receipt },
-                ]
-              : activeTab === 'departments'
+          {/* ═══ STAT CARDS ═══ */}
+          <MetricCardGrid
+            columns={4}
+            cards={
+              activeTab === 'ledger'
                 ? [
-                    { key: 'totalAssigned', label: 'Total Assigned', value: money(departmentRows.reduce((s, d) => s + Number(d.assigned || 0), 0)), isCurrency: true, icon: Building2 },
-                    { key: 'totalUsed', label: 'Total Used', value: money(departmentExpenses), isCurrency: true, icon: ArrowDownRight },
-                    { key: 'departments', label: 'Departments', value: String(departmentRows.length), icon: Building2 },
-                    { key: 'avgUsage', label: 'Avg Usage', value: departmentRows.length > 0 ? `${Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length)}%` : '0%', icon: TrendingUp },
+                    { label: 'Revenue', value: money(totalRevenue), note: 'Income recorded in this period', badge: 'In', icon: ArrowUpRight, tone: 'emerald' as const },
+                    { label: 'Expenses', value: money(totalExpenses), note: 'Spend recorded in this period', badge: 'Out', icon: ArrowDownRight, tone: 'rose' as const },
+                    { label: 'Net Profit', value: money(netProfitVal), note: 'Revenue minus expenses', badge: netProfitVal >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: netProfitVal >= 0 ? ('emerald' as const) : ('rose' as const) },
+                    { label: 'Transactions', value: String(displayLedger.length), note: 'Ledger entries in view', badge: 'Entries', icon: Receipt, tone: 'blue' as const },
                   ]
-                : [
-                    { key: 'pnlRevenue', label: 'Revenue', value: money(pnlData.revenueTotal), isCurrency: true, icon: ArrowUpRight },
-                    { key: 'grossProfit', label: 'Gross Profit', value: money(pnlData.grossProfit), isCurrency: true, icon: TrendingUp },
-                    { key: 'pnlNetProfit', label: 'Net Profit', value: money(pnlData.netProfit), isCurrency: true, icon: TrendingUp },
-                    { key: 'margin', label: 'Margin', value: `${pnlData.margin}%`, icon: BarChart3 },
-                  ]).map((card, idx) => {
-              const Icon = card.icon;
-              const borderColors = ['', 'border-l-4 border-l-amber-500', 'border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500'];
-              const iconClasses = ['bg-slate-50 text-slate-600', 'bg-amber-50 text-amber-600', 'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600'];
-              const labelColors = ['text-slate-400', 'text-amber-600', 'text-blue-600', 'text-emerald-600'];
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${labelColors[idx] || 'text-slate-400'} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className={`text-[15px] font-pmedium ${card.isCurrency ? 'text-blue-600' : 'text-slate-900'}`}>{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                : activeTab === 'departments'
+                  ? [
+                      { label: 'Total Assigned', value: money(departmentRows.reduce((s, d) => s + Number(d.assigned || 0), 0)), note: 'Approved allocation', badge: 'Budget', icon: Building2, tone: 'blue' as const },
+                      { label: 'Total Used', value: money(departmentExpenses), note: 'Spend against allocation', badge: 'Used', icon: ArrowDownRight, tone: 'amber' as const },
+                      { label: 'Departments', value: String(departmentRows.length), note: 'Departments with a budget', badge: 'Count', icon: Building2, tone: 'violet' as const },
+                      { label: 'Avg Usage', value: departmentRows.length > 0 ? `${Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length)}%` : '0%', note: 'Average budget used', badge: 'Usage', icon: TrendingUp, tone: 'emerald' as const, progress: departmentRows.length > 0 ? Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length) : 0 },
+                    ]
+                  : [
+                      { label: 'Revenue', value: money(pnlData.revenueTotal), note: 'Total income this period', badge: 'In', icon: ArrowUpRight, tone: 'emerald' as const },
+                      { label: 'Gross Profit', value: money(pnlData.grossProfit), note: 'Revenue minus COGS', badge: 'Gross', icon: TrendingUp, tone: 'blue' as const },
+                      { label: 'Net Profit', value: money(pnlData.netProfit), note: 'After OPEX', badge: pnlData.netProfit >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: pnlData.netProfit >= 0 ? ('emerald' as const) : ('rose' as const) },
+                      { label: 'Margin', value: `${pnlData.margin}%`, note: 'Net profit over revenue', badge: 'Margin', icon: BarChart3, tone: 'violet' as const, progress: Number(pnlData.margin) || 0 },
+                    ]
+            }
+          />
 
-          {/* ═══ DATA PANEL ═══ */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            {/* ── Panel Header ── */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row xl:items-center xl:justify-end gap-3 bg-slate-50/50">
-              {activeTab === 'ledger' && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                  <select className="w-auto min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
+          {/* ═══ LEDGER TABLE ═══ */}
+          {activeTab === 'ledger' && (
+            <DataTable
+              rows={filteredLedger}
+              rowKey={(entry) => String(entry.id)}
+              pageSize={15}
+              emptyText="No ledger entries found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search entity, ref, department..."
+              filters={
+                <>
+                  <select className="min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
                     {MONTH_OPTIONS.map((m) => (<option key={m.value} value={String(m.value)}>{m.label}</option>))}
                   </select>
-                  <select className="w-auto min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
+                  <select className="min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
                     {YEAR_OPTIONS.map((y) => (<option key={y} value={String(y)}>{y}</option>))}
                   </select>
-                  <div className="relative w-full sm:w-64 shrink-0">
-                    <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Search entity, ref, department..."
-                      className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-                </div>
+                  <select
+                    value={selectedFiscalYear}
+                    onChange={(e) => setSelectedFiscalYear(e.target.value)}
+                    className="min-w-[110px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  >
+                    {FISCAL_YEAR_OPTIONS.map((fy: string) => (
+                      <option key={fy} value={fy}>{fy}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={activeLedgerSubTab}
+                    onChange={(e) => setActiveLedgerSubTab(e.target.value)}
+                    className="min-w-[150px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  >
+                    {ledgerSubTabs.map((subTab) => (
+                      <option key={subTab.key} value={subTab.key}>{subTab.label} ({subTab.count})</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'date',
+                  header: 'Date & ID',
+                  render: (entry) => (
+                    <p className="flex items-center gap-1 font-pmedium text-slate-900">
+                      <Calendar size={10} /> {entry.date}
+                    </p>
+                  ),
+                },
+                {
+                  key: 'type',
+                  header: 'Type',
+                  render: (entry) => (
+                    <span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[8px] font-pmedium uppercase tracking-wider ${entry.type === 'Income' ? 'border-green-200 bg-green-50 text-green-700' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                      {entry.type === 'Income' ? <ArrowUpRight size={8} /> : <ArrowDownRight size={8} />}
+                      {entry.type}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'source',
+                  header: 'Source',
+                  render: (entry) => (
+                    <div>
+                      <p className="font-pmedium text-slate-800">{entry.source}</p>
+                      <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-500">Ref: {entry.ref}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'entity',
+                  header: 'Entity',
+                  render: (entry) => (
+                    <div>
+                      <p className="font-pmedium text-slate-900">{entry.entity}</p>
+                      {entry.status ? <p className="mt-0.5 text-[9px] font-pmedium text-blue-600">{entry.status}</p> : null}
+                    </div>
+                  ),
+                },
+                { key: 'dept', header: 'Department', render: (entry) => entry.dept },
+                ...(unitScope !== 'current'
+                  ? [{ key: 'unit', header: 'Unit', render: (entry: any) => entry.unitName || '—' }]
+                  : []),
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'text-right font-pmedium',
+                  render: (entry) => (
+                    <span className={entry.type === 'Income' ? 'text-green-600' : 'text-red-600'}>
+                      {entry.type === 'Income' ? '+' : '-'}{money(entry.amount)}
+                    </span>
+                  ),
+                },
+              ]}
+              actions={(entry) => (
+                <button
+                  type="button"
+                  onClick={() => setViewingLedgerEntry(entry)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+                  title="View Entry"
+                >
+                  <Eye size={14} />
+                </button>
               )}
+            />
+          )}
 
-
-              {activeTab === 'departments' && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                  <div className="relative">
-                    <Filter className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#2563EB]" />
-                    <select
-                      className="w-full min-w-[170px] rounded-lg border border-blue-100 bg-blue-50/50 py-2.5 pl-9 pr-4 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
-                      value={selectedDepartmentFilter}
-                      onChange={(e) => setSelectedDepartmentFilter(e.target.value)}
-                    >
-                      <option value="all">All Departments</option>
-                      {departmentOptions.map((name) => (<option key={name} value={name}>{name}</option>))}
-                    </select>
-                  </div>
-                  <div className="relative w-full sm:w-64 shrink-0">
-                    <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Search department..."
-                      className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                      value={departmentSearchQuery}
-                      onChange={(e) => setDepartmentSearchQuery(e.target.value)}
-                    />
-                  </div>
-                </div>
+          {/* ═══ DEPARTMENT TABLE ═══ */}
+          {activeTab === 'departments' && (
+            <DataTable
+              rows={filteredDepartmentRows}
+              rowKey={(dept) => String(dept.id)}
+              pageSize={15}
+              emptyText="No departments found."
+              searchValue={departmentSearchQuery}
+              onSearchChange={setDepartmentSearchQuery}
+              searchPlaceholder="Search department..."
+              filters={
+                <>
+                  <select
+                    className="min-w-[170px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                    value={selectedDepartmentFilter}
+                    onChange={(e) => setSelectedDepartmentFilter(e.target.value)}
+                  >
+                    <option value="all">All Departments</option>
+                    {departmentOptions.map((name) => (<option key={name} value={name}>{name}</option>))}
+                  </select>
+                  <select
+                    value={selectedFiscalYear}
+                    onChange={(e) => setSelectedFiscalYear(e.target.value)}
+                    className="min-w-[110px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  >
+                    {FISCAL_YEAR_OPTIONS.map((fy: string) => (
+                      <option key={fy} value={fy}>{fy}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={activeDepartmentSubTab}
+                    onChange={(e) => setActiveDepartmentSubTab(e.target.value)}
+                    className="min-w-[150px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  >
+                    {departmentSubTabs.map((subTab) => (
+                      <option key={subTab.key} value={subTab.key}>{subTab.label} ({subTab.count})</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'department',
+                  header: 'Department',
+                  render: (dept) => (
+                    <div>
+                      <p className="flex items-center gap-2 font-pmedium text-slate-900">
+                        <Building2 size={14} className="text-blue-600" />
+                        {dept.name}
+                      </p>
+                      <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-400">{dept.id}</p>
+                    </div>
+                  ),
+                },
+                ...(unitScope !== 'current'
+                  ? [{ key: 'unit', header: 'Unit', render: (dept: any) => dept.unitName || '—' }]
+                  : []),
+                { key: 'assigned', header: 'Assigned', className: 'font-pmedium text-slate-900', render: (dept) => money(dept.assigned) },
+                { key: 'used', header: 'Used', className: 'font-pmedium text-slate-900', render: (dept) => money(dept.used) },
+                {
+                  key: 'extra',
+                  header: 'Extra',
+                  render: (dept) =>
+                    dept.extra > 0 ? (
+                      <span className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-pmedium text-amber-700">{money(dept.extra)}</span>
+                    ) : (
+                      <span className="font-pmedium text-slate-400">--</span>
+                    ),
+                },
+                {
+                  key: 'usage',
+                  header: 'Usage',
+                  render: (dept) => {
+                    const danger = dept.usage >= 90 || dept.remaining < 0;
+                    return (
+                      <div className="min-w-[110px]">
+                        <div className="mb-1.5 flex justify-between text-[9px] font-pmedium uppercase tracking-widest">
+                          <span className="text-gray-500">Used</span>
+                          <span className={danger ? 'text-red-600' : 'text-green-600'}>{Math.round(dept.usage)}%</span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                          <div className={`h-full rounded-full ${danger ? 'bg-red-500' : 'bg-blue-500'}`} style={{ width: `${dept.usage}%` }} />
+                        </div>
+                      </div>
+                    );
+                  },
+                },
+                {
+                  key: 'remaining',
+                  header: 'Remaining',
+                  className: 'text-right font-pmedium',
+                  render: (dept) => (
+                    <span className={dept.remaining < 0 ? 'text-red-600' : 'text-slate-900'}>{money(dept.remaining)}</span>
+                  ),
+                },
+              ]}
+              actions={(dept) => (
+                <button
+                  type="button"
+                  onClick={() => setViewingDepartmentRow(dept)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+                  title="View Department"
+                >
+                  <Eye size={14} />
+                </button>
               )}
+            />
+          )}
 
-              {activeTab === 'pnl' && (
+          {/* ═══ P&L PANEL ═══ */}
+          {activeTab === 'pnl' && (
+            <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+              <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row xl:items-center xl:justify-end gap-3 bg-slate-50/50">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
                   <select className="rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
                     {MONTH_OPTIONS.map((m) => (<option key={m.value} value={String(m.value)}>{m.label}</option>))}
@@ -1014,138 +1261,8 @@ export default function AccountingPage(): React.ReactElement {
                     {YEAR_OPTIONS.map((y) => (<option key={y} value={String(y)}>{y}</option>))}
                   </select>
                 </div>
-              )}
-            </div>
-
-            {/* ── Tab Content ── */}
-            <div className="flex-1 overflow-x-auto">
-              {activeTab === 'ledger' && (
-                <table className="w-full min-w-[900px] text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Date & ID</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Type</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Source</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Entity</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Department</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-right">Amount</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredLedger.map((entry) => (
-                      <tr key={entry.id} className="transition-colors hover:bg-slate-50/50 group">
-                        <td className="space-y-0.5 px-4 py-4 sm:px-6 sm:py-5">
-                          <p className="flex items-center gap-1 text-xs font-pmedium text-slate-900">
-                            <Calendar size={10} /> {entry.date}
-                          </p>
-                        </td>
-                        <td className="px-4 py-4 sm:px-6 sm:py-5">
-                          <span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[8px] font-pmedium uppercase tracking-wider ${entry.type === 'Income' ? 'border-green-200 bg-green-50 text-green-700' : 'border-red-200 bg-red-50 text-red-700'}`}>
-                            {entry.type === 'Income' ? <ArrowUpRight size={8} /> : <ArrowDownRight size={8} />}
-                            {entry.type}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4 sm:px-6 sm:py-5">
-                          <p className="text-xs font-pmedium text-slate-800">{entry.source}</p>
-                          <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-500">Ref: {entry.ref}</p>
-                        </td>
-                        <td className="px-4 py-4 sm:px-6 sm:py-5">
-                          <p className="text-xs font-pmedium text-slate-900">{entry.entity}</p>
-                          {entry.status ? <p className="mt-0.5 text-[9px] font-pmedium text-blue-600">{entry.status}</p> : null}
-                        </td>
-                        <td className="px-4 py-4 sm:px-6 sm:py-5">
-                          <p className="text-xs font-pmedium text-slate-700">{entry.dept}</p>
-                        </td>
-                        <td className={`px-4 py-4 text-right text-sm font-pmedium sm:px-6 sm:py-5 ${entry.type === 'Income' ? 'text-green-600' : 'text-red-600'}`}>
-                          {entry.type === 'Income' ? '+' : '-'}{money(entry.amount)}
-                        </td>
-                        <td className="px-4 py-4 text-center sm:px-6 sm:py-5">
-                          <button
-                            type="button"
-                            onClick={() => setViewingLedgerEntry(entry)}
-                            className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
-                            title="View Entry"
-                          >
-                            <Eye size={14} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {filteredLedger.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="py-16 text-center text-xs font-pmedium text-slate-400">No ledger entries found.</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              )}
-
-              {activeTab === 'departments' && (
-                <table className="w-full min-w-[800px] text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Department</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Assigned</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Used</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Extra</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-center">Usage</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-right">Remaining</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredDepartmentRows.map((dept) => {
-                      const danger = dept.usage >= 90 || dept.remaining < 0;
-                      return (
-                        <tr key={dept.id} className="transition-colors hover:bg-slate-50/50 group">
-                          <td className="px-4 py-4 sm:px-6 sm:py-5">
-                            <p className="flex items-center gap-2 text-xs font-pmedium text-slate-900 sm:text-sm">
-                              <Building2 size={14} className="text-blue-600" />
-                              {dept.name}
-                            </p>
-                            <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-400">{dept.id}</p>
-                          </td>
-                          <td className="px-4 py-4 sm:px-6 sm:py-5 text-xs font-pmedium text-slate-900 sm:text-sm">{money(dept.assigned)}</td>
-                          <td className="px-4 py-4 sm:px-6 sm:py-5 text-xs font-pmedium text-slate-900 sm:text-sm">{money(dept.used)}</td>
-                          <td className="px-4 py-4 sm:px-6 sm:py-5 text-center">
-                            {dept.extra > 0
-                              ? <span className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-pmedium text-amber-700">{money(dept.extra)}</span>
-                              : <span className="text-xs font-pmedium text-slate-400">--</span>}
-                          </td>
-                          <td className="px-4 py-4 sm:px-6 sm:py-5">
-                            <div className="mb-1.5 flex justify-between text-[9px] font-pmedium uppercase tracking-widest">
-                              <span className="text-gray-500">Used</span>
-                              <span className={danger ? 'text-red-600' : 'text-green-600'}>{Math.round(dept.usage)}%</span>
-                            </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
-                              <div className={`h-full rounded-full ${danger ? 'bg-red-500' : 'bg-blue-500'}`} style={{ width: `${dept.usage}%` }} />
-                            </div>
-                          </td>
-                          <td className="px-4 py-4 text-right text-xs font-pmedium sm:px-6 sm:py-5 sm:text-sm">
-                            <span className={dept.remaining < 0 ? 'text-red-600' : 'text-slate-900'}>{money(dept.remaining)}</span>
-                          </td>
-                          <td className="px-4 py-4 text-center sm:px-6 sm:py-5">
-                            <button
-                              type="button"
-                              onClick={() => setViewingDepartmentRow(dept)}
-                              className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
-                              title="View Department"
-                            >
-                              <Eye size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {filteredDepartmentRows.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="py-16 text-center text-xs font-pmedium text-slate-400">No departments found.</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              )}
+              </div>
+              <div className="flex-1 overflow-x-auto">
 
 
 
@@ -1164,7 +1281,7 @@ export default function AccountingPage(): React.ReactElement {
                     </div>
                     <div className="space-y-6 p-4 sm:space-y-8 sm:p-6 md:p-8">
                       <PnlSection title="Revenue" tone="green" icon={ArrowUpRight} rows={[['Walk-in / Bookings', pnlData.revenueBookings], ['Tenant Onboarding', pnlData.revenueTenant], ['Workation Revenue', pnlData.revenueWorkation], ['Alternate Revenue', pnlData.revenueAlternate], ['Other Income', pnlData.revenueOther]]} totalLabel="Total Income" totalValue={pnlData.revenueTotal} currency={currency} />
-                      <PnlSection title="COGS" tone="orange" icon={Building2} rows={[['Department Costs', pnlData.cogsDepartment], ['Extra Budget Costs', pnlData.cogsExtra]]} totalLabel="Total COGS" totalValue={pnlData.cogsTotal} currency={currency} />
+                      <PnlSection title="COGS" tone="orange" icon={Building2} rows={[['Department Costs', pnlData.cogsDepartment], ['Extra Budget Costs', pnlData.cogsExtra], ['Landlord Rent', pnlData.cogsLandlordRent]]} totalLabel="Total COGS" totalValue={pnlData.cogsTotal} currency={currency} />
                       <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-100 p-3 sm:p-4">
                         <span className="text-[10px] font-pmedium uppercase tracking-widest text-gray-600 sm:text-xs">Gross Profit</span>
                         <span className="text-lg font-pmedium text-gray-900 sm:text-xl">{money(pnlData.grossProfit)}</span>
@@ -1183,6 +1300,7 @@ export default function AccountingPage(): React.ReactElement {
               )}
             </div>
           </div>
+          )}
 
         </div>
       </PageFrame>

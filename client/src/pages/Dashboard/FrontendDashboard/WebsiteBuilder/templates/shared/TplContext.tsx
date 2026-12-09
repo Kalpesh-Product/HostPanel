@@ -36,7 +36,6 @@ const Ctx = createContext<TplCtx | null>(null);
  * their existing map behavior. Converting here also upgrades previously saved OSM
  * embed URLs without changing each template's layout or editable mapUrl contract.
  */
-// eslint-disable-next-line react-refresh/only-export-components
 export const googleMapEmbedSrc = (address?: string, configuredUrl?: string) => {
   const value = String(configuredUrl || "").trim();
   if (!value) return "";
@@ -84,7 +83,6 @@ export const TplProvider = ({
   return <Ctx.Provider value={normalizedValue}>{children}</Ctx.Provider>;
 };
 
-// eslint-disable-next-line react-refresh/only-export-components
 export const useTpl = (): TplCtx => {
   const value = useContext(Ctx);
   if (!value) throw new Error("useTpl must be used inside <TplProvider>");

@@ -1,24 +1,27 @@
 import React, { useEffect, useState, useMemo, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
 import {
-  Search,
   Plus,
   Eye,
+  ChevronDown,
+  ListTodo,
   CheckCircle2,
   Clock,
-  AlertCircle,
-  Calendar,
   User,
   FileText,
   X,
   AlertTriangle,
   Paperclip,
   MessageSquare,
-  Filter,
   Download,
   Pencil,
 } from "lucide-react";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, {
+  type MetricCard,
+} from "@/components/page/MetricCardGrid";
+import DataTable from "@/components/page/DataTable";
 import { toast } from "sonner";
 import { createReport } from "@/services/reports";
 import { downloadReportFile } from "@/utils/report-download";
@@ -2720,37 +2723,84 @@ export function TasksPage() {
             ? "Track tasks you raised and assigned to other people."
             : "Work through tasks currently assigned to you.";
 
+  const totalTaskCount = statsBase.length;
+  const pendingTaskCount = statsBase.filter((t) => t.status === "Pending").length;
+  const inProgressTaskCount = statsBase.filter(
+    (t) => t.status === "In Progress",
+  ).length;
+  const completedTaskCount = statsBase.filter(
+    (t) => t.status === "Completed" || t.status === "Approved",
+  ).length;
+  const taskShare = (value: number) =>
+    totalTaskCount ? Math.round((value / totalTaskCount) * 100) : 0;
+
+  const taskMetricCards: MetricCard[] = [
+    {
+      label: "Total Tasks",
+      value: totalTaskCount,
+      note: "Tasks visible in this view",
+      badge: inProgressTaskCount ? `${inProgressTaskCount} active` : "None active",
+      progress: totalTaskCount ? 100 : 0,
+      icon: ListTodo,
+      tone: "blue",
+    },
+    {
+      label: "Pending",
+      value: pendingTaskCount,
+      note: `${taskShare(pendingTaskCount)}% awaiting action`,
+      badge: pendingTaskCount ? "Waiting" : "Clear",
+      progress: taskShare(pendingTaskCount),
+      icon: AlertTriangle,
+      tone: "amber",
+    },
+    {
+      label: "In Progress",
+      value: inProgressTaskCount,
+      note: `${taskShare(inProgressTaskCount)}% being worked on`,
+      badge: inProgressTaskCount ? "Active work" : "None",
+      progress: taskShare(inProgressTaskCount),
+      icon: Clock,
+      tone: "cyan",
+    },
+    {
+      label: "Resolved / Done",
+      value: completedTaskCount,
+      note: `${taskShare(completedTaskCount)}% completed or approved`,
+      badge: completedTaskCount ? "Completed" : "No history",
+      progress: taskShare(completedTaskCount),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+  ];
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
+    <PageShell>
         {isInitialLoading && <TasksSkeleton />}
         {!isInitialLoading && (
           <div className="flex flex-col gap-4">
             {/* 1. HEADER */}
-            <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  {fixedTaskModule ? taskModuleTitle : "Task Management"}
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  {fixedTaskModule
-                    ? taskModuleDescription
-                    : isOwnerProfile
-                      ? "Founder View: Monitor department-created tasks and track the assignments you issued."
-                      : isAdminTaskProfile
-                        ? "Admin Task View: Track assigned department work, tasks you raised, and items assigned by super admin."
-                        : "Track task routing across all departments and manage workloads."}
-                </p>
-              </div>
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
+            <ModuleHeader
+              tourId="tasks-page-header"
+              icon={ListTodo}
+              title={fixedTaskModule ? taskModuleTitle : "Task Management"}
+              subtitle={
+                fixedTaskModule
+                  ? taskModuleDescription
+                  : isOwnerProfile
+                    ? "Founder View: Monitor department-created tasks and track the assignments you issued."
+                    : isAdminTaskProfile
+                      ? "Admin Task View: Track assigned department work, tasks you raised, and items assigned by super admin."
+                      : "Track task routing across all departments and manage workloads."
+              }
+              actions={
+                <ReportExportButton onClick={() => setShowExportModal(true)} />
+              }
+            />
 
             {errorMessage ? (
               <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">
                 {errorMessage}
               </div>
             ) : null}
-
             {/* 2. MAIN TABS (Pill-Style Navigation) */}
             {!fixedTaskModule && (
               <div
@@ -2818,132 +2868,56 @@ export function TasksPage() {
             )}
 
             {/* 3. STAT CARDS */}
-            <div
-              data-tour="tasks-page-summary"
-              className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0"
-            >
-              {[
-                {
-                  key: "total",
-                  label: "Total Tasks",
-                  value: statsBase.length,
-                  cardClass:
-                    "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md",
-                  icon: AlertCircle,
-                  iconClass: "bg-slate-50 text-slate-600",
-                  labelClass: "text-slate-400",
-                },
-                {
-                  key: "pending",
-                  label: "Pending",
-                  value: statsBase.filter((t) => t.status === "Pending").length,
-                  cardClass:
-                    "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500",
-                  icon: AlertTriangle,
-                  iconClass: "bg-amber-50 text-amber-600",
-                  labelClass: "text-amber-600",
-                },
-                {
-                  key: "in_progress",
-                  label: "In Progress",
-                  value: statsBase.filter((t) => t.status === "In Progress")
-                    .length,
-                  cardClass:
-                    "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500",
-                  icon: Clock,
-                  iconClass: "bg-blue-50 text-blue-600",
-                  labelClass: "text-blue-600",
-                },
-                {
-                  key: "resolved",
-                  label: "Resolved / Done",
-                  value: statsBase.filter(
-                    (t) => t.status === "Completed" || t.status === "Approved",
-                  ).length,
-                  cardClass:
-                    "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500",
-                  icon: CheckCircle2,
-                  iconClass: "bg-emerald-50 text-emerald-600",
-                  labelClass: "text-emerald-600",
-                },
-              ].map((card) => {
-                const Icon = card.icon;
-                return (
-                  <div key={card.key} className={card.cardClass}>
-                    <div className="min-w-0">
-                      <p
-                        className={`text-[10px] font-pmedium ${card.labelClass} uppercase tracking-widest mb-1`}
-                      >
-                        {card.label}
-                      </p>
-                      <p className="text-[15px] font-pmedium text-slate-900">
-                        {card.value}
-                      </p>
-                    </div>
-                    <div
-                      className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}
-                    >
-                      <Icon size={16} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
+            <MetricCardGrid
+              tourId="tasks-page-summary"
+              columns={4}
+              cards={taskMetricCards}
+            />
             {/* 4. DATA PANEL */}
-            <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-              {/* Toolbar: status pills + search + filter + action */}
-              <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-                <div
-                  data-tour="tasks-page-status-filter"
-                  className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden"
-                >
-                  {[
-                    "All",
-                    "Pending",
-                    "In Progress",
-                    "Completed",
-                    "Approved",
-                  ].map((status) => (
-                    <button
-                      key={status}
-                      onClick={() => setStatusFilter(status)}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                        statusFilter === status
-                          ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                          : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                      }`}
+            <DataTable
+              tableTourId="tasks-page-table"
+              rows={displayedTasks}
+              rowKey={(task) => String(task.id || task._id || task.title)}
+              paginate={false}
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchTourId="tasks-page-search"
+              searchPlaceholder="Search Tasks or People..."
+              emptyText="No tasks found."
+              emptyIcon={ListTodo}
+              filters={
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div data-tour="tasks-page-status-filter" className="relative flex items-center">
+                    <select
+                      aria-label="Filter tasks by status"
+                      value={statusFilter}
+                      onChange={(event) => setStatusFilter(event.target.value)}
+                      className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
                     >
-                      {status}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                  <div className="relative flex-1 min-w-[180px]">
-                    <Search
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={15}
-                    />
-                    <input
-                      data-tour="tasks-page-search"
-                      type="text"
-                      placeholder="Search Tasks or People..."
-                      className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
+                      {[
+                        { value: "All", label: "All statuses" },
+                        { value: "Pending", label: "Pending" },
+                        { value: "In Progress", label: "In Progress" },
+                        { value: "Completed", label: "Completed" },
+                        { value: "Approved", label: "Approved" },
+                      ].map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      size={13}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-3 text-slate-400"
                     />
                   </div>
-                  <div className="relative">
-                    <Filter
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]"
-                      size={13}
-                    />
+                  <div data-tour="tasks-page-department-filter" className="relative flex items-center">
                     <select
-                      data-tour="tasks-page-department-filter"
-                      className="pl-9 pr-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[100px]"
+                      aria-label="Filter tasks by department"
                       value={selectedDeptFilter}
-                      onChange={(e) => setSelectedDeptFilter(e.target.value)}
+                      onChange={(event) => setSelectedDeptFilter(event.target.value)}
+                      className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
                     >
                       <option value="All">All Departments</option>
                       {taskFilterDepartments.map((dept) => (
@@ -2952,243 +2926,137 @@ export function TasksPage() {
                         </option>
                       ))}
                     </select>
+                    <ChevronDown
+                      size={13}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-3 text-slate-400"
+                    />
                   </div>
-                  <button
-                    data-tour="tasks-page-assign-btn"
-                    onClick={() => setIsAssignModalOpen(true)}
-                    className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-                  >
-                    <Plus size={13} strokeWidth={3} /> ASSIGN TASK
-                  </button>
                 </div>
-              </div>
-
-              {/* Table (Desktop) / Cards (Mobile) */}
-              <div className="overflow-x-auto flex-1 [&::-webkit-scrollbar]:hidden bg-white/20">
-                {/* --- DESKTOP TABLE VIEW --- */}
-                <table
-                  data-tour="tasks-page-table"
-                  className="hidden lg:table w-full text-left"
+              }
+              toolbarActions={
+                <button
+                  type="button"
+                  data-tour="tasks-page-assign-btn"
+                  onClick={() => setIsAssignModalOpen(true)}
+                  className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
                 >
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4">Task Title</th>
-                      <th className="px-5 py-4">Type</th>
-                      <th className="px-5 py-4">Assigned To</th>
-                      <th className="px-5 py-4">Dept</th>
-                      <th className="px-5 py-4">Priority</th>
-                      <th className="px-5 py-4">Start Date</th>
-                      <th className="px-5 py-4">Due Date</th>
-                      <th className="px-5 py-4">Status</th>
-                      <th className="px-5 py-4 text-center">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {displayedTasks.map((task) => {
-                      const isTaskOverdue = isOverdue(
-                        task.dueDate!,
-                        task.status,
-                      );
-                      return (
-                        <tr
-                          key={task.id}
-                          className={`hover:bg-slate-50/50 transition-all group ${isTaskOverdue ? "bg-red-50/30" : ""}`}
-                        >
-                          <td className="px-5 py-4 align-top max-w-[250px] xl:max-w-[400px]">
-                            <div
-                              className="font-pmedium text-[#0F172A] text-[13px] sm:text-[14px]"
-                              title={task.title}
-                            >
-                              {task.title}
-                              {task.attachments &&
-                                task.attachments.length > 0 && (
-                                  <Paperclip
-                                    size={12}
-                                    className="inline ml-2 text-[#2563EB]"
-                                  />
-                                )}
-                            </div>
-                          </td>
-                          <td className="px-5 py-4 align-top">
-                            <span className="text-[12px] sm:text-[13px] font-pmedium text-slate-700">
-                              {task.type}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 align-top">
-                            <span className="text-[12px] sm:text-[13px] font-pmedium text-slate-700">
-                              {task.assignee === "Unassigned"
-                                ? "Department"
-                                : getAssigneeDisplayLabel(task)}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 align-top">
-                            <span className="text-[12px] sm:text-[13px] font-pmedium text-slate-700">
-                              {getCanonicalDepartmentLabel(task.department!)}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 align-top">
-                            <span className="text-[12px] sm:text-[13px] font-pmedium text-slate-700">
-                              {task.priority}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 align-top">
-                            <span className="font-pmedium text-slate-700 text-[12px] sm:text-[13px]">
-                              {humanDate(task.createdAt)}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 align-top">
-                            <span className="font-pmedium text-slate-700 text-[12px] sm:text-[13px]">
-                              {humanDate(task.dueDate)}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 align-top">
-                            {getStatusBadge(task.status)}
-                          </td>
-                          <td className="px-5 py-4 align-top text-center">
-                            <div className="flex items-center justify-center gap-2">
-                              <button
-                                onClick={() => setViewingTask(task)}
-                                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                                title="View"
-                              >
-                                <Eye size={15} strokeWidth={2.5} />
-                              </button>
-                              {canEditTask(task) && (
-                                <button
-                                  onClick={() => openEditTask(task)}
-                                  className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                                  title="Edit"
-                                >
-                                  <Pencil size={15} strokeWidth={2.5} />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-
-                {/* --- MOBILE CARD VIEW --- */}
-                <div
-                  data-tour="tasks-page-table"
-                  className="flex flex-col gap-3 lg:hidden p-3 sm:p-4 bg-slate-50/30"
-                >
-                  {displayedTasks.map((task) => {
-                    const isTaskOverdue = isOverdue(task.dueDate!, task.status);
-                    return (
-                      <div
-                        key={task.id}
-                        className={`bg-white border p-4 sm:p-5 rounded-[20px] shadow-sm flex flex-col gap-3 transition-all ${isTaskOverdue ? "border-red-200 bg-red-50/10" : "border-slate-200/60"}`}
+                  <Plus size={13} strokeWidth={3} /> ASSIGN TASK
+                </button>
+              }
+              columns={[
+                {
+                  key: "title",
+                  header: "Task Title",
+                  className: "max-w-[280px]",
+                  render: (task) => (
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="truncate text-[13px] font-pmedium text-[#0F172A]"
+                        title={task.title}
                       >
-                        <div className="flex justify-between items-start gap-3">
-                          <h3 className="flex-1 font-semibold text-[#0F172A] text-[13px] sm:text-[14px]">
-                            {task.title}
-                            {task.attachments &&
-                              task.attachments.length > 0 && (
-                                <Paperclip
-                                  size={12}
-                                  className="inline ml-1 text-[#2563EB]"
-                                />
-                              )}
-                          </h3>
-                          <div className="flex flex-col items-end gap-1 shrink-0">
-                            {getStatusBadge(task.status)}
-                            <span className="text-[11px] font-semibold text-slate-700">
-                              {task.priority}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100 mt-1">
-                          <div>
-                            <span className="text-[9px] text-slate-400 uppercase font-pmedium tracking-widest block">
-                              Type
-                            </span>
-                            <span className="text-[11px] font-semibold text-[#0F172A] truncate block">
-                              {task.type}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-[9px] text-slate-400 uppercase font-pmedium tracking-widest block">
-                              Dept
-                            </span>
-                            <span className="text-[11px] font-semibold text-[#0F172A] truncate block">
-                              {getCanonicalDepartmentLabel(task.department!)}
-                            </span>
-                          </div>
-                          <div className="col-span-2">
-                            <span className="text-[9px] text-slate-400 uppercase font-pmedium tracking-widest block">
-                              Assigned To
-                            </span>
-                            <span className="text-[11px] font-semibold text-[#0F172A] truncate block">
-                              {task.assignee === "Unassigned"
-                                ? "Department"
-                                : getAssigneeDisplayLabel(task)}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-[9px] text-slate-400 uppercase font-pmedium tracking-widest block">
-                              Start Date
-                            </span>
-                            <span className="text-[11px] font-semibold text-[#0F172A] truncate block">
-                              {humanDate(task.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex justify-between items-center mt-1 border-t border-slate-100/60 pt-3">
-                          <span className="font-semibold text-slate-700 text-[11px] sm:text-[12px] flex items-center gap-1.5">
-                            <Calendar size={12} /> End:{" "}
-                            {humanDate(task.dueDate)}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => setViewingTask(task)}
-                              className="px-3 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl font-pmedium text-[10px] uppercase shadow-sm hover:shadow-md hover:border-blue-200 hover:text-[#2563EB] transition-all flex items-center gap-1.5"
-                            >
-                              <Eye size={14} strokeWidth={2} /> View
-                            </button>
-                            {canEditTask(task) && (
-                              <button
-                                onClick={() => openEditTask(task)}
-                                className="px-3 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl font-pmedium text-[10px] uppercase shadow-sm hover:shadow-md hover:border-blue-200 hover:text-[#2563EB] transition-all flex items-center gap-1.5"
-                              >
-                                <Pencil size={14} strokeWidth={2} /> Edit
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Empty State */}
-                {displayedTasks.length === 0 && (
-                  <div className="text-center py-20 text-slate-400 font-semibold">
-                    No tasks found.
-                  </div>
-                )}
-
-                {hasMoreTasks && (
-                  <div className="flex flex-col items-center gap-2 border-t border-slate-100/70 bg-white/70 px-4 py-5">
-                    <p className="text-[12px] font-semibold text-slate-500">
-                      Showing {tasks.length} of{" "}
-                      {pagination?.total || tasks.length} accessible tasks.
-                    </p>
+                        {task.title}
+                      </span>
+                      {task.attachments && task.attachments.length > 0 ? (
+                        <Paperclip size={12} className="shrink-0 text-[#2563EB]" />
+                      ) : null}
+                    </div>
+                  ),
+                },
+                {
+                  key: "type",
+                  header: "Type",
+                  render: (task) => task.type || "-",
+                },
+                {
+                  key: "assignee",
+                  header: "Assigned To",
+                  render: (task) =>
+                    task.assignee === "Unassigned"
+                      ? "Department"
+                      : getAssigneeDisplayLabel(task),
+                },
+                {
+                  key: "department",
+                  header: "Dept",
+                  render: (task) => getCanonicalDepartmentLabel(task.department || ""),
+                },
+                {
+                  key: "priority",
+                  header: "Priority",
+                  render: (task) =>
+                    getPriorityBadge(task.priority) || (
+                      <span className="text-slate-400">-</span>
+                    ),
+                },
+                {
+                  key: "createdAt",
+                  header: "Start Date",
+                  render: (task) => humanDate(task.createdAt),
+                },
+                {
+                  key: "dueDate",
+                  header: "Due Date",
+                  render: (task) => (
+                    <div className="flex flex-col items-start gap-1">
+                      <span>{humanDate(task.dueDate)}</span>
+                      {isOverdue(task.dueDate || "", task.status) ? (
+                        <span className={statusPillClass("Rejected")}>Overdue</span>
+                      ) : null}
+                    </div>
+                  ),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (task) =>
+                    getStatusBadge(task.status) || (
+                      <span className="text-slate-400">-</span>
+                    ),
+                },
+              ]}
+              actions={(task) => (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setViewingTask(task)}
+                    className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
+                    title="View"
+                    aria-label="View task"
+                  >
+                    <Eye size={15} strokeWidth={2.5} />
+                  </button>
+                  {canEditTask(task) ? (
                     <button
                       type="button"
-                      onClick={handleLoadMoreTasks}
-                      disabled={isLoadingMore}
-                      className="rounded-xl border border-blue-100 bg-blue-50 px-5 py-2.5 text-[12px] font-pmedium uppercase tracking-wider text-[#2563EB] shadow-sm transition-all hover:border-blue-200 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      onClick={() => openEditTask(task)}
+                      className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
+                      title="Edit"
+                      aria-label="Edit task"
                     >
-                      {isLoadingMore ? "Loading..." : "Load More Tasks"}
+                      <Pencil size={15} strokeWidth={2.5} />
                     </button>
-                  </div>
-                )}
-              </div>
-            </div>
+                  ) : null}
+                </>
+              )}
+            />
 
+            {hasMoreTasks && (
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-slate-100 bg-white/70 px-4 py-5">
+                <p className="text-[12px] font-pmedium text-slate-500">
+                  Showing {tasks.length} of{" "}
+                  {pagination?.total || tasks.length} accessible tasks.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleLoadMoreTasks}
+                  disabled={isLoadingMore}
+                  className="rounded-xl border border-blue-100 bg-blue-50 px-5 py-2.5 text-[12px] font-pmedium uppercase tracking-wider text-[#2563EB] shadow-sm transition-all hover:border-blue-200 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isLoadingMore ? "Loading..." : "Load More Tasks"}
+                </button>
+              </div>
+            )}
             {/* ======================================================= */}
             {/* MODAL 1: ASSIGN TASK */}
             {/* ======================================================= */}
@@ -3523,7 +3391,7 @@ export function TasksPage() {
                                 >
                                   Progress-tracked
                                 </button>
-                                <button
+                                <button data-readonly-write
                                   type="button"
                                   onClick={() =>
                                     setNewTaskTypeWorkflowKind("approval")
@@ -3661,7 +3529,7 @@ export function TasksPage() {
                       >
                         CANCEL
                       </button>
-                      <button
+                      <button data-readonly-write
                         type="submit"
                         disabled={isSaving}
                         className="w-full sm:w-auto px-4 py-2.5 bg-[#2563EB] text-white rounded-2xl font-pmedium text-[10px] shadow-sm hover:bg-primary/95 active:scale-95 transition-all uppercase flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-70"
@@ -4335,7 +4203,7 @@ export function TasksPage() {
                       >
                         CANCEL
                       </button>
-                      <button
+                      <button data-readonly-write
                         type="submit"
                         disabled={isSavingEdit}
                         className="w-full sm:w-auto px-4 py-2.5 bg-[#2563EB] text-white rounded-2xl font-pmedium text-[10px] shadow-sm hover:bg-primary/95 active:scale-95 transition-all uppercase flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-70"
@@ -4350,8 +4218,6 @@ export function TasksPage() {
             )}
           </div>
         )}
-      </PageFrame>
-
       <ExportReportModal
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}
@@ -4364,6 +4230,6 @@ export function TasksPage() {
         defaultDataWindow="Annual"
         onExport={handleExportReport}
       />
-    </div>
+    </PageShell>
   );
 }

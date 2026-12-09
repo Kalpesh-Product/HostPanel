@@ -10,10 +10,12 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
-import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
-import PageFrame from "../../components/Pages/PageFrame";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import ActivityPeriodChart from "../../components/graphs/ActivityPeriodChart";
+import PageShell from "../../components/page/PageShell";
+import HeroBanner from "../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import taskBannerImage from "../../assets/module-banners/unit-operations-banner.webp";
 import {
   canAccessAdminDashboard,
@@ -28,9 +30,16 @@ import {
 } from "../../lib/auth-session";
 import { statusPillClass } from "../../lib/status-pill";
 import { getTasks } from "../../services/tasks";
+import { useActivityPeriods, type ActivityBand } from "../../hooks/useActivityPeriods";
 
 type TaskRecord = Record<string, any>;
-type Tone = "blue" | "green" | "amber" | "violet" | "rose" | "slate";
+
+const getTaskActivityDate = (task: TaskRecord) => task.createdAt || task.startDate;
+
+const TASK_ACTIVITY_BANDS: ActivityBand<TaskRecord>[] = [
+  { key: "created", label: "Created" },
+  { key: "completed", label: "Completed", predicate: (task) => ["completed", "approved"].includes(normalize(task.status)) },
+];
 
 const normalize = (value: unknown) =>
   String(value || "")
@@ -61,14 +70,19 @@ function SectionCard({
   subtitle,
   children,
   bodyClassName = "p-5",
+  tourId,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
   bodyClassName?: string;
+  tourId?: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section
+      data-tour={tourId}
+      className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
       <div className="border-b border-slate-100 px-5 py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
@@ -80,67 +94,16 @@ function SectionCard({
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub: string;
-  tone?: Tone;
-}) {
-  const tones: Record<Tone, { icon: string; hover: string }> = {
-    blue: {
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-      hover: "hover:border-blue-200 hover:border-l-blue-600",
-    },
-    green: {
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-      hover: "hover:border-emerald-200 hover:border-l-emerald-500",
-    },
-    amber: {
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-      hover: "hover:border-amber-200 hover:border-l-amber-500",
-    },
-    violet: {
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-      hover: "hover:border-violet-200 hover:border-l-violet-500",
-    },
-    rose: {
-      icon: "border-l-rose-500 bg-rose-50 text-rose-700",
-      hover: "hover:border-rose-200 hover:border-l-rose-500",
-    },
-    slate: {
-      icon: "border-l-slate-500 bg-slate-100 text-slate-700",
-      hover: "hover:border-slate-300 hover:border-l-slate-500",
-    },
-  };
-
-  return (
-    <div
-      className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${tones[tone].hover}`}
-    >
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
+const TASK_METRIC_NOTES = {
+  total: "Visible within your role scope",
+  pending: "Waiting to be started or accepted",
+  inProgress: "Currently being worked on",
+  completed: "Completed and approved outcomes",
+  overdue: "Open tasks past their due date",
+  highPriority: "High, urgent, and critical work",
+  unassigned: "Department queue without an owner",
+  departments: "Departments represented in tasks",
+};
 
 export default function TasksWorkspaceDashboard() {
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
@@ -233,6 +196,7 @@ export default function TasksWorkspaceDashboard() {
       icon: Building2,
       color: "#7C3AED",
       route: "/common-modules/tasks/company-tasks",
+      meta: "Company-wide",
     };
     const myTasks = {
       id: "my-tasks",
@@ -241,6 +205,7 @@ export default function TasksWorkspaceDashboard() {
       icon: UserCheck,
       color: "#2563EB",
       route: "/common-modules/tasks/my-tasks",
+      meta: "Assigned to you",
     };
     const myAssignedTasks = {
       id: "my-assigned-tasks",
@@ -249,6 +214,7 @@ export default function TasksWorkspaceDashboard() {
       icon: ClipboardCheck,
       color: "#059669",
       route: "/common-modules/tasks/my-assigned-tasks",
+      meta: "Tasks you raised",
     };
     const assignedDepartmentTasks = {
       id: "assigned-department-tasks",
@@ -258,6 +224,7 @@ export default function TasksWorkspaceDashboard() {
       icon: Users,
       color: "#EA580C",
       route: "/common-modules/tasks/assigned-department-tasks",
+      meta: "Admin departments",
     };
     const departmentTasks = {
       id: "department-tasks",
@@ -266,6 +233,7 @@ export default function TasksWorkspaceDashboard() {
       icon: ListTodo,
       color: "#D97706",
       route: "/common-modules/tasks/department-tasks",
+      meta: "Your department",
     };
 
     if (isOwner) return [companyTasks, myAssignedTasks];
@@ -284,44 +252,19 @@ export default function TasksWorkspaceDashboard() {
     return [...groups.entries()].sort((left, right) => right[1] - left[1]);
   }, [tasks]);
 
-  const monthLabels = useMemo(
-    () =>
-      Array.from({ length: 6 }, (_, index) => {
-        const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
-        return date.toLocaleDateString("en-US", { month: "short" });
-      }),
-    [now],
-  );
-  const monthlyTrend = useMemo(() => {
-    const created = new Array(6).fill(0);
-    const completed = new Array(6).fill(0);
-    tasks.forEach((task) => {
-      const date = new Date(String(task.createdAt || task.startDate || ""));
-      if (Number.isNaN(date.getTime())) return;
-      const monthsAgo =
-        (now.getFullYear() - date.getFullYear()) * 12 +
-        now.getMonth() -
-        date.getMonth();
-      if (monthsAgo < 0 || monthsAgo > 5) return;
-      const index = 5 - monthsAgo;
-      created[index] += 1;
-      if (["completed", "approved"].includes(normalize(task.status))) {
-        completed[index] += 1;
-      }
-    });
-    return { created, completed };
-  }, [now, tasks]);
-
-  const trendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: "52%" } },
-    dataLabels: { enabled: false },
-    grid: { borderColor: "#EEF2F7" },
-    xaxis: { categories: monthLabels },
-    colors: ["#2563EB", "#10B981"],
-    stroke: { show: true, width: 2, colors: ["transparent"] },
-    tooltip: { theme: "light" },
-  };
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods<TaskRecord>({
+    records: tasks,
+    getDate: getTaskActivityDate,
+    bands: TASK_ACTIVITY_BANDS,
+  });
 
   const recentTasks = useMemo(
     () =>
@@ -335,327 +278,311 @@ export default function TasksWorkspaceDashboard() {
     [tasks],
   );
 
+  const share = (value: number) =>
+    stats.total ? Math.round((value / stats.total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total tasks",
+      value: stats.total,
+      note: TASK_METRIC_NOTES.total,
+      badge: `${stats.inProgress} active`,
+      progress: stats.total ? 100 : 0,
+      icon: ListTodo,
+      tone: "blue",
+    },
+    {
+      label: "Pending",
+      value: stats.pending,
+      note: TASK_METRIC_NOTES.pending,
+      badge: stats.pending ? "Waiting" : "Clear",
+      progress: share(stats.pending),
+      icon: CalendarClock,
+      tone: "amber",
+    },
+    {
+      label: "In progress",
+      value: stats.inProgress,
+      note: TASK_METRIC_NOTES.inProgress,
+      badge: stats.inProgress ? "Active work" : "None",
+      progress: share(stats.inProgress),
+      icon: Clock3,
+      tone: "cyan",
+    },
+    {
+      label: "Completed",
+      value: stats.completed,
+      note: TASK_METRIC_NOTES.completed,
+      badge: `${share(stats.completed)}% done`,
+      progress: share(stats.completed),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Overdue",
+      value: stats.overdue,
+      note: TASK_METRIC_NOTES.overdue,
+      badge: stats.overdue ? "Past due" : "On track",
+      progress: share(stats.overdue),
+      icon: AlertTriangle,
+      tone: "rose",
+    },
+    {
+      label: "High priority",
+      value: stats.highPriority,
+      note: TASK_METRIC_NOTES.highPriority,
+      badge: stats.highPriority ? "Needs focus" : "None",
+      progress: share(stats.highPriority),
+      icon: ClipboardCheck,
+      tone: "violet",
+    },
+    {
+      label: "Unassigned",
+      value: stats.unassigned,
+      note: TASK_METRIC_NOTES.unassigned,
+      badge: stats.unassigned ? "In queue" : "Covered",
+      progress: share(stats.unassigned),
+      icon: Users,
+      tone: "slate",
+    },
+    {
+      label: "Departments",
+      value: stats.departments,
+      note: TASK_METRIC_NOTES.departments,
+      badge: `${stats.departments} mapped`,
+      progress: stats.total ? Math.round((stats.departments / Math.max(stats.total, 1)) * 100) : 0,
+      icon: Building2,
+      tone: "blue",
+    },
+  ];
+
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
-      <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={taskBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3B82F6]/25 to-[#60A5FA]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[76%]">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Tasks</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-lg text-[11px] font-pmedium leading-5 text-slate-500">
-                Live workload, progress, priority, overdue tasks, and assignment
-                coverage for your current role.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Workload", "Progress", "Priorities", "Assignments"].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                    >
-                      {tag}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-          </div>
+    <PageShell>
+      <HeroBanner
+        tourId="tasks-dashboard-banner"
+        image={taskBannerImage}
+        titlePrimary="Tasks"
+        titleAccent="Dashboard"
+        description="Live workload, progress, priority, overdue tasks, and assignment coverage for your current role."
+        tags={["Workload", "Progress", "Priorities", "Assignments"]}
+      />
+
+      {loadError && !isLoading ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+          <AlertTriangle size={16} /> {loadError}
         </div>
+      ) : null}
 
-        {loadError && !isLoading ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
-            <AlertTriangle size={16} /> {loadError}
-          </div>
-        ) : null}
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div
+              key={index}
+              className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
+            />
+          ))}
+        </div>
+      ) : (
+        <MetricCardGrid
+          cards={metricCards}
+          columns={4}
+          tourId="tasks-dashboard-stats"
+        />
+      )}
 
-        {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 8 }, (_, index) => (
-              <div
-                key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+      <ModuleGridSection
+        tourId="tasks-dashboard-modules"
+        title="Manage tasks"
+        description="Open the task workspace curated for your role and assignment scope."
+        items={modules.map((module) => {
+          const Icon = module.icon;
+          return {
+            icon: <Icon size={19} />,
+            title: module.title,
+            route: module.route,
+            description: module.description,
+            color: module.color,
+            meta: module.meta,
+            state: {
+              fromSection: "tasks-dashboard",
+              moduleTitle: module.title,
+            },
+          };
+        })}
+      />
+
+      {!isLoading ? (
+        <>
+          <SectionCard
+            tourId="tasks-dashboard-activity"
+            title="Task activity"
+            subtitle="Switch between fiscal-year, month, and week views to see tasks created versus completed."
+          >
+            {tasks.length ? (
+              <ActivityPeriodChart
+                period={activityPeriod}
+                onPeriodChange={setActivityPeriod}
+                onMove={moveActivityPeriod}
+                periodLabel={activityPeriodLabel}
+                categories={activityCategories}
+                total={activityTotal}
+                totalLabel="tasks created"
+                height={320}
+                series={[
+                  { name: "Created", data: activitySeriesMap.created, color: "#2563EB" },
+                  { name: "Completed", data: activitySeriesMap.completed, color: "#10B981" },
+                ]}
               />
-            ))}
-          </div>
-        ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile
-              icon={<ListTodo size={20} />}
-              label="Total tasks"
-              value={stats.total}
-              sub="Tasks visible within your role scope"
-            />
-            <StatTile
-              icon={<CalendarClock size={20} />}
-              label="Pending"
-              value={stats.pending}
-              sub="Tasks waiting to be started or accepted"
-              tone="amber"
-            />
-            <StatTile
-              icon={<Clock3 size={20} />}
-              label="In progress"
-              value={stats.inProgress}
-              sub="Tasks currently being worked on"
-              tone="blue"
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Completed"
-              value={stats.completed}
-              sub="Completed and approved task outcomes"
-              tone="green"
-            />
-            <StatTile
-              icon={<AlertTriangle size={20} />}
-              label="Overdue"
-              value={stats.overdue}
-              sub="Open tasks past their due date"
-              tone="rose"
-            />
-            <StatTile
-              icon={<ClipboardCheck size={20} />}
-              label="High priority"
-              value={stats.highPriority}
-              sub="High, urgent, and critical task workload"
-              tone="violet"
-            />
-            <StatTile
-              icon={<Users size={20} />}
-              label="Unassigned"
-              value={stats.unassigned}
-              sub="Department queue tasks without an assignee"
-              tone="amber"
-            />
-            <StatTile
-              icon={<Building2 size={20} />}
-              label="Departments"
-              value={stats.departments}
-              sub="Departments represented in visible tasks"
-              tone="slate"
-            />
-          </div>
-        )}
+            ) : (
+              <div className="flex h-[280px] items-center justify-center text-[11px] font-pmedium text-slate-500">
+                No task activity recorded yet.
+              </div>
+            )}
+          </SectionCard>
 
-        <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Manage tasks</p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the task workspace curated for your role and assignment scope.
-          </p>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-2">
-            {modules.map((module) => {
-              const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.title}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{
-                    fromSection: "tasks-dashboard",
-                    moduleTitle: module.title,
-                  }}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <SectionCard
+              tourId="tasks-dashboard-status"
+              title="Task status"
+              subtitle="Current task workload grouped by operational status."
+            >
+              {statusRows.length ? (
+                <DonutChart
+                  centerLabel="Tasks"
+                  labels={statusRows.map(([label]) => label)}
+                  series={statusRows.map(([, value]) => value)}
+                  colors={[
+                    "#2563EB",
+                    "#F59E0B",
+                    "#10B981",
+                    "#EF4444",
+                    "#7C3AED",
+                    "#64748B",
+                  ].slice(0, statusRows.length)}
+                  tooltipValue={statusRows.map(
+                    ([, value]) => `${value} tasks`,
+                  )}
+                  wrapLabels
                 />
-              );
-            })}
-          </div>
-        </div>
-
-        {!isLoading ? (
-          <>
-            <div className="mb-4">
-              <SectionCard
-                title="Task activity trend"
-                subtitle="Tasks created versus completed across the last six months."
-              >
-                {tasks.length ? (
-                  <GroupedBarGraph
-                    options={trendOptions}
-                    series={[
-                      { name: "Created", data: monthlyTrend.created },
-                      { name: "Completed", data: monthlyTrend.completed },
-                    ]}
-                  />
-                ) : (
-                  <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
-                    No task activity recorded yet.
-                  </div>
-                )}
-              </SectionCard>
-            </div>
-
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <SectionCard
-                title="Task status"
-                subtitle="Current task workload grouped by operational status."
-              >
-                {statusRows.length ? (
-                  <DonutChart
-                    centerLabel="Tasks"
-                    labels={statusRows.map(([label]) => label)}
-                    series={statusRows.map(([, value]) => value)}
-                    colors={[
-                      "#2563EB",
-                      "#F59E0B",
-                      "#10B981",
-                      "#EF4444",
-                      "#7C3AED",
-                      "#64748B",
-                    ].slice(0, statusRows.length)}
-                    tooltipValue={statusRows.map(
-                      ([, value]) => `${value} tasks`,
-                    )}
-                    wrapLabels
-                  />
-                ) : (
-                  <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
-                    No task status data yet.
-                  </div>
-                )}
-              </SectionCard>
-
-              <SectionCard
-                title="Operational attention"
-                subtitle="Work that needs assignment, prioritisation, or due-date follow-up."
-              >
-                <div className="space-y-3">
-                  {[
-                    {
-                      label: "Overdue tasks",
-                      value: stats.overdue,
-                      color: "bg-rose-500",
-                    },
-                    {
-                      label: "High-priority tasks",
-                      value: stats.highPriority,
-                      color: "bg-violet-500",
-                    },
-                    {
-                      label: "Unassigned tasks",
-                      value: stats.unassigned,
-                      color: "bg-amber-500",
-                    },
-                  ].map((item) => {
-                    const percentage = stats.total
-                      ? Math.round((item.value / stats.total) * 100)
-                      : 0;
-                    return (
-                      <div key={item.label}>
-                        <div className="mb-1.5 flex items-center justify-between text-[11px]">
-                          <span className="font-pmedium text-slate-700">
-                            {item.label}
-                          </span>
-                          <span className="text-slate-500">
-                            {item.value} · {percentage}%
-                          </span>
-                        </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className={`h-full rounded-full ${item.color}`}
-                            style={{ width: `${percentage}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+              ) : (
+                <div className="flex h-[280px] items-center justify-center text-[11px] font-pmedium text-slate-500">
+                  No task status data yet.
                 </div>
-              </SectionCard>
-            </div>
+              )}
+            </SectionCard>
 
             <SectionCard
-              title="Recent tasks"
-              subtitle="Latest task records visible within your current role scope."
-              bodyClassName="max-h-[390px] overflow-y-auto p-0"
+              tourId="tasks-dashboard-attention"
+              title="Operational attention"
+              subtitle="Work that needs assignment, prioritisation, or due-date follow-up."
             >
-              <table className="w-full table-fixed border-collapse text-left">
-                <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                  <tr>
-                    <th className="w-[31%] px-5 py-3 font-pmedium">Task</th>
-                    <th className="w-[18%] px-4 py-3 font-pmedium">
-                      Department
-                    </th>
-                    <th className="w-[18%] px-4 py-3 font-pmedium">Assignee</th>
-                    <th className="w-[14%] px-4 py-3 font-pmedium">Due date</th>
-                    <th className="w-[19%] px-4 py-3 font-pmedium">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {recentTasks.length ? (
-                    recentTasks.map((task, index) => (
-                      <tr
-                        key={task.id || task._id || `${task.title}-${index}`}
-                        className="bg-white text-[11px] text-slate-600"
-                      >
-                        <td className="truncate px-5 py-3 font-pmedium text-slate-900">
-                          {task.title || "Untitled task"}
-                        </td>
-                        <td className="truncate px-4 py-3">
-                          {task.department || "Unassigned"}
-                        </td>
-                        <td className="truncate px-4 py-3">
-                          {task.assignee || "Unassigned"}
-                        </td>
-                        <td className="px-4 py-3">
-                          {formatDate(task.dueDate)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={statusPillClass(
-                              task.status || "Pending",
-                            )}
-                          >
-                            {readable(task.status, "Pending")}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-5 py-12 text-center text-[11px] text-slate-500"
-                      >
-                        No task records are available yet.
+              <div className="space-y-3">
+                {[
+                  {
+                    label: "Overdue tasks",
+                    value: stats.overdue,
+                    color: "bg-rose-500",
+                  },
+                  {
+                    label: "High-priority tasks",
+                    value: stats.highPriority,
+                    color: "bg-violet-500",
+                  },
+                  {
+                    label: "Unassigned tasks",
+                    value: stats.unassigned,
+                    color: "bg-amber-500",
+                  },
+                ].map((item) => {
+                  const percentage = stats.total
+                    ? Math.round((item.value / stats.total) * 100)
+                    : 0;
+                  return (
+                    <div key={item.label}>
+                      <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                        <span className="font-pmedium text-slate-700">
+                          {item.label}
+                        </span>
+                        <span className="text-slate-500">
+                          {item.value} · {percentage}%
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className={`h-full rounded-full ${item.color}`}
+                          style={{ width: `${percentage}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </SectionCard>
+          </div>
+
+          <SectionCard
+            tourId="tasks-dashboard-recent"
+            title="Recent tasks"
+            subtitle="Latest task records visible within your current role scope."
+            bodyClassName="max-h-[390px] overflow-y-auto p-0"
+          >
+            <table className="w-full table-fixed border-collapse text-left">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
+                <tr>
+                  <th className="w-[31%] px-5 py-3 font-pmedium">Task</th>
+                  <th className="w-[18%] px-4 py-3 font-pmedium">
+                    Department
+                  </th>
+                  <th className="w-[18%] px-4 py-3 font-pmedium">Assignee</th>
+                  <th className="w-[14%] px-4 py-3 font-pmedium">Due date</th>
+                  <th className="w-[19%] px-4 py-3 font-pmedium">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {recentTasks.length ? (
+                  recentTasks.map((task, index) => (
+                    <tr
+                      key={task.id || task._id || `${task.title}-${index}`}
+                      className="bg-white text-[11px] text-slate-600"
+                    >
+                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                        {task.title || "Untitled task"}
+                      </td>
+                      <td className="truncate px-4 py-3">
+                        {task.department || "Unassigned"}
+                      </td>
+                      <td className="truncate px-4 py-3">
+                        {task.assignee || "Unassigned"}
+                      </td>
+                      <td className="px-4 py-3">
+                        {formatDate(task.dueDate)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={statusPillClass(
+                            task.status || "Pending",
+                          )}
+                        >
+                          {readable(task.status, "Pending")}
+                        </span>
                       </td>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </SectionCard>
-          </>
-        ) : null}
-      </PageFrame>
-    </div>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-5 py-12 text-center text-[11px] font-pmedium text-slate-500"
+                    >
+                      No task records are available yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </SectionCard>
+        </>
+      ) : null}
+    </PageShell>
   );
 }

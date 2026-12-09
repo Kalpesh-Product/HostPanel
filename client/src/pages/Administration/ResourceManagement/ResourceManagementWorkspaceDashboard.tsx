@@ -11,7 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import PageFrame from "@/components/Pages/PageFrame";
 import { getResources } from "@/services/resources";
@@ -160,7 +160,7 @@ export default function ResourceManagementWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Resource Management"
@@ -274,7 +274,7 @@ export default function ResourceManagementWorkspaceDashboard() {
                 {capacityRows.length ? (
                   <GroupedBarGraph
                     options={{
-                      chart: { toolbar: { show: false } },
+                      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
                       xaxis: {
                         categories: capacityRows.map(([label]) => label),
                       },

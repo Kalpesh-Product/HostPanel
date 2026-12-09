@@ -50,6 +50,11 @@ export interface IPayrollEmployee {
         monthlyGrossSalary: number;
         hrBonus: number;
         hrDeductions: number;
+        employeePf: number;
+        employerPf: number;
+        employeeEsi: number;
+        employerEsi: number;
+        tds: number;
         netSalary: number;
         currency: string;
         prorationFactor: number;
@@ -81,6 +86,11 @@ export interface IPayrollSummary {
     totalAttendanceDeductions: number;
     totalManualBonuses: number;
     totalManualDeductions: number;
+    totalEmployeePf: number;
+    totalEmployerPf: number;
+    totalEmployeeEsi: number;
+    totalEmployerEsi: number;
+    totalTds: number;
     totalNetPayable: number;
 }
 
@@ -268,6 +278,11 @@ const payrollSummarySchema = new Schema<IPayrollSummary>(
         totalAttendanceDeductions: { type: Number, required: true, min: 0, default: 0 },
         totalManualBonuses: { type: Number, required: true, min: 0, default: 0 },
         totalManualDeductions: { type: Number, required: true, min: 0, default: 0 },
+        totalEmployeePf: { type: Number, required: true, min: 0, default: 0 },
+        totalEmployerPf: { type: Number, required: true, min: 0, default: 0 },
+        totalEmployeeEsi: { type: Number, required: true, min: 0, default: 0 },
+        totalEmployerEsi: { type: Number, required: true, min: 0, default: 0 },
+        totalTds: { type: Number, required: true, min: 0, default: 0 },
         totalNetPayable: { type: Number, required: true, min: 0, default: 0 },
     },
     { _id: false }

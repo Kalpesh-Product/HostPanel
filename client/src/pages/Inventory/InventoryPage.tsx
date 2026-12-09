@@ -22,11 +22,14 @@ import ReportExportButton from '@/components/ReportExportButton';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
 import BulkUploadModal from '@/components/BulkUploadModal';
+import UnitScopeSelector, { unitScopeQueryParam, useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
 
 interface InventoryItem {
   recordId?: string;
   id?: string;
   inventoryCode?: string;
+  workspaceId?: string;
+  unitName?: string;
   name: string;
   category?: string;
   trackingType: string;
@@ -55,6 +58,7 @@ interface LedgerEntry {
   qty?: number;
   unitPrice?: number;
   source?: string;
+  resourceName?: string;
 }
 
 interface AddStockData {
@@ -66,6 +70,8 @@ interface AddStockData {
   unitPrice: string;
   floor: string;
   wing: string;
+  targetUnitId: string;
+  resourceId: string;
 }
 
 const ADD_NEW_OPTION = '__add_new__';
@@ -101,6 +107,8 @@ interface MonthlyBalanceRow {
   monthKey: string;
   monthLabel: string;
   opening: number;
+  added: number;
+  consumed: number;
   closing: number;
   netChange: number;
   entryCount: number;
@@ -137,6 +145,8 @@ function computeMonthlyBalances(item: InventoryItem): MonthlyBalanceRow[] {
         monthKey,
         monthLabel: when.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
         opening: runningBalance,
+        added: 0,
+        consumed: 0,
         closing: runningBalance,
         netChange: 0,
         entryCount: 0,
@@ -147,6 +157,8 @@ function computeMonthlyBalances(item: InventoryItem): MonthlyBalanceRow[] {
     runningBalance += delta;
     currentRow.closing = runningBalance;
     currentRow.netChange += delta;
+    if (delta > 0) currentRow.added += delta;
+    if (delta < 0) currentRow.consumed += Math.abs(delta);
     currentRow.entryCount += 1;
   });
 
@@ -357,6 +369,9 @@ export function InventoryPage() {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const { units: accessibleUnits } = useUnitScopeOptions();
+  const isAllUnitsView = isFounder && unitScope === 'all';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('All');
@@ -371,7 +386,7 @@ export function InventoryPage() {
   const [activeInventoryItem, setActiveInventoryItem] = useState<InventoryItem | null>(null);
   const [transferData, setTransferData] = useState<TransferData>({ targetDepartment: '', quantity: '' });
   const [isUpdateStockModalOpen, setIsUpdateStockModalOpen] = useState(false);
-  const [updateStockData, setUpdateStockData] = useState<{ actionType: string; quantity: string; reason: string }>({ actionType: 'increase', quantity: '', reason: '' });
+  const [updateStockData, setUpdateStockData] = useState<{ actionType: string; quantity: string; reason: string; resourceId: string }>({ actionType: 'increase', quantity: '', reason: '', resourceId: '' });
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [fetchedDepartments, setFetchedDepartments] = useState<string[]>([]);
 
@@ -412,9 +427,12 @@ export function InventoryPage() {
     unitPrice: '',
     floor: '',
     wing: '',
+    targetUnitId: '',
+    resourceId: '',
   });
   const [resourceFloors, setResourceFloors] = useState<string[]>([]);
   const [resourceWings, setResourceWings] = useState<string[]>([]);
+  const [resourceOptions, setResourceOptions] = useState<Array<{ id: string; name: string; floor: string; wing: string }>>([]);
   const [floorMode, setFloorMode] = useState<'select' | 'custom'>('select');
   const [wingMode, setWingMode] = useState<'select' | 'custom'>('select');
 
@@ -435,6 +453,11 @@ export function InventoryPage() {
         const wings = Array.from(new Set(resources.map((r: any) => String(r.wing || '').trim().toUpperCase()).filter(Boolean))) as string[];
         setResourceFloors(floors);
         setResourceWings(wings.sort());
+        setResourceOptions(
+          resources
+            .filter((r: any) => r?._id && r?.name)
+            .map((r: any) => ({ id: String(r._id), name: String(r.name), floor: String(r.floor || ''), wing: String(r.wing || '') })),
+        );
       } catch {
         // non-critical: floor/wing become free-text if resources can't be loaded
       }
@@ -447,7 +470,7 @@ export function InventoryPage() {
     let isMounted = true;
     async function loadInventory() {
       try {
-        const response = await getInventory();
+        const response = await getInventory(isFounder ? unitScopeQueryParam(unitScope) : undefined);
         if (!isMounted) return;
         const raw = response?.data?.inventory || response?.inventory || [];
         setInventory(raw.map(normalizeInventoryItem));
@@ -463,7 +486,7 @@ export function InventoryPage() {
     }
     loadInventory();
     return () => { isMounted = false; };
-  }, []);
+  }, [isFounder, unitScope]);
 
   useEffect(() => {
     let isMounted = true;
@@ -578,10 +601,21 @@ export function InventoryPage() {
 
   const handleCreateStock = async () => {
     if (!addStockData.name || !addStockData.quantity || !addStockData.department) return;
+    if (!editingItem && isAllUnitsView && !addStockData.targetUnitId) {
+      setErrorMessage('Pick which unit this stock belongs to.');
+      return;
+    }
     setErrorMessage('');
     setSuccessMessage('');
     setIsSaving(true);
     try {
+      const targetWorkspaceId = editingItem
+        ? undefined
+        : isAllUnitsView
+          ? addStockData.targetUnitId
+          : unitScope !== 'current'
+            ? unitScope
+            : undefined;
       const payload = {
         name: addStockData.name,
         category: addStockData.category,
@@ -591,6 +625,9 @@ export function InventoryPage() {
         unit: addStockData.unit,
         unitPrice: addStockData.unitPrice ? Number(String(addStockData.unitPrice).replace(/[^0-9.-]/g, '')) : 0,
         totalQuantity: parseInt(addStockData.quantity, 10),
+        resourceId: addStockData.resourceId || null,
+        resourceName: resourceOptions.find((r) => r.id === addStockData.resourceId)?.name || '',
+        ...(targetWorkspaceId ? { workspaceId: targetWorkspaceId } : {}),
       };
       const response = editingItem?.recordId
         ? await updateInventory(editingItem.recordId, payload)
@@ -608,7 +645,7 @@ export function InventoryPage() {
       }
       setIsAddStockOpen(false);
       setEditingItem(null);
-      setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '' });
+      setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '', targetUnitId: '', resourceId: '' });
       setFloorMode('select');
       setWingMode('select');
     } catch (error: any) {
@@ -630,6 +667,8 @@ export function InventoryPage() {
       unitPrice: item.unitPrice ? String(item.unitPrice) : '',
       floor,
       wing,
+      targetUnitId: '',
+      resourceId: '',
     });
     setFloorMode(floor && !resourceFloors.includes(floor) ? 'custom' : 'select');
     setWingMode(wing && !resourceWings.includes(wing) ? 'custom' : 'select');
@@ -730,7 +769,7 @@ export function InventoryPage() {
 
     if (created > 0) {
       try {
-        const response = await getInventory();
+        const response = await getInventory(isFounder ? unitScopeQueryParam(unitScope) : undefined);
         const raw = response?.data?.inventory || response?.inventory || [];
         setInventory(raw.map(normalizeInventoryItem));
       } catch {
@@ -793,6 +832,8 @@ export function InventoryPage() {
         actionType: updateStockData.actionType,
         quantity: parseInt(updateStockData.quantity, 10),
         reason: updateStockData.reason,
+        resourceId: updateStockData.resourceId || null,
+        resourceName: resourceOptions.find((r) => r.id === updateStockData.resourceId)?.name || '',
       });
       const updatedItem = response?.data?.inventoryItem || response?.inventoryItem;
       if (updatedItem) {
@@ -802,7 +843,7 @@ export function InventoryPage() {
         setTimeout(() => setSuccessMessage(''), 3000);
       }
       setIsUpdateStockModalOpen(false);
-      setUpdateStockData({ actionType: 'increase', quantity: '', reason: '' });
+      setUpdateStockData({ actionType: 'increase', quantity: '', reason: '', resourceId: '' });
       setActiveInventoryItem(null);
     } catch (error: any) {
       setErrorMessage(error.message || 'Unable to update stock right now.');
@@ -860,7 +901,7 @@ export function InventoryPage() {
 
   return (
     <>
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
@@ -877,6 +918,7 @@ export function InventoryPage() {
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
               {canManageInventory && (
                 <button
                   type="button"
@@ -1000,7 +1042,7 @@ export function InventoryPage() {
                     data-tour="inventory-add-btn"
                     onClick={() => {
                       setEditingItem(null);
-                      setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '' });
+                      setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '', targetUnitId: '', resourceId: '' });
                       setFloorMode('select');
                       setWingMode('select');
                       setIsAddStockOpen(true);
@@ -1026,6 +1068,7 @@ export function InventoryPage() {
                     <th className="px-5 py-4 cursor-pointer select-none hover:text-slate-700 transition-colors" onClick={() => handleSort('department')}>
                       <span className="flex items-center gap-1.5">Owning Dept <SortIcon field="department" /></span>
                     </th>
+                    {unitScope !== 'current' && <th className="px-5 py-4">Unit</th>}
                     <th className="px-5 py-4 text-center cursor-pointer select-none hover:text-slate-700 transition-colors" onClick={() => handleSort('availableQuantity')}>
                       <span className="flex items-center gap-1.5 justify-center">Available / Total <SortIcon field="availableQuantity" /></span>
                     </th>
@@ -1064,6 +1107,9 @@ export function InventoryPage() {
                             <Building2 size={11} className="text-slate-400" /> {item.department}
                           </span>
                         </td>
+                        {unitScope !== 'current' && (
+                          <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{item.unitName || '—'}</td>
+                        )}
                         <td className="px-5 py-4 text-center">
                           <p className="font-pmedium text-[#0F172A] text-sm">
                             {item.availableQuantity} <span className="text-[10px] text-slate-400 font-pmedium ml-1">/ {item.totalQuantity}</span>
@@ -1078,7 +1124,7 @@ export function InventoryPage() {
                               <button
                                 onClick={() => {
                                   setActiveInventoryItem(item);
-                                  setUpdateStockData({ actionType: 'increase', quantity: '', reason: '' });
+                                  setUpdateStockData({ actionType: 'increase', quantity: '', reason: '', resourceId: '' });
                                   setIsUpdateStockModalOpen(true);
                                 }}
                                 className="p-1.5 bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 rounded-lg transition-all"
@@ -1182,7 +1228,7 @@ export function InventoryPage() {
                           <button
                             onClick={() => {
                               setActiveInventoryItem(item);
-                              setUpdateStockData({ actionType: 'increase', quantity: '', reason: '' });
+                              setUpdateStockData({ actionType: 'increase', quantity: '', reason: '', resourceId: '' });
                               setIsUpdateStockModalOpen(true);
                             }}
                             className="py-2 px-3 bg-white border border-slate-200 text-emerald-700 rounded-xl text-[11px] hover:bg-emerald-50 font-pmedium transition-all shadow-sm flex items-center justify-center"
@@ -1335,6 +1381,22 @@ export function InventoryPage() {
                         ))}
                       </select>
                     </div>
+                    {!editingItem && isAllUnitsView && (
+                      <div className="flex flex-col gap-1 sm:col-span-2">
+                        <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Which Unit <span className="text-red-400">*</span></label>
+                        <select
+                          required
+                          className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer"
+                          value={addStockData.targetUnitId}
+                          onChange={(e) => setAddStockData({ ...addStockData, targetUnitId: e.target.value })}
+                        >
+                          <option value="">Select unit</option>
+                          {accessibleUnits.map((unit) => (
+                            <option key={unit.id} value={unit.id}>{unit.workspaceName}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Quantity <span className="text-red-400">*</span></label>
                       <input
@@ -1429,12 +1491,25 @@ export function InventoryPage() {
                         </select>
                       )}
                     </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Room / Resource (optional)</label>
+                      <select
+                        className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer"
+                        value={addStockData.resourceId}
+                        onChange={(e) => setAddStockData({ ...addStockData, resourceId: e.target.value })}
+                      >
+                        <option value="">No specific room</option>
+                        {resourceOptions.map((r) => (
+                          <option key={r.id} value={r.id}>{r.name}{r.floor ? ` — ${r.floor}${r.wing ? `, ${r.wing}` : ''}` : ''}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 </div>
 
                 <div className="pt-4 sm:pt-6 flex gap-3 border-t border-slate-200/60 flex-col-reverse sm:flex-row sm:justify-end">
                   <button type="button" onClick={() => setIsAddStockOpen(false)} className="w-full sm:w-auto px-4 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-2xl font-pmedium hover:bg-slate-50 transition-all text-[10px] uppercase">CANCEL</button>
-                  <button
+                  <button data-readonly-write
                     type="submit"
                     disabled={isSaving || !addStockData.name || !addStockData.quantity || !addStockData.department}
                     className="w-full sm:w-auto px-4 py-2.5 bg-[#2563EB] text-white rounded-2xl font-pmedium text-[10px] shadow-sm hover:bg-blue-700 active:scale-95 transition-all uppercase flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-70"
@@ -1515,7 +1590,7 @@ export function InventoryPage() {
 
                 <div className="pt-4 sm:pt-6 flex gap-3 border-t border-slate-200/60 flex-col-reverse sm:flex-row sm:justify-end">
                   <button type="button" onClick={() => setIsTransferStockOpen(false)} className="w-full sm:w-auto px-4 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-2xl font-pmedium hover:bg-slate-50 transition-all text-[10px] uppercase">CANCEL</button>
-                  <button
+                  <button data-readonly-write
                     type="submit"
                     disabled={isSaving || !transferData.targetDepartment || !transferData.quantity || parseInt(transferData.quantity) > (activeInventoryItem.availableQuantity || 0) || parseInt(transferData.quantity) <= 0}
                     className="w-full sm:w-auto px-4 py-2.5 bg-indigo-600 text-white rounded-2xl font-pmedium text-[10px] shadow-sm hover:bg-indigo-700 active:scale-95 transition-all uppercase flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-70"
@@ -1626,25 +1701,33 @@ export function InventoryPage() {
                 </h3>
                 {(() => {
                   const monthlyRows = computeMonthlyBalances(viewingItem);
+                  const unitSuffix = viewingItem.unit ? ` ${viewingItem.unit}` : '';
                   return monthlyRows.length > 0 ? (
                     <div className="rounded-2xl border border-slate-100 overflow-hidden bg-white">
-                      <div className="grid grid-cols-4 px-4 py-2.5 bg-slate-50/70 text-[9px] font-pmedium text-slate-400 uppercase tracking-widest border-b border-slate-100">
-                        <span>Month</span>
-                        <span className="text-center">Opening</span>
-                        <span className="text-center">Closing</span>
-                        <span className="text-right">Net Change</span>
-                      </div>
-                      <div className="max-h-48 overflow-y-auto [&::-webkit-scrollbar]:hidden divide-y divide-slate-50">
-                        {monthlyRows.map((row) => (
-                          <div key={row.monthKey} className="grid grid-cols-4 px-4 py-2.5 items-center">
-                            <span className="text-[12px] font-pmedium text-[#0F172A]">{row.monthLabel}</span>
-                            <span className="text-[12px] font-pmedium text-slate-500 text-center">{row.opening}{viewingItem.unit ? ` ${viewingItem.unit}` : ''}</span>
-                            <span className="text-[12px] font-pmedium text-[#0F172A] text-center">{row.closing}{viewingItem.unit ? ` ${viewingItem.unit}` : ''}</span>
-                            <span className={`text-[12px] font-pmedium text-right ${row.netChange > 0 ? 'text-emerald-600' : row.netChange < 0 ? 'text-red-500' : 'text-slate-400'}`}>
-                              {row.netChange > 0 ? '+' : ''}{row.netChange}
-                            </span>
+                      <div className="overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                        <div className="min-w-[520px]">
+                          <div className="grid grid-cols-[1.2fr_1fr_1fr_1fr_1fr] px-4 py-2.5 bg-slate-50/70 text-[9px] font-pmedium text-slate-400 uppercase tracking-widest border-b border-slate-100">
+                            <span>Month</span>
+                            <span className="text-center">Opening</span>
+                            <span className="text-center">Added</span>
+                            <span className="text-center">Consumed</span>
+                            <span className="text-right">Closing</span>
                           </div>
-                        ))}
+                          <div className="max-h-56 overflow-y-auto [&::-webkit-scrollbar]:hidden divide-y divide-slate-50">
+                            {monthlyRows.map((row) => (
+                              <div key={row.monthKey} className="grid grid-cols-[1.2fr_1fr_1fr_1fr_1fr] px-4 py-3 items-center hover:bg-slate-50/60 transition-colors">
+                                <div>
+                                  <span className="text-[12px] font-pmedium text-[#0F172A] block">{row.monthLabel}</span>
+                                  <span className="text-[9px] text-slate-400">{row.entryCount} {row.entryCount === 1 ? 'entry' : 'entries'}</span>
+                                </div>
+                                <span className="text-[12px] font-pmedium text-slate-500 text-center">{row.opening}{unitSuffix}</span>
+                                <span className="text-[12px] font-pmedium text-emerald-600 text-center">{row.added > 0 ? `+${row.added}` : '--'}</span>
+                                <span className="text-[12px] font-pmedium text-red-500 text-center">{row.consumed > 0 ? `-${row.consumed}` : '--'}</span>
+                                <span className="text-[13px] font-black text-[#0F172A] text-right">{row.closing}{unitSuffix}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -1667,6 +1750,7 @@ export function InventoryPage() {
                           {entry.action}
                         </span>
                         {entry.source ? <p className="text-[9px] text-slate-400 mt-1">Source: {entry.source}</p> : null}
+                        {entry.resourceName ? <p className="text-[9px] text-slate-400 mt-1">Room: {entry.resourceName}</p> : null}
                       </div>
                       <div className="text-right">
                         <span className="font-black text-lg text-[#0F172A]">{entry.qty}</span>
@@ -1736,6 +1820,19 @@ export function InventoryPage() {
                       {updateStockData.actionType === 'decrease' && (
                         <p className="text-[10px] text-slate-400">Available: {activeInventoryItem.availableQuantity} unit(s)</p>
                       )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Room / Resource (optional)</label>
+                      <select
+                        className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer"
+                        value={updateStockData.resourceId}
+                        onChange={(e) => setUpdateStockData({ ...updateStockData, resourceId: e.target.value })}
+                      >
+                        <option value="">No specific room</option>
+                        {resourceOptions.map((r) => (
+                          <option key={r.id} value={r.id}>{r.name}{r.floor ? ` — ${r.floor}${r.wing ? `, ${r.wing}` : ''}` : ''}</option>
+                        ))}
+                      </select>
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Reason / Notes</label>

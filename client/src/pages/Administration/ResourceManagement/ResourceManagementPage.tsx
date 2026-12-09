@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { AppShell } from '@/components/layout/AppShell';
 import PageFrame from '@/components/Pages/PageFrame';
 import BulkUploadModal from '@/components/BulkUploadModal';
@@ -52,6 +53,7 @@ interface Resource {
   wing?: string;
   locationLabel?: string;
   capacity?: number;
+  sqft?: number;
   pricing?: string;
   pricePerHour?: number;
   pricePerDay?: number;
@@ -74,6 +76,7 @@ interface FormState {
   floor: string;
   wing: string;
   capacity: string;
+  sqft: string;
   description: string;
   status: string;
 }
@@ -153,6 +156,7 @@ const initialFormState: FormState = {
   floor: '',
   wing: '',
   capacity: '6',
+  sqft: '',
   description: '',
   status: 'Active',
 };
@@ -444,7 +448,6 @@ function buildBulkResourcePayload(row: Record<string, unknown>): { payload: Part
 }
 
 async function readSpreadsheetRows(file: File): Promise<Record<string, unknown>[]> {
-  const XLSX = await import('xlsx');
   const name = String(file?.name || '').toLowerCase();
   const isCsv = name.endsWith('.csv');
   const workbook = isCsv
@@ -488,7 +491,7 @@ class ResourceManagementErrorBoundary extends React.Component<ErrorBoundaryProps
     if (this.state.error) {
       return (
         <AppShell>
-          <div className="overflow-x-hidden min-h-full bg-white p-2 lg:p-2.5 text-[#0F172A] font-sans text-[12px]">
+          <div className="overflow-x-hidden min-h-full bg-white text-[#0F172A] font-sans text-[12px]">
             <PageFrame>
               <div className="mx-auto max-w-4xl rounded-3xl border border-red-200 bg-white p-6 shadow-sm">
                 <div className="flex items-start gap-4">
@@ -722,6 +725,7 @@ function ResourceManagementPageInner() {
       floor: resource.floor || '',
       wing: resource.wing || '',
       capacity: normalizeCapacityForSelection(resource.resourceCategory || 'open_desk', inventoryMode, String(resource.capacity)),
+      sqft: resource.sqft !== undefined && resource.sqft !== null ? String(resource.sqft) : '',
       description: resource.description || '',
       status: resource.status || 'Active',
     });
@@ -753,7 +757,6 @@ function ResourceManagementPageInner() {
   const isSingleDeskInventory = form.resourceCategory === 'open_desk' && form.inventoryMode === 'single';
 
   async function downloadBulkTemplate(): Promise<void> {
-    const XLSX = await import('xlsx');
     const workbook = XLSX.utils.book_new();
     const templateRow = Object.fromEntries(BULK_TEMPLATE_HEADERS.map((header) => [header, '']));
     const worksheet = XLSX.utils.json_to_sheet([templateRow]);
@@ -933,6 +936,7 @@ function ResourceManagementPageInner() {
         floor: form.floor.trim(),
         wing: form.wing.trim(),
         capacity: Number(form.capacity),
+        sqft: Number(form.sqft || 0),
         description: form.description.trim(),
         status: form.status,
       };
@@ -973,7 +977,7 @@ function ResourceManagementPageInner() {
 
   return (
     <AppShell>
-      <div className="overflow-x-hidden min-h-full bg-white p-2 lg:p-2.5 text-[#0F172A] font-sans text-[12px]">
+      <div className="overflow-x-hidden min-h-full bg-white text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col gap-4">
 
@@ -1587,6 +1591,22 @@ function ResourceManagementPageInner() {
                           />
                         )}
                       </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Area (sq ft)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          placeholder="e.g. 420"
+                          className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500"
+                          value={form.sqft}
+                          onChange={(event) => setForm((current) => ({ ...current, sqft: event.target.value }))}
+                        />
+                        <p className="text-[9px] text-slate-400">
+                          Used by Finance for revenue and cost per sq ft. Leave blank when the area has not been measured.
+                        </p>
+                      </div>
                     </div>
 
                     <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
@@ -1632,7 +1652,7 @@ function ResourceManagementPageInner() {
                   <button type="button" onClick={closeEditor} className="flex-1 px-6 py-2.5 rounded-xl font-pmedium text-[10px] uppercase tracking-wider bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all">
                     Cancel
                   </button>
-                  <button type="submit" disabled={isSaving} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5">
+                  <button data-readonly-write type="submit" disabled={isSaving} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5">
                     {isSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
                     {isSaving ? 'Saving...' : editingResource ? 'Update Resource' : 'Create Resource'}
                   </button>

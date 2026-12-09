@@ -13,7 +13,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import PageFrame from "@/components/Pages/PageFrame";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
@@ -130,7 +130,7 @@ export default function TeamManagementWorkspaceDashboard() {
       : managedDepartment?.name || "Managed department";
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <section className="relative mb-6 h-44 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)] sm:h-[12rem]">
           <img src={teamBannerImage} alt="Team collaboration" className="absolute inset-0 h-full w-full object-cover object-center" style={{ WebkitMaskImage: "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)", maskImage: "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)" }} />
@@ -171,7 +171,7 @@ export default function TeamManagementWorkspaceDashboard() {
         </div>
 
         {!isLoading && <>
-          <div className="mb-4"><SectionCard title="Department team strength" subtitle="Current roster size for each department in your access scope."><GroupedBarGraph options={{ chart: { toolbar: { show: false } }, xaxis: { categories: departmentRows.map((item) => item.name) }, colors: ["#2563EB"], dataLabels: { enabled: false }, legend: { show: false } }} series={[{ name: "Team members", data: departmentRows.map((item) => item.members) }]} /></SectionCard></div>
+          <div className="mb-4"><SectionCard title="Department team strength" subtitle="Current roster size for each department in your access scope."><GroupedBarGraph options={{ chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" }, xaxis: { categories: departmentRows.map((item) => item.name) }, colors: ["#2563EB"], dataLabels: { enabled: false }, legend: { show: false } }} series={[{ name: "Team members", data: departmentRows.map((item) => item.members) }]} /></SectionCard></div>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <SectionCard title="Role distribution" subtitle="People grouped by their current workspace role.">{roleRows.length ? <DonutChart centerLabel="Members" labels={roleRows.map(([label]) => label)} series={roleRows.map(([, value]) => value)} colors={["#2563EB", "#10B981", "#F59E0B", "#7C3AED", "#94A3B8"]} tooltipValue={roleRows.map(([, value]) => `${value} members`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No role data available yet.</div>}</SectionCard>
             <SectionCard title="Account status" subtitle="Active and inactive members across the selected scope."><DonutChart centerLabel="Members" labels={["Active", "Inactive"]} series={[stats.active, stats.inactive]} colors={["#10B981", "#EF4444"]} tooltipValue={[`${stats.active} active`, `${stats.inactive} inactive`]} /></SectionCard>

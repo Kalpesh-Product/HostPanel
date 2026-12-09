@@ -9,6 +9,11 @@ export interface IInventoryLedger {
     unitPrice?: number;
     source?: string;
     target: string;
+    // The specific room/floor/wing (a Resource document) this movement was
+    // issued to or consumed by, when the caller picked one — distinct from
+    // `target`, which is the department/person it's attributed to.
+    resourceId?: mongoose.Types.ObjectId | null;
+    resourceName?: string;
     action: string;
     addedByUserId?: mongoose.Types.ObjectId | null;
     createdAt?: Date;
@@ -52,6 +57,8 @@ const inventoryLedgerSchema = new Schema<IInventoryLedger>(
         unitPrice: { type: Number, default: 0, min: 0 },
         source: { type: String, default: "", trim: true, maxlength: 120 },
         target: { type: String, required: true, trim: true, maxlength: 120 },
+        resourceId: { type: Schema.Types.ObjectId, ref: "Resource", default: null },
+        resourceName: { type: String, default: "", trim: true, maxlength: 120 },
         action: { type: String, required: true, trim: true, maxlength: 180 },
         addedByUserId: { type: Schema.Types.ObjectId, ref: "HostUser", default: null },
     },

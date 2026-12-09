@@ -988,7 +988,7 @@ export default function UserDetails() {
         <span className="text-title font-pmedium text-primary uppercase">My Profile</span>
       </div>
       <div className="space-y-5">
-      <section data-tour="my-profile-avatar" className="overflow-hidden rounded-[2.5rem] border border-white/80 bg-white/90 shadow-[0_24px_80px_rgba(15,23,42,0.1)] backdrop-blur">
+      <section data-tour="my-profile-header" className="overflow-hidden rounded-[2.5rem] border border-white/80 bg-white/90 shadow-[0_24px_80px_rgba(15,23,42,0.1)] backdrop-blur">
         <div className="p-6 sm:p-8 lg:p-10">
           <div className="flex flex-wrap items-start gap-4">
             <div className="relative shrink-0">
@@ -998,6 +998,7 @@ export default function UserDetails() {
                   if (currentAvatarUrl) setIsAvatarPreviewOpen(true);
                   else openAvatarPicker();
                 }}
+                data-tour="my-profile-avatar"
                 className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#2563EB] to-[#1d4ed8] text-2xl font-bold text-white shadow-[0_18px_40px_rgba(37,99,235,0.28)] transition hover:brightness-95"
                 title={currentAvatarUrl ? "View profile photo" : "Upload profile photo"}
               >
@@ -1042,7 +1043,7 @@ export default function UserDetails() {
                     </button>
                     <button
                       type="button"
-                      onClick={handleAvatarRemove}
+                      data-readonly-write onClick={handleAvatarRemove}
                       disabled={isAvatarRemoving}
                       className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-[12px] font-pmedium text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                     >
@@ -1076,7 +1077,7 @@ export default function UserDetails() {
                   </label>
                   <button
                     type="button"
-                    onClick={handleAvatarUpload}
+                    data-readonly-write onClick={handleAvatarUpload}
                     disabled={isAvatarUploading}
                     className="inline-flex items-center gap-2 rounded-full bg-[#2563EB] px-3 py-1.5 text-[11px] font-pmedium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                   >
@@ -1356,7 +1357,7 @@ export default function UserDetails() {
           </button>
           <button
             type="button"
-            onClick={handleSaveProfile}
+            data-readonly-write onClick={handleSaveProfile}
             disabled={isSavingProfile}
             className="flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-6 py-2.5 text-[11px] font-pmedium uppercase tracking-wider text-white transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >

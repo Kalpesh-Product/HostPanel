@@ -3,14 +3,17 @@ import { LuHardDriveUpload } from "react-icons/lu";
 import { SiGoogleadsense } from "react-icons/si";
 import { MdOutlineRateReview } from "react-icons/md";
 import { MdOutlineWorkHistory } from "react-icons/md";
-import Card from "../../../../components/Card";
 import PageFrame from "../../../../components/Pages/PageFrame";
+import PageShell from "../../../../components/page/PageShell";
+import ModuleHeader from "../../../../components/page/ModuleHeader";
+import ModuleGridSection from "../../../../components/page/ModuleGridSection";
 import { TemplatePicker } from "./SelectWebsiteTemplate";
 import Skeleton from "../../../../components/ui/Skeleton";
 import useAxiosPrivate from "../../../../hooks/useAxiosPrivate";
 import useAuth from "../../../../hooks/useAuth";
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Globe } from "lucide-react";
 import {
   BUSINESS_TYPE_TO_VERTICAL_KEY,
 } from "../../../../constants/verticalConfig";
@@ -70,7 +73,7 @@ const isSameCompanyTemplate = ({
 
 const WebsiteBuilderActionsSkeleton = () => (
   <div
-    className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]"
+    className="min-h-full text-[#0F172A] font-sans text-[12px]"
     role="status"
     aria-label="Checking website availability"
     aria-busy="true"
@@ -430,95 +433,67 @@ const WebsiteBuilderTypeActions = ({ type = "dynamic" }) => {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-5">
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase">
-              Website Builder
-            </h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">
-              Create, edit, and publish your company website, and manage its leads and reviews.
-            </p>
-          </div>
+    <>
+      <PageShell>
+        <ModuleHeader
+          icon={Globe}
+          title="Website Builder"
+          subtitle="Create, edit, and publish your company website, and manage its leads and reviews."
+        />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {existingWebsite ? (
-              <>
-                <div
-                  data-tour="wb-create-edit"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    handleEditWebsiteClick();
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      handleEditWebsiteClick();
-                    }
-                  }}
-                  className="cursor-pointer"
-                >
-                  <Card
-                    icon={<LuHardDriveUpload />}
-                    title={createOrEditLabel}
-                    route={location.pathname}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div
-                  data-tour="wb-create-edit"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    void handleCreateOrEditClick();
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      void handleCreateOrEditClick();
-                    }
-                  }}
-                  className="cursor-pointer"
-                >
-                  <Card
-                    icon={<LuHardDriveUpload />}
-                    title={createOrEditLabel}
-                    route={location.pathname}
-                  />
-                </div>
-              </>
-            )}
-            <div data-tour="wb-leads">
-              <Card icon={<SiGoogleadsense />} title="Website Leads" route={leadsRoute} />
-            </div>
-            <div data-tour="wb-reviews">
-              <Card icon={<MdOutlineRateReview />} title="Website Review" route={reviewsRoute} />
-            </div>
-            <div data-tour="wb-careers">
-              <Card 
-                icon={<MdOutlineWorkHistory />} 
-                title="Careers" 
-                route={careersRoute}
-                locked={!hasExistingWebsite}
-                lockReason="Please create your website first"
-                onClick={() => {
-                  if (!hasExistingWebsite) {
-                    toast.error("Please create your website first to unlock the Careers page settings.");
-                  } else {
-                    navigate(careersRoute);
-                  }
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      </PageFrame>
+        <ModuleGridSection
+          title="Manage website builder"
+          description="Open the builder, or review the leads, reviews, and careers postings your website collects."
+          items={[
+            {
+              icon: <LuHardDriveUpload size={19} />,
+              title: createOrEditLabel,
+              route: location.pathname,
+              description: canEditExistingWebsite
+                ? "Update your published site and page content"
+                : "Build your company website from a template",
+              color: "#2563EB",
+              meta: canEditExistingWebsite ? "Saved site" : "New site",
+              tourId: "wb-create-edit",
+              onClick: canEditExistingWebsite
+                ? handleEditWebsiteClick
+                : handleCreateOrEditClick,
+            },
+            {
+              icon: <SiGoogleadsense size={19} />,
+              title: "Website Leads",
+              route: leadsRoute,
+              description: "Enquiries received from your live website",
+              color: "#0F766E",
+              meta: "Incoming enquiries",
+              tourId: "wb-leads",
+            },
+            {
+              icon: <MdOutlineRateReview size={19} />,
+              title: "Website Review",
+              route: reviewsRoute,
+              description: "Visitor-submitted reviews awaiting moderation",
+              color: "#7C3AED",
+              meta: "Moderation queue",
+              tourId: "wb-reviews",
+            },
+            {
+              icon: <MdOutlineWorkHistory size={19} />,
+              title: "Careers",
+              route: careersRoute,
+              description: "Job openings posted on your careers page",
+              color: "#F59E0B",
+              meta: "From Recruitment",
+              tourId: "wb-careers",
+              locked: !hasExistingWebsite,
+              lockedReason: "Please create your website first",
+            },
+          ]}
+        />
+      </PageShell>
+
       {templatePickerOpen ? <TemplatePicker onClose={() => setTemplatePickerOpen(false)} /> : null}
-    </div>
+    </>
   );
 };
 

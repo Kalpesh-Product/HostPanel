@@ -76,7 +76,7 @@ const RevenueGraph = ({ annualMonthlyRawData }) => {
 
   // ✅ Chart options
   const annualMonthlyOptions = {
-    chart: { type: "bar", stacked: false, fontFamily:'Poppins-Regular' },
+    chart: { type: "bar", stacked: false, fontFamily:'Poppins-SemiBold' },
     plotOptions: { bar: { dataLabels: { position: "top" } , columnWidth: "75%",} },
     xaxis: { categories: financialYearMonths, title: { text: "Months" } },
     yaxis: {

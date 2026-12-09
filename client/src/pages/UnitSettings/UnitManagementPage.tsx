@@ -26,7 +26,7 @@ import useAuth from "../../hooks/useAuth";
 import { getWorkspaceManagementOverview } from "../../services/unit-management";
 import { switchWorkspaceSession } from "../../services/workspace-session";
 import PageFrame from "../../components/Pages/PageFrame";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 
 // Type definitions
@@ -517,7 +517,7 @@ export default function WorkspaceManagementPage() {
     .slice(0, 8);
 
   const employeeChartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "55%" } },
     dataLabels: {
       enabled: true,
@@ -675,7 +675,7 @@ export default function WorkspaceManagementPage() {
 
   return (
     <>
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           {isLoading ? (
             <CardsGridSkeleton />
@@ -683,7 +683,7 @@ export default function WorkspaceManagementPage() {
             <div className="flex flex-col gap-4 text-slate-700 font-sans">
 
               {/* 1. HEADER */}
-              <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+              <div data-tour="unit-management-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
                 <div>
                   <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
                     Unit Management

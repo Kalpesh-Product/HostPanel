@@ -84,6 +84,14 @@ export interface IEmployeeProfile extends Document {
         payFrequency: "monthly" | "weekly" | "biweekly" | "annual";
         allowances: number;
         deductions: number;
+        basicPercent: number;
+    };
+    // India-only statutory deductions (PF/ESI/TDS) — see payrollService.ts.
+    // Ignored for workspaces whose country isn't India.
+    statutory: {
+        includePf: boolean;
+        includeEsi: boolean;
+        esiNumber?: string;
     };
     bankName?: string;
     accountHolderName?: string;
@@ -360,6 +368,12 @@ const employeeProfileSchema = new Schema<IEmployeeProfile>(
             },
             allowances: { type: Number, default: 0 },
             deductions: { type: Number, default: 0 },
+            basicPercent: { type: Number, default: 50, min: 1, max: 100 },
+        },
+        statutory: {
+            includePf: { type: Boolean, default: true },
+            includeEsi: { type: Boolean, default: true },
+            esiNumber: { type: String, trim: true, default: "" },
         },
         bankName: { type: String, trim: true, default: "" },
         accountHolderName: { type: String, trim: true, default: "" },

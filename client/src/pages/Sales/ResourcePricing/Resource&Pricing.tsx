@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createResource, getResources, updateResource } from '../../../services/resources';
 import { createPricingPackage, deletePricingPackage, getPricingPackages, updatePricingPackage } from '../../../services/pricing-packages';
@@ -1208,7 +1209,6 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   };
 
   async function readSpreadsheetRows(file) {
-    const XLSX = await import('xlsx');
     const name = String(file?.name || '').toLowerCase();
     const isCsv = name.endsWith('.csv');
     const workbook = isCsv
@@ -1252,7 +1252,6 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   }
 
   async function downloadBulkTemplate() {
-    const XLSX = await import('xlsx');
     const workbook = XLSX.utils.book_new();
     const templateRow = Object.fromEntries(BULK_TEMPLATE_HEADERS.map((h) => [h, '']));
     const worksheet = XLSX.utils.json_to_sheet([templateRow]);
@@ -1742,14 +1741,14 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
 
   if (isLoading) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame><ResourcePricingSkeleton /></PageFrame>
       </div>
     );
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         {errorMessage ? (
           <div className="mb-4 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
@@ -1758,7 +1757,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
             <button type="button" onClick={() => setErrorMessage('')} className="text-red-400 hover:text-red-600"><X size={14} /></button>
           </div>
         ) : null}
-        <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div data-tour="resource-pricing-header" className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
               Resource &amp; Pricing
@@ -1783,14 +1782,16 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
               </>
             ) : null}
             {showReportExports && (
-              <ReportExportButton onClick={() => setShowExportModal(true)} isExporting={Boolean(isExportingReport)} />
+              <span data-tour="resource-pricing-export-btns" className="inline-flex">
+                <ReportExportButton onClick={() => setShowExportModal(true)} isExporting={Boolean(isExportingReport)} />
+              </span>
             )}
           </div>
         </div>
 
         {/* 2. MAIN TABS (pill-style matching DESIGN.md) */}
         {tabOptions.length > 1 ? (
-          <div data-tour="resource-pricing-tabs" data-active-tab={activeTab} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          <div data-tour="resource-pricing-tabs" className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             {tabOptions.map((tab) => (
               <button key={tab.key} type="button" onClick={() => setActiveTab(tab.key)}
                 className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 ${activeTab === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
@@ -1800,7 +1801,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
         ) : null}
 
         {/* 3. SUMMARY CARDS (4-card grid, changes per tab — matches Meeting Rooms page) */}
-        <div data-tour="resource-pricing-summary" className={`mb-3 grid grid-cols-2 gap-3 md:grid-cols-4 shrink-0 ${tabOptions.length > 1 ? 'mt-8' : 'mt-3'}`}>
+        <div data-tour="resource-pricing-summary" data-active-tab={activeTab} className={`mb-3 grid grid-cols-2 gap-3 md:grid-cols-4 shrink-0 ${tabOptions.length > 1 ? 'mt-8' : 'mt-3'}`}>
           {summaryCards.map((card) => {
             const Icon = card.icon;
             const labelToneClass = card.cardClass.includes('border-l')
@@ -3475,7 +3476,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
                     {isViewingPackage || isViewingResource ? 'Close Details' : 'Cancel'}
                   </button>
                   {!isViewingPackage && !isViewingResource ? (
-                    <button type="submit" disabled={isSaving} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5">
+                    <button data-readonly-write type="submit" disabled={isSaving} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5">
                       {isSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
                       {isSaving ? 'Saving...' : modalKind === 'resource' && modalMode === 'add' ? 'Create Resource' : isTenantPackageRateEdit ? 'Save Desk Prices' : 'Save Configuration'}
                     </button>

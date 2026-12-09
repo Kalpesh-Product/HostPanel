@@ -6,12 +6,14 @@ import {
   Calendar,
   Eye,
   Receipt,
-  Search,
   X,
 } from 'lucide-react';
 import { getFinanceSnapshot } from '@/services/finance';
 import { DEFAULT_FISCAL_YEAR } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid from '@/components/page/MetricCardGrid';
+import DataTable, { type DataColumn } from '@/components/page/DataTable';
 import { formatFinancePaymentStatus } from '@/features/finance/utils/paymentStatus';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
@@ -178,7 +180,7 @@ export function FinanceMonthExpensesPage() {
 
   if (isLoading) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <TablePageSkeleton rows={8} columns={6} />
       </div>
     );
@@ -186,7 +188,7 @@ export function FinanceMonthExpensesPage() {
 
   if (!month || !request) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
             <AlertCircle size={28} className="text-red-400" />
@@ -211,249 +213,259 @@ export function FinanceMonthExpensesPage() {
     return matchesStatus && matchesSearch;
   });
 
-  return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          {/* Header — back arrow beside title */}
-          <div className="flex items-center gap-3">
-            <button onClick={exitToBack} className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm" title="Back">
-              <ArrowLeft size={16} />
-            </button>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {month.label}{month.title ? ` — ${month.title}` : ''}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {request.department} | Monthly Expense Detail
+  // Decorate each row once so the shared DataTable columns can stay declarative.
+  const decoratedExpenses = filteredExpenses.map((exp: any, index: number) => {
+    const invoiceUrl = exp.invoiceUrl || exp.invoiceFile || '';
+    const invoices = Array.isArray(exp.invoices) && exp.invoices.length > 0
+      ? exp.invoices
+      : (exp.invoiceNumber || invoiceUrl
+        ? [{ invoiceNumber: exp.invoiceNumber, amount: exp.invoiceAmount, invoiceUrl }]
+        : []);
+    const approvedIncrease = extraRequests
+      .filter((r: any) =>
+        String(r?.status || '').toLowerCase() === 'approved' &&
+        String(r?.type || '').toLowerCase() === 'increase' &&
+        String(r?.appliedExpenseId || '') === String(exp?._id || exp?.id || ''))
+      .reduce((sum: number, r: any) => sum + Number(r?.amount || 0), 0);
+    const currentProjection = Number(exp.projectedAmount || 0);
+    return {
+      ...exp,
+      __rowKey: String(exp.id ?? exp._id ?? index),
+      __index: index,
+      __invoices: invoices,
+      __paymentStatus: String(exp.paymentStatus || ''),
+      __approvedIncrease: approvedIncrease,
+      __currentProjection: currentProjection,
+      __originalProjection: Math.max(0, currentProjection - approvedIncrease),
+      __actualAmount: Number(exp.actualAmount ?? exp.actualSpent ?? 0),
+    };
+  });
+
+  const paymentStatusClass = (status: string) => {
+    const s = String(status || '');
+    if (s.includes('Done') || s.includes('Paid')) return 'bg-green-50 text-green-700 border border-green-200';
+    if (s.includes('Invoice')) return 'bg-blue-50 text-blue-700 border border-blue-200';
+    if (s.includes('Pending')) return 'bg-orange-50 text-orange-700 border border-orange-200';
+    return 'bg-amber-50 text-amber-700 border border-amber-200';
+  };
+
+  const renderPaymentPill = (status: string) => (
+    <span className={`inline-flex whitespace-normal rounded-lg px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-widest ${paymentStatusClass(status)}`}>
+      {formatFinancePaymentStatus(status)}
+    </span>
+  );
+
+  const expenseColumns: DataColumn<any>[] = [
+    {
+      key: 'sr',
+      header: 'Sr No',
+      className: 'text-center',
+      render: (row) => <p className="text-xs font-pmedium text-slate-400">{row.__index + 1}</p>,
+    },
+    {
+      key: 'expense',
+      header: 'Expense',
+      render: (row) => {
+        const over = row.__actualAmount - row.__currentProjection;
+        const approvedExtra = extraRequests
+          .filter((r: any) =>
+            String(r?.status || '').toLowerCase() === 'approved' &&
+            String(r?.department || '') === String(request?.department || '') &&
+            String(r?.monthKey || r?.month || '').toLowerCase() === String(month.key || '').toLowerCase())
+          .reduce((sum: number, r: any) => sum + Number(r?.amount || 0), 0);
+        const showOver = over > 0.009 && approvedExtra + 0.009 >= over;
+        return (
+          <div className="flex flex-col">
+            <div className="flex items-start gap-2">
+              {(String(row.expenseTag || '').toLowerCase() === 'add-on' || row._isExtra) && (
+                <span className="mt-0.5 shrink-0 rounded-md border border-amber-200 bg-amber-100 px-1.5 py-0.5 text-[8px] font-pmedium uppercase tracking-widest text-amber-700">Extra</span>
+              )}
+              <p className="min-w-0 break-words text-xs font-pmedium leading-snug text-slate-900">
+                {row.title || row.expenseLabel || `Expense ${row.__index + 1}`}
               </p>
             </div>
+            {showOver ? (
+              <span className="mt-2 inline-flex max-w-full items-center gap-1.5 whitespace-normal rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-widest text-blue-700">
+                {formatCurrency(over)} via extra budget
+              </span>
+            ) : null}
           </div>
+        );
+      },
+    },
+    {
+      key: 'description',
+      header: 'Description',
+      render: (row) => <p className="break-words text-[11px] font-pmedium leading-relaxed text-slate-500">{row.description || '—'}</p>,
+    },
+    {
+      key: 'projected',
+      header: 'Projected',
+      className: 'text-right',
+      render: (row) =>
+        row.__approvedIncrease > 0 ? (
+          <div title={`Current projection: ${formatCurrency(row.__currentProjection)}`}>
+            <p className="whitespace-nowrap text-xs font-pmedium text-slate-900">
+              {formatCurrency(row.__originalProjection)} <span className="text-blue-600">+ {formatCurrency(row.__approvedIncrease)}</span>
+            </p>
+            <span className="mt-1 inline-flex rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[8px] font-pmedium uppercase tracking-widest text-blue-700">Projection Increased</span>
+          </div>
+        ) : (
+          <p className="whitespace-nowrap text-xs font-pmedium text-slate-900">{formatCurrency(row.__currentProjection)}</p>
+        ),
+    },
+    {
+      key: 'actual',
+      header: 'Actual',
+      className: 'text-right',
+      render: (row) => (
+        <p className={`whitespace-nowrap text-xs font-pmedium ${row.__actualAmount > row.__currentProjection ? 'text-rose-600' : row.__actualAmount > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
+          {formatCurrency(row.__actualAmount)}
+        </p>
+      ),
+    },
+    {
+      key: 'due',
+      header: 'Due',
+      render: (row) => <p className="text-xs font-pmedium text-slate-600">{row.dueDate || '—'}</p>,
+    },
+    ...(revealPaymentColumns && reviewer === 'financeManager'
+      ? [
+          {
+            key: 'vendor',
+            header: 'Vendor',
+            render: (row: any) => row.vendorName ? (
+              <div className="min-w-0">
+                <p className="break-words text-xs font-pmedium text-slate-900">{row.vendorName}</p>
+                {row.vendorContactPerson && <p className="mt-0.5 break-words text-[10px] font-pmedium text-slate-400">{row.vendorContactPerson}</p>}
+              </div>
+            ) : (
+              <span className="text-[9px] font-pmedium uppercase tracking-widest text-slate-300">Not Assigned</span>
+            ),
+          },
+          {
+            key: 'payment',
+            header: 'Payment',
+            render: (row: any) => renderPaymentPill(row.__paymentStatus),
+          },
+          {
+            key: 'invoice',
+            header: 'Invoice',
+            render: (row: any) => row.__invoices.length > 0 ? (
+              <div className="space-y-2">
+                <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">
+                  {row.__invoices.length} invoice{row.__invoices.length === 1 ? '' : 's'}
+                </p>
+                {row.__invoices.map((invoice: any, invoiceIndex: number) => {
+                  const fileUrl = invoice?.invoiceUrl || invoice?.url || invoice?.invoiceFile || '';
+                  const label = invoice?.invoiceNumber || `Invoice ${invoiceIndex + 1}`;
+                  const content = (
+                    <>
+                      <Receipt size={11} className="shrink-0" />
+                      <span className="min-w-0 truncate font-pmedium">{label}</span>
+                      {Number(invoice?.amount || 0) > 0 && <span className="ml-auto shrink-0">{formatCurrency(invoice.amount)}</span>}
+                    </>
+                  );
+                  return fileUrl ? (
+                    <a key={invoice?.invoiceKey || `${label}-${invoiceIndex}`} href={fileUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-[10px] text-blue-700 transition-colors hover:bg-blue-100" title={`View ${label}`}>
+                      {content}
+                    </a>
+                  ) : (
+                    <div key={invoice?.invoiceKey || `${label}-${invoiceIndex}`} className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[10px] text-slate-600">
+                      {content}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <span className="text-[9px] font-pmedium uppercase tracking-widest text-slate-300">No Invoice</span>
+            ),
+          },
+        ]
+      : []),
+    ...(revealPaymentColumns && reviewer === 'owner'
+      ? [
+          {
+            key: 'payment',
+            header: 'Payment',
+            render: (row: any) => renderPaymentPill(row.__paymentStatus),
+          },
+        ]
+      : []),
+  ];
 
-          {/* Month stat cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-blue-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Projected</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(month.projected)}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><Calendar size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-emerald-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Actual</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(month.actualSpent)}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><Calendar size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-slate-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Expenses</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{expenses.length}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-slate-50 text-slate-600 shrink-0"><Receipt size={16} /></div>
-            </div>
-          </div>
+  const statusFilters = revealPaymentColumns ? (
+    <select
+      value={expenseStatusFilter}
+      onChange={(e) => setExpenseStatusFilter(e.target.value)}
+      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+    >
+      {EXPENSE_STATUS_FILTERS.map((pill) => (
+        <option key={pill.key} value={pill.key}>
+          {pill.label}
+        </option>
+      ))}
+    </select>
+  ) : undefined;
 
-          {/* Expense table */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 bg-slate-50/50 flex flex-col xl:flex-row xl:items-center gap-3">
-              <div className="flex flex-1 items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {revealPaymentColumns && EXPENSE_STATUS_FILTERS.map((pill) => (
-                  <button
-                    key={pill.key}
-                    onClick={() => setExpenseStatusFilter(pill.key)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      expenseStatusFilter === pill.key
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
-              </div>
-              <div className="relative w-full sm:w-64 shrink-0">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input
-                  type="text" placeholder="Search expense..."
-                  value={expenseSearchQuery} onChange={(e) => setExpenseSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                />
-              </div>
-            </div>
-            <div className="flex-1 overflow-x-auto">
-              {expenses.length === 0 ? (
-                <p className="m-4 rounded-xl border border-slate-200 bg-white p-4 text-xs font-pmedium text-slate-400">No expenses listed for this month.</p>
-              ) : (
-                    <table className="w-full table-fixed text-left" style={reviewer === 'financeManager' ? { minWidth: revealPaymentColumns ? '1440px' : '1080px' } : undefined}>
-                      <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                        <tr>
-                          <th className="w-[50px] px-5 py-4 text-center">Sr No</th>
-                          <th className="w-[200px] px-5 py-4">Expense</th>
-                          <th className="w-[180px] px-5 py-4">Description</th>
-                          <th className="w-[110px] px-5 py-4 text-right">Projected</th>
-                          <th className="w-[110px] px-5 py-4 text-right">Actual</th>
-                          <th className="w-[100px] px-5 py-4">Due</th>
-                          {revealPaymentColumns && reviewer === 'financeManager' && <>
-                            <th className="w-[180px] px-5 py-4">Vendor</th>
-                            <th className="w-[140px] px-5 py-4">Payment</th>
-                            <th className="w-[140px] px-5 py-4">Invoice</th>
-                          </>}
-                          {revealPaymentColumns && reviewer === 'owner' && <>
-                            <th className="w-[130px] px-5 py-4">Payment</th>
-                            <th className="w-[70px] px-5 py-4 text-center">View</th>
-                          </>}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100/60">
-                        {filteredExpenses.length === 0 && (
-                          <tr>
-                            <td colSpan={1 + (revealPaymentColumns ? (reviewer === 'owner' ? 7 : 8) : 5)} className="text-center py-16 text-slate-400 font-pmedium text-xs">No expenses match this filter.</td>
-                          </tr>
-                        )}
-                        {filteredExpenses.map((exp: any, eIdx: number) => {
-                          const invoiceUrl = exp.invoiceUrl || exp.invoiceFile || '';
-                          const invoices = Array.isArray(exp.invoices) && exp.invoices.length > 0
-                            ? exp.invoices
-                            : (exp.invoiceNumber || invoiceUrl
-                              ? [{ invoiceNumber: exp.invoiceNumber, amount: exp.invoiceAmount, invoiceUrl }]
-                              : []);
-                          const paymentStatus = String(exp.paymentStatus || '');
-                          const approvedIncrease = extraRequests
-                            .filter((r: any) =>
-                              String(r?.status || '').toLowerCase() === 'approved' &&
-                              String(r?.type || '').toLowerCase() === 'increase' &&
-                              String(r?.appliedExpenseId || '') === String(exp?._id || exp?.id || ''))
-                            .reduce((sum: number, r: any) => sum + Number(r?.amount || 0), 0);
-                          const currentProjection = Number(exp.projectedAmount || 0);
-                          const originalProjection = Math.max(0, currentProjection - approvedIncrease);
-                          const actualAmount = Number(exp.actualAmount ?? exp.actualSpent ?? 0);
-                          return (
-                            <tr key={`exp-${exp.id || eIdx}`} className="hover:bg-slate-50/50 transition-colors group">
-                              <td className="px-5 py-4 text-center align-top">
-                                <p className="text-xs font-pmedium text-slate-400">{eIdx + 1}</p>
-                              </td>
-                              <td className="px-5 py-4 align-top">
-                                <div className="flex items-start gap-2">
-                                  {(String(exp.expenseTag || '').toLowerCase() === 'add-on' || exp._isExtra) && (
-                                    <span className="mt-0.5 shrink-0 rounded-md border border-amber-200 bg-amber-100 px-1.5 py-0.5 text-[8px] font-pmedium uppercase tracking-widest text-amber-700">Extra</span>
-                                  )}
-                                  <p className="min-w-0 break-words text-xs font-pmedium leading-snug text-slate-900">{exp.title || exp.expenseLabel || `Expense ${eIdx + 1}`}</p>
-                                </div>
-                                {(() => {
-                                  const over = actualAmount - currentProjection;
-                                  if (over <= 0.009) return null;
-                                  const approvedExtra = extraRequests
-                                    .filter((r: any) =>
-                                      String(r?.status || '').toLowerCase() === 'approved' &&
-                                      String(r?.department || '') === String(request?.department || '') &&
-                                      String(r?.monthKey || r?.month || '').toLowerCase() === String(month.key || '').toLowerCase())
-                                    .reduce((sum: number, r: any) => sum + Number(r?.amount || 0), 0);
-                                  if (approvedExtra + 0.009 < over) return null;
-                                  return (
-                                    <span className="mt-2 inline-flex max-w-full items-center gap-1.5 whitespace-normal rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-widest text-blue-700">
-                                      {formatCurrency(over)} via extra budget
-                                    </span>
-                                  );
-                                })()}
-                              </td>
-                              <td className="px-5 py-4 align-top">
-                                <p className="break-words text-[11px] font-pmedium leading-relaxed text-slate-500">{exp.description || '—'}</p>
-                              </td>
-                              <td className="px-5 py-4 text-right align-top">
-                                {approvedIncrease > 0 ? (
-                                  <div title={`Current projection: ${formatCurrency(currentProjection)}`}>
-                                    <p className="whitespace-nowrap text-xs font-pmedium text-slate-900">
-                                      {formatCurrency(originalProjection)} <span className="text-blue-600">+ {formatCurrency(approvedIncrease)}</span>
-                                    </p>
-                                    <span className="mt-1 inline-flex rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[8px] font-pmedium uppercase tracking-widest text-blue-700">Projection Increased</span>
-                                  </div>
-                                ) : (
-                                  <p className="whitespace-nowrap text-xs font-pmedium text-slate-900">{formatCurrency(currentProjection)}</p>
-                                )}
-                              </td>
-                              <td className="px-5 py-4 text-right align-top">
-                                <p className={`whitespace-nowrap text-xs font-pmedium ${actualAmount > currentProjection ? 'text-rose-600' : actualAmount > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
-                                  {formatCurrency(actualAmount)}
-                                </p>
-                              </td>
-                              <td className="px-5 py-4 align-top">
-                                <p className="text-xs font-pmedium text-slate-600">{exp.dueDate || '—'}</p>
-                              </td>
-                              {revealPaymentColumns && reviewer === 'financeManager' && <>
-                                <td className="px-5 py-4 align-top">
-                                  {exp.vendorName ? (
-                                    <div className="min-w-0">
-                                      <p className="break-words text-xs font-pmedium text-slate-900">{exp.vendorName}</p>
-                                      {exp.vendorContactPerson && <p className="mt-0.5 break-words text-[10px] font-pmedium text-slate-400">{exp.vendorContactPerson}</p>}
-                                    </div>
-                                  ) : (
-                                    <span className="text-[9px] font-pmedium uppercase tracking-widest text-slate-300">Not Assigned</span>
-                                  )}
-                                </td>
-                                <td className="px-5 py-4 align-top">
-                                  <span className={`inline-flex whitespace-normal px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-widest ${paymentStatus.includes('Done') || paymentStatus.includes('Paid') ? 'bg-green-50 text-green-700 border border-green-200' : paymentStatus.includes('Invoice') ? 'bg-blue-50 text-blue-700 border border-blue-200' : paymentStatus.includes('Pending') ? 'bg-orange-50 text-orange-700 border border-orange-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
-                                    {formatFinancePaymentStatus(exp.paymentStatus)}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-4 align-top">
-                                  {invoices.length > 0 ? (
-                                    <div className="space-y-2">
-                                      <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">
-                                        {invoices.length} invoice{invoices.length === 1 ? '' : 's'}
-                                      </p>
-                                      {invoices.map((invoice: any, invoiceIndex: number) => {
-                                        const fileUrl = invoice?.invoiceUrl || invoice?.url || invoice?.invoiceFile || '';
-                                        const label = invoice?.invoiceNumber || `Invoice ${invoiceIndex + 1}`;
-                                        const content = (
-                                          <>
-                                            <Receipt size={11} className="shrink-0" />
-                                            <span className="min-w-0 truncate font-pmedium">{label}</span>
-                                            {Number(invoice?.amount || 0) > 0 && <span className="ml-auto shrink-0">{formatCurrency(invoice.amount)}</span>}
-                                          </>
-                                        );
-                                        return fileUrl ? (
-                                          <a key={invoice?.invoiceKey || `${label}-${invoiceIndex}`} href={fileUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-[10px] text-blue-700 transition-colors hover:bg-blue-100" title={`View ${label}`}>
-                                            {content}
-                                          </a>
-                                        ) : (
-                                          <div key={invoice?.invoiceKey || `${label}-${invoiceIndex}`} className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[10px] text-slate-600">
-                                            {content}
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
-                                  ) : (
-                                    <span className="text-[9px] font-pmedium uppercase tracking-widest text-slate-300">No Invoice</span>
-                                  )}
-                                </td>
-                              </>}
-                              {revealPaymentColumns && reviewer === 'owner' && <>
-                                <td className="px-5 py-4 align-top">
-                                  <span className={`inline-flex whitespace-normal px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-widest ${paymentStatus.includes('Done') || paymentStatus.includes('Paid') ? 'bg-green-50 text-green-700 border border-green-200' : paymentStatus.includes('Invoice') ? 'bg-blue-50 text-blue-700 border border-blue-200' : paymentStatus.includes('Pending') ? 'bg-orange-50 text-orange-700 border border-orange-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
-                                    {formatFinancePaymentStatus(exp.paymentStatus)}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-4 text-center align-top">
-                                  <button
-                                    type="button"
-                                    onClick={() => setViewingExpenseDetails({ ...exp, invoices })}
-                                    className="mx-auto flex items-center justify-center p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                                    title="View Expense"
-                                  >
-                                    <Eye size={14} />
-                                  </button>
-                                </td>
-                              </>}
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-              )}
-            </div>
-          </div>
+  const rowActions = revealPaymentColumns && reviewer === 'owner'
+    ? (row: any) => (
+        <button
+          type="button"
+          onClick={() => setViewingExpenseDetails({ ...row, invoices: row.__invoices })}
+          className="mx-auto flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+          title="View Expense"
+        >
+          <Eye size={14} />
+        </button>
+      )
+    : undefined;
+
+  return (
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
+      <PageFrame>
+        <div className="flex flex-col gap-4">
+          <button
+            type="button"
+            onClick={exitToBack}
+            title="Back"
+            className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-500 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+          >
+            <ArrowLeft size={13} /> Back
+          </button>
+
+          <ModuleHeader
+            icon={Receipt}
+            title={`${month.label} Monthly Expenses`}
+            subtitle={`${request.department} | Monthly expense detail${month.title ? ` — ${month.title}` : ''}`}
+            actions={
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 shrink-0">
+                <Calendar size={12} /> {fiscalYear}
+              </span>
+            }
+          />
+
+          <MetricCardGrid
+            columns={3}
+            cards={[
+              { label: 'Projected', value: formatCurrency(month.projected), note: 'Planned for this month', icon: Calendar, tone: 'blue' as const },
+              { label: 'Actual', value: formatCurrency(month.actualSpent), note: 'Spent so far', icon: Calendar, tone: 'emerald' as const },
+              { label: 'Expenses', value: String(expenses.length), note: 'Line items this month', icon: Receipt, tone: 'slate' as const },
+            ]}
+          />
+
+          <DataTable
+            rows={decoratedExpenses}
+            rowKey={(row) => row.__rowKey}
+            pageSize={15}
+            emptyText={expenses.length === 0 ? 'No expenses listed for this month.' : 'No expenses match this filter.'}
+            searchValue={expenseSearchQuery}
+            onSearchChange={setExpenseSearchQuery}
+            searchPlaceholder="Search expense..."
+            filters={statusFilters}
+            columns={expenseColumns}
+            actions={rowActions}
+          />
         </div>
       </PageFrame>
 

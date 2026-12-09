@@ -12,11 +12,13 @@ import {
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import useAuth from "@/hooks/useAuth";
 import itDashboardBannerImage from "@/assets/it-dashboard-banner.webp";
 import { getRepairLogOptions, getRepairLogs } from "@/services/repair-logs";
+import { useActivityPeriods, type ActivityBand } from "@/hooks/useActivityPeriods";
 import {
   DashboardBanner,
   DashboardSection,
@@ -79,11 +81,14 @@ const formatDate = (value: unknown) => {
       });
 };
 
-const monthKey = (value: unknown) => {
-  const date = new Date(String(value || ""));
-  if (Number.isNaN(date.getTime())) return "";
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-};
+type RepairActivityEvent = { kind: "raised" | "completed"; date: string };
+
+const getRepairActivityDate = (event: RepairActivityEvent) => event.date;
+
+const REPAIR_ACTIVITY_BANDS: ActivityBand<RepairActivityEvent>[] = [
+  { key: "raised", label: "Raised", predicate: (event) => event.kind === "raised" },
+  { key: "completed", label: "Completed", predicate: (event) => event.kind === "completed" },
+];
 
 const daysSince = (value: unknown) => {
   const date = new Date(String(value || ""));
@@ -220,6 +225,15 @@ export default function ITRepairLogsWorkspaceDashboard() {
     return [...groups.entries()].sort((left, right) => right[1] - left[1]);
   }, [data.logs]);
 
+  const assetRows = useMemo(() => {
+    const groups = new Map<string, number>();
+    data.logs.forEach((log) => {
+      const name = String(log.assetName || log.assetCode || log.assetId || "Unassigned asset");
+      groups.set(name, (groups.get(name) || 0) + 1);
+    });
+    return [...groups.entries()].sort((left, right) => right[1] - left[1]).slice(0, 6);
+  }, [data.logs]);
+
   const assigneeRows = useMemo(() => {
     const groups = new Map<string, number>();
     data.logs
@@ -233,33 +247,33 @@ export default function ITRepairLogsWorkspaceDashboard() {
       .slice(0, 6);
   }, [data.logs]);
 
-  const monthlyActivity = useMemo(() => {
-    const now = new Date();
-    const months = Array.from({ length: 6 }, (_, index) => {
-      const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
-      return {
-        key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
-        label: date.toLocaleDateString("en-IN", { month: "short" }),
-        raised: 0,
-        completed: 0,
-      };
-    });
-    const byMonth = new Map(months.map((month) => [month.key, month]));
-
+  const repairActivityEvents = useMemo(() => {
+    const events: RepairActivityEvent[] = [];
     data.logs.forEach((log) => {
-      const raised = byMonth.get(monthKey(log.createdAt));
-      if (raised) raised.raised += 1;
-
+      events.push({ kind: "raised", date: log.createdAt || "" });
       if (["resolved", "closed"].includes(normalize(log.status))) {
-        const completed = byMonth.get(
-          monthKey(log.updatedAt || log.resolvedAt || log.closedAt || log.createdAt),
-        );
-        if (completed) completed.completed += 1;
+        events.push({
+          kind: "completed",
+          date: log.updatedAt || log.resolvedAt || log.closedAt || log.createdAt || "",
+        });
       }
     });
-
-    return months;
+    return events;
   }, [data.logs]);
+
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods<RepairActivityEvent>({
+    records: repairActivityEvents,
+    getDate: getRepairActivityDate,
+    bands: REPAIR_ACTIVITY_BANDS,
+  });
 
   const recentLogs = useMemo(
     () =>
@@ -289,44 +303,10 @@ export default function ITRepairLogsWorkspaceDashboard() {
     [data.logs],
   );
 
-  const activityOptions = useMemo(
-    () => ({
-      chart: {
-        toolbar: { show: false },
-        zoom: { enabled: false },
-        fontFamily: "Poppins, sans-serif",
-      },
-      colors: ["#EA580C", "#10B981"],
-      dataLabels: { enabled: false },
-      stroke: { curve: "smooth" as const, width: 3 },
-      fill: {
-        type: "gradient",
-        gradient: { opacityFrom: 0.26, opacityTo: 0.04, stops: [0, 95, 100] },
-      },
-      grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
-      legend: { position: "top" as const, horizontalAlign: "right" as const },
-      xaxis: {
-        categories: monthlyActivity.map((month) => month.label),
-        labels: { style: { colors: "#64748B", fontSize: "10px" } },
-        axisBorder: { show: false },
-        axisTicks: { show: false },
-      },
-      yaxis: {
-        min: 0,
-        forceNiceScale: true,
-        labels: {
-          style: { colors: "#64748B", fontSize: "10px" },
-          formatter: (value: number) => String(Math.round(value)),
-        },
-      },
-      tooltip: { shared: true, intersect: false },
-    }),
-    [monthlyActivity],
-  );
 
   const workloadOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
       colors: ["#2563EB"],
       plotOptions: {
         bar: { horizontal: true, borderRadius: 5, barHeight: "48%" },
@@ -335,7 +315,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
         enabled: true,
         offsetX: 14,
         formatter: (value: number) => `${value}`,
-        style: { colors: ["#475569"], fontSize: "10px", fontWeight: 500 },
+        style: { colors: ["#475569"], fontSize: "10px" },
       },
       grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
       xaxis: {
@@ -352,7 +332,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="IT Repair Logs"
@@ -450,7 +430,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
           </p>
           <div
             className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": visibleModules.length } as CSSProperties}
+            style={{ "--module-cols": Math.min(visibleModules.length, 4) } as CSSProperties}
           >
             {visibleModules.map((module) => {
               const Icon = module.icon;
@@ -470,27 +450,29 @@ export default function ITRepairLogsWorkspaceDashboard() {
 
         {!isLoading ? (
           <>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <div className="mb-4">
               <DashboardSection
-                title="Six-month repair activity"
-                subtitle="Repairs raised versus repairs completed each month."
+                title="Repair activity"
+                subtitle="Switch between fiscal-year, month, and week views to see repairs raised versus completed."
               >
-                <ReactApexChart
-                  type="area"
+                <ActivityPeriodChart
+                  period={activityPeriod}
+                  onPeriodChange={setActivityPeriod}
+                  onMove={moveActivityPeriod}
+                  periodLabel={activityPeriodLabel}
+                  categories={activityCategories}
+                  total={activityTotal}
+                  totalLabel="repairs raised"
                   height={320}
-                  options={activityOptions}
                   series={[
-                    {
-                      name: "Raised",
-                      data: monthlyActivity.map((month) => month.raised),
-                    },
-                    {
-                      name: "Completed",
-                      data: monthlyActivity.map((month) => month.completed),
-                    },
+                    { name: "Raised", data: activitySeriesMap.raised, color: "#EA580C" },
+                    { name: "Completed", data: activitySeriesMap.completed, color: "#10B981" },
                   ]}
                 />
               </DashboardSection>
+            </div>
+
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
                 title="Repair log status"
                 subtitle="Current mix of open, active, resolved, and closed requests."
@@ -509,6 +491,27 @@ export default function ITRepairLogsWorkspaceDashboard() {
                 ) : (
                   <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
                     No repair logs recorded yet.
+                  </div>
+                )}
+              </DashboardSection>
+              <DashboardSection
+                title="Repairs by asset"
+                subtitle="Which assets have needed the most repair logs."
+              >
+                {assetRows.length ? (
+                  <DonutChart
+                    centerLabel="Logs"
+                    labels={assetRows.map(([name]) => name)}
+                    series={assetRows.map(([, value]) => value)}
+                    colors={["#2563EB", "#EA580C", "#0D9488", "#7C3AED", "#F59E0B", "#0891B2"]}
+                    tooltipValue={assetRows.map(
+                      ([, value]) => `${value} logs`,
+                    )}
+                    wrapLabels
+                  />
+                ) : (
+                  <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
+                    No asset repair data recorded yet.
                   </div>
                 )}
               </DashboardSection>

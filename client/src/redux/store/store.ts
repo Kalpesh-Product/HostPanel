@@ -10,7 +10,6 @@ import hrReducer from "../slices/hrSlice";
 import performanceReducer from "../slices/performanceSlice";
 import financeReducer from "../slices/financeSlice";
 import userReducer from "../slices/userSlice";
-import assetReducer from "../slices/assetsSlice";
 import companyReducer from "../slices/companySlice";
 
 const persistConfig = {
@@ -24,7 +23,6 @@ const persistConfig = {
     "performance",
     "finance",
     "user",
-    "assets",
     "company"
   ],
   transforms: [
@@ -44,7 +42,6 @@ const rootreducer = combineReducers({
   performance: performanceReducer, 
   finance: financeReducer,
   user: userReducer,
-  assets: assetReducer,
   company: companyReducer,
 });
 

@@ -44,19 +44,6 @@ import ThemeGrid from "../pages/Dashboard/FrontendDashboard/WebsiteBuilder/Theme
 import ViewTheme from "../pages/Dashboard/FrontendDashboard/WebsiteBuilder/ViewTheme";
 import PageDemo from "../pages/Dashboard/FrontendDashboard/WebsiteBuilder/PageDemo";
 import FrontendSettings from "../pages/Dashboard/FrontendDashboard/FrontendSettings/FrontendSettings";
-import AssetsLayout from "../pages/Assets/AssetsLayout";
-import AssetsDashboard from "../pages/Assets/AssetsDashboard";
-import AssignAssets from "../pages/Assets/ManageAssets/AssignAssets";
-import ManageAssets from "../pages/Assets/ManageAssets/ManageAssets";
-import AssignedAssets from "../pages/Assets/ManageAssets/AssignedAssets";
-import Approvals from "../pages/Assets/ManageAssets/Approvals";
-import AssetReports from "../pages/Assets/Reports/AssetReports";
-import AssetsCategoriesLayout from "../pages/Assets/AssetsCategory/AssetsCategoriesLayout";
-import AssetsCategories from "../pages/Assets/AssetsCategory/AssetsCategories";
-import AssetsSubCategories from "../pages/Assets/AssetsCategory/AssetsSubCategories";
-import ListOfAssets from "../pages/Assets/AssetsCategory/ListOfAssets";
-import AssetsSettings from "../pages/Assets/AssetsSettings/AssetsSettings";
-import AssetsBulkUpload from "../pages/Assets/AssetsSettings/BulkUpload";
 import TasksLayout from "../pages/Tasks/TasksLayout";
 import TasksDashboard from "../pages/Tasks/TasksDashboard";
 import MyTaskListLayout from "../pages/Tasks/My-Tasklist/MyTaskListLayout";
@@ -80,6 +67,7 @@ import HRLeaveRequestsProcessingWorkspaceDashboard from "../pages/HR/HRLeaveRequ
 import HRRecruitmentPage from "../pages/HR/HRRecruitmentPage";
 import HRRecruitmentWorkspaceDashboard from "../pages/HR/HRRecruitmentWorkspaceDashboard";
 import HRPayrollPage from "../pages/HR/HRPayrollPage";
+import HRPayrollWorkspaceDashboard from "../pages/HR/HRPayrollWorkspaceDashboard";
 import HRResignationManagementPage from "../pages/HR/HRResignationManagementPage";
 import HRResignationManagementWorkspaceDashboard from "../pages/HR/HRResignationManagementWorkspaceDashboard";
 import { ExpensesBudgetPage } from "../pages/Finance/ExpensesBudgetPage";
@@ -91,10 +79,21 @@ import { BillingPaymentsPage } from "../pages/Finance/BillingPaymentsPage";
 import BillingPaymentsWorkspaceDashboard from "../pages/Finance/BillingPaymentsWorkspaceDashboard";
 import AccountingPage from "../pages/Finance/AccountingPage";
 import AccountingWorkspaceDashboard from "../pages/Finance/AccountingWorkspaceDashboard";
+import LandlordPayablesPage from "../pages/Finance/LandlordPayablesPage";
+import StatutoryCompliancePage from "../pages/Finance/StatutoryCompliancePage";
+import CashflowPage from "../pages/Finance/CashflowPage";
+import VendorsPage from "../pages/Finance/VendorsPage";
+import ClientInvoicesPage from "../pages/Finance/ClientInvoicesPage";
+import LandlordPayablesWorkspaceDashboard from "../pages/Finance/LandlordPayablesWorkspaceDashboard";
+import StatutoryComplianceWorkspaceDashboard from "../pages/Finance/StatutoryComplianceWorkspaceDashboard";
+import VendorsWorkspaceDashboard from "../pages/Finance/VendorsWorkspaceDashboard";
+import ClientInvoicesWorkspaceDashboard from "../pages/Finance/ClientInvoicesWorkspaceDashboard";
+import FinanceInsightsWorkspaceDashboard from "../pages/Finance/FinanceInsightsWorkspaceDashboard";
+import CashflowWorkspaceDashboard from "../pages/Finance/CashflowWorkspaceDashboard";
+import FinanceInsightsPage from "../pages/Finance/FinanceInsightsPage";
 import VendorTable from "../components/Pages/VendorTable";
-import AssetsHome from "../pages/Assets/AssetsHome";
-import ManageAssetsHome from "../pages/Assets/ManageAssetsHome";
-import { AssetsPage } from "../pages/Assets/AssetsPage";
+import { AssetsPage, getRoleBand } from "../pages/Assets/AssetsPage";
+import { DepartmentAssetsPage } from "../pages/Assets/DepartmentAssetsPage";
 import AssetsWorkspaceDashboard from "../pages/Assets/AssetsWorkspaceDashboard";
 import LogPage from "../pages/LogPage";
 import AccessPages from "../pages/Access/AccessPages";
@@ -176,6 +175,7 @@ import MeetingRoomManagementPage from "../pages/MeetingRoomManagement/MeetingRoo
 import LeadsManagementPage from "../pages/Sales/LeadsManagement/LeadsManagementPage";
 import LeadsManagementDashboard from "../pages/Sales/LeadsManagement/LeadsManagementDashboard";
 import SalesArchitecturePage from "../pages/Sales/SalesArchitecture/SalesArchitecturePage";
+import SalesArchitectureWorkspaceDashboard from "../pages/Sales/SalesArchitecture/SalesArchitectureWorkspaceDashboard";
 import VirtualOfficesPage from "../pages/Sales/VirtualOffices/VirtualOfficesPage";
 import VirtualOfficesDashboard from "../pages/Sales/VirtualOffices/VirtualOfficesDashboard";
 import VirtualOfficeDetailPage from "../pages/Sales/VirtualOffices/VirtualOfficeDetailPage";
@@ -216,6 +216,9 @@ import InventoryWorkspaceDashboard from "../pages/Inventory/InventoryWorkspaceDa
 import { DepartmentInventoryPage } from "../pages/Inventory/DepartmentInventoryPage";
 import { FinancePage } from "../pages/Finance/FinancePage";
 import { DepartmentFinancePageV2 } from "../pages/Finance/DepartmentFinancePageV2";
+import FinanceManagementWorkspaceDashboard, {
+  isFounderFinanceRole,
+} from "../pages/Finance/FinanceManagementWorkspaceDashboard";
 import { DepartmentMonthExpensesPage } from "../pages/Finance/DepartmentMonthExpensesPage";
 import { TasksPage } from "../pages/Tasks/TasksPage";
 import TasksWorkspaceDashboard from "../pages/Tasks/TasksWorkspaceDashboard";
@@ -277,17 +280,60 @@ const DepartmentWiseBulkUpload = () => (
   <div>DepartmentWiseBulkUpload - Coming Soon</div>
 );
 
-function FinanceRoute() {
+const FINANCE_MANAGEMENT_PATH = "/extra-common-modules/finance-management";
+
+type FinanceManagementPage =
+  | "approvals"
+  | "overview"
+  | "projected"
+  | "extra"
+  | "history";
+
+function isFounderFinancePage(
+  page: FinanceManagementPage,
+): page is "approvals" | "overview" {
+  return page === "approvals" || page === "overview";
+}
+
+function FinanceManagementSubRoute({
+  modulePage,
+}: {
+  modulePage: FinanceManagementPage;
+}) {
   const user = getStoredUser();
-  const role = String(user?.workspaceMembership?.role || user?.role || "")
-    .trim()
-    .toLowerCase();
-  const isFounderOrSuperAdmin =
-    role === "owner" ||
-    role === "super_admin" ||
-    role === "super-admin" ||
-    role === "founder";
-  return isFounderOrSuperAdmin ? <FinancePage /> : <DepartmentFinancePageV2 />;
+  const role = String(
+    user?.workspaceMembership?.role ||
+      user?.role ||
+      user?.designation ||
+      "",
+  );
+  const founder = isFounderFinanceRole(role);
+
+  if (isFounderFinancePage(modulePage)) {
+    return founder ? (
+      <FinancePage modulePage={modulePage} />
+    ) : (
+      <Navigate to={`${FINANCE_MANAGEMENT_PATH}/projected`} replace />
+    );
+  }
+  return founder ? (
+    <Navigate to={`${FINANCE_MANAGEMENT_PATH}/overview`} replace />
+  ) : (
+    <DepartmentFinancePageV2 modulePage={modulePage} />
+  );
+}
+
+function FinanceRoute() {
+  return <FinanceManagementWorkspaceDashboard />;
+}
+
+function AssetsOverallRoute() {
+  const user = getStoredUser();
+  const role = String(
+    user?.workspaceMembership?.role || user?.role || "",
+  );
+  const founder = ["owner", "super_admin"].includes(getRoleBand(role));
+  return founder ? <AssetsPage /> : <DepartmentAssetsPage />;
 }
 
 function VerticalPickerRoute() {
@@ -876,6 +922,14 @@ export const routes = createBrowserRouter([
                 element: <OrganizationPage />,
               },
               {
+                path: "core-modules/organization-management/users",
+                element: <OrganizationPage modulePage="users" />,
+              },
+              {
+                path: "core-modules/organization-management/departments",
+                element: <OrganizationPage modulePage="departments" />,
+              },
+              {
                 path: "core-modules/access-grants",
                 element: <AccessGrantsDashboard />,
               },
@@ -1110,7 +1164,7 @@ export const routes = createBrowserRouter([
                 element: (
                   <RoomManagementPage
                     roomType="Room"
-                    title="Co-living Management"
+                    title="Reservations & Reports "
                     noun="Room"
                   />
                 ),
@@ -1251,7 +1305,7 @@ export const routes = createBrowserRouter([
               },
               {
                 path: "extra-common-modules/assets/overall-assets",
-                element: <AssetsPage />,
+                element: <AssetsOverallRoute />,
               },
               {
                 path: "extra-common-modules/assets/asset-requests",
@@ -1272,6 +1326,32 @@ export const routes = createBrowserRouter([
               {
                 path: "extra-common-modules/finance-management",
                 element: <FinanceRoute />,
+              },
+              {
+                path: "extra-common-modules/finance-management/list",
+                element: (
+                  <Navigate to="/extra-common-modules/finance-management" replace />
+                ),
+              },
+              {
+                path: "extra-common-modules/finance-management/approvals",
+                element: <FinanceManagementSubRoute modulePage="approvals" />,
+              },
+              {
+                path: "extra-common-modules/finance-management/overview",
+                element: <FinanceManagementSubRoute modulePage="overview" />,
+              },
+              {
+                path: "extra-common-modules/finance-management/projected",
+                element: <FinanceManagementSubRoute modulePage="projected" />,
+              },
+              {
+                path: "extra-common-modules/finance-management/extra",
+                element: <FinanceManagementSubRoute modulePage="extra" />,
+              },
+              {
+                path: "extra-common-modules/finance-management/history",
+                element: <FinanceManagementSubRoute modulePage="history" />,
               },
               {
                 path: "extra-common-modules/finance-management/month/:monthKey",
@@ -1524,76 +1604,6 @@ export const routes = createBrowserRouter([
                 element: <Navigate to="/common-modules/tickets" replace />,
               },
               {
-                path: "assets",
-                element: <AssetsLayout />,
-                children: [
-                  {
-                    path: "",
-                    element: <AssetsDashboard />,
-                  },
-                  {
-                    path: "view-assets",
-                    element: <AssetsHome />,
-                  },
-                  {
-                    path: "view-assets/:department",
-                    element: <AssetsCategoriesLayout />,
-                    children: [
-                      {
-                        path: "assets-categories",
-                        index: true,
-                        element: <AssetsCategories />,
-                      },
-                      {
-                        path: "assets-sub-categories",
-                        element: <AssetsSubCategories />,
-                      },
-                      {
-                        path: "list-of-assets",
-                        element: <ListOfAssets />,
-                      },
-                    ],
-                  },
-                  {
-                    path: "manage-assets",
-                    element: <ManageAssetsHome />,
-                  },
-                  {
-                    path: "manage-assets/:department",
-                    element: <ManageAssets />,
-                    children: [
-                      {
-                        path: "assign-assets",
-                        element: <AssignAssets />,
-                      },
-                      {
-                        path: "assigned-assets",
-                        element: <AssignedAssets />,
-                      },
-                      {
-                        path: "approvals",
-                        element: <Approvals />,
-                      },
-                    ],
-                  },
-
-                  {
-                    path: "reports",
-                    element: <AssetReports />,
-                  },
-                  {
-                    path: "settings",
-                    element: <AssetsSettings />,
-                    children: [
-                      {
-                        path: "bulk-upload",
-                        element: <AssetsBulkUpload />,
-                      },
-                    ],
-                  },
-                ],
-              },
-              {
                 path: "performance",
                 element: <PerformanceLayout />,
                 children: [
@@ -1685,25 +1695,6 @@ export const routes = createBrowserRouter([
                     element: <TeamMember />,
                   },
                   {
-                    path: "manage-assets",
-                    element: <ManageAssets />,
-                    children: [
-                      {
-                        path: "assign-assets",
-                        element: <AssignAssets />,
-                      },
-                      {
-                        path: "assigned-assets",
-                        element: <AssignedAssets />,
-                      },
-                      {
-                        path: "approvals",
-                        element: <Approvals />,
-                      },
-                    ],
-                  },
-
-                  {
                     path: "reports",
                     element: <TaskReportLayout />,
                     children: [
@@ -1718,16 +1709,6 @@ export const routes = createBrowserRouter([
                       {
                         path: "department-task-reports",
                         element: <DepartmentTaskReports />,
-                      },
-                    ],
-                  },
-                  {
-                    path: "settings",
-                    element: <AssetsSettings />,
-                    children: [
-                      {
-                        path: "bulk-upload",
-                        element: <AssetsBulkUpload />,
                       },
                     ],
                   },
@@ -1765,6 +1746,22 @@ export const routes = createBrowserRouter([
                   {
                     path: "day-passes",
                     element: <DayPassRegisterPage />,
+                  },
+                  {
+                    path: "visitor-management/daily",
+                    element: <VisitorManagement modulePage="daily" />,
+                  },
+                  {
+                    path: "visitor-management/history",
+                    element: <VisitorManagement modulePage="history" />,
+                  },
+                  {
+                    path: "visitor-management/bookings",
+                    element: <VisitorManagement modulePage="bookings" />,
+                  },
+                  {
+                    path: "visitor-management/clients",
+                    element: <VisitorManagement modulePage="clients" />,
                   },
                   {
                     path: "manage-visitors",
@@ -1854,7 +1851,23 @@ export const routes = createBrowserRouter([
               },
               {
                 path: "department-accesses/sales-department/sales-architecture",
-                element: <SalesArchitecturePage />,
+                element: <SalesArchitectureWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/sales-department/sales-architecture/architecture",
+                element: <SalesArchitecturePage modulePage="architecture" />,
+              },
+              {
+                path: "department-accesses/sales-department/sales-architecture/tenants",
+                element: <SalesArchitecturePage modulePage="tenants" />,
+              },
+              {
+                path: "department-accesses/sales-department/sales-architecture/virtual-offices",
+                element: <SalesArchitecturePage modulePage="virtualOffices" />,
+              },
+              {
+                path: "department-accesses/sales-department/sales-architecture/departments",
+                element: <SalesArchitecturePage modulePage="departments" />,
               },
               {
                 path: "sales-crm/*",
@@ -2145,7 +2158,24 @@ export const routes = createBrowserRouter([
               },
               {
                 path: "department-accesses/hr-department/payroll-management",
-                element: <HRPayrollPage />,
+                element: <HRPayrollWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/hr-department/payroll-management/list",
+                element: (
+                  <Navigate
+                    to="/department-accesses/hr-department/payroll-management/master"
+                    replace
+                  />
+                ),
+              },
+              {
+                path: "department-accesses/hr-department/payroll-management/master",
+                element: <HRPayrollPage modulePage="master" />,
+              },
+              {
+                path: "department-accesses/hr-department/payroll-management/history",
+                element: <HRPayrollPage modulePage="history" />,
               },
               {
                 path: "department-accesses/hr-department/resignation-management",
@@ -2211,6 +2241,60 @@ export const routes = createBrowserRouter([
               {
                 path: "department-accesses/finance-department/accounting/:section",
                 element: <AccountingPage />,
+              },
+              {
+                // Rent PAYABLE to property owners (mirror of Tenant Rent).
+                path: "department-accesses/finance-department/landlord-payables",
+                element: <LandlordPayablesWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/landlord-payables/:section",
+                element: <LandlordPayablesPage />,
+              },
+              {
+                // Statutory filings, finance SOP register and the audit trail.
+                path: "department-accesses/finance-department/statutory-payments",
+                element: <StatutoryComplianceWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/statutory-payments/:section",
+                element: <StatutoryCompliancePage />,
+              },
+              {
+                // Cash in vs cash out, due calendar, cash-out by property/unit.
+                path: "department-accesses/finance-department/cashflow",
+                element: <CashflowWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/cashflow/:section",
+                element: <CashflowPage />,
+              },
+              {
+                // Vendor master (editable) + per-vendor bill ledger.
+                path: "department-accesses/finance-department/vendors",
+                element: <VendorsWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/vendors/:section",
+                element: <VendorsPage />,
+              },
+              {
+                // Client invoices (AR register) with collections + ageing.
+                path: "department-accesses/finance-department/client-invoices",
+                element: <ClientInvoicesWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/client-invoices/:section",
+                element: <ClientInvoicesPage />,
+              },
+              {
+                // P&L trend + committed-dues forecast.
+                path: "department-accesses/finance-department/insights",
+                element: <FinanceInsightsWorkspaceDashboard />,
+              },
+              {
+                path: "department-accesses/finance-department/insights/:section",
+                element: <FinanceInsightsPage />,
               },
               {
                 path: "finance/*",

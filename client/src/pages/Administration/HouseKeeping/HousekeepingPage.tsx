@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import PageFrame from '@/components/Pages/PageFrame';
 import { HousekeepingSkeleton } from '@/components/ui/Skeleton';
 import { formatTime12h } from '@/utils/time';
@@ -488,7 +489,7 @@ class HousekeepingErrorBoundary extends React.Component<ErrorBoundaryProps, Erro
   render(): React.ReactNode {
     if (this.state.error) {
       return (
-          <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+          <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
             <PageFrame>
               <div className="mx-auto max-w-4xl rounded-[2rem] border border-red-200 bg-white p-6 shadow-sm">
                 <div className="flex items-start gap-4">
@@ -1296,7 +1297,6 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
   }
 
   async function downloadBulkTemplate(): Promise<void> {
-    const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
 
     const instructionsSheet = XLSX.utils.aoa_to_sheet([
@@ -1372,7 +1372,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
   const assignedLeaveTypes = leaveBalance?.leaveTypes || leaveTypes;
 
   return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col gap-4">
 
@@ -1875,7 +1875,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
 
                 <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-5 lg:px-8">
                   <button type="button" disabled={isSavingTask} onClick={() => { setIsTaskModalOpen(false); setEditingTask(null); setTaskForm(taskFormState()); setTaskFormError(''); }} className="rounded-xl px-4 py-2 text-xs font-pmedium text-slate-600 transition-all hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Cancel</button>
-                  <button type="submit" disabled={isSavingTask} className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-[#2563EB]/90 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+                  <button data-readonly-write type="submit" disabled={isSavingTask} className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-[#2563EB]/90 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
                     {isSavingTask ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                     {isSavingTask ? 'Saving...' : editingTask ? 'Update Task' : 'Save Task'}
                   </button>
@@ -2087,7 +2087,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
                   <button type="button" onClick={() => setEditingEmployee(null)} className="rounded-xl px-4 py-2 text-xs font-pmedium text-slate-600 transition-all hover:bg-slate-100">Cancel</button>
-                  <button type="submit" disabled={isSavingEmployee} className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-[#2563EB]/90 disabled:opacity-50">
+                  <button data-readonly-write type="submit" disabled={isSavingEmployee} className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-[#2563EB]/90 disabled:opacity-50">
                     {isSavingEmployee ? 'Saving...' : 'Save Changes'}
                   </button>
                 </div>
@@ -2159,7 +2159,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
                     <WebsiteFormField required multiline minRows={2} label="Reason" value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} />
                     <div className="flex justify-end gap-2">
                       <button type="button" onClick={() => setIsApplyLeaveModalOpen(false)} className="rounded-xl px-4 py-2 text-xs font-pmedium text-slate-600 transition-all hover:bg-slate-100">Cancel</button>
-                      <button type="submit" disabled={isSubmittingLeave} className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-pmedium uppercase tracking-widest text-white shadow-sm transition-all hover:bg-[#2563EB]/90 disabled:opacity-50">
+                      <button data-readonly-write type="submit" disabled={isSubmittingLeave} className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-pmedium uppercase tracking-widest text-white shadow-sm transition-all hover:bg-[#2563EB]/90 disabled:opacity-50">
                         <Plus size={14} /> {isSubmittingLeave ? 'Submitting...' : 'Submit Leave Request'}
                       </button>
                     </div>

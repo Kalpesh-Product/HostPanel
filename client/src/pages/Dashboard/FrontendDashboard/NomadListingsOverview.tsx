@@ -375,11 +375,11 @@ export default function NomadListingsOverview() {
   };
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* HEADER */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+          <div data-tour="nomad-header" className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
             <div>
               <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
                 Listings
@@ -436,7 +436,7 @@ export default function NomadListingsOverview() {
                   <button
                     type="button"
                     disabled={isRequesting || !requestedTypes.length}
-                    onClick={() => requestCompaniesListing()}
+                    data-readonly-write onClick={() => requestCompaniesListing()}
                     className="bg-[#2563EB] text-white px-4 py-2 rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-all whitespace-nowrap"
                   >
                     {isRequesting ? "Sending..." : "Request to be listed"}
@@ -593,6 +593,7 @@ export default function NomadListingsOverview() {
                     !claimStatus?.linked &&
                     (claimStatus?.status || !nonDeletedListings.length) && (
                     <button
+                      data-tour="nomad-claim-listings"
                       type="button"
                       onClick={() => setShowClaimModal(true)}
                       title="Already listed on wono.co? Find your company, verify its listings and bring them into this account"
@@ -607,8 +608,9 @@ export default function NomadListingsOverview() {
                     </button>
                   )}
                   <button
+                    data-tour="nomad-verify-business"
                     type="button"
-                    onClick={handleVerifyBusinessClick}
+                    data-readonly-write onClick={handleVerifyBusinessClick}
                     disabled={!canVerifyBusiness}
                     title={
                       !canVerifyBusiness
@@ -781,7 +783,7 @@ export default function NomadListingsOverview() {
                                   <button
                                     type="button"
                                     disabled={isRequestingRecovery}
-                                    onClick={() => requestRecovery({ businessId: item.businessId })}
+                                    data-readonly-write onClick={() => requestRecovery({ businessId: item.businessId })}
                                     title="Ask our team to restore this listing"
                                     className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-pmedium uppercase tracking-wide bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all whitespace-nowrap"
                                   >
@@ -820,7 +822,7 @@ export default function NomadListingsOverview() {
                                 </button>
                                 <button
                                   type="button"
-                                  disabled={!item.isActive || isTogglingVisibility}
+                                  data-readonly-write disabled={!item.isActive || isTogglingVisibility}
                                   onClick={() => {
                                     // Plan limit caps how many listings are enabled
                                     // at once — the server enforces it too.
@@ -851,7 +853,7 @@ export default function NomadListingsOverview() {
                                 <button
                                   type="button"
                                   disabled={isDeleting}
-                                  onClick={() => handleDeleteClick(item)}
+                                  data-readonly-write onClick={() => handleDeleteClick(item)}
                                   title={
                                     item.isPublic
                                       ? "Turn off visibility before deleting it"
@@ -963,7 +965,7 @@ export default function NomadListingsOverview() {
               </button>
               <button
                 type="button"
-                disabled={isTogglingVisibility}
+                data-readonly-write disabled={isTogglingVisibility}
                 onClick={() => {
                   toggleVisibility(
                     { businessId: blockedDeleteListing.businessId, isPublic: false },
@@ -1010,7 +1012,7 @@ export default function NomadListingsOverview() {
               </button>
               <button
                 type="button"
-                onClick={handleConfirmDeleteListing}
+                data-readonly-write onClick={handleConfirmDeleteListing}
                 disabled={isDeleting}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-[12px] font-pmedium text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
               >

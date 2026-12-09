@@ -4,12 +4,13 @@ import { toast } from 'sonner';
 import {
   Receipt, Building2, Calendar, CreditCard, CheckCircle2,
   XCircle, Search, FileText, ArrowRight, X, Clock, Eye,
-  PieChart, Users, LayoutGrid, FileCheck, Send, Banknote, Globe, User, Download,
+  PieChart, Users, LayoutGrid, FileCheck, Send, Banknote, User, Download,
   ReceiptIndianRupee, Briefcase, Coins, Plus,
 } from 'lucide-react';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
 import { createReport } from '@/services/reports';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
+import useReadOnlySession from '@/hooks/useReadOnlySession';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
 import {
   getPayrollSnapshot,
@@ -39,8 +40,13 @@ import {
 import { getTenantCompanies, updateTenantCompanyCreditRequest } from '@/services/tenant-companies';
 import { downloadReportFile } from '@/utils/report-download';
 import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions, getFiscalYearStartMonth } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
+import DataTable from '@/components/page/DataTable';
+import MetricCardGrid from '@/components/page/MetricCardGrid';
+import ModuleHeader from '@/components/page/ModuleHeader';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
 import ReportExportButton from '@/components/ReportExportButton';
 import { isDateInExportPeriod } from '@/utils/export-period';
@@ -270,6 +276,12 @@ interface PayrollEmployee {
     netSalary?: number;
     paymentStatus?: string;
     payslipId?: string;
+    // India-only statutory deductions (zero elsewhere) — see payrollService.ts.
+    employeePf?: number;
+    employerPf?: number;
+    employeeEsi?: number;
+    employerEsi?: number;
+    tds?: number;
   };
   payment?: {
     status?: string;
@@ -302,6 +314,11 @@ interface PayrollCycle {
   summary?: {
     totalEmployees?: number;
     totalNetPayable?: number;
+    totalEmployeePf?: number;
+    totalEmployerPf?: number;
+    totalEmployeeEsi?: number;
+    totalEmployerEsi?: number;
+    totalTds?: number;
   };
 }
 
@@ -587,6 +604,21 @@ function buildPayrollReportRows(records: any[] = [], cycle: PayrollCycle | null 
     { label: 'Search Filter', value: filters.searchQuery || 'All' },
     { label: 'Past Cycles', value: String(Array.isArray(payrollCycleHistory) ? payrollCycleHistory.length : 0) },
   ];
+
+  // Statutory liability — the amounts due to EPFO/ESIC/Income Tax for this
+  // cycle, zero for every non-India workspace (see payrollService.ts).
+  const s = cycle?.summary;
+  const totalPfPayable = (s?.totalEmployeePf || 0) + (s?.totalEmployerPf || 0);
+  const totalEsiPayable = (s?.totalEmployeeEsi || 0) + (s?.totalEmployerEsi || 0);
+  if (totalPfPayable > 0 || totalEsiPayable > 0 || (s?.totalTds || 0) > 0) {
+    rows.push(
+      { label: 'Statutory Liability — PF Payable (Employee + Employer)', value: formatCurrency(totalPfPayable, filters.currency) },
+      { label: 'Statutory Liability — ESI Payable (Employee + Employer)', value: formatCurrency(totalEsiPayable, filters.currency) },
+      { label: 'Statutory Liability — TDS Payable', value: formatCurrency(s?.totalTds || 0, filters.currency) },
+      { label: 'Statutory Liability — Total Due This Cycle', value: formatCurrency(totalPfPayable + totalEsiPayable + (s?.totalTds || 0), filters.currency) },
+    );
+  }
+
   records.forEach((employee: any, index: number) => {
     const paymentStatus = String(employee.payment?.status || employee.financials?.paymentStatus || 'Pending');
     rows.push({
@@ -599,6 +631,9 @@ function buildPayrollReportRows(records: any[] = [], cycle: PayrollCycle | null 
         employee.bankDetails?.accountHolderName ? `Account Holder: ${employee.bankDetails.accountHolderName}` : '',
         employee.bankDetails?.accountNumber ? `Account Number: ${employee.bankDetails.accountNumber}` : '',
         employee.bankDetails?.ifscCode ? `IFSC: ${employee.bankDetails.ifscCode}` : '',
+        (employee.financials?.employeePf || 0) > 0 ? `PF: ${formatCurrency(employee.financials.employeePf, filters.currency)} (employee) + ${formatCurrency(employee.financials.employerPf || 0, filters.currency)} (employer)` : '',
+        (employee.financials?.employeeEsi || 0) > 0 ? `ESI: ${formatCurrency(employee.financials.employeeEsi, filters.currency)} (employee) + ${formatCurrency(employee.financials.employerEsi || 0, filters.currency)} (employer)` : '',
+        (employee.financials?.tds || 0) > 0 ? `TDS: ${formatCurrency(employee.financials.tds, filters.currency)}` : '',
         employee.payslip?.id ? `Payslip: ${employee.payslip.id}` : '',
       ].filter(Boolean).join(' | '),
     });
@@ -724,6 +759,7 @@ function buildTransactionHistoryFeed(
 
 export function BillingPaymentsPage() {
   const workspacePreferences = useWorkspacePreferences();
+  const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const formatCurrency = useCallback(
     (value: number) => formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 0 }),
     [workspacePreferences.currency],
@@ -733,7 +769,9 @@ export function BillingPaymentsPage() {
   const navigate = useNavigate();
   const fiscalYearOptions = useMemo(() => getFiscalYearOptions(), []);
   const [selectedFY, setSelectedFY] = useState(DEFAULT_FISCAL_YEAR);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
   const currentUser = getStoredUser();
+  const isFounder = isFounderFinanceRole((currentUser as any)?.workspaceMembership?.role || (currentUser as any)?.role);
   const currentUserName = String(
     currentUser?.fullName ||
     currentUser?.name ||
@@ -851,15 +889,16 @@ export function BillingPaymentsPage() {
       setErrorMessage('');
 
       try {
+        const unitParam = isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : {};
         const [billingRes, bookingRes, payrollRes, creditRes, rentRes, voRes, incomeRes, revenueRes] = await Promise.allSettled([
-          getTenantBillingSnapshot({ fiscalYear: selectedFY }),
-          getMeetingRoomBookings({ fiscalYear: selectedFY }),
-          getPayrollSnapshot(),
-          getTenantCompanies({ fiscalYear: selectedFY }),
-          getTenantRentRecords(),
-          getVirtualOfficeRentRecords(),
-          getFinanceIncomeLedger(),
-          getFinanceRevenueEntries(),
+          getTenantBillingSnapshot({ fiscalYear: selectedFY, ...unitParam }),
+          getMeetingRoomBookings({ fiscalYear: selectedFY, ...unitParam }),
+          getPayrollSnapshot(unitParam),
+          getTenantCompanies({ fiscalYear: selectedFY, ...unitParam }),
+          getTenantRentRecords(unitParam),
+          getVirtualOfficeRentRecords(unitParam),
+          getFinanceIncomeLedger(unitParam),
+          getFinanceRevenueEntries(unitParam),
         ]);
 
         if (!alive) return;
@@ -957,7 +996,7 @@ export function BillingPaymentsPage() {
       alive = false;
       window.removeEventListener('finance:snapshot-updated', refresh);
     };
-  }, [selectedFY]);
+  }, [selectedFY, isFounder, unitScope]);
 
   /* ── Derived data ── */
 
@@ -1420,7 +1459,7 @@ export function BillingPaymentsPage() {
 
   const refreshRevenueEntries = async () => {
     try {
-      const res = await getFinanceRevenueEntries();
+      const res = await getFinanceRevenueEntries(isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : undefined);
       const data = res?.data?.data || res?.data || res || {};
       setRevenueRecords(Array.isArray(data) ? data : Array.isArray(data?.records) ? data.records : []);
     } catch (error: any) {
@@ -1620,46 +1659,33 @@ export function BillingPaymentsPage() {
 
   if (isLoading) return <TablePageSkeleton rows={6} columns={6} />;
 
+  const statusOptions =
+    activeTab === 'rent' ? ['All', 'Due', 'Proof Submitted', 'Paid', 'Overdue']
+      : activeTab === 'workation' || activeTab === 'alternateRevenue' ? ['All', 'Pending', 'Received', 'Reversal']
+      : activeTab === 'virtualOffice' ? ['All', 'Paid', 'Due', 'Partially Paid', 'Overdue']
+      : ['All', 'Paid', 'Pending', 'Generated', 'Sent', 'Failed', 'Rejected'];
+
+  const tableTools = (
+    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      {isFounder && (
+        <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+      )}
+      <ReportExportButton onClick={() => setShowExportModal(true)} />
+    </div>
+  );
+
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* ── Header ── */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {isDedicatedRoute ? BILLING_SECTION_META[routeSection!].title : 'Billing & Payments'}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {isDedicatedRoute ? BILLING_SECTION_META[routeSection!].subtitle : 'Core Module | Invoicing, payroll & payment management'}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
-                <Calendar size={18} className="text-[#2563EB]" />
-                <select
-                  value={selectedFY}
-                  onChange={(e) => setSelectedFY(e.target.value)}
-                  className="bg-transparent font-pmedium text-[#0F172A] outline-none cursor-pointer border-none text-xs"
-                >
-                  {fiscalYearOptions.map((year: string) => (
-                    <option key={year} value={year}>{year}{year === DEFAULT_FISCAL_YEAR ? ' (Default)' : ''}</option>
-                  ))}
-                </select>
-              </div>
-                              <ReportExportButton onClick={() => setShowExportModal(true)} />
-                              {(activeTab === 'workation' || activeTab === 'alternateRevenue') && (
-                                <button
-                                  type="button"
-                                  onClick={openAddRevenue}
-                                  className="px-4 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-xs shadow-sm hover:bg-primary/95 transition-all flex items-center gap-1.5"
-                                >
-                                  <Plus size={14} /> Add Revenue
-                                </button>
-                              )}
-            </div>
-          </div>
+          <ModuleHeader
+            icon={Receipt}
+            title={isDedicatedRoute ? BILLING_SECTION_META[routeSection!].title : 'Billing & Payments'}
+            subtitle={isDedicatedRoute ? BILLING_SECTION_META[routeSection!].subtitle : 'Core Module | Invoicing, payroll & payment management'}
+            actions={tableTools}
+          />
 
           {errorMessage && (
             <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-pmedium text-rose-700 flex items-center justify-between gap-4">
@@ -1677,7 +1703,7 @@ export function BillingPaymentsPage() {
           {/* ── Pill Tabs (DESIGN.md: pill-style with blue active bg) — only when reached without a dedicated section route ── */}
           {!isDedicatedRoute && (
             <div className="mb-3 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <div className="flex min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Billing and payment sections">
+              <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Billing and payment sections">
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
                   return (
@@ -1687,7 +1713,7 @@ export function BillingPaymentsPage() {
                       role="tab"
                       aria-selected={activeTab === tab.key}
                       onClick={() => { setActiveTab(tab.key); setStatusFilter('All'); }}
-                      className={`flex min-w-[8.5rem] flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all sm:min-w-[10rem] ${
+                      className={`flex min-w-[8.5rem] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all sm:min-w-[10rem] ${
                         activeTab === tab.key
                           ? 'bg-[#2563EB] text-white shadow-sm'
                           : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
@@ -1702,498 +1728,755 @@ export function BillingPaymentsPage() {
             </div>
           )}
 
-          {/* ── Stat Cards (DESIGN.md: border-l-4 accent per card, tab-aware) ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {statCards.map((card, idx) => {
-              if (!card.label) return <div key={card.key} />;
-              const Icon = card.icon;
-              const borderColors = ['', 'border-l-4 border-l-amber-500', 'border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500'];
-              const iconClasses = ['bg-slate-50 text-slate-600', 'bg-amber-50 text-amber-600', 'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600'];
-              const labelColors = ['text-slate-400', 'text-amber-600', 'text-blue-600', 'text-emerald-600'];
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${labelColors[idx] || 'text-slate-400'} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className={`text-[15px] font-pmedium ${card.isCurrency ? 'text-blue-600' : 'text-slate-900'}`}>{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {/* ── Stat Cards ── */}
+          <MetricCardGrid
+            columns={4}
+            cards={statCards
+              .filter((card) => card.label)
+              .map((card, idx) => ({
+                label: card.label,
+                value: card.value,
+                note: card.isCurrency ? 'Amount in this fiscal year' : 'Count in this view',
+                icon: card.icon,
+                tone: (['blue', 'amber', 'violet', 'emerald'] as const)[idx % 4],
+              }))}
+          />
 
-          {/* ── Data Panel ── */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row xl:items-center gap-3 bg-slate-50/50">
-              <div className="flex flex-1 items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {activeTab !== 'history' && (
-                  activeTab === 'rent' ? ['All', 'Due', 'Proof Submitted', 'Paid', 'Overdue']
-                    : activeTab === 'workation' || activeTab === 'alternateRevenue' ? ['All', 'Pending', 'Received', 'Reversal']
-                    : activeTab === 'virtualOffice' ? ['All', 'Paid', 'Due', 'Partially Paid', 'Overdue']
-                    : ['All', 'Paid', 'Pending', 'Generated', 'Sent', 'Failed', 'Rejected']
-                ).map((opt: string) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setStatusFilter(opt)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === opt
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
+          {/* ── Tenant deposits ── */}
+          {activeTab === 'tenant' && (
+            <DataTable
+              rows={visibleTenantBills}
+              rowKey={(bill) => String(bill.id)}
+              pageSize={15}
+              emptyText="No tenant billing records found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search company, package or invoice"
+              filters={
+                <>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
-                    {opt}
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {statusOptions.map((opt: string) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'company',
+                  header: 'Company',
+                  render: (bill) => (
+                    <p className="flex items-center gap-1.5 font-pmedium text-slate-900">
+                      <Building2 size={13} className="text-slate-400" /> {bill.company}
+                    </p>
+                  ),
+                },
+                {
+                  key: 'package',
+                  header: 'Package',
+                  render: (bill) => (
+                    <div>
+                      <p className="font-pmedium text-slate-700">{bill.packageName || bill.package || '-'}</p>
+                      <p className="text-[9px] font-pmedium text-slate-400">{bill.seats} seats | {bill.contractDurationMonths}m</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'deposit',
+                  header: 'Deposit',
+                  className: 'font-pmedium text-slate-900',
+                  render: (bill) => formatCurrency(bill.securityDepositAmount || 0),
+                },
+                {
+                  key: 'invoice',
+                  header: 'Invoice',
+                  render: (bill) =>
+                    bill.invoiceNumber ? (
+                      <div className="space-y-0.5">
+                        <p className="text-[10px] font-pmedium text-blue-600">{bill.invoiceNumber}</p>
+                        <p className="text-[9px] font-pmedium text-slate-400">{bill.invoiceStatus}</p>
+                      </div>
+                    ) : (
+                      <span className="text-[9px] font-pmedium text-slate-400 uppercase">Not Generated</span>
+                    ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (bill) => getStatusBadge(bill.securityDepositPaidStatus || bill.invoiceStatus),
+                },
+              ]}
+              actions={(bill) => (
+                <button
+                  onClick={() => setViewingTenantBill(bill)}
+                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                  title="View"
+                >
+                  <Eye size={14} />
+                </button>
+              )}
+            />
+          )}
+
+          {/* ── Tenant rent ── */}
+          {activeTab === 'rent' && (
+            <DataTable
+              rows={visibleRentRecords}
+              rowKey={(rent) => String(rent.recordId || rent.id)}
+              pageSize={15}
+              emptyText="No tenant rent records found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search tenant, period or status"
+              filters={
+                <>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {statusOptions.map((opt: string) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'tenant',
+                  header: 'Tenant',
+                  render: (rent) => (
+                    <div>
+                      <p className="flex items-center gap-1.5 font-pmedium text-slate-900">
+                        <Building2 size={13} className="text-slate-400" /> {rent.companyName}
+                      </p>
+                      <p className="text-[9px] font-pmedium text-slate-400">{rent.tenantCode || rent.id}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'period',
+                  header: 'Period',
+                  className: 'font-pmedium text-slate-700',
+                  render: (rent) => rent.periodLabel || rent.periodKey || '-',
+                },
+                {
+                  key: 'due',
+                  header: 'Due Date',
+                  className: 'font-pmedium text-slate-700',
+                  render: (rent) => rent.dueDateLabel || '-',
+                },
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'font-pmedium text-slate-900',
+                  render: (rent) => (
+                    <div>
+                      {formatCurrency(rent.amount || 0)}
+                      {rent.status !== 'Paid' && typeof rent.remaining === 'number' && rent.remaining < (rent.amount || 0) && (
+                        <p className="text-[9px] font-pmedium text-rose-500">Remaining: {formatCurrency(rent.remaining)}</p>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'proof',
+                  header: 'Proof',
+                  render: (rent) =>
+                    rent.paymentProof?.fileUrl ? (
+                      <a href={rent.paymentProof.fileUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-pmedium text-blue-600 hover:text-blue-800 inline-flex items-center gap-1">
+                        <FileText size={11} /> View
+                      </a>
+                    ) : (
+                      <span className="text-[9px] font-pmedium text-slate-400 uppercase">Not Submitted</span>
+                    ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (rent) => getRentStatusBadge(rent.isOverdue ? 'Overdue' : rent.status),
+                },
+              ]}
+              actions={(rent) => (
+                <button
+                  onClick={() => setViewingRent(rent)}
+                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                  title="View"
+                >
+                  <Eye size={14} />
+                </button>
+              )}
+            />
+          )}
+
+          {/* ── Virtual office rent ── */}
+          {activeTab === 'virtualOffice' && (
+            <DataTable
+              rows={visibleVoRecords}
+              rowKey={(vo) => String(vo.id)}
+              pageSize={15}
+              emptyText="No virtual office rent records found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search client, service or status"
+              filters={
+                <>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {statusOptions.map((opt: string) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'client',
+                  header: 'Client',
+                  render: (vo) => (
+                    <div>
+                      <p className="flex items-center gap-1.5 font-pmedium text-slate-900">
+                        <Building2 size={13} className="text-slate-400" /> {vo.clientName || '—'}
+                      </p>
+                      <p className="text-[9px] font-pmedium text-slate-400">{vo.recordCode}{vo.serviceName ? ` · ${vo.serviceName}` : ''}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'period',
+                  header: 'Current Period',
+                  className: 'font-pmedium text-slate-700',
+                  render: (vo) => vo.currentPeriod?.monthLabel || '—',
+                },
+                {
+                  key: 'paidThrough',
+                  header: 'Paid Through',
+                  className: 'font-pmedium text-slate-700',
+                  render: (vo) => vo.currentPeriod?.paidThroughLabel || '—',
+                },
+                {
+                  key: 'dueDate',
+                  header: 'Due Date',
+                  className: 'font-pmedium text-slate-700',
+                  render: (vo) => vo.currentPeriod?.dueDateLabel || vo.rentDateLabel || '—',
+                },
+                {
+                  key: 'rent',
+                  header: 'Monthly Rent',
+                  className: 'font-pmedium text-slate-900',
+                  render: (vo) => formatCurrency(vo.monthlyRent || 0),
+                },
+                {
+                  key: 'paidDue',
+                  header: 'Paid / Due',
+                  render: (vo) => (
+                    <div>
+                      <p className="text-[10px] font-pmedium text-emerald-600">Paid: {formatCurrency(vo.currentPeriod?.paidAmount || 0)}</p>
+                      <p className="text-[10px] font-pmedium text-rose-500">Due: {formatCurrency(vo.currentPeriod?.dueAmount || 0)}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (vo) => (
+                    <div className="flex flex-col items-start gap-1">
+                      {getRentStatusBadge(vo.currentPeriod?.status || vo.rentStatus || 'Due')}
+                      {(vo.missedCount ?? 0) > 0 && (
+                        <span className="text-[9px] font-pmedium text-amber-600">{vo.missedCount} missed month{(vo.missedCount ?? 0) > 1 ? 's' : ''}</span>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+              actions={(vo) => (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const defaultTarget = vo.openPeriods?.find((p) => p.periodStart === vo.currentPeriod?.periodStart) || vo.openPeriods?.[0];
+                    setViewingVo(vo);
+                    setVoPaymentAmount('');
+                    setVoTransactionId('');
+                    setVoReceiptFile(null);
+                    setVoTargetPeriodStart(defaultTarget?.periodStart || '');
+                  }}
+                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                  title="View"
+                >
+                  <Eye size={14} />
+                </button>
+              )}
+            />
+          )}
+
+          {/* ── Workation / alternate revenue ── */}
+          {(activeTab === 'workation' || activeTab === 'alternateRevenue') && (
+            <DataTable
+              rows={visibleRevenueRecords}
+              rowKey={(entry) => String(entry.id)}
+              pageSize={15}
+              emptyText={`No revenue entries yet. Use "Add Revenue" to record ${activeTab === 'workation' ? 'workation' : 'alternate'} income.`}
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search client, category or reference"
+              filters={
+                <>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {statusOptions.map((opt: string) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              toolbarActions={
+                <button
+                  type="button"
+                  onClick={openAddRevenue}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
+                >
+                  <Plus size={14} /> Add Revenue
+                </button>
+              }
+              columns={[
+                {
+                  key: 'client',
+                  header: 'Client',
+                  render: (entry) => (
+                    <div>
+                      <p className="flex items-center gap-1.5 font-pmedium text-slate-900">
+                        {activeTab === 'workation' ? <Briefcase size={13} className="text-slate-400" /> : <Coins size={13} className="text-slate-400" />} {entry.entityName || '—'}
+                      </p>
+                      <p className="text-[9px] font-pmedium text-slate-400">
+                        {entry.entryCode}{entry.billingPeriodLabel ? ` · ${entry.billingPeriodLabel}` : ''}
+                        {entry.document?.fileUrl && (
+                          <> · <a href={entry.document.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 inline-flex items-center gap-0.5"><FileText size={9} /> Document</a></>
+                        )}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'category',
+                  header: 'Category',
+                  className: 'font-pmedium text-slate-700',
+                  render: (entry) => entry.category || '—',
+                },
+                {
+                  key: 'date',
+                  header: 'Revenue Date',
+                  className: 'font-pmedium text-slate-700',
+                  render: (entry) => entry.revenueDateLabel || '—',
+                },
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'font-pmedium text-slate-900',
+                  render: (entry) => (
+                    <div>
+                      {formatCurrency(entry.amount || 0)}
+                      {(entry.taxAmount ?? 0) > 0 && (
+                        <p className="text-[9px] font-pmedium text-slate-400">+ {formatCurrency(entry.taxAmount)} {entry.taxLabel || 'Tax'} · Total {formatCurrency(entry.totalAmount || entry.amount || 0)}</p>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'method',
+                  header: 'Method / Reference',
+                  className: 'font-pmedium text-slate-600',
+                  render: (entry) => `${entry.paymentMethod || '—'}${entry.reference ? ` · ${entry.reference}` : ''}`,
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (entry) => getRentStatusBadge(entry.status),
+                },
+              ]}
+              actions={(entry) => (
+                <>
+                  {entry.isPending && (
+                    <button
+                      type="button"
+                      onClick={() => void handleConfirmRevenue(entry)}
+                      disabled={isProcessingAction}
+                      title="Recognize this revenue as received"
+                      className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm disabled:opacity-60"
+                    >
+                      <CheckCircle2 size={14} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => { setViewingRevenue(entry); setShowReverseRevenue(false); setReverseReason(''); }}
+                    title="View details"
+                    className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                  >
+                    <Eye size={14} />
                   </button>
-                ))}
-              </div>
-              <div className="relative w-full xl:w-64 shrink-0">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                <input
-                  type="text"
-                  placeholder="Search..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-pmedium outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-            </div>
+                </>
+              )}
+            />
+          )}
 
-            {/* ── Content ── */}
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left min-w-[700px]">
+          {/* ── Bookings ── */}
+          {activeTab === 'bookings' && (
+            <DataTable
+              rows={visibleBookings}
+              rowKey={(booking) => String(booking.id)}
+              pageSize={15}
+              emptyText="No booking records found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search guest, room or status"
+              filters={
+                <>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {statusOptions.map((opt: string) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'bookedBy',
+                  header: 'Booked By',
+                  render: (booking) => (
+                    <div>
+                      <p className="font-pmedium text-slate-900">{booking.bookedByName || 'Guest'}</p>
+                      {booking.clientCompany && <p className="text-[9px] font-pmedium text-slate-400">{booking.clientCompany}</p>}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'room',
+                  header: 'Room',
+                  className: 'font-pmedium text-slate-700',
+                  render: (booking) => booking.roomName || booking.resourceName || '-',
+                },
+                {
+                  key: 'date',
+                  header: 'Date / Time',
+                  render: (booking) => (
+                    <div>
+                      <p className="font-pmedium text-slate-700">{booking.date || booking.dateLabel || '-'}</p>
+                      <p className="text-[9px] font-pmedium text-slate-400">{booking.startTime || booking.timeSlot || ''}{booking.startTime && booking.endTime ? ` - ${booking.endTime}` : ''}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'font-pmedium text-slate-900',
+                  render: (booking) => formatCurrency(booking.totalAmount || booking.amount || 0),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (booking) => getStatusBadge(booking.paymentStatus || booking.invoiceStatus),
+                },
+              ]}
+              actions={(booking) => (
+                <button
+                  onClick={() => setViewingBooking(booking)}
+                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                  title="View"
+                >
+                  <Eye size={14} />
+                </button>
+              )}
+            />
+          )}
 
-                {activeTab === 'tenant' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Company</th>
-                        <th className="px-6 py-5">Package</th>
-                        <th className="px-6 py-5">Deposit</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Invoice</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleTenantBills.length > 0 ? visibleTenantBills.map((bill) => (
-                        <tr key={bill.id} className="hover:bg-blue-50/30 transition-all">
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-900 text-xs sm:text-sm flex items-center gap-1.5"><Building2 size={13} className="text-slate-400" /> {bill.company}</p>
-                          </td>
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-700 text-xs">{bill.packageName || bill.package || '-'}</p>
-                            <p className="text-[9px] font-pmedium text-slate-400">{bill.seats} seats | {bill.contractDurationMonths}m</p>
-                          </td>
-                          <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(bill.securityDepositAmount || 0)}</td>
-                          <td className="px-6 py-5 hidden sm:table-cell">
-                            {bill.invoiceNumber ? (
-                              <div className="space-y-0.5">
-                                <p className="text-[10px] font-pmedium text-blue-600">{bill.invoiceNumber}</p>
-                                <p className="text-[9px] font-pmedium text-slate-400">{bill.invoiceStatus}</p>
-                              </div>
-                            ) : (
-                              <span className="text-[9px] font-pmedium text-slate-400 uppercase">Not Generated</span>
-                            )}
-                          </td>
-                          <td className="px-6 py-5 text-center">{getStatusBadge(bill.securityDepositPaidStatus || bill.invoiceStatus)}</td>
-                          <td className="px-6 py-5 text-center">
-                            <button
-                              onClick={() => setViewingTenantBill(bill)}
-                              className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm mx-auto"
-                              title="View"
-                            >
-                              <Eye size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      )) : (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-16 text-center text-slate-400 font-pmedium">No tenant billing records found.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
+          {/* ── Payroll ── */}
+          {activeTab === 'payroll' && (
+            <DataTable
+              rows={filteredPayrollEmployees}
+              rowKey={(emp) => String(emp.id)}
+              pageSize={15}
+              emptyText="No payroll records found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search employee, department or status"
+              filters={
+                <>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {statusOptions.map((opt: string) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'employee',
+                  header: 'Employee',
+                  render: (emp) => (
+                    <div>
+                      <p className="flex items-center gap-1.5 font-pmedium text-slate-900">
+                        <User size={13} className="text-slate-400" /> {emp.name || 'Unknown'}
+                      </p>
+                      {emp.employeeId && <p className="text-[9px] font-pmedium text-slate-400">ID: {emp.employeeId}</p>}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'department',
+                  header: 'Department',
+                  className: 'font-pmedium text-slate-700',
+                  render: (emp) => emp.department || '-',
+                },
+                {
+                  key: 'netSalary',
+                  header: 'Net Salary',
+                  className: 'font-pmedium text-slate-900',
+                  render: (emp) => formatCurrency(emp.financials?.netSalary || 0),
+                },
+                {
+                  key: 'bank',
+                  header: 'Bank Details',
+                  render: (emp) =>
+                    emp.bankDetails?.bankName ? (
+                      <div className="space-y-0.5">
+                        <p className="text-[10px] font-pmedium text-slate-700">{emp.bankDetails.bankName}</p>
+                        <p className="text-[9px] font-pmedium text-slate-400">{emp.bankDetails.accountHolderName} | {emp.bankDetails.accountNumber}</p>
+                      </div>
+                    ) : (
+                      <span className="text-[9px] font-pmedium text-slate-400 uppercase">Not Available</span>
+                    ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (emp) => getStatusBadge(emp.payment?.status || emp.financials?.paymentStatus || 'Pending'),
+                },
+              ]}
+              actions={(emp) => (
+                <button
+                  onClick={() => setViewingEmployee(emp)}
+                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                  title="View"
+                >
+                  <Eye size={14} />
+                </button>
+              )}
+            />
+          )}
 
-                {activeTab === 'rent' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Tenant</th>
-                        <th className="px-6 py-5">Period</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Due Date</th>
-                        <th className="px-6 py-5">Amount</th>
-                        <th className="px-6 py-5 hidden md:table-cell">Proof</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleRentRecords.length > 0 ? visibleRentRecords.map((rent) => (
-                        <tr key={rent.recordId || rent.id} className="hover:bg-blue-50/30 transition-all">
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-900 text-xs sm:text-sm flex items-center gap-1.5"><Building2 size={13} className="text-slate-400" /> {rent.companyName}</p>
-                            <p className="text-[9px] font-pmedium text-slate-400">{rent.tenantCode || rent.id}</p>
-                          </td>
-                          <td className="px-6 py-5 font-pmedium text-slate-700 text-xs">{rent.periodLabel || rent.periodKey || '-'}</td>
-                          <td className="px-6 py-5 hidden sm:table-cell text-xs font-pmedium text-slate-700">{rent.dueDateLabel || '-'}</td>
-                          <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">
-                            {formatCurrency(rent.amount || 0)}
-                            {rent.status !== 'Paid' && typeof rent.remaining === 'number' && rent.remaining < (rent.amount || 0) && (
-                              <p className="text-[9px] font-pmedium text-rose-500">Remaining: {formatCurrency(rent.remaining)}</p>
-                            )}
-                          </td>
-                          <td className="px-6 py-5 hidden md:table-cell">
-                            {rent.paymentProof?.fileUrl ? (
-                              <a href={rent.paymentProof.fileUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-pmedium text-blue-600 hover:text-blue-800 inline-flex items-center gap-1">
-                                <FileText size={11} /> View
-                              </a>
-                            ) : (
-                              <span className="text-[9px] font-pmedium text-slate-400 uppercase">Not Submitted</span>
-                            )}
-                          </td>
-                          <td className="px-6 py-5 text-center">{getRentStatusBadge(rent.isOverdue ? 'Overdue' : rent.status)}</td>
-                          <td className="px-6 py-5 text-center">
-                            <button
-                              onClick={() => setViewingRent(rent)}
-                              className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm mx-auto"
-                              title="View"
-                            >
-                              <Eye size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      )) : (
-                        <tr>
-                          <td colSpan={7} className="px-6 py-16 text-center text-slate-400 font-pmedium">No tenant rent records found.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
+          {/* ── Extra credits ── */}
+          {activeTab === 'extraCredits' && (
+            <DataTable
+              rows={visibleExtraCredits}
+              rowKey={(cr) => String(cr._id || cr.id)}
+              pageSize={15}
+              emptyText="No extra credit requests found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search tenant, invoice or status"
+              filters={
+                <>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {statusOptions.map((opt: string) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'tenant',
+                  header: 'Tenant',
+                  className: 'font-pmedium text-slate-900',
+                  render: (cr) => cr.tenantCompanyName || cr.tenantCompanyCode || '-',
+                },
+                {
+                  key: 'credits',
+                  header: 'Credits',
+                  className: 'font-pmedium text-slate-700',
+                  render: (cr) => cr.requestedCredits || 0,
+                },
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'font-pmedium text-slate-900',
+                  render: (cr) => formatCurrency(cr.totalAmount || 0),
+                },
+                {
+                  key: 'invoice',
+                  header: 'Invoice',
+                  render: (cr) =>
+                    cr.invoiceNumber ? (
+                      <p className="text-[10px] font-pmedium text-blue-600">{cr.invoiceNumber}</p>
+                    ) : (
+                      <span className="text-[9px] font-pmedium text-slate-400 uppercase">Pending</span>
+                    ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (cr) => getStatusBadge(getCreditRequestStatusLabel(cr.status)),
+                },
+              ]}
+              actions={(cr) => (
+                <button
+                  onClick={() => setViewingExtraCredit(cr)}
+                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                  title="View"
+                >
+                  <Eye size={14} />
+                </button>
+              )}
+            />
+          )}
 
-                {activeTab === 'virtualOffice' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Client</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Current Period</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Paid Through</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Due Date</th>
-                        <th className="px-6 py-5">Monthly Rent</th>
-                        <th className="px-6 py-5 hidden md:table-cell">Paid / Due</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleVoRecords.length > 0 ? visibleVoRecords.map((vo) => (
-                        <tr key={vo.id} className="hover:bg-blue-50/30 transition-all">
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-900 text-xs sm:text-sm flex items-center gap-1.5"><Building2 size={13} className="text-slate-400" /> {vo.clientName || '—'}</p>
-                            <p className="text-[9px] font-pmedium text-slate-400">{vo.recordCode}{vo.serviceName ? ` · ${vo.serviceName}` : ''}</p>
-                          </td>
-                          <td className="px-6 py-5 hidden sm:table-cell text-xs font-pmedium text-slate-700">{vo.currentPeriod?.monthLabel || '—'}</td>
-                          <td className="px-6 py-5 hidden lg:table-cell text-xs font-pmedium text-slate-700">{vo.currentPeriod?.paidThroughLabel || '—'}</td>
-                          <td className="px-6 py-5 hidden sm:table-cell text-xs font-pmedium text-slate-700">{vo.currentPeriod?.dueDateLabel || vo.rentDateLabel || '—'}</td>
-                          <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(vo.monthlyRent || 0)}</td>
-                          <td className="px-6 py-5 hidden md:table-cell">
-                            <p className="text-[10px] font-pmedium text-emerald-600">Paid: {formatCurrency(vo.currentPeriod?.paidAmount || 0)}</p>
-                            <p className="text-[10px] font-pmedium text-rose-500">Due: {formatCurrency(vo.currentPeriod?.dueAmount || 0)}</p>
-                          </td>
-                          <td className="px-6 py-5 text-center">
-                            <div className="flex flex-col items-center gap-1">
-                              {getRentStatusBadge(vo.currentPeriod?.status || vo.rentStatus || 'Due')}
-                              {(vo.missedCount ?? 0) > 0 && (
-                                <span className="text-[9px] font-pmedium text-amber-600">{vo.missedCount} missed month{(vo.missedCount ?? 0) > 1 ? 's' : ''}</span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-6 py-5 text-center">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const defaultTarget = vo.openPeriods?.find((p) => p.periodStart === vo.currentPeriod?.periodStart) || vo.openPeriods?.[0];
-                                  setViewingVo(vo);
-                                  setVoPaymentAmount('');
-                                  setVoTransactionId('');
-                                  setVoReceiptFile(null);
-                                  setVoTargetPeriodStart(defaultTarget?.periodStart || '');
-                                }}
-                                className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                                title="View"
-                              >
-                                <Eye size={14} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      )) : (
-                        <tr>
-                          <td colSpan={8} className="px-6 py-16 text-center text-slate-400 font-pmedium">No virtual office rent records found.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
-
-                {(activeTab === 'workation' || activeTab === 'alternateRevenue') && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Client</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Category</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Revenue Date</th>
-                        <th className="px-6 py-5">Amount</th>
-                        <th className="px-6 py-5 hidden md:table-cell">Method / Reference</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleRevenueRecords.length > 0 ? visibleRevenueRecords.map((entry) => (
-                        <tr key={entry.id} className="hover:bg-blue-50/30 transition-all">
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-900 text-xs sm:text-sm flex items-center gap-1.5">
-                              {activeTab === 'workation' ? <Briefcase size={13} className="text-slate-400" /> : <Coins size={13} className="text-slate-400" />} {entry.entityName || '—'}
-                            </p>
-                            <p className="text-[9px] font-pmedium text-slate-400">
-                              {entry.entryCode}{entry.billingPeriodLabel ? ` · ${entry.billingPeriodLabel}` : ''}
-                              {entry.document?.fileUrl && (
-                                <> · <a href={entry.document.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 inline-flex items-center gap-0.5"><FileText size={9} /> Document</a></>
-                              )}
-                            </p>
-                          </td>
-                          <td className="px-6 py-5 hidden sm:table-cell text-xs font-pmedium text-slate-700">{entry.category || '—'}</td>
-                          <td className="px-6 py-5 hidden sm:table-cell text-xs font-pmedium text-slate-700">{entry.revenueDateLabel || '—'}</td>
-                          <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">
-                            {formatCurrency(entry.amount || 0)}
-                            {(entry.taxAmount ?? 0) > 0 && (
-                              <p className="text-[9px] font-pmedium text-slate-400">+ {formatCurrency(entry.taxAmount)} {entry.taxLabel || 'Tax'} · Total {formatCurrency(entry.totalAmount || entry.amount || 0)}</p>
-                            )}
-                          </td>
-                          <td className="px-6 py-5 hidden md:table-cell text-xs font-pmedium text-slate-600">
-                            {entry.paymentMethod || '—'}{entry.reference ? ` · ${entry.reference}` : ''}
-                          </td>
-                          <td className="px-6 py-5 text-center">{getRentStatusBadge(entry.status)}</td>
-                          <td className="px-6 py-5 text-center">
-                            <div className="flex items-center justify-center gap-1.5">
-                              {entry.isPending && (
-                                <button
-                                  type="button"
-                                  onClick={() => void handleConfirmRevenue(entry)}
-                                  disabled={isProcessingAction}
-                                  title="Recognize this revenue as received"
-                                  className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm disabled:opacity-60"
-                                >
-                                  <CheckCircle2 size={14} />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => { setViewingRevenue(entry); setShowReverseRevenue(false); setReverseReason(''); }}
-                                title="View details"
-                                className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                              >
-                                <Eye size={14} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      )) : (
-                        <tr>
-                          <td colSpan={7} className="px-6 py-16 text-center text-slate-400 font-pmedium">
-                            No revenue entries yet. Use "Add Revenue" to record {activeTab === 'workation' ? 'workation' : 'alternate'} income.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
-
-                {activeTab === 'bookings' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Booked By</th>
-                        <th className="px-6 py-5">Room</th>
-                        <th className="px-6 py-5">Date / Time</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Amount</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleBookings.length > 0 ? visibleBookings.map((booking) => (
-                        <tr key={booking.id} className="hover:bg-blue-50/30 transition-all">
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-900 text-xs sm:text-sm">{booking.bookedByName || 'Guest'}</p>
-                            {booking.clientCompany && <p className="text-[9px] font-pmedium text-slate-400">{booking.clientCompany}</p>}
-                          </td>
-                          <td className="px-6 py-5 font-pmedium text-slate-700 text-xs">{booking.roomName || booking.resourceName || '-'}</td>
-                          <td className="px-6 py-5">
-                            <p className="text-xs font-pmedium text-slate-700">{booking.date || booking.dateLabel || '-'}</p>
-                            <p className="text-[9px] font-pmedium text-slate-400">{booking.startTime || booking.timeSlot || ''}{booking.startTime && booking.endTime ? ` - ${booking.endTime}` : ''}</p>
-                          </td>
-                          <td className="px-6 py-5 hidden sm:table-cell font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(booking.totalAmount || booking.amount || 0)}</td>
-                          <td className="px-6 py-5 text-center">{getStatusBadge(booking.paymentStatus || booking.invoiceStatus)}</td>
-                          <td className="px-6 py-5 text-center">
-                            <button
-                              onClick={() => setViewingBooking(booking)}
-                              className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm mx-auto"
-                              title="View"
-                            >
-                              <Eye size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      )) : (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-16 text-center text-slate-400 font-pmedium">No booking records found.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
-
-                {activeTab === 'payroll' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Employee</th>
-                        <th className="px-6 py-5">Department</th>
-                        <th className="px-6 py-5">Net Salary</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Bank Details</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {filteredPayrollEmployees.length > 0 ? filteredPayrollEmployees.map((emp) => {
-                        const payStatus = emp.payment?.status || emp.financials?.paymentStatus || 'Pending';
-                        return (
-                          <tr key={emp.id} className="hover:bg-blue-50/30 transition-all">
-                            <td className="px-6 py-5">
-                              <p className="font-pmedium text-slate-900 text-xs sm:text-sm flex items-center gap-1.5"><User size={13} className="text-slate-400" /> {emp.name || 'Unknown'}</p>
-                              {emp.employeeId && <p className="text-[9px] font-pmedium text-slate-400">ID: {emp.employeeId}</p>}
-                            </td>
-                            <td className="px-6 py-5 font-pmedium text-slate-700 text-xs">{emp.department || '-'}</td>
-                            <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(emp.financials?.netSalary || 0)}</td>
-                            <td className="px-6 py-5 hidden sm:table-cell">
-                              {emp.bankDetails?.bankName ? (
-                                <div className="space-y-0.5">
-                                  <p className="text-[10px] font-pmedium text-slate-700">{emp.bankDetails.bankName}</p>
-                                  <p className="text-[9px] font-pmedium text-slate-400">{emp.bankDetails.accountHolderName} | {emp.bankDetails.accountNumber}</p>
-                                </div>
-                              ) : (
-                                <span className="text-[9px] font-pmedium text-slate-400 uppercase">Not Available</span>
-                              )}
-                            </td>
-                            <td className="px-6 py-5 text-center">{getStatusBadge(payStatus)}</td>
-                            <td className="px-6 py-5 text-center">
-                              <button
-                                onClick={() => setViewingEmployee(emp)}
-                                className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm mx-auto"
-                                title="View"
-                              >
-                                <Eye size={14} />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      }) : (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-16 text-center text-slate-400 font-pmedium">No payroll records found.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
-
-                {activeTab === 'extraCredits' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Tenant</th>
-                        <th className="px-6 py-5">Credits</th>
-                        <th className="px-6 py-5">Amount</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Invoice</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleExtraCredits.length > 0 ? visibleExtraCredits.map((cr) => (
-                        <tr key={cr._id || cr.id} className="hover:bg-blue-50/30 transition-all">
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-900 text-xs sm:text-sm">{cr.tenantCompanyName || cr.tenantCompanyCode || '-'}</p>
-                          </td>
-                          <td className="px-6 py-5 font-pmedium text-slate-700 text-xs">{cr.requestedCredits || 0}</td>
-                          <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(cr.totalAmount || 0)}</td>
-                          <td className="px-6 py-5 hidden sm:table-cell">
-                            {cr.invoiceNumber ? (
-                              <p className="text-[10px] font-pmedium text-blue-600">{cr.invoiceNumber}</p>
-                            ) : (
-                              <span className="text-[9px] font-pmedium text-slate-400 uppercase">Pending</span>
-                            )}
-                          </td>
-                          <td className="px-6 py-5 text-center">{getStatusBadge(getCreditRequestStatusLabel(cr.status))}</td>
-                          <td className="px-6 py-5 text-center">
-                            <button
-                              onClick={() => setViewingExtraCredit(cr)}
-                              className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm mx-auto"
-                              title="View"
-                            >
-                              <Eye size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      )) : (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-16 text-center text-slate-400 font-pmedium">No extra credit requests found.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
-
-                {activeTab === 'history' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Date</th>
-                        <th className="px-6 py-5">Entity</th>
-                        <th className="px-6 py-5">Type</th>
-                        <th className="px-6 py-5">Amount</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Reference</th>
-                        <th className="px-6 py-5">Details</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {transactionHistory.length > 0 ? transactionHistory.map((tx) => (
-                        <tr key={tx.id} className="hover:bg-slate-50 transition-all">
-                          <td className="px-6 py-5 font-pmedium text-slate-700 text-xs">{tx.date || '-'}</td>
-                          <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">{tx.entity}</td>
-                          <td className="px-6 py-5"><span className="px-2 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-md text-[9px] font-pmedium uppercase tracking-wider">{tx.type}</span></td>
-                          <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(tx.amount)}</td>
-                          <td className="px-6 py-5 hidden sm:table-cell text-[10px] font-pmedium text-slate-500">{tx.ref || '-'}</td>
-                          <td className="px-6 py-5 text-[10px] font-pmedium text-slate-600 max-w-[200px] truncate">{tx.details || '-'}</td>
-                        </tr>
-                      )) : (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-16 text-center text-slate-400 font-pmedium">No transaction history found.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
-
-              </table>
-            </div>
-          </div>
+          {/* ── Transaction history ── */}
+          {activeTab === 'history' && (
+            <DataTable
+              rows={transactionHistory}
+              rowKey={(tx) => String(tx.id)}
+              pageSize={15}
+              emptyText="No transaction history found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search entity, type or reference"
+              filters={
+                <select
+                  value={selectedFY}
+                  onChange={(e) => setSelectedFY(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                >
+                  {fiscalYearOptions.map((year: string) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+              }
+              columns={[
+                {
+                  key: 'date',
+                  header: 'Date',
+                  className: 'font-pmedium text-slate-700',
+                  render: (tx) => tx.date || '-',
+                },
+                {
+                  key: 'entity',
+                  header: 'Entity',
+                  className: 'font-pmedium text-slate-900',
+                  render: (tx) => tx.entity,
+                },
+                {
+                  key: 'type',
+                  header: 'Type',
+                  render: (tx) => (
+                    <span className="px-2 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-md text-[9px] font-pmedium uppercase tracking-wider">{tx.type}</span>
+                  ),
+                },
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'font-pmedium text-slate-900',
+                  render: (tx) => formatCurrency(tx.amount),
+                },
+                {
+                  key: 'ref',
+                  header: 'Reference',
+                  className: 'font-pmedium text-slate-500',
+                  render: (tx) => tx.ref || '-',
+                },
+                {
+                  key: 'details',
+                  header: 'Details',
+                  className: 'font-pmedium text-slate-600 max-w-[200px] truncate',
+                  render: (tx) => tx.details || '-',
+                },
+              ]}
+            />
+          )}
         </div>
       </PageFrame>
 
@@ -3179,7 +3462,8 @@ export function BillingPaymentsPage() {
                   <button
                     type="button"
                     onClick={() => handleCreditFinanceAction(viewingExtraCredit, 'COMPLETED')}
-                    disabled={isProcessingAction}
+                    disabled={isReadOnly || isProcessingAction}
+                    title={readOnlyTooltip}
                     className="px-5 py-2.5 bg-green-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-green-700 transition-all disabled:opacity-60 flex items-center gap-1.5"
                   >
                     <CheckCircle2 size={12} /> {isProcessingAction ? 'Processing...' : 'Mark Completed'}
@@ -3187,7 +3471,8 @@ export function BillingPaymentsPage() {
                   <button
                     type="button"
                     onClick={() => handleCreditFinanceAction(viewingExtraCredit, 'REJECTED')}
-                    disabled={isProcessingAction}
+                    disabled={isReadOnly || isProcessingAction}
+                    title={readOnlyTooltip}
                     className="px-5 py-2.5 bg-white border border-red-200 text-red-600 rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-red-50 transition-all disabled:opacity-60 flex items-center gap-1.5"
                   >
                     <XCircle size={12} /> Reject
