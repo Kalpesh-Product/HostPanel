@@ -115,18 +115,12 @@ function mergeInsightsDashboards(
   const netOperating = numeric(trendSummary.netOperating);
   const committedIn = numeric(projectionSummary.totalCommittedIn);
   const committedOut = numeric(projectionSummary.totalCommittedOut);
-  const byResult = [...trend].sort(
-    (left, right) => numeric(right.netOperating) - numeric(left.netOperating),
-  );
-
   return {
     trend,
     trendSummary: {
       ...trendSummary,
       margin: revenue ? Math.round((netOperating / revenue) * 100) : 0,
       avgMonthlyRevenue: trend.length ? revenue / trend.length : 0,
-      bestMonth: byResult[0] || trendSummary.bestMonth,
-      worstMonth: byResult[byResult.length - 1] || trendSummary.worstMonth,
     },
     projection: mergeFinanceMonths(
       perUnit.flatMap((unit) => unit.data.projection),
@@ -248,6 +242,24 @@ export default function FinanceInsightsWorkspaceDashboard() {
       ? null
       : numeric(data.projectionSummary.coverageRatio);
 
+  const activeMonths = data.trend
+    .filter((month) => numeric(month.revenue) !== 0 || numeric(month.operatingCost) !== 0)
+    .sort((left, right) => numeric(right.netOperating) - numeric(left.netOperating));
+  const describeMonth = (month: FinanceRow) => {
+    const result = numeric(month.netOperating);
+    if (result === 0) return "broke even";
+    return `recorded a net ${result < 0 ? "loss" : "profit"} of ${money(Math.abs(result))}`;
+  };
+  let trendSubtitle = "No recorded activity in this period.";
+  if (activeMonths.length === 1) {
+    const [month] = activeMonths;
+    trendSubtitle = `Only ${month.periodLabel} had activity. It ${describeMonth(month)}.`;
+  } else if (activeMonths.length > 1) {
+    const best = activeMonths[0];
+    const weakest = activeMonths[activeMonths.length - 1];
+    trendSubtitle = `Best month ${best.periodLabel} (${money(numeric(best.netOperating))}) · weakest ${weakest.periodLabel} (${money(numeric(weakest.netOperating))}).`;
+  }
+
   const chartOptions = {
     chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
     colors: ["#10B981", "#EF4444", "#2563EB"],
@@ -257,7 +269,7 @@ export default function FinanceInsightsWorkspaceDashboard() {
     xaxis: {
       categories: data.trend.map((month) => String(month.periodLabel || "")),
       labels: {
-        rotate: -30,
+        formatter: (label: string) => label.split(" ")[0],
         style: { colors: "#64748B", fontSize: "10px" },
       },
     },
@@ -497,7 +509,7 @@ export default function FinanceInsightsWorkspaceDashboard() {
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
               title="Revenue, cost and net result"
-              subtitle={`Best month ${data.trendSummary.bestMonth?.periodLabel || "—"} (${money(numeric(data.trendSummary.bestMonth?.netOperating))}) · weakest ${data.trendSummary.worstMonth?.periodLabel || "—"} (${money(numeric(data.trendSummary.worstMonth?.netOperating))}).`}
+              subtitle={trendSubtitle}
             >
               {data.trend.length ? (
                 <GroupedBarGraph
