@@ -15,6 +15,11 @@ import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import vendorsBannerImage from "@/assets/assets-management-banner.jpg";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
@@ -24,11 +29,16 @@ import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeUnitReads,
   numeric,
   prettyLabel,
   rows,
+  sumFinanceSummaries,
+  tagFinanceRows,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import { getFinanceVendorLedger } from "@/services/financeOps";
 
 type VendorDashboardData = {
@@ -43,6 +53,45 @@ const EMPTY: VendorDashboardData = {
   summary: {},
 };
 
+async function fetchVendorDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: VendorDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([
+    getFinanceVendorLedger({ includeArchived: "true", ...scoped }),
+  ]);
+  const result = results[0];
+  const payload: FinanceRow =
+    result.status === "fulfilled"
+      ? (result as PromiseFulfilledResult<any>).value || {}
+      : {};
+  return {
+    unitName: read.unitName,
+    failed: result.status === "rejected",
+    data: {
+      vendors: rows(payload.vendors),
+      unregistered: rows(payload.unregisteredVendors),
+      summary: payload.summary || {},
+    },
+  };
+}
+
+function mergeVendorDashboards(
+  perUnit: Array<{ unitName?: string; data: VendorDashboardData }>,
+): VendorDashboardData {
+  return {
+    vendors: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.vendors, unit.unitName),
+    ),
+    unregistered: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.unregistered, unit.unitName),
+    ),
+    summary: sumFinanceSummaries(perUnit.map((unit) => unit.data.summary)),
+  };
+}
+
 /**
  * Vendors & Payables workspace dashboard.
  *
@@ -54,6 +103,12 @@ export default function VendorsWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -64,31 +119,35 @@ export default function VendorsWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getFinanceVendorLedger({ includeArchived: "true" }),
-    ]).then((results) => {
-      if (cancelled) return;
-      const result = results[0];
-      const payload: FinanceRow =
-        result.status === "fulfilled"
-          ? (result as PromiseFulfilledResult<any>).value || {}
-          : {};
-      setData({
-        vendors: rows(payload.vendors),
-        unregistered: rows(payload.unregisteredVendors),
-        summary: payload.summary || {},
-      });
-      if (result.status === "rejected") {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchVendorDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeVendorDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "The vendor ledger could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
           "The vendor ledger could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -172,6 +231,13 @@ export default function VendorsWorkspaceDashboard() {
         description="Who the workspace buys from, what has been billed, what is settled, and which bills are still waiting for a payment."
         tags={["Vendor Master", "Bills Ledger", "Outstanding Dues", "Tax & Bank"]}
         image={vendorsBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />

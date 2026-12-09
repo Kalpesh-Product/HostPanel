@@ -15,6 +15,11 @@ import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import landlordBannerImage from "@/assets/co-living-banner.jpg";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
@@ -25,11 +30,16 @@ import {
   FinanceDashboardFrame,
   FinanceDashboardLoading,
   financeDate,
+  financeUnitReads,
   formatDashboardDate,
   numeric,
   rows,
+  sumFinanceSummaries,
+  tagFinanceRows,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import { getFinanceLandlords, getLandlordRentRecords } from "@/services/finance";
 
 type LandlordDashboardData = {
@@ -60,6 +70,51 @@ const periodLabel = (periodKey: string) => {
   });
 };
 
+async function fetchLandlordDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: LandlordDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([
+    getLandlordRentRecords(scoped),
+    getFinanceLandlords({ status: "All", ...scoped }),
+  ]);
+  const payload = (index: number): FinanceRow =>
+    results[index].status === "fulfilled"
+      ? ((results[index] as PromiseFulfilledResult<any>).value || {})
+      : {};
+  const payablesPayload = payload(0);
+  const landlordsPayload = payload(1);
+  return {
+    unitName: read.unitName,
+    failed: results.some((result) => result.status === "rejected"),
+    data: {
+      payables: rows(payablesPayload.records),
+      paySummary: payablesPayload.summary || {},
+      landlords: rows(landlordsPayload.landlords),
+      landlordSummary: landlordsPayload.summary || {},
+    },
+  };
+}
+
+function mergeLandlordDashboards(
+  perUnit: Array<{ unitName?: string; data: LandlordDashboardData }>,
+): LandlordDashboardData {
+  return {
+    payables: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.payables, unit.unitName),
+    ),
+    landlords: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.landlords, unit.unitName),
+    ),
+    paySummary: sumFinanceSummaries(perUnit.map((unit) => unit.data.paySummary)),
+    landlordSummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.landlordSummary),
+    ),
+  };
+}
+
 /**
  * Landlord Payables workspace dashboard.
  *
@@ -72,6 +127,12 @@ export default function LandlordPayablesWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -82,34 +143,35 @@ export default function LandlordPayablesWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getLandlordRentRecords(),
-      getFinanceLandlords({ status: "All" }),
-    ]).then((results) => {
-      if (cancelled) return;
-      const payload = (index: number): FinanceRow =>
-        results[index].status === "fulfilled"
-          ? ((results[index] as PromiseFulfilledResult<any>).value || {})
-          : {};
-      const payablesPayload = payload(0);
-      const landlordsPayload = payload(1);
-      setData({
-        payables: rows(payablesPayload.records),
-        paySummary: payablesPayload.summary || {},
-        landlords: rows(landlordsPayload.landlords),
-        landlordSummary: landlordsPayload.summary || {},
-      });
-      if (results.some((result) => result.status === "rejected")) {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchLandlordDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeLandlordDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "Some landlord records could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
-          "Some landlord records could not be refreshed. Available values are shown below.",
+          "Landlord records could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -251,6 +313,13 @@ export default function LandlordPayablesWorkspaceDashboard() {
           "Lease Expiry",
         ]}
         image={landlordBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />

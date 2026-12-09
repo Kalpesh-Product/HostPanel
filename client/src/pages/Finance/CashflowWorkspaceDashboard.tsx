@@ -18,6 +18,11 @@ import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import cashflowBannerImage from "@/assets/module-banners/accounting-finance-banner.png";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
@@ -27,12 +32,18 @@ import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeUnitReads,
   formatDashboardDate,
+  mergeFinanceMonths,
   numeric,
   prettyLabel,
   rows,
+  sumFinanceSummaries,
+  tagFinanceRows,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import { getFinanceCashflow, getFinancePaymentCalendar } from "@/services/financeOps";
 
 type CashflowDashboardData = {
@@ -59,6 +70,60 @@ const addDaysInput = (days: number) => {
   return date.toISOString().slice(0, 10);
 };
 
+async function fetchCashflowDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: CashflowDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([
+    getFinanceCashflow({ months: 12, ...scoped }),
+    getFinancePaymentCalendar({ from: todayInput(), to: addDaysInput(45), ...scoped }),
+  ]);
+  const payload = (index: number): FinanceRow =>
+    results[index].status === "fulfilled"
+      ? ((results[index] as PromiseFulfilledResult<any>).value || {})
+      : {};
+  const cashflowPayload = payload(0);
+  const calendarPayload = payload(1);
+  return {
+    unitName: read.unitName,
+    failed: results.some((result) => result.status === "rejected"),
+    data: {
+      months: rows(cashflowPayload.rows),
+      summary: cashflowPayload.summary || {},
+      byUnit: rows(cashflowPayload.byUnit),
+      events: rows(calendarPayload.events),
+      calendarSummary: calendarPayload.summary || {},
+    },
+  };
+}
+
+function mergeCashflowDashboards(
+  perUnit: Array<{ unitName?: string; data: CashflowDashboardData }>,
+): CashflowDashboardData {
+  const single = perUnit.length === 1 ? perUnit[0].data : null;
+  const summary = sumFinanceSummaries(perUnit.map((unit) => unit.data.summary));
+  return {
+    months:
+      single?.months ??
+      mergeFinanceMonths(perUnit.flatMap((unit) => unit.data.months)),
+    summary: {
+      ...summary,
+      isCashPositive: numeric(summary.net) >= 0,
+    },
+    byUnit: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.byUnit, unit.unitName),
+    ),
+    events: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.events, unit.unitName),
+    ),
+    calendarSummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.calendarSummary),
+    ),
+  };
+}
+
 /**
  * Cashflow & Payment Calendar workspace dashboard.
  *
@@ -73,6 +138,12 @@ export default function CashflowWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -83,35 +154,35 @@ export default function CashflowWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getFinanceCashflow({ months: 12 }),
-      getFinancePaymentCalendar({ from: todayInput(), to: addDaysInput(45) }),
-    ]).then((results) => {
-      if (cancelled) return;
-      const payload = (index: number): FinanceRow =>
-        results[index].status === "fulfilled"
-          ? ((results[index] as PromiseFulfilledResult<any>).value || {})
-          : {};
-      const cashflowPayload = payload(0);
-      const calendarPayload = payload(1);
-      setData({
-        months: rows(cashflowPayload.rows),
-        summary: cashflowPayload.summary || {},
-        byUnit: rows(cashflowPayload.byUnit),
-        events: rows(calendarPayload.events),
-        calendarSummary: calendarPayload.summary || {},
-      });
-      if (results.some((result) => result.status === "rejected")) {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchCashflowDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeCashflowDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "Some cashflow records could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
-          "Some cashflow records could not be refreshed. Available values are shown below.",
+          "Cashflow records could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -194,6 +265,13 @@ export default function CashflowWorkspaceDashboard() {
         description="Money in against money out for the closed months, what is still owed in either direction, and every open due date for the next six weeks."
         tags={["Cash In / Out", "Burn", "Open Dues", "Payment Calendar"]}
         image={cashflowBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />

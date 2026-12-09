@@ -1,6 +1,7 @@
 // @ts-nocheck
 import express from "express";
 import upload from "../config/multerConfig.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 import {
   getComplianceDocuments,
   createComplianceDocumentHandler,
@@ -104,6 +105,26 @@ import {
 } from "../controllers/financeComplianceController.js";
 
 const router = express.Router();
+
+// The dashboard unit switcher reads one unit at a time by passing its id as
+// `workspaceId`. Only a founder of more than one unit may widen that (the same
+// rule financeController already applies), only on reads, and only to a unit
+// they actually belong to — every write keeps the session's workspace.
+const financeReadUnitScope = async (req: any, _res: any, next: any) => {
+  try {
+    const requested = req.query?.workspaceId;
+    const active = req.workspaceMembership?.workspace;
+    if (req.method === "GET" && requested && active && String(requested) !== String(active)) {
+      const scoped = await resolveRequestedWorkspaceId(req);
+      if (scoped) req.workspaceMembership.workspace = scoped;
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+router.use(financeReadUnitScope);
 
 router.get("/vendors", listVendors);
 router.post("/vendors", createVendorQuick);

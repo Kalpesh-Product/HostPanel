@@ -16,6 +16,11 @@ import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import insightsBannerImage from "@/assets/finance-dashboard-banner.png";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
@@ -25,10 +30,15 @@ import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeUnitReads,
+  mergeFinanceMonths,
   numeric,
   rows,
+  sumFinanceSummaries,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import {
   getFinanceCashflowProjection,
   getFinancePnlTrend,
@@ -55,6 +65,87 @@ const EMPTY: InsightsDashboardData = {
   utilitySummary: {},
 };
 
+async function fetchInsightsDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: InsightsDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([
+    getFinancePnlTrend({ months: 12, ...scoped }),
+    getFinanceCashflowProjection({ months: 3, ...scoped }),
+    getUtilityMeters(scoped),
+  ]);
+  const payload = (index: number): FinanceRow =>
+    results[index].status === "fulfilled"
+      ? ((results[index] as PromiseFulfilledResult<any>).value || {})
+      : {};
+  const trendPayload = payload(0);
+  const projectionPayload = payload(1);
+  const utilityPayload = payload(2);
+  return {
+    unitName: read.unitName,
+    failed: results.some((result) => result.status === "rejected"),
+    data: {
+      trend: rows(trendPayload.months),
+      trendSummary: trendPayload.summary || {},
+      projection: rows(projectionPayload.months),
+      projectionSummary: projectionPayload.summary || {},
+      runRate: projectionPayload.runRate || {},
+      utilityMonths: rows(utilityPayload.months),
+      utilitySummary: utilityPayload.summary || {},
+    },
+  };
+}
+
+function mergeInsightsDashboards(
+  perUnit: Array<{ unitName?: string; data: InsightsDashboardData }>,
+): InsightsDashboardData {
+  if (perUnit.length === 1) return perUnit[0].data;
+
+  const trend = mergeFinanceMonths(perUnit.flatMap((unit) => unit.data.trend));
+  const trendSummary = sumFinanceSummaries(
+    perUnit.map((unit) => unit.data.trendSummary),
+  );
+  const projectionSummary = sumFinanceSummaries(
+    perUnit.map((unit) => unit.data.projectionSummary),
+  );
+  const revenue = numeric(trendSummary.revenue);
+  const netOperating = numeric(trendSummary.netOperating);
+  const committedIn = numeric(projectionSummary.totalCommittedIn);
+  const committedOut = numeric(projectionSummary.totalCommittedOut);
+  const byResult = [...trend].sort(
+    (left, right) => numeric(right.netOperating) - numeric(left.netOperating),
+  );
+
+  return {
+    trend,
+    trendSummary: {
+      ...trendSummary,
+      margin: revenue ? Math.round((netOperating / revenue) * 100) : 0,
+      avgMonthlyRevenue: trend.length ? revenue / trend.length : 0,
+      bestMonth: byResult[0] || trendSummary.bestMonth,
+      worstMonth: byResult[byResult.length - 1] || trendSummary.worstMonth,
+    },
+    projection: mergeFinanceMonths(
+      perUnit.flatMap((unit) => unit.data.projection),
+    ),
+    projectionSummary: {
+      ...projectionSummary,
+      coverageRatio: committedOut
+        ? committedIn / committedOut
+        : projectionSummary.coverageRatio ?? null,
+    },
+    runRate: sumFinanceSummaries(perUnit.map((unit) => unit.data.runRate)),
+    utilityMonths: mergeFinanceMonths(
+      perUnit.flatMap((unit) => unit.data.utilityMonths),
+    ),
+    utilitySummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.utilitySummary),
+    ),
+  };
+}
+
 /**
  * Finance Insights workspace dashboard.
  *
@@ -69,6 +160,12 @@ export default function FinanceInsightsWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -79,39 +176,35 @@ export default function FinanceInsightsWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getFinancePnlTrend({ months: 12 }),
-      getFinanceCashflowProjection({ months: 3 }),
-      getUtilityMeters(),
-    ]).then((results) => {
-      if (cancelled) return;
-      const payload = (index: number): FinanceRow =>
-        results[index].status === "fulfilled"
-          ? ((results[index] as PromiseFulfilledResult<any>).value || {})
-          : {};
-      const trendPayload = payload(0);
-      const projectionPayload = payload(1);
-      const utilityPayload = payload(2);
-      setData({
-        trend: rows(trendPayload.months),
-        trendSummary: trendPayload.summary || {},
-        projection: rows(projectionPayload.months),
-        projectionSummary: projectionPayload.summary || {},
-        runRate: projectionPayload.runRate || {},
-        utilityMonths: rows(utilityPayload.months),
-        utilitySummary: utilityPayload.summary || {},
-      });
-      if (results.some((result) => result.status === "rejected")) {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchInsightsDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeInsightsDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "Some finance insight data could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
-          "Some finance insight data could not be refreshed. Available values are shown below.",
+          "Finance insight data could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -211,6 +304,13 @@ export default function FinanceInsightsWorkspaceDashboard() {
         description="Cash-basis operating result month by month, cost mix, and the money already committed forward — the answer before the table."
         tags={["P&L Trend", "Forecast", "Cost Mix", "3-Year View"]}
         image={insightsBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />

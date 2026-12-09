@@ -14,6 +14,11 @@ import {
 } from "@/services/finance";
 import { getMeetingRoomBookings } from "@/services/meeting-room-bookings";
 import { getTenantCompanies } from "@/services/tenant-companies";
+import {
+  useUnitScopeOptions,
+  type UnitOption,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 
 export type FinanceRow = Record<string, any>;
 
@@ -98,60 +103,243 @@ const normalize = (payload: any, ...keys: string[]): FinanceRow[] => {
   return [];
 };
 
-export function useFinanceModuleDashboardData() {
+const SNAPSHOT_ARRAY_FIELDS = ["departmentFinance", "annualRequests", "extraRequests", "auditTrail", "departments"];
+
+/** One workspace read a finance dashboard should run for the unit scope the
+ * viewer picked, plus the unit's display name so merged rows can be labelled. */
+export type FinanceUnitRead = { workspaceId?: string; unitName?: string };
+
+/**
+ * Resolves the unit scope a finance dashboard should read.
+ *
+ * "current" reads the viewer's own unit, any other value reads that one unit,
+ * and "all" reads every unit the founder belongs to (one request per unit,
+ * merged by the caller). Everyone below founder always reads their own unit.
+ */
+export function financeUnitReads(
+  scope: UnitScope,
+  isFounder: boolean,
+  units: UnitOption[],
+  activeUnitId: string,
+): FinanceUnitRead[] {
+  const active = units.find((unit) => unit.id === activeUnitId);
+  if (!isFounder || units.length <= 1) return [{ unitName: active?.workspaceName }];
+  if (scope === "all") {
+    return units.map((unit) => ({
+      workspaceId: unit.id,
+      unitName: unit.workspaceName,
+    }));
+  }
+  const selected =
+    scope === "current"
+      ? active || units[0]
+      : units.find((unit) => unit.id === scope) || active;
+  return [{ workspaceId: selected?.id, unitName: selected?.workspaceName }];
+}
+
+/** Tags merged rows with the unit they came from, so an "All Units" view can
+ * still tell two units' records apart. */
+export function tagFinanceRows<T extends Record<string, any>>(
+  list: T[],
+  unitName?: string,
+): T[] {
+  return unitName ? list.map((row) => ({ ...row, unitName })) : list;
+}
+
+/** Adds per-unit API summaries. Counts and amounts are additive, so an "All
+ * Units" view sums them; non-numeric fields keep the first value seen. */
+export function sumFinanceSummaries(
+  summaries: Array<Record<string, any> | undefined | null>,
+): Record<string, any> {
+  const total: Record<string, any> = {};
+  for (const summary of summaries) {
+    if (!summary || typeof summary !== "object") continue;
+    for (const [key, value] of Object.entries(summary)) {
+      if (typeof value === "number") total[key] = numeric(total[key]) + value;
+      else if (!(key in total)) total[key] = value;
+    }
+  }
+  return total;
+}
+
+/** Merges per-unit month rows into one series keyed by period, adding every
+ * numeric field (and nested numeric objects, such as a cashflow breakdown) so
+ * an "All Units" chart stays one bar per month instead of one row per unit. */
+export function mergeFinanceMonths<T extends Record<string, any>>(list: T[]): T[] {
+  const order: string[] = [];
+  const merged = new Map<string, Record<string, any>>();
+  const addInto = (target: Record<string, any>, source: Record<string, any>) => {
+    for (const [key, value] of Object.entries(source)) {
+      if (typeof value === "number") target[key] = numeric(target[key]) + value;
+      else if (value && typeof value === "object" && !Array.isArray(value)) {
+        const nested =
+          target[key] && typeof target[key] === "object" ? { ...target[key] } : {};
+        addInto(nested, value as Record<string, any>);
+        target[key] = nested;
+      } else if (!(key in target)) target[key] = value;
+    }
+  };
+  list.forEach((row, index) => {
+    const key = String(
+      row.periodKey ||
+        row.monthKey ||
+        row.periodLabel ||
+        row.month ||
+        row.label ||
+        `row-${index}`,
+    );
+    if (!merged.has(key)) {
+      merged.set(key, {});
+      order.push(key);
+    }
+    addInto(merged.get(key)!, row);
+  });
+  return order.map((key) => merged.get(key) as T);
+}
+
+// Shared by every page that calls getFinanceSnapshot directly (not through
+// useFinanceModuleDashboardData) and wants an "All Units" view: fetch each
+// accessible unit's snapshot in parallel, then concatenate its array fields,
+// tagging every row with its source unit's display name AND real workspace
+// id (as `workspaceId`) — the id lets a write action on a specific row (e.g.
+// approving a request) target that row's own unit instead of the viewer's
+// active one. Downstream read code already sums or counts over these arrays
+// without caring which workspace a row came from.
+export function mergeFinanceSnapshotsAcrossUnits(
+  perUnit: Array<{ unitId: string; unitName: string; snapshot: FinanceRow }>,
+): FinanceRow {
+  const merged: FinanceRow = {};
+  for (const field of SNAPSHOT_ARRAY_FIELDS) {
+    merged[field] = perUnit.flatMap(({ unitId, unitName, snapshot }) =>
+      rows(snapshot[field]).map((row) => ({ ...row, unitName, workspaceId: unitId })),
+    );
+  }
+  return merged;
+}
+
+async function fetchFinanceModuleDataForUnit(workspaceId?: string): Promise<{
+  data: FinanceModuleDashboardData;
+  failed: boolean;
+}> {
+  const unitParam = workspaceId ? { workspaceId } : {};
+  const results = await Promise.allSettled([
+    getFinanceSnapshot(DEFAULT_FISCAL_YEAR, workspaceId),
+    getTenantBillingSnapshot({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+    getTenantRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+    getVirtualOfficeRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+    getFinanceIncomeLedger({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+    getFinanceRevenueEntries({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+    getPayrollSnapshot(unitParam),
+    getMeetingRoomBookings({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+    getTenantCompanies({ fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParam }),
+  ]);
+  const value = (index: number) =>
+    results[index].status === "fulfilled"
+      ? (results[index] as PromiseFulfilledResult<any>).value
+      : {};
+  const payrollPayload = value(6)?.data?.data ?? value(6)?.data ?? value(6) ?? {};
+  const companies = normalize(value(8), "tenants", "companies");
+  return {
+    data: {
+      snapshot: value(0) || {},
+      billing: normalize(value(1), "tenantBills", "records", "billing"),
+      rents: normalize(value(2), "records", "rents"),
+      virtualOffice: normalize(value(3), "records", "rents"),
+      income: normalize(value(4), "entries", "records"),
+      revenue: normalize(value(5), "entries", "records"),
+      payroll: rows(payrollPayload?.currentCycle?.employees || payrollPayload?.employees),
+      bookings: normalize(value(7), "bookings", "records"),
+      creditRequests: companies.flatMap((company) =>
+        rows(company.creditRequests).map((request) => ({
+          ...request,
+          tenantCompanyName: company.companyName || company.name,
+        })),
+      ),
+    },
+    failed: results.some((result) => result.status === "rejected"),
+  };
+}
+
+// "All Units" fetches every accessible workspace's data in parallel and
+// concatenates the flat-array fields, tagging each row with its source unit.
+// The nested snapshot object's own array fields (departments, requests...)
+// get the same treatment. Downstream dashboards already sum/count over these
+// arrays without caring which workspace a row came from, so this produces
+// correct combined totals with no server-side merge.
+function mergeFinanceModuleDataAcrossUnits(
+  perUnit: Array<{ unitName: string; data: FinanceModuleDashboardData }>,
+): FinanceModuleDashboardData {
+  const tag = (list: FinanceRow[], unitName: string) => list.map((row) => ({ ...row, unitName }));
+  const snapshot: FinanceRow = {};
+  for (const field of SNAPSHOT_ARRAY_FIELDS) {
+    snapshot[field] = perUnit.flatMap(({ unitName, data }) => tag(rows(data.snapshot[field]), unitName));
+  }
+  return {
+    snapshot,
+    billing: perUnit.flatMap(({ unitName, data }) => tag(data.billing, unitName)),
+    rents: perUnit.flatMap(({ unitName, data }) => tag(data.rents, unitName)),
+    virtualOffice: perUnit.flatMap(({ unitName, data }) => tag(data.virtualOffice, unitName)),
+    income: perUnit.flatMap(({ unitName, data }) => tag(data.income, unitName)),
+    revenue: perUnit.flatMap(({ unitName, data }) => tag(data.revenue, unitName)),
+    payroll: perUnit.flatMap(({ unitName, data }) => tag(data.payroll, unitName)),
+    bookings: perUnit.flatMap(({ unitName, data }) => tag(data.bookings, unitName)),
+    creditRequests: perUnit.flatMap(({ unitName, data }) => tag(data.creditRequests, unitName)),
+  };
+}
+
+export function useFinanceModuleDashboardData(unitScope: UnitScope = "current") {
   const [data, setData] = useState<FinanceModuleDashboardData>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const { units: accessibleUnits } = useUnitScopeOptions();
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getFinanceSnapshot(DEFAULT_FISCAL_YEAR),
-      getTenantBillingSnapshot({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getTenantRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getVirtualOfficeRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getFinanceIncomeLedger({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getFinanceRevenueEntries({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getPayrollSnapshot(),
-      getMeetingRoomBookings({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getTenantCompanies({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-    ]).then((results) => {
+
+    const fail = (message: string) => {
       if (cancelled) return;
-      const value = (index: number) =>
-        results[index].status === "fulfilled"
-          ? (results[index] as PromiseFulfilledResult<any>).value
-          : {};
-      const payrollPayload =
-        value(6)?.data?.data ?? value(6)?.data ?? value(6) ?? {};
-      const companies = normalize(value(8), "tenants", "companies");
-      setData({
-        snapshot: value(0) || {},
-        billing: normalize(value(1), "tenantBills", "records", "billing"),
-        rents: normalize(value(2), "records", "rents"),
-        virtualOffice: normalize(value(3), "records", "rents"),
-        income: normalize(value(4), "entries", "records"),
-        revenue: normalize(value(5), "entries", "records"),
-        payroll: rows(
-          payrollPayload?.currentCycle?.employees || payrollPayload?.employees,
-        ),
-        bookings: normalize(value(7), "bookings", "records"),
-        creditRequests: companies.flatMap((company) =>
-          rows(company.creditRequests).map((request) => ({
-            ...request,
-            tenantCompanyName: company.companyName || company.name,
-          })),
-        ),
+      setData(EMPTY);
+      setLoadError(message);
+    };
+
+    if (unitScope === "all" && accessibleUnits.length > 1) {
+      Promise.all(accessibleUnits.map((unit) => fetchFinanceModuleDataForUnit(unit.id)))
+        .then((results) => {
+          if (cancelled) return;
+          const perUnit = results.map((result, index) => ({
+            unitName: accessibleUnits[index].workspaceName,
+            data: result.data,
+          }));
+          setData(mergeFinanceModuleDataAcrossUnits(perUnit));
+          if (results.some((result) => result.failed)) {
+            setLoadError("Some finance records could not be refreshed. Available values are shown below.");
+          }
+        })
+        .catch(() => fail("Some units' finance data could not be refreshed. Available values are shown below."))
+        .finally(() => {
+          if (!cancelled) setIsLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const workspaceId = unitScope !== "current" && unitScope !== "all" ? unitScope : undefined;
+    fetchFinanceModuleDataForUnit(workspaceId)
+      .then(({ data: nextData, failed }) => {
+        if (cancelled) return;
+        setData(nextData);
+        if (failed) {
+          setLoadError("Some finance records could not be refreshed. Available values are shown below.");
+        }
+      })
+      .catch(() => fail("Finance data could not be refreshed. Available values are shown below."))
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
       });
-      if (results.some((result) => result.status === "rejected")) {
-        setLoadError(
-          "Some finance records could not be refreshed. Available values are shown below.",
-        );
-      }
-      setIsLoading(false);
-    });
     return () => {
       cancelled = true;
     };

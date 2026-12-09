@@ -35,8 +35,8 @@ export const getFinanceSqftMetrics = async () => {
   return unwrap(response);
 };
 
-export const getFinanceAgreementVault = async () => {
-  const response = await axiosPrivate.get('/api/finance/agreement-vault');
+export const getFinanceAgreementVault = async (params?: Record<string, any>) => {
+  const response = await axiosPrivate.get('/api/finance/agreement-vault', { params });
   return unwrap(response);
 };
 

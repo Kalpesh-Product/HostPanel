@@ -16,6 +16,11 @@ import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import complianceBannerImage from "@/assets/reports-management-banner.jpg";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
@@ -25,11 +30,16 @@ import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeUnitReads,
   formatDashboardDate,
   numeric,
   rows,
+  sumFinanceSummaries,
+  tagFinanceRows,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import {
   getFinanceAgreementVault,
   getFinanceAuditTrail,
@@ -69,6 +79,67 @@ const OBLIGATION_TYPES = [
   "Other",
 ];
 
+async function fetchComplianceDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: ComplianceDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([
+    getStatutoryObligations(scoped),
+    getFinanceSops(scoped),
+    getFinanceAgreementVault(scoped),
+    getFinanceAuditTrail({ limit: 200, ...scoped }),
+  ]);
+  const payload = (index: number): FinanceRow =>
+    results[index].status === "fulfilled"
+      ? ((results[index] as PromiseFulfilledResult<any>).value || {})
+      : {};
+  const statutoryPayload = payload(0);
+  const sopPayload = payload(1);
+  const vaultPayload = payload(2);
+  const auditPayload = payload(3);
+  return {
+    unitName: read.unitName,
+    failed: results.some((result) => result.status === "rejected"),
+    data: {
+      obligations: rows(statutoryPayload.obligations),
+      statutorySummary: statutoryPayload.summary || {},
+      sops: rows(sopPayload.sops),
+      sopSummary: sopPayload.summary || {},
+      vault: vaultPayload,
+      vaultSummary: vaultPayload.summary || {},
+      auditEvents: rows(auditPayload.events),
+      auditSummary: auditPayload.summary || {},
+    },
+  };
+}
+
+function mergeComplianceDashboards(
+  perUnit: Array<{ unitName?: string; data: ComplianceDashboardData }>,
+): ComplianceDashboardData {
+  return {
+    obligations: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.obligations, unit.unitName),
+    ),
+    statutorySummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.statutorySummary),
+    ),
+    sops: perUnit.flatMap((unit) => tagFinanceRows(unit.data.sops, unit.unitName)),
+    sopSummary: sumFinanceSummaries(perUnit.map((unit) => unit.data.sopSummary)),
+    vault: {},
+    vaultSummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.vaultSummary),
+    ),
+    auditEvents: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.auditEvents, unit.unitName),
+    ),
+    auditSummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.auditSummary),
+    ),
+  };
+}
+
 /**
  * Statutory & Compliance workspace dashboard.
  *
@@ -81,6 +152,12 @@ export default function StatutoryComplianceWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -91,42 +168,35 @@ export default function StatutoryComplianceWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getStatutoryObligations(),
-      getFinanceSops(),
-      getFinanceAgreementVault(),
-      getFinanceAuditTrail({ limit: 200 }),
-    ]).then((results) => {
-      if (cancelled) return;
-      const payload = (index: number): FinanceRow =>
-        results[index].status === "fulfilled"
-          ? ((results[index] as PromiseFulfilledResult<any>).value || {})
-          : {};
-      const statutoryPayload = payload(0);
-      const sopPayload = payload(1);
-      const vaultPayload = payload(2);
-      const auditPayload = payload(3);
-      setData({
-        obligations: rows(statutoryPayload.obligations),
-        statutorySummary: statutoryPayload.summary || {},
-        sops: rows(sopPayload.sops),
-        sopSummary: sopPayload.summary || {},
-        vault: vaultPayload,
-        vaultSummary: vaultPayload.summary || {},
-        auditEvents: rows(auditPayload.events),
-        auditSummary: auditPayload.summary || {},
-      });
-      if (results.some((result) => result.status === "rejected")) {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchComplianceDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeComplianceDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "Some compliance records could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
-          "Some compliance records could not be refreshed. Available values are shown below.",
+          "Compliance records could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -216,6 +286,13 @@ export default function StatutoryComplianceWorkspaceDashboard() {
           "Audit Trail",
         ]}
         image={complianceBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />

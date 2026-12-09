@@ -15,6 +15,11 @@ import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import invoicesBannerImage from "@/assets/sales-dashboard-banner.png";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
@@ -24,12 +29,17 @@ import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeUnitReads,
   formatDashboardDate,
   numeric,
   prettyLabel,
   rows,
+  sumFinanceSummaries,
+  tagFinanceRows,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import { getClientInvoices } from "@/services/financeOps";
 
 type InvoiceDashboardData = {
@@ -38,6 +48,39 @@ type InvoiceDashboardData = {
 };
 
 const EMPTY: InvoiceDashboardData = { invoices: [], summary: {} };
+
+async function fetchInvoiceDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: InvoiceDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([getClientInvoices(scoped)]);
+  const result = results[0];
+  const payload: FinanceRow =
+    result.status === "fulfilled"
+      ? (result as PromiseFulfilledResult<any>).value || {}
+      : {};
+  return {
+    unitName: read.unitName,
+    failed: result.status === "rejected",
+    data: {
+      invoices: rows(payload.invoices),
+      summary: payload.summary || {},
+    },
+  };
+}
+
+function mergeInvoiceDashboards(
+  perUnit: Array<{ unitName?: string; data: InvoiceDashboardData }>,
+): InvoiceDashboardData {
+  return {
+    invoices: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.invoices, unit.unitName),
+    ),
+    summary: sumFinanceSummaries(perUnit.map((unit) => unit.data.summary)),
+  };
+}
 
 /**
  * Client Invoices (receivables) workspace dashboard.
@@ -51,6 +94,12 @@ export default function ClientInvoicesWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -61,28 +110,35 @@ export default function ClientInvoicesWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([getClientInvoices()]).then((results) => {
-      if (cancelled) return;
-      const result = results[0];
-      const payload: FinanceRow =
-        result.status === "fulfilled"
-          ? (result as PromiseFulfilledResult<any>).value || {}
-          : {};
-      setData({
-        invoices: rows(payload.invoices),
-        summary: payload.summary || {},
-      });
-      if (result.status === "rejected") {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchInvoiceDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeInvoiceDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "The invoice register could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
           "The invoice register could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -170,6 +226,13 @@ export default function ClientInvoicesWorkspaceDashboard() {
         description="Numbered receivables with tax, ageing and a collections ledger that posts to the books as cash actually arrives."
         tags={["Receivables", "Ageing", "Collections", "GST Invoices"]}
         image={invoicesBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
