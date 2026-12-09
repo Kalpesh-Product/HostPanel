@@ -12,6 +12,7 @@ import { ensureEmployeeProfileForMember } from "../services/core/hr.service.js";
 import { sendMail } from "../config/mailer.js";
 import { getCountryBillingDefaults, normalizeBillingConfig } from "../utils/workspaceBilling.js";
 import { recalcResourceDailyPricesForWorkspace } from "../services/resourceService.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 import { isValidCurrency, isValidTimeZone, normalizeCurrency, normalizeTimeZone } from "../utils/workspaceLocalization.js";
 import {
   resolveAccountPlan,
@@ -1576,9 +1577,10 @@ export const getWorkspaceSettings = async (req, res, next) => {
   try {
     // Prefer the workspace verifyJwt already resolved (req.workspaceMembership) —
     // for tenant users that is the host's workspace (via TenantEmployee →
-    // TenantCompany), which getCurrentWorkspaceContext cannot resolve.
-    const membershipWorkspaceId = req.workspaceMembership?.workspace;
-    let workspace = membershipWorkspaceId ? await Workspace.findById(membershipWorkspaceId) : null;
+    // TenantCompany), which getCurrentWorkspaceContext cannot resolve. A
+    // founder/super-admin can ask for another of their units with workspaceId.
+    const requestedWorkspaceId = await resolveRequestedWorkspaceId(req);
+    let workspace = requestedWorkspaceId ? await Workspace.findById(requestedWorkspaceId) : null;
     if (!workspace) {
       ({ workspace } = await getCurrentWorkspaceContext(req.user));
     }
@@ -1747,7 +1749,13 @@ export const getWorkspaceModuleAccessMap = async (req, res, next) => {
 
 export const updateWorkspaceSettings = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspaceContext(req.user);
+    // Same unit switch as the GET: founders/super-admins can save settings for
+    // another unit they belong to by sending workspaceId in the body.
+    const requestedWorkspaceId = await resolveRequestedWorkspaceId(req);
+    let workspace = requestedWorkspaceId ? await Workspace.findById(requestedWorkspaceId) : null;
+    if (!workspace) {
+      ({ workspace } = await getCurrentWorkspaceContext(req.user));
+    }
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }

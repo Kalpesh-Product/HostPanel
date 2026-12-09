@@ -19,6 +19,8 @@ import PageFrame from "../../components/Pages/PageFrame";
 import hostelBannerImage from "../../assets/hostel-banner.jpg";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../lib/workspaceLocalization";
+import { getStoredUser } from "../../lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import {
   getGuestRooms,
   getRoomBookings,
@@ -188,6 +190,14 @@ export function RoomStayBookingDashboard({
   const [analytics, setAnalytics] = useState<StayAnalytics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const user = useMemo(() => getStoredUser(), []);
+  const role = String(user?.workspaceMembership?.role || user?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const isFounderScope = role === "owner" || role === "founder" || role === "super_admin";
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const scopeParams = useMemo(
+    () => isFounderScope ? unitScopeQueryParam(unitScope) : {},
+    [isFounderScope, unitScope],
+  );
 
   const formatCurrency = (value = 0) =>
     formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, {
@@ -197,9 +207,9 @@ export function RoomStayBookingDashboard({
   useEffect(() => {
     let cancelled = false;
     Promise.allSettled([
-      getGuestRooms(roomType),
-      getRoomBookings({ roomType }),
-      getRoomStayAnalytics(roomType, 30),
+      getGuestRooms(roomType, scopeParams),
+      getRoomBookings({ roomType, ...scopeParams }),
+      getRoomStayAnalytics(roomType, 30, scopeParams),
     ]).then((results) => {
       if (cancelled) return;
       const [roomsResult, bookingsResult, analyticsResult] = results;
@@ -222,7 +232,7 @@ export function RoomStayBookingDashboard({
     return () => {
       cancelled = true;
     };
-  }, [roomType, title]);
+  }, [roomType, scopeParams, title]);
 
   const today = todayKey();
   const activeRooms = rooms.filter(
@@ -369,6 +379,11 @@ export function RoomStayBookingDashboard({
           data-tour={stayTour(roomType, "dashboard-banner")}
           className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
         >
+          {isFounderScope ? (
+            <div data-tour={stayTour(roomType, "dashboard-unit-scope")} className="absolute right-6 top-5 z-10">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            </div>
+          ) : null}
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={bannerImage}

@@ -2,8 +2,17 @@ import { axiosPrivate } from "../utils/axios";
 
 const unwrap = <T = any>(response: any): T => response?.data?.data ?? response?.data ?? response;
 
-export const getVisitorManagementOverview = async () => {
-  const response = await axiosPrivate.get("/api/v1/visitors/overview");
+// Visitor Management is per unit. A founder/owner with more than one unit can
+// read one unit (its id) or every unit ("all"); the server checks membership
+// and falls back to the active unit for everyone else.
+const unitParams = (unitId?: string) => (unitId ? { workspaceId: unitId } : undefined);
+const scopeParams = (unitScope?: string) =>
+  unitScope && unitScope !== "current" ? { unitScope } : undefined;
+
+export const getVisitorManagementOverview = async (unitScope?: string) => {
+  const response = await axiosPrivate.get("/api/v1/visitors/overview", {
+    params: scopeParams(unitScope),
+  });
   return unwrap(response);
 };
 
@@ -15,26 +24,47 @@ export const getMyVisitorRequests = async () => {
   return unwrap(response);
 };
 
-export const createVisitorLog = async (payload: Record<string, any>) => {
-  const response = await axiosPrivate.post("/api/v1/visitors", payload);
+export const createVisitorLog = async (payload: Record<string, any>, unitId?: string) => {
+  const response = await axiosPrivate.post("/api/v1/visitors", {
+    ...payload,
+    ...(unitId ? { workspaceId: unitId } : {}),
+  });
   return unwrap(response);
 };
 
-export const checkInVisitorLog = async (visitorId: string, payload: Record<string, any> = {}) => {
-  const response = await axiosPrivate.patch(`/api/v1/visitors/${visitorId}/check-in`, payload);
+export const checkInVisitorLog = async (
+  visitorId: string,
+  payload: Record<string, any> = {},
+  unitId?: string,
+) => {
+  const response = await axiosPrivate.patch(`/api/v1/visitors/${visitorId}/check-in`, {
+    ...payload,
+    ...(unitId ? { workspaceId: unitId } : {}),
+  });
   return unwrap(response);
 };
 
-export const checkOutVisitorLog = async (visitorId: string, payload: Record<string, any> = {}) => {
-  const response = await axiosPrivate.patch(`/api/v1/visitors/${visitorId}/check-out`, payload);
+export const checkOutVisitorLog = async (
+  visitorId: string,
+  payload: Record<string, any> = {},
+  unitId?: string,
+) => {
+  const response = await axiosPrivate.patch(`/api/v1/visitors/${visitorId}/check-out`, {
+    ...payload,
+    ...(unitId ? { workspaceId: unitId } : {}),
+  });
   return unwrap(response);
 };
 
 export const reviewVisitorDecision = async (
   visitorId: string,
   payload: { decision: "approved" | "rejected"; reason?: string },
+  unitId?: string,
 ) => {
-  const response = await axiosPrivate.patch(`/api/v1/visitors/${visitorId}/decision`, payload);
+  const response = await axiosPrivate.patch(`/api/v1/visitors/${visitorId}/decision`, {
+    ...payload,
+    ...(unitId ? { workspaceId: unitId } : {}),
+  });
   return unwrap(response);
 };
 
@@ -46,7 +76,10 @@ export const getUnitTourLeads = async (params?: Record<string, any>) => {
   return unwrap(response);
 };
 
-export const updateUnitTourLeadStatus = async (visitorId: string, leadStatus: string) => {
-  const response = await axiosPrivate.patch(`/api/v1/visitors/${visitorId}/lead-status`, { leadStatus });
+export const updateUnitTourLeadStatus = async (visitorId: string, leadStatus: string, unitId?: string) => {
+  const response = await axiosPrivate.patch(`/api/v1/visitors/${visitorId}/lead-status`, {
+    leadStatus,
+    ...(unitId ? { workspaceId: unitId } : {}),
+  });
   return unwrap(response);
 };

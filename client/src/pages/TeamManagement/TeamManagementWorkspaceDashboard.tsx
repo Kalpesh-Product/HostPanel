@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BriefcaseBusiness,
@@ -16,6 +16,7 @@ import DashboardModuleCard from "@/components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import PageFrame from "@/components/Pages/PageFrame";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
 import useDashboardAccess from "@/hooks/useDashboardAccess";
 import useManagedDepartment from "@/hooks/useManagedDepartment";
@@ -67,13 +68,15 @@ function SectionCard({ title, subtitle, children }: { title: string; subtitle: s
 
 export default function TeamManagementWorkspaceDashboard() {
   const axiosPrivate = useAxiosPrivate();
+  // Team records belong to one unit; All Units combines every unit for review.
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const { isOwnerOrSuperAdmin, isManager, managedDepartment } = useManagedDepartment();
   const { roleBand, departments: assignedDepartments } = useDashboardAccess();
   const isAdmin = roleBand === "admin";
   const { data, isLoading } = useQuery({
-    queryKey: ["team-management-dashboard"],
+    queryKey: ["team-management-dashboard", unitScope],
     queryFn: async () => {
-      const response = await getOrganizationOverview(axiosPrivate);
+      const response = await getOrganizationOverview(axiosPrivate, unitScope);
       return response?.data?.data ?? response?.data ?? {};
     },
     staleTime: 60 * 1000,
@@ -133,6 +136,9 @@ export default function TeamManagementWorkspaceDashboard() {
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <section className="relative mb-6 h-44 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)] sm:h-[12rem]">
+          <div data-tour="team-management-unit-scope" className="absolute right-3 top-3 z-20 sm:right-4 sm:top-4">
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+          </div>
           <img src={teamBannerImage} alt="Team collaboration" className="absolute inset-0 h-full w-full object-cover object-center" style={{ WebkitMaskImage: "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)", maskImage: "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)" }} />
           <div className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3B82F6]/25 to-[#60A5FA]/15" />
           <div className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]" style={{ WebkitMaskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)", maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)" }} />
@@ -140,7 +146,7 @@ export default function TeamManagementWorkspaceDashboard() {
             <div className="flex items-center gap-2">
               <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]"><span className="text-primary">Team Management</span> <span className="text-accent">Dashboard</span></h1>
             </div>
-            <p className="max-w-lg text-[11px] font-pmedium leading-5 text-slate-500">Department teams, employee access, SOP distribution, and policy governance within your role scope.</p>
+            <p className="max-w-lg pr-32 text-[11px] font-pmedium leading-5 text-slate-500 sm:pr-0">Department teams, employee access, SOP distribution, and policy governance within your role scope.</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {[scopeLabel, "Access Control", "SOPs", "Policies"].map((label) => <span key={label} className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600">{label}</span>)}
             </div>

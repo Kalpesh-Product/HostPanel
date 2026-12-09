@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FileText, Search, ChevronDown, Download, Eye, Calendar,
   FileDown, X, Layers, UserCheck
@@ -9,6 +9,7 @@ import { ReportsSkeleton } from '@/components/ui/Skeleton';
 import { downloadReportFile } from '@/utils/report-download';
 import PageFrame from '@/components/Pages/PageFrame';
 import ReportExportButton from '@/components/ReportExportButton';
+import UnitScopeSelector, { type UnitScope } from '@/components/UnitScopeSelector';
 
 const REPORTS_PAGE_SIZE = 50;
 
@@ -138,21 +139,32 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
   const [isLoadingDepartmentReports, setIsLoadingDepartmentReports] = useState(false);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [isLoadingMoreReports, setIsLoadingMoreReports] = useState(false);
+  // Reports belong to one unit. A founder/owner can read another unit or every
+  // unit at once; everyone else keeps the active unit and the picker hides.
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
 
-  const loadReports = async (isMounted: { current: boolean }) => {
+  const loadReports = useCallback(async (isMounted: { current: boolean }) => {
     setIsLoadingReports(true);
     setErrorMessage('');
     try {
-      const response = await getReports({ page: 1, limit: REPORTS_PAGE_SIZE });
+      const response = await getReports({
+        page: 1,
+        limit: REPORTS_PAGE_SIZE,
+        ...(unitScope === 'current' ? {} : { unitScope }),
+      });
       if (!isMounted.current) return;
       const loadedReports = Array.isArray(response?.data?.reports) ? response.data.reports : [];
       const loadedPagination = response?.data?.pagination || null;
       setReports(loadedReports);
       setPagination(loadedPagination);
-      persistReportsPageData({ reports: loadedReports, pagination: loadedPagination });
+      // The local cache holds one unit's archive only, so a scoped view never
+      // writes into it.
+      if (unitScope === 'current') {
+        persistReportsPageData({ reports: loadedReports, pagination: loadedPagination });
+      }
     } catch (error: any) {
       if (!isMounted.current) return;
-      const restored = restoreReportsPageData();
+      const restored = unitScope === 'current' ? restoreReportsPageData() : null;
       if (restored && restored.reports.length > 0) {
         setReports(restored.reports);
         setPagination(restored.pagination);
@@ -161,11 +173,13 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
     } finally {
       if (isMounted.current) setIsLoadingReports(false);
     }
-  };
+  }, [unitScope]);
 
   useEffect(() => {
     const isMounted = { current: true };
-    const restored = restoreReportsPageData();
+    setReports([]);
+    setPagination(null);
+    const restored = unitScope === 'current' ? restoreReportsPageData() : null;
     if (restored && restored.reports.length > 0) {
       setReports(restored.reports);
       setPagination(restored.pagination);
@@ -180,19 +194,25 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
       window.removeEventListener('focus', handleRefreshReports);
       window.removeEventListener('reports:refresh', handleRefreshReports);
     };
-  }, []);
+  }, [loadReports, unitScope]);
 
   const handleLoadMoreReports = async () => {
     if (!pagination?.hasNextPage || isLoadingMoreReports) return;
     try {
       setIsLoadingMoreReports(true);
-      const response = await getReports({ page: pagination.page + 1, limit: pagination.limit || REPORTS_PAGE_SIZE });
+      const response = await getReports({
+        page: pagination.page + 1,
+        limit: pagination.limit || REPORTS_PAGE_SIZE,
+        ...(unitScope === 'current' ? {} : { unitScope }),
+      });
       const nextReports: Report[] = Array.isArray(response?.data?.reports) ? response.data.reports : [];
       setReports((current) => {
         const existingIds = new Set(current.map((r) => String(r.recordId)));
         const uniqueNextReports = nextReports.filter((r) => !existingIds.has(String(r.recordId)));
         const merged = [...current, ...uniqueNextReports];
-        persistReportsPageData({ reports: merged, pagination: response?.data?.pagination || null });
+        if (unitScope === 'current') {
+          persistReportsPageData({ reports: merged, pagination: response?.data?.pagination || null });
+        }
         return merged;
       });
       setPagination(response?.data?.pagination || null);
@@ -279,6 +299,7 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
         const filters = {
           ...(selectedDownloadDepartment === 'All Departments' ? {} : { department: selectedDownloadDepartment }),
           ...(selectedDownloadDataWindow === 'all' ? {} : { dataWindow: selectedDownloadDataWindow }),
+          ...(unitScope === 'current' ? {} : { unitScope }),
         };
         const firstResponse = await getReportsFiltered({ ...filters, page: 1, limit: 100 });
         if (!isMounted) return;
@@ -302,7 +323,7 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
     };
     loadDepartmentReports();
     return () => { isMounted = false; };
-  }, [showDownloadPicker, selectedDownloadDepartment, selectedDownloadDataWindow, selectedReportMonth]);
+  }, [showDownloadPicker, selectedDownloadDepartment, selectedDownloadDataWindow, selectedReportMonth, unitScope]);
 
   const handlePickerDownload = async () => {
     const selected = departmentReports.find((r) => r.recordId === selectedDepartmentReportId);
@@ -389,7 +410,12 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
             View, preview and download structured department reports.
           </p>
         </div>
-        <ReportExportButton onClick={() => openDownloadPicker('PDF')} />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <div data-tour="reports-unit-scope">
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+          </div>
+          <ReportExportButton onClick={() => openDownloadPicker('PDF')} />
+        </div>
       </div>
 
       <div data-tour="reports-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">

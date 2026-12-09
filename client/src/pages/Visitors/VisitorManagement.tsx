@@ -18,6 +18,7 @@ import {
   checkOutVisitorLog,
   getVisitorManagementOverview,
 } from '../../services/visitors';
+import UnitScopeSelector, { type UnitScope } from '../../components/UnitScopeSelector';
 import { PERMISSIONS } from '../../constants/permissions';
 import {
   cancelBooking as cancelMeetingRoomBooking,
@@ -1209,6 +1210,17 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     auth?.user?.workspaceId ||
     '',
   ).trim();
+  // Visitor records are per unit. A founder/owner with more than one unit can
+  // switch the unit here; everyone else keeps their own unit and the picker
+  // hides itself.
+  // The frontdesk write flow keeps the unit chosen on the list page, so a
+  // check-in started there lands on the unit the user was looking at.
+  const [unitScope, setUnitScope] = useState<UnitScope>(
+    () => ((location.state as { unitScope?: UnitScope } | null)?.unitScope || 'current'),
+  );
+  const unitTargetId = unitScope === 'current' || unitScope === 'all' ? undefined : unitScope;
+  const isAllUnits = unitScope === 'all';
+  const scopedWorkspaceId = unitTargetId || workspaceId;
   const userPermissions = useMemo(
     () => auth?.user?.permissions?.permissions || [],
     [auth?.user?.permissions?.permissions],
@@ -1700,7 +1712,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
       setIsVisitorOverviewLoading(true);
 
       try {
-        const result = await getVisitorManagementOverview();
+        const result = await getVisitorManagementOverview(unitScope);
         if (isCancelled || !result) {
           return;
         }
@@ -1750,7 +1762,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
       isCancelled = true;
       window.clearInterval(refreshTimer);
     };
-  }, [visitorOverviewRefreshToken]);
+  }, [visitorOverviewRefreshToken, unitScope]);
 
   useEffect(() => {
     if (!workspaceId || (!hasModuleAccess('hostel-booking') && !hasModuleAccess('room-booking'))) {
@@ -1790,13 +1802,13 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     let isCancelled = false;
 
     async function loadMeetingRoomOverview() {
-      if (!workspaceId) {
+      if (!scopedWorkspaceId) {
         setMeetingRoomOverviewError('An active workspace is required to load meeting room availability.');
         return;
       }
 
       try {
-        const result = await getMeetingRoomBookings(workspaceId);
+        const result = await getMeetingRoomBookings(scopedWorkspaceId);
         if (isCancelled || !result) {
           return;
         }
@@ -1880,7 +1892,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
       isCancelled = true;
       window.clearInterval(refreshTimer);
     };
-  }, [workspaceId]);
+  }, [scopedWorkspaceId]);
 
   const formatCurrency = (val) => new Intl.NumberFormat(undefined, {
     style: 'currency',
@@ -3552,7 +3564,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     if (!workspaceId) return;
 
     try {
-      const response = await getExternalClients(workspaceId, search);
+      const response = await getExternalClients(scopedWorkspaceId, search);
       const clients = Array.isArray(response) ? response : response?.clients || [];
       if (Array.isArray(clients)) {
         setBookingClients(clients.map((client) => ({
@@ -3639,6 +3651,10 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
   };
 
   const handleProcessAction = async () => {
+    if (isAllUnits) {
+      toast.error('Pick one unit before saving a frontdesk action.');
+      return;
+    }
     const isWalkInBooking = visitorMode === 'walkin_booking';
     const fullName = isWalkInBooking
       ? String(form.name || '').trim()
@@ -3689,7 +3705,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
             reason: form.reason?.trim() || form.purpose || 'General Visit',
             notes: form.reason?.trim() || '',
             status: 'checked_in',
-          });
+          }, unitTargetId);
 
           const createdVisitor = result?.visitor || null;
           const normalizedVisitor = createdVisitor
@@ -3777,7 +3793,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
             meetingTargetType: form.hostGroupType,
             meetingTargetValue: form.hostGroupValue,
             notes: '',
-          });
+          }, unitTargetId);
 
           const createdVisitor = result?.visitor || null;
           if (createdVisitor) {
@@ -3844,7 +3860,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           meetingTargetType: 'tenant-role',
           meetingTargetValue: form.tenantCompanyName,
           notes: '',
-        });
+        }, unitTargetId);
 
         const createdVisitor = result?.visitor || null;
         if (createdVisitor) {
@@ -3911,7 +3927,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           hostName: 'Administration Desk',
           reason: form.reason?.trim() || 'Workspace tour enquiry.',
           notes: form.tourNotes || 'Lead forwarded to CRM.',
-        });
+        }, unitTargetId);
 
         const createdVisitor = result?.visitor || null;
         const normalizedTourVisitor = createdVisitor
@@ -4184,7 +4200,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                 convertedClientId: createdBooking.clientId || '',
                 convertedBookingId: createdBooking.recordId || createdBooking._id || '',
                 notes: `Converted to client booking ${normalizedBooking.id}.`,
-              });
+              }, unitTargetId);
               const checkedOutVisitor = checkOutResponse?.visitor || checkOutResponse?.data?.visitor || null;
 
               if (checkedOutVisitor) {
@@ -4305,8 +4321,12 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
   };
 
   const handleCheckOut = async (id) => {
+    if (isAllUnits) {
+      toast.error('Pick one unit before checking a visitor out.');
+      return;
+    }
     try {
-      const response = await checkOutVisitorLog(id, {});
+      const response = await checkOutVisitorLog(id, {}, unitTargetId);
       const checkedOutVisitor = response?.visitor || response?.data?.visitor || null;
 
       if (checkedOutVisitor) {
@@ -4347,9 +4367,13 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     if (!visitorId) {
       return;
     }
+    if (isAllUnits) {
+      toast.error('Pick one unit before checking a visitor in.');
+      return;
+    }
 
     try {
-      const response = await checkInVisitorLog(visitorId, {});
+      const response = await checkInVisitorLog(visitorId, {}, unitTargetId);
       const checkedInVisitor = response?.visitor || response?.data?.visitor || null;
       const fallbackCheckedInVisitor = {
         ...(visitor || {}),
@@ -4720,11 +4744,17 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     <button
       data-tour="visitors-new-action"
       type="button"
-      disabled={!canOpenFrontdeskAction}
-      title={!canOpenFrontdeskAction ? 'You do not have permission for frontdesk action tabs.' : undefined}
-      onClick={() => navigate('/visitors/visitor-management/frontdesk-action')}
+      disabled={!canOpenFrontdeskAction || isAllUnits}
+      title={
+        isAllUnits
+          ? 'Pick one unit to start a frontdesk action.'
+          : !canOpenFrontdeskAction
+            ? 'You do not have permission for frontdesk action tabs.'
+            : undefined
+      }
+      onClick={() => navigate('/visitors/visitor-management/frontdesk-action', { state: { unitScope } })}
       className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-[10px] font-pmedium shadow-sm transition-all whitespace-nowrap ${
-        canOpenFrontdeskAction
+        canOpenFrontdeskAction && !isAllUnits
           ? 'bg-[#2563EB] text-white hover:bg-blue-700 active:scale-95'
           : 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
       }`}
@@ -4809,11 +4839,28 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           title={modulePage ? VISITOR_MODULE_PAGE_TITLES[modulePage] : 'Visitor Management'}
           subtitle="Daily visitors, walk-in bookings, client conversion, payment proof, and invoice handoff in one front desk unit."
           actions={
-            (activeTab === 'history' || activeTab === 'bookings' || activeTab === 'clients') ? (
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            ) : undefined
+            (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <div data-tour="visitors-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                  />
+                </div>
+                {(activeTab === 'history' || activeTab === 'bookings' || activeTab === 'clients') ? (
+                  <ReportExportButton onClick={() => setShowExportModal(true)} />
+                ) : null}
+              </div>
+            )
           }
         />
+
+        {isAllUnits ? (
+          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+            <AlertTriangle size={15} className="shrink-0" />
+            All Units shows visitor records from every unit. Pick one unit to check visitors in or out, approve requests, or start a frontdesk action.
+          </div>
+        ) : null}
 
         {/* 2. MAIN PILL TABS — hidden when opened from a module card */}
         {!modulePage && (

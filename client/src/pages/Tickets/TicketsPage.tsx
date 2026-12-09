@@ -37,6 +37,10 @@ import ReportExportButton from '@/components/ReportExportButton';
 import { createReport } from '../../services/reports';
 import { downloadReportFile } from '../../utils/report-download';
 import { isDateInExportPeriod } from '../../utils/export-period';
+import UnitScopeSelector, {
+  unitScopeQueryParam,
+  type UnitScope,
+} from '../../components/UnitScopeSelector';
 
 // import { getAssets } from '@/services/assets';
 // import { createTicket, getTicketIssueSuggestions, getTickets, updateTicket } from '@/services/tickets';
@@ -394,6 +398,8 @@ export function TicketsPage() {
   const normalizedRole = (storedUser?.workspaceMembership?.role || storedUser?.role || 'owner').toLowerCase();
   const isOwnerProfile = normalizedRole === 'founder' || normalizedRole === 'owner';
   const isSuperAdminProfile = normalizedRole === 'super_admin' || normalizedRole === 'super-admin';
+  const isFounderScope = isOwnerProfile || isSuperAdminProfile;
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
   const isAdminTicketProfile = canAccessAdminDashboard(storedUser);
   const displayUserName = isOwnerProfile
     ? `${rawUserName} (Founder)`
@@ -1660,7 +1666,11 @@ export function TicketsPage() {
     async function loadTickets() {
       setIsInitialLoading(true);
       try {
-        const response = await getTickets({ page: 1, limit: TICKETS_PAGE_SIZE });
+        const response = await getTickets({
+          page: 1,
+          limit: TICKETS_PAGE_SIZE,
+          ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}),
+        });
         const loadedTickets = Array.isArray(response) ? response : response?.tickets || response?.items || [];
         if (isMounted) {
           setTickets(loadedTickets.map(normalizeTicket));
@@ -1682,7 +1692,7 @@ export function TicketsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   // Load real workspace members from organization overview API
   useEffect(() => {
@@ -2497,7 +2507,17 @@ export function TicketsPage() {
               title={activeViewTitle}
               subtitle={activeViewDescription}
               actions={
-                <ReportExportButton onClick={() => setShowExportModal(true)} />
+                <div className="flex flex-wrap items-center gap-2">
+                  {isFounderScope ? (
+                    <div data-tour="tickets-unit-scope">
+                      <UnitScopeSelector
+                        value={unitScope}
+                        onChange={setUnitScope}
+                      />
+                    </div>
+                  ) : null}
+                  <ReportExportButton onClick={() => setShowExportModal(true)} />
+                </div>
               }
             />
 

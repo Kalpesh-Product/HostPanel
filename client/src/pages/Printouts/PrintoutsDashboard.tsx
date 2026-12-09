@@ -16,6 +16,8 @@ import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDon
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import printoutBannerImage from "../../assets/module-banners/printout-management-banner.webp";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
+import { getStoredUser } from "../../lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import { statusPillClass } from "../../lib/status-pill";
 
 type PrintoutRequestRecord = {
@@ -150,13 +152,17 @@ export default function PrintoutsDashboard() {
   const [loadError, setLoadError] = useState("");
   const [activityPeriod, setActivityPeriod] = useState<ActivityPeriod>("Yearly");
   const [activityAnchor, setActivityAnchor] = useState(() => new Date());
+  const user = useMemo(() => getStoredUser(), []);
+  const role = String(user?.workspaceMembership?.role || user?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const isFounderScope = role === "owner" || role === "founder" || role === "super_admin";
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
 
     axios
-      .get(PRINTOUTS_API, { params: { includeCancelled: "true" } })
+      .get(PRINTOUTS_API, { params: { includeCancelled: "true", ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}) } })
       .then((response) => {
         if (cancelled) return;
         const payload = response?.data?.data;
@@ -175,7 +181,7 @@ export default function PrintoutsDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [axios]);
+  }, [axios, isFounderScope, unitScope]);
 
   const stats = useMemo(() => {
     const count = (statuses: string[]) =>
@@ -363,6 +369,11 @@ export default function PrintoutsDashboard() {
           data-tour="printouts-dashboard-banner"
           className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
         >
+          {isFounderScope ? (
+            <div data-tour="printouts-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            </div>
+          ) : null}
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={printoutBannerImage}

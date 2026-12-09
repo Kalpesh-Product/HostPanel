@@ -79,10 +79,12 @@ export default function RoomReservationsPanel({
   roomType,
   noun,
   formatCurrency,
+  requestParams,
 }: {
   roomType: GuestRoomType;
   noun: string;
   formatCurrency: (value?: number) => string;
+  requestParams?: Record<string, any>;
 }) {
   const { prompt } = useAppConfirm();
   const [bookings, setBookings] = useState<RoomStayBooking[]>([]);
@@ -95,7 +97,7 @@ export default function RoomReservationsPanel({
   const load = async () => {
     setIsLoading(true);
     try {
-      const res = await getRoomBookings({ roomType });
+      const res = await getRoomBookings({ roomType, ...requestParams });
       setBookings(Array.isArray(res?.data?.data) ? res.data.data : []);
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to load reservations."));
@@ -107,7 +109,7 @@ export default function RoomReservationsPanel({
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomType]);
+  }, [requestParams?.unitScope, roomType]);
 
   const filtered = bookings.filter((booking) => {
     if (statusFilter !== "All" && booking.status !== statusFilter) return false;

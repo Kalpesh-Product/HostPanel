@@ -54,6 +54,7 @@ import { LeaveSkeleton } from "@/components/ui/Skeleton";
 import { statusPillClass } from "../../lib/status-pill";
 import { toast } from "sonner";
 import { getWorkspaceDateKey } from "@/lib/workspaceLocalization";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 
 interface LeaveRequest {
   recordId?: string;
@@ -376,6 +377,8 @@ export function LeaveRequestsPage() {
   const isOwnerProfile =
     membershipRole === "owner" || membershipRole === "founder";
   const isSuperAdminProfile = membershipRole === "super-admin";
+  const isFounderScope = isOwnerProfile || isSuperAdminProfile;
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const isAdminProfile =
     canAccessAdminDashboard(currentUser) ||
     membershipRole === "admin" ||
@@ -583,7 +586,7 @@ export function LeaveRequestsPage() {
     let isMounted = true;
     const loadLeaveRequests = async () => {
       try {
-        const response = await getLeaveRequests();
+        const response = await getLeaveRequests(isFounderScope ? unitScopeQueryParam(unitScope) : undefined);
         if (!isMounted) return;
         const data = response?.data || response || {};
         const entries = data.leaveRequests || [];
@@ -630,7 +633,7 @@ export function LeaveRequestsPage() {
       isMounted = false;
       window.clearInterval(intervalId);
     };
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   useEffect(() => {
     const years = Array.from(
@@ -1649,7 +1652,7 @@ export function LeaveRequestsPage() {
         {!isLoadingLeaveRequests && (
           <div className="flex flex-col gap-4">
             {/* 1. HEADER */}
-            <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+            <div data-tour="leaves-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
               <div>
                 <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
                   {fixedLeaveModule ? leaveModuleTitle : "Leave Management"}
@@ -1662,6 +1665,11 @@ export function LeaveRequestsPage() {
                       : "Review leave flow and apply for your own leave."}
                 </p>
               </div>
+              {isFounderScope ? (
+                <div data-tour="leaves-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+                </div>
+              ) : null}
             </div>
 
             {errorMessage ? (

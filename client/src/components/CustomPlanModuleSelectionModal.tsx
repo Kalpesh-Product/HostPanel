@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import useAxiosPrivate from "../hooks/useAxiosPrivate";
 import PlanBillingCycleToggle from "./PlanBillingCycleToggle";
@@ -45,6 +45,40 @@ const CustomPlanModuleSelectionModal: React.FC<Props> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
 
+  const selectedDepartmentIds = useMemo(
+    () =>
+      new Set(
+        rows
+          .filter(
+            (row) =>
+              row.itemType === "department" && selectedModuleIds.includes(row.itemId),
+          )
+          .map((row) => row.itemId),
+      ),
+    [rows, selectedModuleIds],
+  );
+
+  const includedModuleLabels = useMemo(() => {
+    const included = new Map<string, string[]>();
+    rows.forEach((row) => {
+      if (row.itemType !== "department" || !selectedDepartmentIds.has(row.itemId)) return;
+      (row.includesModuleIds || []).forEach((moduleId) => {
+        included.set(moduleId, [...(included.get(moduleId) || []), row.label]);
+      });
+    });
+    return included;
+  }, [rows, selectedDepartmentIds]);
+
+  const effectiveSelectedModuleIds = useMemo(() => {
+    const expanded = new Set(selectedModuleIds);
+    rows.forEach((row) => {
+      if (row.itemType === "department" && expanded.has(row.itemId)) {
+        (row.includesModuleIds || []).forEach((moduleId) => expanded.add(moduleId));
+      }
+    });
+    return Array.from(expanded);
+  }, [rows, selectedModuleIds]);
+
   useEffect(() => {
     if (!open) return;
     setSelectedModuleIds([]);
@@ -60,9 +94,12 @@ const CustomPlanModuleSelectionModal: React.FC<Props> = ({
       .finally(() => setIsLoading(false));
   }, [open, axios]);
 
-  const toggleModule = (itemId: string) => {
+  const toggleModule = (row: PricingRow) => {
+    if (row.itemType === "module" && includedModuleLabels.has(row.itemId)) return;
     setSelectedModuleIds((prev) =>
-      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId],
+      prev.includes(row.itemId)
+        ? prev.filter((id) => id !== row.itemId)
+        : [...prev, row.itemId],
     );
   };
 
@@ -104,17 +141,22 @@ const CustomPlanModuleSelectionModal: React.FC<Props> = ({
         ) : rows.length ? (
           <div className="font-pmedium grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {rows.map((row) => {
-              const isSelected = selectedModuleIds.includes(row.itemId);
+              const includedByDepartments = includedModuleLabels.get(row.itemId) || [];
+              const isIncludedModule = row.itemType === "module" && includedByDepartments.length > 0;
+              const isSelected =
+                selectedModuleIds.includes(row.itemId) || isIncludedModule;
               return (
                 <button
                   key={row.itemId}
                   type="button"
-                  onClick={() => toggleModule(row.itemId)}
+                  onClick={() => toggleModule(row)}
+                  disabled={isIncludedModule}
+                  aria-pressed={isSelected}
                   className={`relative flex flex-col items-start gap-1.5 rounded-2xl border p-4 text-left transition-all ${
                     isSelected
                       ? "border-[#2563EB] bg-blue-50/60 shadow-sm ring-1 ring-[#2563EB]/30"
                       : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                  }`}
+                  } ${isIncludedModule ? "cursor-default" : ""}`}
                 >
                   <span
                     className={`absolute top-3 right-3 flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${
@@ -127,10 +169,15 @@ const CustomPlanModuleSelectionModal: React.FC<Props> = ({
                   </span>
                   {row.itemType === "department" && (
                     <span className="text-[9px] uppercase tracking-wider text-blue-500 font-semibold">
-                      Department
+                      Department · {(row.includesModuleIds || []).length} modules
                     </span>
                   )}
                   <span className="text-[13px] font-medium text-slate-800 pr-5">{row.label}</span>
+                  {isIncludedModule && (
+                    <span className="text-[10px] leading-4 text-blue-600">
+                      Included with {includedByDepartments.join(", ")}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -146,8 +193,8 @@ const CustomPlanModuleSelectionModal: React.FC<Props> = ({
       <div className="px-5 sm:px-6 py-4 border-t border-[#dbe5f2] shrink-0 flex justify-end">
         <button
           type="button"
-          data-readonly-write onClick={() => onSubmit(selectedModuleIds, billingCycle)}
-          disabled={isSubmitting || !selectedModuleIds.length}
+          data-readonly-write onClick={() => onSubmit(effectiveSelectedModuleIds, billingCycle)}
+          disabled={isSubmitting || !effectiveSelectedModuleIds.length}
           className="px-8 py-2.5 bg-[#2563EB] text-white rounded-xl font-medium text-[13px] shadow-sm hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? "Sending..." : "Submit Request"}

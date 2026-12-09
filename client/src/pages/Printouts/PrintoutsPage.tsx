@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Printer, Plus, X, Paperclip, Clock, Pencil, Eye, XCircle as CancelIcon,
   Search, ListChecks, Hourglass, XCircle, CheckCircle2, AlertTriangle,
@@ -10,6 +10,7 @@ import { CardsGridSkeleton } from '@/components/ui/Skeleton';
 import { statusPillClass } from '@/lib/status-pill';
 import humanDate from '@/utils/humanDateForamt';
 import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from '@/components/UnitScopeSelector';
 import { createPrintoutRequest, getPrintoutRequests, updatePrintoutRequest } from '@/services/printouts';
 
 const DOCUMENT_TYPES = [
@@ -56,6 +57,9 @@ const emptyForm = {
 export default function PrintoutsPage() {
   const storedUser = useMemo(() => getStoredUser(), []);
   const currentUserId: string = storedUser?.id || storedUser?._id || '';
+  const role = String(storedUser?.workspaceMembership?.role || storedUser?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const isFounderScope = role === 'owner' || role === 'founder' || role === 'super_admin';
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
 
   const [requests, setRequests] = useState<PrintoutRequestRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,17 +77,17 @@ export default function PrintoutsPage() {
   const [cancelTarget, setCancelTarget] = useState<PrintoutRequestRecord | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
-  const loadRequests = async (silent = false) => {
+  const loadRequests = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const data = await getPrintoutRequests({ mine: 'true', includeCancelled: 'true' });
+      const data = await getPrintoutRequests({ mine: 'true', includeCancelled: 'true', ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}) });
       setRequests(Array.isArray(data) ? data : []);
     } catch (err: any) {
       if (!silent) toast.error(err?.response?.data?.message || 'Failed to load printout requests');
     } finally {
       if (!silent) setLoading(false);
     }
-  };
+  }, [isFounderScope, unitScope]);
 
   useEffect(() => {
     loadRequests();
@@ -91,7 +95,7 @@ export default function PrintoutsPage() {
     // reject/complete) without requiring a manual page refresh.
     const interval = setInterval(() => loadRequests(true), REFRESH_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, []);
+  }, [loadRequests]);
 
   const stats = useMemo(() => ({
     total: requests.length,
@@ -277,6 +281,11 @@ export default function PrintoutsPage() {
                 <p className="text-xs font-pmedium text-slate-500 mt-1">Send a document to the front desk to get it printed.</p>
               </div>
             </div>
+            {isFounderScope ? (
+              <div data-tour="printouts-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+              </div>
+            ) : null}
           </div>
 
           {/* STAT CARDS */}

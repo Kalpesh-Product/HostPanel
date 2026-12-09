@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Controller, useForm } from "react-hook-form";
@@ -133,6 +134,9 @@ function StatusBadge({ isActive }: { isActive: boolean }) {
 
 const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBaseProps) => {
   const axiosPrivate = useAxiosPrivate();
+  const outletContext = useOutletContext<{ unitScope?: string; isAllUnits?: boolean } | null>();
+  const unitScope = outletContext?.unitScope || "current";
+  const isAllUnits = Boolean(outletContext?.isAllUnits);
   const queryClient = useQueryClient();
   const { managedDepartment, isOwnerOrSuperAdmin } = useManagedDepartment();
   const { roleBand, departments: assignedDepartments } = useDashboardAccess();
@@ -163,9 +167,14 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
 
   // All other departments this doc could be shared/assigned to.
   const { data: allDepartments = [] } = useQuery({
-    queryKey: ["all-departments-for-sharing"],
+    queryKey: ["all-departments-for-sharing", unitScope],
     queryFn: async () => {
-      const response = await getDepartments(axiosPrivate);
+      // A department belongs to one unit, so All Units falls back to the active
+      // unit's departments; the roster and overview below still read the scope.
+      const response = await getDepartments(
+        axiosPrivate,
+        unitScope === "current" || unitScope === "all" ? undefined : unitScope,
+      );
       return response?.data?.data || [];
     },
     staleTime: 5 * 60 * 1000,
@@ -195,9 +204,9 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
   // Own department's employee roster — used both for "show to these
   // employees" at creation and for the Manage Visibility action.
   const { data: overviewData } = useQuery({
-    queryKey: ["department-documents-roster", departmentId],
+    queryKey: ["department-documents-roster", departmentId, unitScope],
     queryFn: async () => {
-      const response = await getOrganizationOverview(axiosPrivate);
+      const response = await getOrganizationOverview(axiosPrivate, unitScope);
       return response?.data?.data ?? response?.data ?? {};
     },
     enabled: Boolean(departmentId),
@@ -419,11 +428,13 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
             </div>
             <button
               type="button"
+              disabled={isAllUnits}
+              title={isAllUnits ? "Pick one unit to add a document" : undefined}
               onClick={() => {
                 setModalType("add");
                 setOpenModal(true);
               }}
-              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
+              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               <Plus size={14} /> Add {title}
             </button>
@@ -480,9 +491,10 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
+                            disabled={isAllUnits}
                             onClick={() => openVisibilityModal(item)}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
-                            title="Manage visibility"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            title={isAllUnits ? "Pick one unit to change visibility" : "Manage visibility"}
                           >
                             <Users size={14} strokeWidth={2.5} />
                           </button>
@@ -490,6 +502,7 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
                             <>
                               <button
                                 type="button"
+                                disabled={isAllUnits}
                                 onClick={() => {
                                   setModalType("edit");
                                   setSelectedDoc(item);
@@ -497,21 +510,22 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
                                   setEditValue("file", null);
                                   setOpenModal(true);
                                 }}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
-                                title={`Edit ${title.toLowerCase()}`}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                title={isAllUnits ? "Pick one unit to edit a document" : `Edit ${title.toLowerCase()}`}
                               >
                                 <Edit3 size={14} strokeWidth={2.5} />
                               </button>
                               {isActive ? (
                                 <button
                                   type="button"
+                                  disabled={isAllUnits}
                                   onClick={() => {
                                     setModalType("delete");
                                     setSelectedDoc(item);
                                     setOpenModal(true);
                                   }}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600"
-                                  title="Mark as inactive"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                  title={isAllUnits ? "Pick one unit to change a document" : "Mark as inactive"}
                                 >
                                   <Trash2 size={14} strokeWidth={2.5} />
                                 </button>
@@ -519,9 +533,9 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
                                 <button
                                   type="button"
                                   onClick={() => toggleStatus({ documentId: item._id, nextActive: true })}
-                                  disabled={isTogglingStatus}
+                                  disabled={isTogglingStatus || isAllUnits}
+                                  title={isAllUnits ? "Pick one unit to change a document" : "Mark as active"}
                                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-emerald-100 hover:text-emerald-700 disabled:opacity-50"
-                                  title="Mark as active"
                                 >
                                   <CheckCircle2 size={14} strokeWidth={2.5} />
                                 </button>

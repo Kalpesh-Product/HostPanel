@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ClipboardList, Loader2, Save } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
+import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceSettings, updateWorkspaceSettings } from "../../services/unit-settings";
 
@@ -20,12 +21,14 @@ export default function UnitFiscalYearPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [fiscalYearStartMonth, setFiscalYearStartMonth] = useState(4);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const unitTargetId = unitScope === "current" ? undefined : unitScope;
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const res = await getWorkspaceSettings(axiosPrivate);
+        const res = await getWorkspaceSettings(axiosPrivate, unitTargetId);
         const preferences = res?.data?.data?.settings?.preferences;
         if (mounted && preferences) {
           setFiscalYearStartMonth(Number(preferences.fiscalYearStartMonth) || 4);
@@ -39,17 +42,19 @@ export default function UnitFiscalYearPage() {
     return () => {
       mounted = false;
     };
-  }, [axiosPrivate]);
+  }, [axiosPrivate, unitTargetId]);
 
   const saveFiscalYear = async () => {
     try {
       setIsSaving(true);
-      await updateWorkspaceSettings(axiosPrivate, {
-        preferences: { fiscalYearStartMonth },
-      });
+      await updateWorkspaceSettings(
+        axiosPrivate,
+        { preferences: { fiscalYearStartMonth } },
+        unitTargetId,
+      );
       // Re-read persisted truth from the server so the form can never drift
       // from what was actually stored — a silent save mismatch shows up here.
-      const refreshed = await getWorkspaceSettings(axiosPrivate);
+      const refreshed = await getWorkspaceSettings(axiosPrivate, unitTargetId);
       const persisted = Number(refreshed?.data?.data?.settings?.preferences?.fiscalYearStartMonth);
       const effectiveMonth = Number.isInteger(persisted) && persisted >= 1 && persisted <= 12
         ? persisted
@@ -77,8 +82,15 @@ export default function UnitFiscalYearPage() {
                   Financial Year
                 </h2>
                 <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  Set the financial year used by Finance, Accounting, budgets, and reports.
+                  Set the financial year used by Finance, Accounting, budgets, and reports for the selected unit.
                 </p>
+              </div>
+              <div data-tour="unit-fiscal-year-unit-scope" className="shrink-0">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  allowAllUnits={false}
+                />
               </div>
             </div>
 

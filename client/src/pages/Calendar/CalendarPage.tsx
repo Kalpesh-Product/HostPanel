@@ -18,6 +18,7 @@ import { getMyCalendar, createCalendarEvent as createCalendarEventRequest, respo
 import { respondToMeetingRoomInvite } from '@/services/meeting-room-bookings';
 import { getWorkspaceMembers } from '@/services/auth';
 import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from '@/components/UnitScopeSelector';
 import Skeleton from '@/components/ui/Skeleton';
 import PageFrame from '@/components/Pages/PageFrame';
 import useModuleAccessMap from '@/hooks/useModuleAccessMap';
@@ -488,6 +489,10 @@ function UnifiedCalendar() {
   const [eventFormError, setEventFormError] = useState('');
   const [workspaceMembers, setWorkspaceMembers] = useState<Array<{ userId: string; name: string; email: string }>>([]);
   const currentUserId = String(getStoredUser()?.id || getStoredUser()?._id || '');
+  const storedUser = getStoredUser();
+  const role = String(storedUser?.workspaceMembership?.role || storedUser?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const isFounderScope = role === 'owner' || role === 'founder' || role === 'super_admin';
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
   const [isRespondingToInvite, setIsRespondingToInvite] = useState(false);
 
   useEffect(() => {
@@ -596,7 +601,7 @@ function UnifiedCalendar() {
   const refreshCalendar = useCallback(async (silent = false) => {
     try {
       if (!silent) setIsLoading(true);
-      const response = await getMyCalendar();
+      const response = await getMyCalendar(isFounderScope ? unitScopeQueryParam(unitScope) : undefined);
       setCalendarFeed(response?.data || response || { events: [], summary: { total: 0, tasks: 0, tickets: 0, leaveRequests: 0, bookings: 0, holidays: 0, events: 0 } });
       setLoadError('');
     } catch (error: any) {
@@ -604,7 +609,7 @@ function UnifiedCalendar() {
     } finally {
       if (!silent) setIsLoading(false);
     }
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   useEffect(() => {
     refreshCalendar();
@@ -736,6 +741,11 @@ function UnifiedCalendar() {
                   : 'Unified view of your bookings and tickets'}
               </p>
             </div>
+            {isFounderScope ? (
+              <div data-tour="calendar-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+              </div>
+            ) : null}
           </div>
 
           {loadError && (

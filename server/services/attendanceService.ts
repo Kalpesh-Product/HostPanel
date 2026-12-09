@@ -177,7 +177,7 @@ const resolveDepartmentDisplayLabel = (roleName = "", departmentNames = []) => {
   return names.length > 0 ? names.join(" / ") : "General";
 };
 
-const getWorkspaceIdFromUser = async (userId) => {
+const getWorkspaceIdFromUser = async (userId, workspaceOverride = null) => {
   const normalizedUserId = toId(userId?.userId || userId?.id || userId?._id || userId);
   const user = await HostUser.findById(normalizedUserId)
     .select("_id name email primaryWorkspace hasCompletedWorkspaceSetup")
@@ -190,7 +190,7 @@ const getWorkspaceIdFromUser = async (userId) => {
     throw error;
   }
 
-  let workspaceId = user.primaryWorkspace || null;
+  let workspaceId = workspaceOverride || user.primaryWorkspace || null;
   if (!workspaceId) {
     const membership = await WorkspaceMember.findOne({ user: user._id, isActive: true })
       .sort({ isPrimary: -1, createdAt: 1 })
@@ -2193,7 +2193,7 @@ const getWeeklyHoursSummary = async (workspace, userId, timezone) => {
 };
 
 export async function getMyAttendanceHistory(userId, query = {}) {
-  const { workspace, membership, user } = await getWorkspaceIdFromUser(userId);
+  const { workspace, membership, user } = await getWorkspaceIdFromUser(userId, query.workspaceId);
   const timezone = normalizeTimeZone(workspace?.preferences?.timezone);
   const assignment = await resolveEmployeeShiftAssignment(workspace, user._id);
   const todayKey = toDateKey(new Date(), timezone);
@@ -2421,7 +2421,7 @@ export async function getMyAttendanceHistory(userId, query = {}) {
 }
 
 export async function getTeamAttendanceSnapshot(userId, query = {}) {
-  const { workspace, membership, user } = await getWorkspaceIdFromUser(userId);
+  const { workspace, membership, user } = await getWorkspaceIdFromUser(userId, query.workspaceId);
   const visibleRoleBand = await resolveAttendanceAccessBand(membership);
   const timezone = normalizeTimeZone(workspace?.preferences?.timezone);
   const todayKey = toDateKey(new Date(), timezone);

@@ -19,6 +19,7 @@ import {
     type CafeOrderStatus,
     type ICafeOrderItem,
 } from "../models/CafeOrder.js";
+import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
 interface AuthenticatedRequest extends Request {
     user?: string;
@@ -286,10 +287,10 @@ export async function deleteCafeCategory(req: AuthenticatedRequest, res: Respons
 
 export async function listCafeTables(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceObjectId(req);
-        const tables = await CafeTable.find({ workspaceId }).sort({ sortOrder: 1, name: 1 }).lean();
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
+        const tables = await CafeTable.find({ workspaceId: { $in: workspaceIds } }).sort({ sortOrder: 1, name: 1 }).lean();
         const openOrders = await CafeOrder.find({
-            workspaceId,
+            workspaceId: { $in: workspaceIds },
             tableId: { $in: tables.map((table) => table._id) },
             status: { $in: CAFE_OPEN_ORDER_STATUSES },
         })
@@ -393,11 +394,11 @@ export async function deleteCafeTable(req: AuthenticatedRequest, res: Response, 
 
 export async function listCafeOrders(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceObjectId(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
         const scope = String(req.query.scope || "").trim();
         const from = req.query.from ? new Date(String(req.query.from)) : null;
         const to = req.query.to ? new Date(String(req.query.to)) : null;
-        const filter: Record<string, unknown> = { workspaceId };
+        const filter: Record<string, unknown> = { workspaceId: { $in: workspaceIds } };
 
         if (scope === "history") {
             filter.status = { $in: ["Paid", "Cancelled"] };
@@ -451,12 +452,12 @@ const isValidTimeZone = (value: string) => {
 
 export async function getCafeAnalytics(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceObjectId(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
         const days = Math.min(Math.max(Number(req.query.days) || 30, 1), 365);
         const requestedTz = String(req.query.timezone || "UTC");
         const timezone = isValidTimeZone(requestedTz) ? requestedTz : "UTC";
         const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-        const match = { workspaceId, status: "Paid", billedAt: { $gte: since } };
+        const match = { workspaceId: { $in: workspaceIds.map((id) => new mongoose.Types.ObjectId(id)) }, status: "Paid", billedAt: { $gte: since } };
 
         const [summary, topItems, peakHours, daily] = await Promise.all([
             CafeOrder.aggregate([
@@ -900,14 +901,14 @@ const withLockStartsAt = (reservation: Record<string, any>) => ({
 
 export async function listCafeReservations(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceObjectId(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
         const dateInput = String(req.query.date || "").trim();
         const date = combineDateAndTime(dateInput, "00:00");
         if (!date) throw badRequest("Enter a valid date.");
         const nextDay = new Date(date.getTime() + 24 * 60 * 60 * 1000);
 
         const reservations = await CafeReservation.find({
-            workspaceId,
+            workspaceId: { $in: workspaceIds },
             reservationAt: { $gte: date, $lt: nextDay },
         })
             .sort({ reservationAt: 1 })

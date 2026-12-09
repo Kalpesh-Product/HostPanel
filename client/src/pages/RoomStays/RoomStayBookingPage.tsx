@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -25,6 +25,8 @@ import PageFrame from "../../components/Pages/PageFrame";
 import { useAppConfirm } from "../../components/app/AppConfirmProvider";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../lib/workspaceLocalization";
+import { getStoredUser } from "../../lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import { getCities, getCountries, getStates } from "../../utils/locationApi";
 import RoomReservationsPanel from "./RoomReservationsPanel";
 import {
@@ -213,6 +215,14 @@ export default function RoomStayBookingPage({
     checkInTime: "09:00",
     checkOutTime: "22:00",
   });
+  const storedUser = getStoredUser();
+  const role = String(storedUser?.workspaceMembership?.role || storedUser?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const isFounderScope = role === "owner" || role === "founder" || role === "super_admin";
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const requestParams = useMemo(
+    () => isFounderScope ? unitScopeQueryParam(unitScope) : {},
+    [isFounderScope, unitScope],
+  );
 
   useEffect(() => {
     const nextTab = ROOM_STAY_TABS.includes(requestedTab as Tab)
@@ -246,6 +256,11 @@ export default function RoomStayBookingPage({
               Check availability, book a stay, and manage guests.
             </p>
           </div>
+          {isFounderScope ? (
+            <div data-tour={stayTour(roomType, "unit-scope")}>
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+            </div>
+          ) : null}
         </div>
 
         {/* The open view is also the guide's tab scope, so replaying the tour walks only the view in front of the user. */}
@@ -256,6 +271,7 @@ export default function RoomStayBookingPage({
               noun={noun}
               formatCurrency={formatCurrency}
               checkTimes={checkTimes}
+              requestParams={requestParams}
             />
           )}
           {tab === "reservations" && (
@@ -263,6 +279,7 @@ export default function RoomStayBookingPage({
               roomType={roomType}
               noun={noun}
               formatCurrency={formatCurrency}
+              requestParams={requestParams}
             />
           )}
           {tab === "guests" && (
@@ -270,6 +287,7 @@ export default function RoomStayBookingPage({
               roomType={roomType}
               noun={noun}
               formatCurrency={formatCurrency}
+              requestParams={requestParams}
             />
           )}
           {tab === "history" && (
@@ -277,6 +295,7 @@ export default function RoomStayBookingPage({
               roomType={roomType}
               noun={noun}
               formatCurrency={formatCurrency}
+              requestParams={requestParams}
             />
           )}
         </div>
@@ -290,11 +309,13 @@ function AvailabilityTab({
   noun,
   formatCurrency,
   checkTimes,
+  requestParams,
 }: {
   roomType: GuestRoomType;
   noun: string;
   formatCurrency: (value?: number) => string;
   checkTimes: CheckTimes;
+  requestParams: Record<string, any>;
 }) {
   const checkIn = todayInput();
   const checkOut = todayInput(1);
@@ -308,7 +329,7 @@ function AvailabilityTab({
     if (!checkIn || !checkOut || checkOut <= checkIn) return;
     setIsLoading(true);
     try {
-      const res = await getRoomAvailability(roomType, checkIn, checkOut);
+      const res = await getRoomAvailability(roomType, checkIn, checkOut, requestParams);
       setRooms(
         Array.isArray(res?.data?.data?.rooms) ? res.data.data.rooms : [],
       );
@@ -322,7 +343,7 @@ function AvailabilityTab({
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomType]);
+  }, [requestParams, roomType]);
 
   const totalRooms = rooms.length;
   const totalInventory = rooms.reduce(
@@ -1592,10 +1613,12 @@ function CurrentGuestsTab({
   roomType,
   noun,
   formatCurrency,
+  requestParams,
 }: {
   roomType: GuestRoomType;
   noun: string;
   formatCurrency: (value?: number) => string;
+  requestParams: Record<string, any>;
 }) {
   const { prompt } = useAppConfirm();
   const [bookings, setBookings] = useState<RoomStayBooking[]>([]);
@@ -1605,7 +1628,7 @@ function CurrentGuestsTab({
   const load = async () => {
     setIsLoading(true);
     try {
-      const res = await getRoomBookings({ scope: "open", roomType });
+      const res = await getRoomBookings({ scope: "open", roomType, ...requestParams });
       setBookings(Array.isArray(res?.data?.data) ? res.data.data : []);
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to load guests."));
@@ -1617,7 +1640,7 @@ function CurrentGuestsTab({
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomType]);
+  }, [requestParams, roomType]);
 
   const [extending, setExtending] = useState<RoomStayBooking | null>(null);
 
@@ -1918,10 +1941,12 @@ function HistoryTab({
   roomType,
   noun,
   formatCurrency,
+  requestParams,
 }: {
   roomType: GuestRoomType;
   noun: string;
   formatCurrency: (value?: number) => string;
+  requestParams: Record<string, any>;
 }) {
   const [bookings, setBookings] = useState<RoomStayBooking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -1937,6 +1962,7 @@ function HistoryTab({
       roomType,
       from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
       to: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
+      ...requestParams,
     })
       .then((res) => {
         if (!cancelled)
@@ -1952,7 +1978,7 @@ function HistoryTab({
     return () => {
       cancelled = true;
     };
-  }, [roomType, from, to]);
+  }, [from, requestParams, roomType, to]);
 
   const filtered = bookings.filter((booking) => {
     if (!query.trim()) return true;

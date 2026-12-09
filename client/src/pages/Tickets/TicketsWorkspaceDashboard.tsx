@@ -38,6 +38,10 @@ import { statusPillClass } from "../../lib/status-pill";
 import { getTenantCompanies } from "../../services/tenant-companies";
 import { getTickets } from "../../services/tickets";
 import { useActivityPeriods, type ActivityBand } from "../../hooks/useActivityPeriods";
+import UnitScopeSelector, {
+  unitScopeQueryParam,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
 
 type TicketRecord = Record<string, any>;
 
@@ -146,6 +150,8 @@ export default function TicketsWorkspaceDashboard() {
   const normalizedRole = normalize(user?.workspaceMembership?.role || user?.role || "owner");
   const isOwner = normalizedRole === "owner" || normalizedRole === "founder";
   const isSuperAdmin = normalizedRole === "super_admin" || normalizedRole === "super-admin";
+  const isFounderScope = isOwner || isSuperAdmin;
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const isAdmin = canAccessAdminDashboard(user);
   const isDepartmentManager =
     canAccessHRDashboard(user) ||
@@ -183,7 +189,11 @@ export default function TicketsWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     Promise.allSettled([
-      getTickets({ page: 1, limit: 500 }),
+      getTickets({
+        page: 1,
+        limit: 500,
+        ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}),
+      }),
       getTenantCompanies({ page: 1, limit: 1 }),
     ])
       .then(([ticketsResult, tenantCompaniesResult]) => {
@@ -215,7 +225,7 @@ export default function TicketsWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   const stats = useMemo(() => {
     const countStatus = (status: string) =>
@@ -547,14 +557,28 @@ export default function TicketsWorkspaceDashboard() {
 
   return (
     <PageShell>
-      <HeroBanner
-        tourId="tickets-dashboard-banner"
-        image={ticketBannerImage}
-        titlePrimary="Tickets"
-        titleAccent="Dashboard"
-        description="Live visibility into ticket queues, ownership, response progress, and resolution health."
-        tags={["Queue", "Assignments", "Progress", "Resolution"]}
-      />
+      <div className="relative">
+        {isFounderScope ? (
+          <div
+            data-tour="tickets-dashboard-unit-scope"
+            className="absolute right-6 top-5 z-10"
+          >
+            <UnitScopeSelector
+              value={unitScope}
+              onChange={setUnitScope}
+              variant="banner"
+            />
+          </div>
+        ) : null}
+        <HeroBanner
+          tourId="tickets-dashboard-banner"
+          image={ticketBannerImage}
+          titlePrimary="Tickets"
+          titleAccent="Dashboard"
+          description="Live visibility into ticket queues, ownership, response progress, and resolution health."
+          tags={["Queue", "Assignments", "Progress", "Resolution"]}
+        />
+      </div>
 
       {loadError && !isLoading ? (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">

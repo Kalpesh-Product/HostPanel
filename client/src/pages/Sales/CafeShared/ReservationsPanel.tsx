@@ -61,6 +61,7 @@ export default function ReservationsPanel({
   tables,
   allowCreate,
   onChanged,
+  requestParams,
   onTakeOrder,
 }: {
   tables: CafeTable[];
@@ -69,6 +70,7 @@ export default function ReservationsPanel({
   // page holding its own copy of today's reservations (e.g. Cafe Orders' Live
   // Tables lock map) can refresh in step instead of going stale until reload.
   onChanged?: () => void;
+  requestParams?: Record<string, any>;
   // When provided (Cafe Orders only — Cafe Management has no order-taking UI),
   // the row action becomes "Take Order": this panel marks the reservation
   // Seated and assigns the table itself, then hands off to the parent to open
@@ -87,7 +89,7 @@ export default function ReservationsPanel({
   const load = async () => {
     setIsLoading(true);
     try {
-      const res = await getCafeReservations(date);
+      const res = await getCafeReservations(date, requestParams);
       setReservations(Array.isArray(res?.data?.data) ? res.data.data : []);
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to load reservations."));
@@ -99,7 +101,7 @@ export default function ReservationsPanel({
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date]);
+  }, [date, requestParams?.unitScope]);
 
   const tableName = (id: string | null) => tables.find((table) => table._id === id)?.name || "Any table";
 

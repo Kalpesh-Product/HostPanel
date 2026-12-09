@@ -17,6 +17,10 @@ import DashboardModuleCard from "../../components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceManagementOverview } from "../../services/unit-management";
 import { getWorkspaceSettings } from "../../services/unit-settings";
@@ -190,36 +194,58 @@ export default function UnitSettingsDashboard() {
   const [preferences, setPreferences] = useState<UnitPreferences>({});
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  // Unit list and its totals stay fleet-wide. The operating preferences below
+  // them (hours, timezone, tax, payment methods) belong to one unit, so this
+  // selector decides which unit those tiles read.
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const unitSettingsTargetId = unitScope === "current" ? undefined : unitScope;
+  const { units, activeUnitId } = useUnitScopeOptions();
+  const selectedUnitName =
+    unitScope === "current"
+      ? units.find((unit) => unit.id === activeUnitId)?.workspaceName || "the active unit"
+      : units.find((unit) => unit.id === unitScope)?.workspaceName || "the selected unit";
 
-  useEffect(() => {
+  const loadOverview = () => {
     let cancelled = false;
-    Promise.allSettled([
-      getWorkspaceManagementOverview(axiosPrivate),
-      getWorkspaceSettings(axiosPrivate),
-    ]).then(([overviewResult, settingsResult]) => {
-      if (cancelled) return;
-      if (overviewResult.status === "fulfilled") {
-        setOverview(
-          overviewResult.value?.data?.data || overviewResult.value?.data || {},
-        );
-      }
-      if (settingsResult.status === "fulfilled") {
-        setPreferences(
-          settingsResult.value?.data?.data?.settings?.preferences || {},
-        );
-      }
-      if (
-        overviewResult.status === "rejected" ||
-        settingsResult.status === "rejected"
-      ) {
+    getWorkspaceManagementOverview(axiosPrivate)
+      .then((response) => {
+        if (cancelled) return;
+        setOverview(response?.data?.data || response?.data || {});
+        setLoadError("");
+      })
+      .catch(() => {
+        if (cancelled) return;
         setLoadError("Some Unit Settings data could not be refreshed.");
-      }
-      setIsLoading(false);
-    });
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [axiosPrivate]);
+  };
+  useEffect(loadOverview, [axiosPrivate]);
+
+  useEffect(() => {
+    let cancelled = false;
+    // Clear first so a switched unit never shows the previous unit's values.
+    setPreferences({});
+    getWorkspaceSettings(axiosPrivate, unitSettingsTargetId)
+      .then((response) => {
+        if (cancelled) return;
+        setPreferences(
+          response?.data?.data?.settings?.preferences || {},
+        );
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadError("Some Unit Settings data could not be refreshed.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [axiosPrivate, unitSettingsTargetId]);
 
   const workspaces = useMemo(
     () => (Array.isArray(overview.workspaces) ? overview.workspaces : []),
@@ -363,7 +389,7 @@ export default function UnitSettingsDashboard() {
                   "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[76%]">
+            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 pr-36 sm:w-[76%] sm:pr-6">
               <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">Unit Settings</span>
                 <span className="text-accent">Dashboard</span>
@@ -371,6 +397,9 @@ export default function UnitSettingsDashboard() {
               <p className="max-w-md text-[11px] font-pmedium leading-5 text-slate-500">
                 Linked units, operating preferences, financial year, tax,
                 and payment readiness in one view.
+              </p>
+              <p className="max-w-md text-[10px] font-pmedium leading-5 text-slate-400">
+                Hours, timezone, and billing tiles follow the unit you pick here.
               </p>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {["Units", "Hours", "Financial Year", "Billing"].map((tag) => (
@@ -382,6 +411,17 @@ export default function UnitSettingsDashboard() {
                   </span>
                 ))}
               </div>
+            </div>
+            <div
+              data-tour="unit-settings-dashboard-unit-scope"
+              className="absolute right-3 top-3 z-10 sm:right-4 sm:top-4"
+            >
+              <UnitScopeSelector
+                value={unitScope}
+                onChange={setUnitScope}
+                variant="banner"
+                allowAllUnits={false}
+              />
             </div>
           </div>
         </div>
@@ -436,7 +476,7 @@ export default function UnitSettingsDashboard() {
                 icon={<Clock3 size={18} />}
                 label="Business hours"
                 value={businessHours}
-                sub="Active unit schedule"
+                sub={`Schedule for ${selectedUnitName}`}
                 tone="green"
               />
               <StatTile

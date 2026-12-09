@@ -2,8 +2,8 @@ import { axiosPrivate } from "../utils/axios";
 
 const unwrap = <T = any>(response: any): T => response?.data?.data ?? response?.data ?? response;
 
-export const getMyCalendar = async () => {
-  const response = await axiosPrivate.get("/api/calendar/my-calendar");
+export const getMyCalendar = async (params?: Record<string, any>) => {
+  const response = await axiosPrivate.get("/api/calendar/my-calendar", { params });
   return unwrap(response);
 };
 

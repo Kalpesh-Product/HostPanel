@@ -7,6 +7,7 @@ import Department from "../models/Department.js";
 import TenantEmployee from "../models/TenantEmployee.js";
 import { createNotification } from "../utils/notify.js";
 import { uploadFileToS3 } from "../config/s3config.js";
+import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
 const TARGET_DEPARTMENT = "Administration";
 
@@ -261,11 +262,13 @@ export const getPrintoutRequests = async (req: Request, res: Response): Promise<
     try {
         const { status, mine, includeCancelled } = req.query;
         const filter: any = await buildPrintoutScopeFilter(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
+        if (req.query.unitScope) filter.workspaceId = { $in: workspaceIds };
 
         if (status) filter.status = status;
         if (String(mine || "") === "true") {
             filter.requestedByUserId = (req as any).user;
-        } else if (Object.keys(filter).length === 1 && filter.workspaceId) {
+        } else if (!req.query.unitScope && Object.keys(filter).length === 1 && filter.workspaceId) {
             // Internal caller asking for the full workspace listing (no
             // mine=true) — only Administration staff get that; everyone else
             // is silently narrowed to their own requests, even if they call

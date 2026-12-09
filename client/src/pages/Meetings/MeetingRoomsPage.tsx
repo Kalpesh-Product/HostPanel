@@ -2,7 +2,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Search, ChevronDown, Clock, Users, Building,
-  Eye, Plus, X, CheckCircle2, AlertCircle, CalendarClock, XCircle, ChevronLeft, ChevronRight, Calendar as CalIcon, Building2,
+  Eye, Plus, X, CheckCircle2, AlertCircle, CalendarCheck, CalendarClock, XCircle, ChevronLeft, ChevronRight, Calendar as CalIcon, Building2,
   AlertTriangle, Briefcase, UserCheck, CreditCard, DollarSign, Phone, Mail, FileText, BarChart3, UserPlus, Globe, Tag, ArrowRight, Download, User,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,7 +12,11 @@ import ExportReportModal, { type ExportParams } from '@/components/ExportReportM
 import ReportExportButton from '@/components/ReportExportButton';
 import { isDateInExportPeriod } from '@/utils/export-period';
 import { motion, AnimatePresence } from 'framer-motion';
-import PageFrame from '../../components/Pages/PageFrame';
+import PageShell from '../../components/page/PageShell';
+import ModuleHeader from '../../components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '../../components/page/MetricCardGrid';
+import DataTable from '../../components/page/DataTable';
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from '../../components/UnitScopeSelector';
 import { formatTime12h } from '../../utils/time';
 import { getEmployeeDisplayName } from '../../utils/user-helpers';
 import {
@@ -74,7 +78,6 @@ interface StoredUser {
     organizationDepartments?: Array<{ name?: string }>;
   };
 }
-
 interface ActingContext {
   departmentName?: string;
 }
@@ -2528,6 +2531,7 @@ export function MeetingRoomsPage() {
   const membershipRole = (storedUser?.workspaceMembership?.role || storedUser?.role || 'owner').toLowerCase();
   const isOwnerProfile = membershipRole === 'owner' || membershipRole === 'founder';
   const isSuperAdminProfile = membershipRole === 'super_admin' || membershipRole === 'super-admin';
+  const isFounderScope = isOwnerProfile || isSuperAdminProfile;
   const isAdminProfile = canAccessAdminDashboard(storedUser);
   const isHrManagerProfile = canAccessHRDashboard(storedUser);
   const isAdministrationManagerProfile = canAccessAdministrationDashboard(storedUser);
@@ -2796,6 +2800,8 @@ export function MeetingRoomsPage() {
   // --------- MAIN BOOKING TABS ---------
   const [mainBookingTab, setMainBookingTab] = useState<'my_bookings' | 'internal_booking' | 'external_booking' | 'tenant_bookings'>('my_bookings');
   const [showExportModal, setShowExportModal] = useState(false);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const isReadOnlyUnitScope = isFounderScope && unitScope !== 'current';
 
   useEffect(() => {
     const requestedModule = new URLSearchParams(location.search).get('module');
@@ -3120,7 +3126,10 @@ export function MeetingRoomsPage() {
       return;
     }
 
-    setWorkspaceId(wsId);
+    const selectedWorkspaceId = isFounderScope && unitScope !== 'current' && unitScope !== 'all'
+      ? unitScope
+      : wsId;
+    setWorkspaceId(selectedWorkspaceId);
     const localCurrentUserId = String(
       user?.workspaceMembership?.userId ||
       user?.workspaceMembership?.memberUserId ||
@@ -3133,7 +3142,7 @@ export function MeetingRoomsPage() {
     async function loadData() {
       setIsLoading(true);
       try {
-        const response = await getMeetingRoomBookings(wsId!);
+        const response = await getMeetingRoomBookings(isFounderScope ? unitScopeQueryParam(unitScope) : {});
         const rawData = response?.data?.data || response?.data || response || {};
         const details = (rawData.roomDetails || rawData.rooms || []).map((room: any) => normalizeRoomEntry(room));
         const bookingsData = rawData.bookings || rawData.data?.bookings || rawData || [];
@@ -3144,7 +3153,10 @@ export function MeetingRoomsPage() {
         setAllBookings(bookingsData.map((b: any) => normalizeBooking(b, localCurrentUserId, workspacePreferences.timezone)));
         setReceivedInvites(rawData.receivedInvites || []);
         try {
-          const orgResponse = await getOrganizationOverview(axiosPrivate);
+          const orgResponse = await getOrganizationOverview(
+            axiosPrivate,
+            isFounderScope ? unitScope : undefined,
+          );
           const orgData = orgResponse?.data?.data || orgResponse?.data || {};
           const rawMembers = Array.isArray(orgData.teamMembers) ? orgData.teamMembers : [];
           // Normalize org members to match the WorkspaceMember shape expected by the rest of the page.
@@ -3168,7 +3180,7 @@ export function MeetingRoomsPage() {
     // Real-time polling: refresh bookings every 30 seconds
     const pollInterval = setInterval(async () => {
       try {
-        const response = await getMeetingRoomBookings(wsId!);
+        const response = await getMeetingRoomBookings(isFounderScope ? unitScopeQueryParam(unitScope) : {});
         const rawData = response?.data?.data || response?.data || response || {};
         const details = (rawData.roomDetails || rawData.rooms || []).map((room: any) => normalizeRoomEntry(room));
         const bookingsData = rawData.bookings || rawData.data?.bookings || [];
@@ -3182,7 +3194,7 @@ export function MeetingRoomsPage() {
     }, 30000);
 
     return () => clearInterval(pollInterval);
-  }, []);
+  }, [isFounderScope, unitScope, workspacePreferences.timezone]);
 
   const visibleBookings = useMemo(() => {
     if (mainBookingTab === 'external_booking') return allBookings.filter((b) => normalize(b.bookingType) === 'external');
@@ -3336,7 +3348,7 @@ export function MeetingRoomsPage() {
 
   const reloadBookings = async () => {
     if (!workspaceId) return [];
-    const response = await getMeetingRoomBookings(workspaceId);
+    const response = await getMeetingRoomBookings(isFounderScope ? unitScopeQueryParam(unitScope) : {});
     const data = response?.data?.data || response?.data || response || {};
     const details = (data.roomDetails || data.rooms || []).map((room: any) => normalizeRoomEntry(room));
     const bookings = data.bookings || data.data?.bookings || [];
@@ -4257,7 +4269,13 @@ export function MeetingRoomsPage() {
 
   const handleRescheduleBooking = async () => {
     if (!rescheduleTimeValidation.valid) { setErrorMessage(rescheduleTimeValidation.reason); return; }
-    if (!rescheduleData?.recordId || (rescheduleStatus !== 'available' && rescheduleStatus !== 'multi-day')) return;
+    if (
+      !rescheduleData?.recordId ||
+      !rescheduleData.date ||
+      !rescheduleData.startTime ||
+      !rescheduleData.endTime ||
+      (rescheduleStatus !== 'available' && rescheduleStatus !== 'multi-day')
+    ) return;
 
     setShowRescheduleConfirm(false);
     setIsSavingBooking(true);
@@ -4454,7 +4472,7 @@ export function MeetingRoomsPage() {
     if (mainBookingTab !== 'tenant_bookings') return;
     let isMounted = true;
     setIsLoadingTenants(true);
-    getTenantCompanies()
+    getTenantCompanies(isFounderScope ? unitScopeQueryParam(unitScope) : undefined)
       .then((response) => {
         if (!isMounted) return;
         const list = Array.isArray(response?.data?.tenants) ? response.data.tenants : [];
@@ -4463,7 +4481,7 @@ export function MeetingRoomsPage() {
       .catch(() => {})
       .finally(() => { if (isMounted) setIsLoadingTenants(false); });
     return () => { isMounted = false; };
-  }, [mainBookingTab]);
+  }, [isFounderScope, mainBookingTab, unitScope]);
 
   // --------- SUMMARY CARDS (change per mainBookingTab) ---------
   const meetingSummaryCards = useMemo(() => {
@@ -4718,10 +4736,12 @@ export function MeetingRoomsPage() {
     }
   };
 
+  const isInvites = activeTab === 'invites';
+  const isExternal = mainBookingTab === 'external_booking';
+
   return (
-    <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
-      <PageFrame>
-        {isInitialLoading && (
+    <PageShell tourId="meetings-page-content">
+      {isInitialLoading && (
           <div className="flex flex-col gap-4 animate-pulse">
             {/* Header skeleton */}
             <div className="h-8 w-64 bg-slate-200 rounded-xl" />
@@ -4744,57 +4764,33 @@ export function MeetingRoomsPage() {
           <div className="flex flex-col gap-4 text-slate-700 font-pmedium" data-active-tab={mainBookingTab}>
 
             {/* 1. HEADER */}
-            <div data-tour="meetings-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  {bookingModulePageContent.title}
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  {bookingModulePageContent.description}
-                </p>
-              </div>
-              {/* <div className="flex items-center gap-2">
-                {mainBookingTab === 'my_bookings' && (
-                  <button
-                    onClick={() => {
-                      setNewBooking((prev) => ({ ...prev, floor: '', wing: '', roomType: '', roomName: '' }));
-                      setShowBookingDialog(true);
-                    }}
-                    className="w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 rounded-2xl font-pmedium text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-primary/95 active:scale-95"
-                  >
-                    <Plus size={14} strokeWidth={3} /> BOOK A ROOM
-                  </button>
-                )}
-                {mainBookingTab === 'internal_booking' && (
-                  <button
-                    onClick={() => setShowInternalBookingDialog(true)}
-                    className="w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 rounded-2xl font-pmedium text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-primary/95 active:scale-95"
-                  >
-                    <UserPlus size={14} strokeWidth={3} /> BOOK FOR MEMBER
-                  </button>
-                )}
-                {mainBookingTab === 'external_booking' && (
-                  <button
-                    onClick={() => setShowNewExternalBookingDialog(true)}
-                    className="w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 rounded-2xl font-pmedium text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-primary/95 active:scale-95"
-                  >
-                    <Globe size={14} strokeWidth={3} /> WALK-IN BOOKING
-                  </button>
-                )}
-                {mainBookingTab === 'tenant_bookings' && (
-                  <button
-                    onClick={() => setShowTenantBookingDialog(true)}
-                    className="w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 rounded-2xl font-pmedium text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-indigo-700 active:scale-95"
-                  >
-<Building2 size={14} strokeWidth={3} /> TENANT BOOKING
-                    </button>
-                )}
-              </div> */}
+            <ModuleHeader
+              tourId="meetings-header"
+              icon={CalendarCheck}
+              title={bookingModulePageContent.title}
+              subtitle={bookingModulePageContent.description}
+              actions={
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {isFounderScope ? (
+                    <div data-tour="meetings-unit-scope">
+                      <UnitScopeSelector
+                        value={unitScope}
+                        onChange={setUnitScope}
+                        allowAllUnits={false}
+                      />
+                    </div>
+                  ) : null}
+                  <ReportExportButton onClick={() => setShowExportModal(true)} />
+                </div>
+              }
+            />
 
-              {!isInitialLoading && (
-                <ReportExportButton onClick={() => setShowExportModal(true)} />
-              )}
-            </div>
+            {isReadOnlyUnitScope ? (
+              <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[11px] font-pmedium text-blue-800">
+                <Building2 size={16} className="mt-0.5 shrink-0" />
+                You are viewing another unit. Booking creation and schedule changes stay read-only until you switch back to your current unit.
+              </div>
+            ) : null}
 
             {errorMessage ? (
               <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
@@ -4815,8 +4811,10 @@ export function MeetingRoomsPage() {
                 </div>
                 <button
                   type="button"
+                  disabled={isReadOnlyUnitScope}
+                  title={isReadOnlyUnitScope ? 'Switch to the current unit to manage resources' : undefined}
                   onClick={() => goToResourcePricing()}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-wider text-amber-800 shadow-sm ring-1 ring-amber-200 transition-all hover:bg-amber-100"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-wider text-amber-800 shadow-sm ring-1 ring-amber-200 transition-all hover:bg-amber-100 disabled:cursor-not-allowed disabled:bg-amber-50 disabled:text-amber-400"
                 >
                   <Tag size={13} /> Add Resources <ArrowRight size={13} />
                 </button>
@@ -4855,140 +4853,144 @@ export function MeetingRoomsPage() {
             </div>
 
             {/* 3. SUMMARY CARDS (4-card grid, changes per tab) */}
-            <div data-tour="meetings-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-              {meetingSummaryCards.map((card) => {
-                const Icon = card.icon;
-                const labelToneClass = card.cardClass.includes('border-l')
-                  ? (card.iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400')
-                  : 'text-slate-400';
-                return (
-                  <div key={card.key} className={card.cardClass}>
-                    <div className="min-w-0">
-                      <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                      <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                    </div>
-                    <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}><Icon size={16}/></div>
-                  </div>
-                );
+            <MetricCardGrid
+              tourId="meetings-summary"
+              columns={4}
+              cards={meetingSummaryCards.map((card) => {
+                const tone = card.cardClass.includes('border-l-blue-500')
+                  ? 'blue'
+                  : card.cardClass.includes('border-l-amber-500')
+                    ? 'amber'
+                    : card.cardClass.includes('border-l-emerald-500')
+                      ? 'emerald'
+                      : card.cardClass.includes('border-l-red-500')
+                        ? 'rose'
+                        : card.cardClass.includes('border-l-violet-500')
+                          ? 'violet'
+                          : undefined;
+                return {
+                  label: card.label,
+                  value: card.value,
+                  note: '',
+                  icon: card.icon,
+                  tone,
+                } as MetricCard;
               })}
-            </div>
+            />
 
-            <div className="flex flex-col gap-6 lg:gap-8">
-
-              {/* 3. MAIN DATA TABLE */}
-              <div className="flex flex-col bg-white rounded-3xl border border-slate-200/60 shadow-sm overflow-hidden min-h-[500px]">
-
-                {/* Status, Search & Action */}
-                <div data-tour="meetings-status-filter" className="order-2 px-3 sm:px-4 lg:px-5 py-3 border-b border-slate-100/60 bg-slate-50/50 flex flex-col xl:flex-row xl:items-center gap-3">
-                  <div className="flex flex-1 items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                  {(activeTab !== 'invites'
-                    ? activeTab === 'assigned_dept_bookings'
-                      ? [
-                        { key: 'all', label: 'All' },
-                        { key: 'booked', label: 'Booked' },
-                        { key: 'in progress', label: 'In Progress' },
-                        { key: 'completed', label: 'Completed' },
-                        { key: 'cancelled', label: 'Cancelled' },
-                        { key: 'rescheduled', label: 'Rescheduled' },
-                        { key: 'rejected', label: 'Rejected' },
-                      ]
-                      : [
-                        { key: 'all', label: 'All' },
-                        { key: 'booked', label: 'Booked' },
-                        { key: 'in progress', label: 'In Progress' },
-                        { key: 'completed', label: 'Completed' },
-                        { key: 'cancelled', label: 'Cancelled' },
-                        { key: 'rescheduled', label: 'Rescheduled' },
-                      ]
-                    : isEmployeeProfile
-                      ? [
-                        { key: 'all', label: 'All' },
-                        { key: 'pending', label: 'Pending' },
-                        { key: 'rejected', label: 'Rejected' },
-                      ]
-                      : [
-                        { key: 'all', label: 'All' },
-                        { key: 'pending', label: 'Pending' },
-                        { key: 'accepted', label: 'Accepted' },
-                        { key: 'rejected', label: 'Rejected' },
-                      ]
-                  ).map((pill) => (
-                    <button
-                      key={pill.key}
-                      onClick={() => setStatusFilter(pill.key)}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-all ${statusFilter === pill.key
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
-                    >
-                      {pill.label}
-                    </button>
-                  ))}
-                  </div>
-
-                  {activeTab !== 'invites' && (
-                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center shrink-0">
-                      <label className="relative flex min-w-0 items-center rounded-xl border border-slate-200/60 bg-white shadow-sm focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 sm:w-[168px]">
-                        <CalIcon className="absolute left-3 text-slate-400 pointer-events-none" size={15} />
-                        <span className="absolute left-9 top-1 text-[8px] font-pmedium uppercase tracking-widest text-slate-400 pointer-events-none">From</span>
-                        <input
-                          type="date"
-                          aria-label="Filter bookings from date"
-                          value={bookingDateFrom}
-                          max={bookingDateTo || undefined}
-                          onChange={(event) => {
-                            const nextFromDate = event.target.value;
-                            setBookingDateFrom(nextFromDate);
-                            if (bookingDateTo && nextFromDate && bookingDateTo < nextFromDate) {
-                              setBookingDateTo(nextFromDate);
-                            }
-                          }}
-                          className="w-full rounded-xl bg-transparent pb-1.5 pl-9 pr-2 pt-4 text-[11px] font-pmedium text-slate-700 outline-none"
-                        />
-                      </label>
-                      <label className="relative flex min-w-0 items-center rounded-xl border border-slate-200/60 bg-white shadow-sm focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 sm:w-[168px]">
-                        <CalIcon className="absolute left-3 text-slate-400 pointer-events-none" size={15} />
-                        <span className="absolute left-9 top-1 text-[8px] font-pmedium uppercase tracking-widest text-slate-400 pointer-events-none">To</span>
-                        <input
-                          type="date"
-                          aria-label="Filter bookings to date"
-                          value={bookingDateTo}
-                          min={bookingDateFrom || undefined}
-                          onChange={(event) => setBookingDateTo(event.target.value)}
-                          className="w-full rounded-xl bg-transparent pb-1.5 pl-9 pr-2 pt-4 text-[11px] font-pmedium text-slate-700 outline-none"
-                        />
-                      </label>
-                      {(bookingDateFrom || bookingDateTo) && (
+                        <div className="flex flex-col gap-6 lg:gap-8">
+              {/* MAIN DATA TABLE */}
+              <DataTable
+                tableTourId="meetings-table"
+                rows={(isInvites ? displayedInvites : isExternal ? externalDisplayedBookings : displayedBookings) as any[]}
+                rowKey={isInvites ? (invite: any) => String(invite.bookingId + "-" + invite.invitedUserId) : (b: any) => String(b.recordId || b.id)}
+                loading={isInitialLoading}
+                paginate={false}
+                searchValue={mainBookingTab === 'external_booking' ? externalSearchQuery : searchQuery}
+                onSearchChange={(value) => mainBookingTab === 'external_booking' ? setExternalSearchQuery(value) : setSearchQuery(value)}
+                searchPlaceholder={mainBookingTab === 'external_booking' ? 'Search clients, rooms, purpose, or booking codes...' : 'Search rooms, hosts, or purpose...'}
+                searchTourId="meetings-search"
+                filters={activeTab !== 'invites' ? (
+                  <>
+                    <div data-tour="meetings-status-filter" className="flex flex-1 items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                      {(activeTab !== 'invites'
+                        ? activeTab === 'assigned_dept_bookings'
+                          ? [
+                            { key: 'all', label: 'All' },
+                            { key: 'booked', label: 'Booked' },
+                            { key: 'in progress', label: 'In Progress' },
+                            { key: 'completed', label: 'Completed' },
+                            { key: 'cancelled', label: 'Cancelled' },
+                            { key: 'rescheduled', label: 'Rescheduled' },
+                            { key: 'rejected', label: 'Rejected' },
+                          ]
+                          : [
+                            { key: 'all', label: 'All' },
+                            { key: 'booked', label: 'Booked' },
+                            { key: 'in progress', label: 'In Progress' },
+                            { key: 'completed', label: 'Completed' },
+                            { key: 'cancelled', label: 'Cancelled' },
+                            { key: 'rescheduled', label: 'Rescheduled' },
+                          ]
+                        : isEmployeeProfile
+                          ? [
+                            { key: 'all', label: 'All' },
+                            { key: 'pending', label: 'Pending' },
+                            { key: 'rejected', label: 'Rejected' },
+                          ]
+                          : [
+                            { key: 'all', label: 'All' },
+                            { key: 'pending', label: 'Pending' },
+                            { key: 'accepted', label: 'Accepted' },
+                            { key: 'rejected', label: 'Rejected' },
+                          ]
+                      ).map((pill) => (
                         <button
-                          type="button"
-                          onClick={() => {
-                            setBookingDateFrom('');
-                            setBookingDateTo('');
-                          }}
-                          className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-[9px] font-pmedium uppercase tracking-wider text-slate-500 shadow-sm transition-colors hover:border-slate-300 hover:text-slate-800"
-                          aria-label="Clear booking date range"
+                          key={pill.key}
+                          onClick={() => setStatusFilter(pill.key)}
+                          className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-all ${statusFilter === pill.key
+                            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
+                            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
+                          }`}
                         >
-                          <X size={13} />
-                          Clear
+                          {pill.label}
                         </button>
-                      )}
+                      ))}
                     </div>
-                  )}
-
-                  <div data-tour="meetings-search" className="relative w-full xl:w-64 shrink-0">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                    <input
-                      type="text"
-                      value={mainBookingTab === 'external_booking' ? externalSearchQuery : searchQuery}
-                      placeholder={mainBookingTab === 'external_booking' ? 'Search clients, rooms, purpose, or booking codes...' : 'Search rooms, hosts, or purpose...'}
-                      className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200/60 rounded-xl text-[13px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500 shadow-sm"
-                      onChange={(e) => mainBookingTab === 'external_booking' ? setExternalSearchQuery(e.target.value) : setSearchQuery(e.target.value)}
-                    />
-                  </div>
-
+                    {activeTab !== 'invites' && (
+                      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center shrink-0">
+                        <label className="relative flex min-w-0 items-center rounded-xl border border-slate-200/60 bg-white shadow-sm focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 sm:w-[168px]">
+                          <CalIcon className="absolute left-3 text-slate-400 pointer-events-none" size={15} />
+                          <span className="absolute left-9 top-1 text-[8px] font-pmedium uppercase tracking-widest text-slate-400 pointer-events-none">From</span>
+                          <input
+                            type="date"
+                            aria-label="Filter bookings from date"
+                            value={bookingDateFrom}
+                            max={bookingDateTo || undefined}
+                            onChange={(event) => {
+                              const nextFromDate = event.target.value;
+                              setBookingDateFrom(nextFromDate);
+                              if (bookingDateTo && nextFromDate && bookingDateTo < nextFromDate) {
+                                setBookingDateTo(nextFromDate);
+                              }
+                            }}
+                            className="w-full rounded-xl bg-transparent pb-1.5 pl-9 pr-2 pt-4 text-[11px] font-pmedium text-slate-700 outline-none"
+                          />
+                        </label>
+                        <label className="relative flex min-w-0 items-center rounded-xl border border-slate-200/60 bg-white shadow-sm focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 sm:w-[168px]">
+                          <CalIcon className="absolute left-3 text-slate-400 pointer-events-none" size={15} />
+                          <span className="absolute left-9 top-1 text-[8px] font-pmedium uppercase tracking-widest text-slate-400 pointer-events-none">To</span>
+                          <input
+                            type="date"
+                            aria-label="Filter bookings to date"
+                            value={bookingDateTo}
+                            min={bookingDateFrom || undefined}
+                            onChange={(event) => setBookingDateTo(event.target.value)}
+                            className="w-full rounded-xl bg-transparent pb-1.5 pl-9 pr-2 pt-4 text-[11px] font-pmedium text-slate-700 outline-none"
+                          />
+                        </label>
+                        {(bookingDateFrom || bookingDateTo) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBookingDateFrom('');
+                              setBookingDateTo('');
+                            }}
+                            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-[9px] font-pmedium uppercase tracking-wider text-slate-500 shadow-sm transition-colors hover:border-slate-300 hover:text-slate-800"
+                            aria-label="Clear booking date range"
+                          >
+                            <X size={13} />
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </>
+                ) : undefined}
+                toolbarActions={activeTab !== 'invites' ? (
                   <div data-tour="meetings-action-btn" className="flex items-center shrink-0">
                     {mainBookingTab === 'my_bookings' && (
-                      <button onClick={() => openBookingDialog('room')} className="rounded-2xl font-pmedium text-[10px] uppercase tracking-wider w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-primary/95 active:scale-95">
+                      <button disabled={isReadOnlyUnitScope} title={isReadOnlyUnitScope ? 'Switch to the current unit to create a booking' : undefined} onClick={() => openBookingDialog('room')} className="rounded-2xl font-pmedium text-[10px] uppercase tracking-wider w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-primary/95 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none disabled:hover:bg-slate-200 disabled:active:scale-100">
                         <Plus size={14} strokeWidth={3} /> BOOK A ROOM
                       </button>
                     )}
@@ -4996,13 +4998,14 @@ export function MeetingRoomsPage() {
                       <div className="flex flex-col gap-2">
                         <button
                           type="button"
-                          disabled={!canCreateInternalBooking}
+                          disabled={!canCreateInternalBooking || isReadOnlyUnitScope}
+                          title={isReadOnlyUnitScope ? 'Switch to the current unit to create a booking' : undefined}
                           onClick={() => openBookingDialog('internal')}
                           className="rounded-2xl font-pmedium text-[10px] uppercase tracking-wider w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-primary/95 active:scale-95 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed disabled:hover:bg-slate-200 disabled:active:scale-100"
                         >
                           <UserPlus size={14} strokeWidth={3} /> BOOK FOR MEMBER
                         </button>
-                        {!canCreateInternalBooking && (
+                        {!canCreateInternalBooking && !isReadOnlyUnitScope && (
                           <button
                             type="button"
                             onClick={goToOrganizationManagement}
@@ -5014,7 +5017,7 @@ export function MeetingRoomsPage() {
                       </div>
                     )}
                     {mainBookingTab === 'external_booking' && (
-                      <button onClick={() => openBookingDialog('external')} className="rounded-2xl font-pmedium text-[10px] uppercase tracking-wider w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-primary/95 active:scale-95">
+                      <button disabled={isReadOnlyUnitScope} title={isReadOnlyUnitScope ? 'Switch to the current unit to create a booking' : undefined} onClick={() => openBookingDialog('external')} className="rounded-2xl font-pmedium text-[10px] uppercase tracking-wider w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-primary/95 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none disabled:hover:bg-slate-200 disabled:active:scale-100">
                         <Globe size={14} strokeWidth={3} /> WALK-IN BOOKING
                       </button>
                     )}
@@ -5022,13 +5025,14 @@ export function MeetingRoomsPage() {
                       <div className="flex flex-col gap-2">
                         <button
                           type="button"
-                          disabled={!canCreateTenantBooking}
+                          disabled={!canCreateTenantBooking || isReadOnlyUnitScope}
+                          title={isReadOnlyUnitScope ? 'Switch to the current unit to create a booking' : undefined}
                           onClick={() => openBookingDialog('tenant')}
                           className="rounded-2xl font-pmedium text-[10px] uppercase tracking-wider w-full md:w-auto bg-[#2563EB] text-white px-4 py-2 flex items-center justify-center gap-1.5 shadow-sm transition-all hover:bg-indigo-700 active:scale-95 disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed disabled:hover:bg-slate-200 disabled:active:scale-100"
                         >
                           <Building2 size={14} strokeWidth={3} /> TENANT BOOKING
                         </button>
-                        {!canCreateTenantBooking && (
+                        {!canCreateTenantBooking && !isReadOnlyUnitScope && (
                           <button
                             type="button"
                             onClick={goToSalesTenantCompanies}
@@ -5040,538 +5044,176 @@ export function MeetingRoomsPage() {
                       </div>
                     )}
                   </div>
-                </div>
-
-                {/* Scope Tabs */}
-                <div aria-hidden="true" className="hidden">
-                  {mainBookingTab === 'my_bookings' && (
-                    <div data-tour="meetings-module-tabs" className="flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [&::-webkit-scrollbar]:hidden">
-                      {isEmployeeProfile ? (
-                      <>
-                        <button
-                          data-tour="meetings-scope-my-bookings"
-                          onClick={() => { setActiveTab('my_bookings'); setStatusFilter('all'); }}
-                          className={`flex-1 min-w-[130px] py-2 px-4 rounded-full text-[10px] font-pmedium uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 whitespace-nowrap ${activeTab === 'my_bookings' ? 'text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                            }`}
-                        >
-                          {activeTab === 'my_bookings' && <motion.div layoutId="roomTabs" className="absolute inset-0 bg-[#2563EB] rounded-full shadow-sm z-[-1]" />}
-                          MY BOOKINGS
-                        </button>
-                        <button
-                          data-tour="meetings-scope-invites"
-                          onClick={() => { setActiveTab('invites'); setStatusFilter('all'); }}
-                          className={`flex-1 min-w-[130px] py-2 px-4 rounded-full text-[10px] font-pmedium uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 whitespace-nowrap ${activeTab === 'invites' ? 'text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                            }`}
-                        >
-                          {activeTab === 'invites' && <motion.div layoutId="roomTabs" className="absolute inset-0 bg-[#2563EB] rounded-full shadow-sm z-[-1]" />}
-                          INVITES
-                          {actionablePendingInviteCount > 0 && (
-                            <span className="min-w-[18px] h-[18px] px-1 flex items-center justify-center bg-red-500 text-white text-[9px] font-pmedium rounded-full shadow-sm shadow-red-200 animate-pulse">
-                              {actionablePendingInviteCount}
-                            </span>
-                          )}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        {(canViewCompanyBookings || isAssignedDeptProfile || isDepartmentManagerProfile) && (
-                        <>
-                        <button data-readonly-write
-                          data-tour="meetings-scope-dept"
-                          onClick={() => {
-                            const tab = canViewCompanyBookings
-                              ? 'company_bookings'
-                              : isAssignedDeptProfile
-                                ? 'assigned_dept_bookings'
-                                : 'dept_bookings';
-                            setActiveTab(tab);
-                            setStatusFilter('all');
-                          }}
-                          className={`order-2 flex-1 min-w-[130px] py-2 px-4 rounded-full text-[10px] font-pmedium uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 whitespace-nowrap ${(activeTab === 'assigned_dept_bookings' || activeTab === 'company_bookings' || activeTab === 'dept_bookings') ? 'text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                            }`}
-                        >
-                          {(activeTab === 'assigned_dept_bookings' || activeTab === 'company_bookings' || activeTab === 'dept_bookings') && <motion.div layoutId="roomTabs" className="absolute inset-0 bg-[#2563EB] rounded-full shadow-sm z-[-1]" />}
-                          {canViewCompanyBookings ? 'COMPANY' : 'DEPARTMENT'}
-                        </button>
-                        </>
-                        )}
-                        <button
-                          data-tour="meetings-scope-my-bookings"
-                          onClick={() => { setActiveTab('my_bookings'); setStatusFilter('all'); }}
-                          className={`order-1 flex-1 min-w-[130px] py-2 px-4 rounded-full text-[10px] font-pmedium uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 whitespace-nowrap ${activeTab === 'my_bookings' ? 'text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                            }`}
-                        >
-                          {activeTab === 'my_bookings' && <motion.div layoutId="roomTabs" className="absolute inset-0 bg-[#2563EB] rounded-full shadow-sm z-[-1]" />}
-                          MY BOOKINGS
-                        </button>
-                        <button
-                          data-tour="meetings-scope-invites"
-                          onClick={() => { setActiveTab('invites'); setStatusFilter('all'); }}
-                          className={`order-3 flex-1 min-w-[130px] py-2 px-4 rounded-full text-[10px] font-pmedium uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 whitespace-nowrap ${activeTab === 'invites' ? 'text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                            }`}
-                        >
-                          {activeTab === 'invites' && <motion.div layoutId="roomTabs" className="absolute inset-0 bg-[#2563EB] rounded-full shadow-sm z-[-1]" />}
-                          INVITES
-                          {actionablePendingInviteCount > 0 && (
-                            <span className="min-w-[18px] h-[18px] px-1 flex items-center justify-center bg-red-500 text-white text-[9px] font-pmedium rounded-full shadow-sm shadow-red-200 animate-pulse">
-                              {actionablePendingInviteCount}
-                            </span>
-                          )}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                  )}
-                  {mainBookingTab !== 'my_bookings' && (
-                    <div data-tour="meetings-module-tabs" className="flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [&::-webkit-scrollbar]:hidden">
-                      <button
-                        onClick={() => { setActiveTab('bookings'); setStatusFilter('all'); }}
-                        className={`flex-1 min-w-[150px] py-2 px-4 rounded-full text-[10px] font-pmedium uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 whitespace-nowrap ${activeTab === 'bookings' ? 'text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
-                      >
-                        {activeTab === 'bookings' && <motion.div layoutId="roomTabs" className="absolute inset-0 bg-[#2563EB] rounded-full shadow-sm z-[-1]" />}
-                        BOOKINGS
-                      </button>
-                      <button
-                        onClick={() => { setActiveTab('booking_history'); setStatusFilter('all'); }}
-                        className={`flex-1 min-w-[150px] py-2 px-4 rounded-full text-[10px] font-pmedium uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 whitespace-nowrap ${activeTab === 'booking_history' ? 'text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
-                      >
-                        {activeTab === 'booking_history' && <motion.div layoutId="roomTabs" className="absolute inset-0 bg-[#2563EB] rounded-full shadow-sm z-[-1]" />}
-                        BOOKING HISTORY
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Desktop Table */}
-                <div className="order-3">
-                  {activeTab !== 'invites' ? (
-                  <>
-                    {/* -- External Bookings Table (Tasks 18/19/21) -- */}
-                    {mainBookingTab === 'external_booking' ? (
-                      <>
-                        {/* Desktop external table */}
-                        <div className="hidden md:block overflow-x-auto">
-                          <table data-tour="meetings-table" className="w-full text-left border-collapse">
-                            <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                              <tr>
-                                <th className="px-5 py-4">Client Name</th>
-                                <th className="px-5 py-4">Resource</th>
-                                <th className="px-5 py-4">Date &amp; Slot</th>
-                                <th className="px-5 py-4 text-center">Payment</th>
-                                <th className="px-5 py-4 text-center">Status</th>
-                                <th className="px-5 py-4 text-center">Actions</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100/60">
-                              {externalDisplayedBookings.map((b) => {
-                                const displayStatus = getBookingDisplayStatus(b);
-                                const paymentStatus = (b as any).paymentStatus as string | undefined;
-                                const canCancel = displayStatus !== 'cancelled' && displayStatus !== 'completed';
-                                return (
-                                  <tr key={b.recordId || b.id} className="hover:bg-slate-50/50 transition-colors group">
-                                    <td className="px-5 py-4">
-                                      <p className="font-pmedium text-[#0F172A] text-[13px]">{getExternalClientName(b) || ''}</p>
-                                    </td>
-                                    <td className="px-5 py-4">
-                                      <div className="flex items-center gap-2">
-                                        <Building size={14} className="text-primary shrink-0" />
-                                        <p className="font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap">{b.roomName}</p>
-                                      </div>
-                                    </td>
-                                    <td className="px-5 py-4">
-                                      {renderScheduleSummary(b)}
-                                    </td>
-                                    <td className="px-5 py-4 text-center">
-                                      <span className={`px-2.5 py-1 inline-flex items-center justify-center rounded-md text-[10px] font-pmedium uppercase tracking-wider border ${
-                                        paymentStatus === 'Paid'
-                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                          : 'bg-amber-50 text-amber-700 border-amber-200'
-                                      }`}>
-                                        {getExternalPaymentLabel(b)}
-                                      </span>
-                                    </td>
-                                    <td className="px-5 py-4 text-center">
-                                      <span className={`${statusPillClass(displayStatus)} justify-center gap-1.5`}>
-                                        {displayStatus}
-                                      </span>
-                                    </td>
-                                    <td className="px-5 py-4 text-center">
-                                      <div className="flex items-center justify-center gap-1.5">
-                                        <button onClick={() => setViewingBooking(b)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
-                                        {displayStatus === 'booked' && (
-                                        <button onClick={() => { setRescheduleData(buildRescheduleBookingData(b)); setRescheduleInviteeIds([]); setShowRescheduleDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-purple-100 hover:text-purple-700 rounded-lg transition-all" title="Reschedule"><CalendarClock size={15} strokeWidth={2.5} /></button>
-                                        )}
-                                        {displayStatus === 'in progress' && (
-                                          <button onClick={() => { setExtendBooking(b); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all" title="Extend Booking"><Clock size={15} strokeWidth={2.5} /></button>
-                                        )}
-                                        {canCancel && (
-                                          <button onClick={() => { setBookingToCancel(b); setShowCancelDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Cancel Booking"><XCircle size={15} strokeWidth={2.5} /></button>
-                                        )}
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                              {externalDisplayedBookings.length === 0 && (
-                                <tr>
-                                  <td colSpan={6} className="px-6 py-16 text-center">
-                                    <div className="flex flex-col items-center gap-3">
-                                      <Globe size={32} className="text-slate-300" />
-                                      <p className="text-sm font-pmedium text-slate-400">No external bookings yet. Click &quot;Walk-in Booking&quot; to get started.</p>
-                                    </div>
-                                  </td>
-                                </tr>
-                              )}
-                            </tbody>
-                          </table>
+                ) : undefined}
+                columns={
+                  isInvites ? [
+                    { key: 'room', header: 'Meeting Room', render: (invite) => (
+                      <div className="flex items-center gap-2.5 min-w-[180px]">
+                        <Building size={16} className="text-primary" />
+                        <div className="min-w-0">
+                          <p className="font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap">{invite.roomName}</p>
+                          <p className="text-[11px] font-pmedium text-slate-400">{invite.department}</p>
                         </div>
-
-                        {/* Mobile cards for external bookings */}
-                        <div className="md:hidden flex flex-col p-4 gap-4 bg-slate-50/30">
-                          {externalDisplayedBookings.map((b) => {
-                            const displayStatus = getBookingDisplayStatus(b);
-                            const paymentStatus = (b as any).paymentStatus as string | undefined;
-                            const canCancel = displayStatus !== 'cancelled' && displayStatus !== 'completed';
-                            return (
-                              <div key={b.recordId || b.id} className="bg-white border border-slate-200/60 rounded-2xl p-4 shadow-sm flex flex-col gap-3">
-                                <div className="flex justify-between items-start">
-                                  <div>
-                                    <p className="font-pmedium text-[#0F172A] text-sm">{getExternalClientName(b) || ''}</p>
-                                    <p className="text-[11px] font-pmedium text-slate-500">{b.roomName}</p>
-                                  </div>
-                                  <span className={statusPillClass(displayStatus)}>
-                                    {displayStatus}
-                                  </span>
-                                </div>
-                                <div className="grid grid-cols-2 gap-2 bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs font-pmedium text-slate-600">
-                                  <div>
-                                    <span className="text-[10px] font-pmedium text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Date</span>
-                                    {b.date}{b.endDate && b.endDate !== b.date ? ` ? ${b.endDate}` : ''}
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] font-pmedium text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Time</span>
-                                    {formatTime12h(b.startTime)} {formatTime12h(b.endTime)}
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] font-pmedium text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Payment</span>
-                                    <span className={`px-2 py-0.5 rounded text-[9px] font-pmedium uppercase border ${paymentStatus === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                                      {getExternalPaymentLabel(b)}
-                                    </span>
-                                  </div>
-                                </div>
-                                <div className="flex justify-end gap-2 pt-1 border-t border-slate-100">
-                                  <button onClick={() => setViewingBooking(b)} className="flex-1 py-2 bg-white border border-slate-200 text-slate-600 font-bold text-xs rounded-xl shadow-sm">Details</button>
-                                  {displayStatus === 'booked' && (
-                                    <button onClick={() => { setRescheduleData(buildRescheduleBookingData(b)); setRescheduleInviteeIds([]); setShowRescheduleDialog(true); }} className="flex-1 py-2 bg-purple-50 border border-purple-200 text-purple-700 font-bold text-xs rounded-xl shadow-sm">Reschedule</button>
-                                  )}
-                                  {displayStatus === 'in progress' && (
-                                    <button onClick={() => { setExtendBooking(b); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="flex-1 py-2 bg-amber-50 border border-amber-200 text-amber-700 font-bold text-xs rounded-xl shadow-sm">Extend</button>
-                                  )}
-                                  {canCancel && (
-                                    <button onClick={() => { setBookingToCancel(b); setShowCancelDialog(true); }} className="flex-1 py-2 bg-red-50 border border-red-200 text-red-600 font-bold text-xs rounded-xl shadow-sm">Cancel</button>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                          {externalDisplayedBookings.length === 0 && (
-                            <div className="py-12 text-center">
-                              <Globe size={32} className="text-slate-300 mx-auto mb-3" />
-                              <p className="text-sm font-pmedium text-slate-400">No external bookings yet. Click &quot;Walk-in Booking&quot; to get started.</p>
-                            </div>
+                      </div>
+                    )},
+                    { key: 'invitedBy', header: 'Invited By', render: (invite) => {
+                      const inviteName = resolveInviteDisplayName(invite);
+                      return (
+                        <div>
+                          <p className="text-[13px] font-pmedium text-[#0F172A]">{invite.bookedByName}</p>
+                          <p className="text-[11px] font-pmedium text-slate-400">{inviteName}</p>
+                        </div>
+                      )
+                    }},
+                    { key: 'schedule', header: 'Schedule', render: (invite) => (
+                      <div className="text-[12px] font-pmedium text-slate-600 flex flex-col gap-0.5">
+                        <span className="font-pmedium text-[#0F172A]">{invite.date}</span>
+                        <span className="whitespace-nowrap">{formatTimeSlot(invite.startTime, invite.endTime)}</span>
+                      </div>
+                    )},
+                    { key: 'status', header: 'Status', render: (invite) => (
+                      <span className={`${statusPillClass(statusLabel(invite.status))} justify-center gap-1.5`}>
+                        {statusLabel(invite.status)}
+                      </span>
+                    )},
+                    { key: 'action', header: 'Action', render: (invite) => {
+                      const inviteLinkedBooking = allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null;
+                      const canRespond = isInviteResponseOpen(inviteLinkedBooking) && invite.status === 'pending';
+                      return (
+                        <div className="flex justify-center gap-1.5 transition-opacity">
+                          <button onClick={() => setViewingBooking(allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
+                          {invite.status === 'pending' && canRespond && !isReadOnlyUnitScope && (
+                            <>
+                              <button onClick={() => handleInviteResponse(invite, 'accepted')} className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-all" title="Accept"><CheckCircle2 size={15} strokeWidth={2.5} /></button>
+                              <button onClick={() => handleInviteResponse(invite, 'rejected')} className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-all" title="Reject"><XCircle size={15} strokeWidth={2.5} /></button>
+                            </>
+                          )}
+                          {invite.status === 'pending' && !canRespond && (
+                            <span className="px-2 py-1 rounded-md text-[9px] font-pmedium uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">Expired</span>
+                          )}
+                          {invite.status === 'rejected' && invite.responseReason && (
+                            <button onClick={() => setViewingBooking(allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null)} className="p-1.5 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-lg transition-all" title="View Reject Reason">Reason</button>
                           )}
                         </div>
-                      </>
-                    ) : (
-                    <>
-                    <div className="hidden md:block overflow-x-auto">
-                      <table data-tour="meetings-table" className="w-full text-left border-collapse">
-                        <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                          <tr>
-                            <th className="px-5 py-4">Meeting Room</th>
-                            <th className="px-5 py-4">Type</th>
-                            <th className="px-5 py-4">Role</th>
-                            <th className="px-5 py-4">Host</th>
-                            <th className="px-5 py-4">Date</th>
-                            <th className="px-5 py-4">Start &amp; End Time</th>
-                            <th className="px-5 py-4 text-center">Status</th>
-                            <th className="px-5 py-4 text-center">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100/60">
-                          {displayedBookings.map((b) => {
-                            const displayStatus = getBookingDisplayStatus(b);
-                            const canManageBooking = mainBookingTab === 'tenant_bookings'
-                              ? canManageOwnBooking(b)
-                              : (isMyBooking(b) && !b.isInvitedMeeting && canManageOwnBooking(b));
-                            const canRescheduleBooking = canManageBooking && canRescheduleOwnBooking(b);
-                            const canExtendBooking = canManageBooking && canExtendOwnBooking(b);
-
-                            return (
-                              <tr key={b.recordId || b.id} className="hover:bg-slate-50/50 transition-colors group">
-                                <td className="px-5 py-4">
-                                  <div className="flex items-center gap-2.5 min-w-[180px]">
-                                    <Building size={16} className="text-primary" />
-                                    <div className="min-w-0">
-                                      <p className="font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap">{b.roomName}</p>
-                                      {/* <p className="text-[11px] font-pmedium text-slate-400">{getBookingDisplayCount()} Booking{b.roomCapacity ? ` - ${b.roomCapacity} seats` : ''}</p> */}
-                                      <span className={`mt-1 inline-flex px-2 py-0.5 rounded-full border text-[9px] font-pmedium uppercase tracking-wider ${getBookingTagBadge(b)}`}>
-                                        {getBookingTagLabel(b)}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap text-[12px] text-slate-600">
-                                  {b.roomType || roomCatalog.find((room) => room.name === b.roomName)?.type || getMeetingRoomTypeFromName(b.roomName)}
-                                </td>
-                                <td className="px-5 py-4 text-[12px] text-slate-600">
-                                  {b.bookedByRole ? b.bookedByRole.replace(/[-_]/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase()) : (<>
-                                  {b.department || ''}
-                                  </>)}
-                                </td>
-                                <td className="px-5 py-4">
-                                  <p className="text-[13px] font-pmedium text-[#0F172A]">
-                                    {normalize(b.bookingType) === 'tenant'
-                                      ? ((b as any).bookedByTenantCompanyName || b.department || 'Tenant Company')
-                                      : ((b as any).bookedForName || b.bookedByName)}
-                                    {getInviteMeetingLabel(b) ? ` (${getInviteMeetingLabel(b)})` : ''}
-                                  </p>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap text-[12px] text-slate-600">
-                                  {b.date || ''}
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap text-[12px] text-slate-600">
-                                  {formatTimeSlot(b.startTime || b.checkIn, b.endTime || b.checkOut)}
-                                </td>
-                                <td className="px-5 py-4 text-center">
-                                  <span className={`${statusPillClass(displayStatus)} justify-center gap-1.5`}>
-                                    {displayStatus}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-4 text-center">
-                                  <div className="flex items-center justify-center gap-1.5">
-                                    <button onClick={() => setViewingBooking(b)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
-                                    {canRescheduleBooking && (
-                                      <>
-                                        <button onClick={() => { setRescheduleData(buildRescheduleBookingData(b)); setRescheduleInviteeIds(b.inviteeUserIds || []); setShowRescheduleDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-purple-100 hover:text-purple-700 rounded-lg transition-all" title="Reschedule"><CalendarClock size={15} strokeWidth={2.5} /></button>
-                                        <button onClick={() => { setBookingToCancel(b); setShowCancelDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Cancel Booking"><XCircle size={15} strokeWidth={2.5} /></button>
-                                      </>
-                                    )}
-                                    {canExtendBooking && (
-                                      <button onClick={() => { setExtendBooking(b); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all" title="Extend Booking"><Clock size={15} strokeWidth={2.5} /></button>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                          {displayedBookings.length === 0 && (
-                            <tr><td colSpan={8} className="px-6 py-16 text-center text-sm font-pmedium text-slate-400 bg-slate-50/30">No bookings found matching your criteria.</td></tr>
+                      )
+                    }},
+                  ] : isExternal ? [
+                    { key: 'client', header: 'Client Name', render: (b) => (
+                      <p className="font-pmedium text-[#0F172A] text-[13px]">{getExternalClientName(b) || ''}</p>
+                    )},
+                    { key: 'resource', header: 'Resource', render: (b) => (
+                      <div className="flex items-center gap-2">
+                        <Building size={14} className="text-primary shrink-0" />
+                        <p className="font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap">{b.roomName}</p>
+                      </div>
+                    )},
+                    { key: 'schedule', header: 'Date & Slot', render: (b) => renderScheduleSummary(b) },
+                    { key: 'payment', header: 'Payment', render: (b) => {
+                      const paymentStatus = (b as any).paymentStatus as string | undefined;
+                      return (
+                        <span className={`px-2.5 py-1 inline-flex items-center justify-center rounded-md text-[10px] font-pmedium uppercase tracking-wider border ${paymentStatus === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                          {getExternalPaymentLabel(b)}
+                        </span>
+                      )
+                    }},
+                    { key: 'status', header: 'Status', render: (b) => {
+                      const displayStatus = getBookingDisplayStatus(b);
+                      return (
+                        <span className={`${statusPillClass(displayStatus)} justify-center gap-1.5`}>
+                          {displayStatus}
+                        </span>
+                      )
+                    }},
+                    { key: 'actions', header: 'Actions', render: (b) => {
+                      const displayStatus = getBookingDisplayStatus(b);
+                      const paymentStatus = (b as any).paymentStatus as string | undefined;
+                      const canCancel = displayStatus !== 'cancelled' && displayStatus !== 'completed';
+                      return (
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button onClick={() => setViewingBooking(b)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
+                          {displayStatus === 'booked' && !isReadOnlyUnitScope && (
+                            <button onClick={() => { setRescheduleData(buildRescheduleBookingData(b)); setRescheduleInviteeIds([]); setShowRescheduleDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-purple-100 hover:text-purple-700 rounded-lg transition-all" title="Reschedule"><CalendarClock size={15} strokeWidth={2.5} /></button>
                           )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {/* Mobile Cards */}
-                    <div className="md:hidden flex flex-col p-4 gap-4 bg-slate-50/30">
-                      {displayedBookings.map((b) => {
-                        const displayStatus = getBookingDisplayStatus(b);
-                        const canManageBooking = mainBookingTab === 'tenant_bookings'
-                          ? canManageOwnBooking(b)
-                          : (isMyBooking(b) && !b.isInvitedMeeting && canManageOwnBooking(b));
-                        const canRescheduleBooking = canManageBooking && canRescheduleOwnBooking(b);
-                        const canExtendBooking = canManageBooking && canExtendOwnBooking(b);
-
-                        return (
-                          <div key={b.recordId || b.id} className="bg-white border border-slate-200/60 rounded-2xl p-4 shadow-sm flex flex-col gap-3">
-                            <div className="flex justify-between items-start">
-                              <div className="flex items-center gap-2 min-w-[180px]">
-                                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary"><Building size={14} strokeWidth={2.5} /></div>
-                                <div className="min-w-0">
-                                  <p className="font-pmedium text-[#0F172A] text-sm leading-tight whitespace-nowrap">{b.roomName}</p>
-                                  <p className="text-[11px] font-pmedium text-slate-500">
-                                    {(b as any).bookedForName || b.bookedByName}
-                                    {getInviteMeetingLabel(b) ? ` (${getInviteMeetingLabel(b)})` : ''}
-                                  </p>
-                                </div>
-                              </div>
-                              <span className={statusPillClass(displayStatus)}>
-                                {displayStatus}
-                              </span>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2 bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs font-pmedium text-slate-600">
-                              <div>
-                                <span className="text-[10px] text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Date</span>
-                                {b.date}
-                              </div>
-                              <div>
-                                <span className="text-[10px] text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Time</span>
-                                {b.checkIn} - {b.checkOut}
-                              </div>
-                              {(Number(b.totalAmount || 0) > 0 || Number(b.extensionAmount || 0) > 0) && (
-                                <div className="col-span-2">
-                                  <span className="text-[10px] text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Amount</span>
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="font-pmedium text-[#0F172A]">{formatCurrency(b.totalAmount || 0)}</span>
-                                    {Number(b.extensionAmount || 0) > 0 && (
-                                      <span className="text-[10px] font-pmedium text-slate-500">Extension: {formatCurrency(b.extensionAmount)}</span>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="flex justify-end gap-2 pt-1 border-t border-slate-100">
-                              <button onClick={() => setViewingBooking(b)} className="flex-1 py-2 bg-white border border-slate-200 text-slate-600 font-bold text-xs rounded-xl shadow-sm">Details</button>
-                              {canRescheduleBooking && (
-                                <>
-                                  <button onClick={() => { setRescheduleData(buildRescheduleBookingData(b)); setRescheduleInviteeIds(b.inviteeUserIds || []); setShowRescheduleDialog(true); }} className="flex-1 py-2 bg-purple-50 border border-purple-200 text-purple-700 font-bold text-xs rounded-xl shadow-sm">Reschedule</button>
-                                  <button onClick={() => { setBookingToCancel(b); setShowCancelDialog(true); }} className="flex-1 py-2 bg-red-50 border border-red-200 text-red-600 font-bold text-xs rounded-xl shadow-sm">Cancel</button>
-                                </>
-                              )}
-                              {canExtendBooking && (
-                                <button onClick={() => { setExtendBooking(b); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="flex-1 py-2 bg-amber-50 border border-amber-200 text-amber-700 font-bold text-xs rounded-xl shadow-sm">Extend</button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                      {displayedBookings.length === 0 && (
-                        <div className="py-12 text-center text-sm font-pmedium text-slate-400">No bookings found.</div>
-                      )}
-                    </div>
-                    </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div className="hidden md:block overflow-x-auto">
-                      <table data-tour="meetings-table" className="w-full text-left border-collapse">
-                        <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                          <tr>
-                            <th className="px-5 py-4">Meeting Room</th>
-                            <th className="px-5 py-4">Invited By</th>
-                            <th className="px-5 py-4">Schedule</th>
-                            <th className="px-5 py-4 text-center">Status</th>
-                            <th className="px-5 py-4 text-center">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100/60">
-                          {displayedInvites.map((invite) => (
-                            (() => {
-                              const inviteLinkedBooking = allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null;
-                              const canRespond = isInviteResponseOpen(inviteLinkedBooking) && invite.status === 'pending';
-                              const inviteName = resolveInviteDisplayName(invite);
-
-                              return (
-                                <tr key={`${invite.bookingId}-${invite.invitedUserId}`} className="hover:bg-slate-50/50 transition-colors group">
-                                  <td className="px-5 py-4">
-                                    <div className="flex items-center gap-2.5 min-w-[180px]">
-                                      <Building size={16} className="text-primary" />
-                                      <div className="min-w-0">
-                                        <p className="font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap">{invite.roomName}</p>
-                                        <p className="text-[11px] font-pmedium text-slate-400">{invite.department}</p>
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td className="px-5 py-4">
-                                    <p className="text-[13px] font-pmedium text-[#0F172A]">{invite.bookedByName}</p>
-                                    <p className="text-[11px] font-pmedium text-slate-400">{inviteName}</p>
-                                  </td>
-                                  <td className="px-5 py-4">
-                                    <div className="text-[12px] font-pmedium text-slate-600 flex flex-col gap-0.5">
-                                      <span className="font-pmedium text-[#0F172A]">{invite.date}</span>
-                                      <span className="whitespace-nowrap">{formatTimeSlot(invite.startTime, invite.endTime)}</span>
-                                    </div>
-                                  </td>
-                                  <td className="px-5 py-4 text-center">
-                                    <span className={`${statusPillClass(statusLabel(invite.status))} justify-center gap-1.5`}>
-                                      {statusLabel(invite.status)}
-                                    </span>
-                                  </td>
-                                  <td className="px-5 py-4">
-                                    <div className="flex justify-center gap-1.5 transition-opacity">
-                                      <button onClick={() => setViewingBooking(allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
-                                      {invite.status === 'pending' && canRespond && (
-                                        <>
-                                          <button onClick={() => handleInviteResponse(invite, 'accepted')} className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-all" title="Accept"><CheckCircle2 size={15} strokeWidth={2.5} /></button>
-                                          <button onClick={() => handleInviteResponse(invite, 'rejected')} className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-all" title="Reject"><XCircle size={15} strokeWidth={2.5} /></button>
-                                        </>
-                                      )}
-                                      {invite.status === 'pending' && !canRespond && (
-                                        <span className="px-2 py-1 rounded-md text-[9px] font-pmedium uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">Expired</span>
-                                      )}
-                                      {invite.status === 'rejected' && invite.responseReason && (
-                                        <button onClick={() => setViewingBooking(allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null)} className="p-1.5 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-lg transition-all" title="View Reject Reason">Reason</button>
-                                      )}
-                                    </div>
-                                  </td>
-                                </tr>
-                              );
-                            })()
-                          ))}
-                          {displayedInvites.length === 0 && (
-                            <tr><td colSpan={5} className="px-6 py-16 text-center text-sm font-pmedium text-slate-400 bg-slate-50/30">No meeting invites found.</td></tr>
+                          {displayStatus === 'in progress' && !isReadOnlyUnitScope && (
+                            <button onClick={() => { setExtendBooking(b); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all" title="Extend Booking"><Clock size={15} strokeWidth={2.5} /></button>
                           )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="md:hidden flex flex-col p-4 gap-4 bg-slate-50/30">
-                      {displayedInvites.map((invite) => (
-                        (() => {
-                          const inviteLinkedBooking = allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null;
-                          const canRespond = isInviteResponseOpen(inviteLinkedBooking) && invite.status === 'pending';
-
-                          return (
-                            <div key={`${invite.bookingId}-${invite.invitedUserId}`} className="bg-white border border-slate-200/60 rounded-2xl p-4 shadow-sm flex flex-col gap-3">
-                              <div className="flex justify-between items-start gap-3">
-                                <div className="min-w-0">
-                                  <p className="font-pmedium text-[#0F172A] text-sm leading-tight whitespace-nowrap">{invite.roomName}</p>
-                                  <p className="text-[11px] font-pmedium text-slate-500">{invite.bookedByName}</p>
-                                </div>
-                                <span className={statusPillClass(statusLabel(invite.status))}>
-                                  {statusLabel(invite.status)}
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-2 gap-2 bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs font-pmedium text-slate-600">
-                                <div>
-                                  <span className="text-[10px] text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Date</span>
-                                  {invite.date}
-                                </div>
-                                <div>
-                                  <span className="text-[10px] text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Time</span>
-                                  <span className="whitespace-nowrap">{formatTimeSlot(invite.startTime, invite.endTime)}</span>
-                                </div>
-                              </div>
-                              <div className="flex justify-end gap-2 pt-1 border-t border-slate-100">
-                                <button onClick={() => setViewingBooking(allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null)} className="flex-1 py-2 bg-white border border-slate-200 text-slate-600 font-bold text-xs rounded-xl shadow-sm">Details</button>
-                                {invite.status === 'pending' && canRespond && (
-                                  <>
-                                    <button onClick={() => handleInviteResponse(invite, 'accepted')} className="flex-1 py-2 bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-xs rounded-xl shadow-sm">Accept</button>
-                                    <button onClick={() => handleInviteResponse(invite, 'rejected')} className="flex-1 py-2 bg-red-50 border border-red-200 text-red-600 font-bold text-xs rounded-xl shadow-sm">Reject</button>
-                                  </>
-                                )}
-                                {invite.status === 'pending' && !canRespond && (
-                                  <div className="flex-1 py-2 text-center bg-slate-50 border border-slate-200 text-slate-500 font-bold text-xs rounded-xl shadow-sm">Expired</div>
-                                )}
-                                {invite.status === 'rejected' && invite.responseReason && (
-                                  <button onClick={() => setViewingBooking(allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null)} className="flex-1 py-2 bg-purple-50 border border-purple-200 text-purple-700 font-bold text-xs rounded-xl shadow-sm">Reason</button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })()
-                      ))}
-                      {displayedInvites.length === 0 && (
-                        <div className="py-12 text-center text-sm font-pmedium text-slate-400">No meeting invites found.</div>
-                      )}
-                    </div>
-                  </>
-                  )}
-                </div>
-              </div>
+                          {canCancel && !isReadOnlyUnitScope && (
+                            <button onClick={() => { setBookingToCancel(b); setShowCancelDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Cancel Booking"><XCircle size={15} strokeWidth={2.5} /></button>
+                          )}
+                        </div>
+                      )
+                    }},
+                  ] : [
+                    { key: 'room', header: 'Meeting Room', render: (b) => (
+                      <div className="flex items-center gap-2.5 min-w-[180px]">
+                        <Building size={16} className="text-primary" />
+                        <div className="min-w-0">
+                          <p className="font-pmedium text-[#0F172A] text-[13px] whitespace-nowrap">{b.roomName}</p>
+                          <span className={`mt-1 inline-flex px-2 py-0.5 rounded-full border text-[9px] font-pmedium uppercase tracking-wider ${getBookingTagBadge(b)}`}>
+                            {getBookingTagLabel(b)}
+                          </span>
+                        </div>
+                      </div>
+                    )},
+                    { key: 'type', header: 'Type', render: (b) => (
+                      <span className="whitespace-nowrap text-[12px] text-slate-600">{b.roomType || roomCatalog.find((room) => room.name === b.roomName)?.type || getMeetingRoomTypeFromName(b.roomName)}</span>
+                    )},
+                    { key: 'role', header: 'Role', render: (b) => (
+                      <span className="text-[12px] text-slate-600">{b.bookedByRole ? b.bookedByRole.replace(/[-_]/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase()) : (b.department || '')}</span>
+                    )},
+                    { key: 'host', header: 'Host', render: (b) => {
+                      const displayStatus = getBookingDisplayStatus(b);
+                      return (
+                        <p className="text-[13px] font-pmedium text-[#0F172A]">
+                          {normalize(b.bookingType) === 'tenant'
+                            ? ((b as any).bookedByTenantCompanyName || b.department || 'Tenant Company')
+                            : ((b as any).bookedForName || b.bookedByName)}
+                          {getInviteMeetingLabel(b) ? ` (${getInviteMeetingLabel(b)})` : ''}
+                        </p>
+                      )
+                    }},
+                    { key: 'date', header: 'Date', render: (b) => (
+                      <span className="whitespace-nowrap text-[12px] text-slate-600">{b.date || ''}</span>
+                    )},
+                    { key: 'time', header: 'Start & End Time', render: (b) => (
+                      <span className="whitespace-nowrap text-[12px] text-slate-600">{formatTimeSlot(b.startTime || b.checkIn, b.endTime || b.checkOut)}</span>
+                    )},
+                    { key: 'status', header: 'Status', render: (b) => {
+                      const displayStatus = getBookingDisplayStatus(b);
+                      return (
+                        <span className={`${statusPillClass(displayStatus)} justify-center gap-1.5`}>
+                          {displayStatus}
+                        </span>
+                      )
+                    }},
+                    { key: 'action', header: 'Action', render: (b) => {
+                      const displayStatus = getBookingDisplayStatus(b);
+                      const canManageBooking = !isReadOnlyUnitScope && (mainBookingTab === 'tenant_bookings'
+                        ? canManageOwnBooking(b)
+                        : (isMyBooking(b) && !b.isInvitedMeeting && canManageOwnBooking(b)));
+                      const canRescheduleBooking = canManageBooking && canRescheduleOwnBooking(b);
+                      const canExtendBooking = canManageBooking && canExtendOwnBooking(b);
+                      return (
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button onClick={() => setViewingBooking(b)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
+                          {canRescheduleBooking && (
+                            <>
+                              <button onClick={() => { setRescheduleData(buildRescheduleBookingData(b)); setRescheduleInviteeIds(b.inviteeUserIds || []); setShowRescheduleDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-purple-100 hover:text-purple-700 rounded-lg transition-all" title="Reschedule"><CalendarClock size={15} strokeWidth={2.5} /></button>
+                              <button onClick={() => { setBookingToCancel(b); setShowCancelDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Cancel Booking"><XCircle size={15} strokeWidth={2.5} /></button>
+                            </>
+                          )}
+                          {canExtendBooking && (
+                            <button onClick={() => { setExtendBooking(b); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all" title="Extend Booking"><Clock size={15} strokeWidth={2.5} /></button>
+                          )}
+                        </div>
+                      )
+                    }},
+                  ]
+                }
+                emptyText={
+                  isInvites ? 'No meeting invites found.' : isExternal ? 'No external bookings yet. Click "Walk-in Booking" to get started.' : 'No bookings found matching your criteria.'
+                }
+              />
 
               {/* 4. AVAILABILITY AND UPCOMING (BELOW TABLE) */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 lg:gap-8">
@@ -5747,8 +5389,6 @@ export function MeetingRoomsPage() {
 
           </div>
         )}
-
-      </PageFrame>
 
       {/* --- ALL MODALS --- */}
 
@@ -7209,7 +6849,7 @@ export function MeetingRoomsPage() {
                   const pricePerHour = Number(room?.pricePerHour || 0);
                   const rescheduleEndDate = (rescheduleData as any).endDate || rescheduleData.date;
                   const origPricing = computeExternalPricing(pricePerHour, (rescheduleData as any).originalStartTime || rescheduleData.startTime, (rescheduleData as any).originalEndTime || rescheduleData.endTime, 'flat', 0, taxConfig);
-                  const newPricing = computeExternalPricingMultiDay(pricePerHour, rescheduleData.date, rescheduleData.startTime, rescheduleEndDate, rescheduleData.endTime, 'flat', 0, BOOKING_DAY_START_MINUTES, BOOKING_DAY_END_MINUTES, taxConfig);
+                  const newPricing = computeExternalPricingMultiDay(pricePerHour, rescheduleData.date || '', rescheduleData.startTime || '', rescheduleEndDate || '', rescheduleData.endTime || '', 'flat', 0, BOOKING_DAY_START_MINUTES, BOOKING_DAY_END_MINUTES, taxConfig);
                   const origTotal = Number(rescheduleData.totalAmount || origPricing.totalAmount || 0);
                   const newTotal = newPricing.totalAmount;
                   const diff = newTotal - origTotal;
@@ -8589,6 +8229,6 @@ export function MeetingRoomsPage() {
         onExport={handleExportReport}
       />
 
-    </div>
+    </PageShell>
   );
 }

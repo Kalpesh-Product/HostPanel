@@ -54,6 +54,7 @@ import {
   formatSeconds,
 } from "@/components/attendance/useLiveTimes";
 import { statusPillClass } from "../../lib/status-pill";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import {
   getWorkspaceDateKey,
@@ -460,6 +461,12 @@ export function AttendancePage() {
   const isOwnerProfile =
     membershipRole === "owner" || membershipRole === "founder";
   const isSuperAdminProfile = membershipRole === "super-admin";
+  const isFounderScope = isOwnerProfile || isSuperAdminProfile;
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const unitParams = useMemo(
+    () => isFounderScope ? unitScopeQueryParam(unitScope) : {},
+    [isFounderScope, unitScope],
+  );
   const isAdminProfile =
     canAccessAdminDashboard(currentUser) ||
     membershipRole === "admin" ||
@@ -741,8 +748,8 @@ export function AttendancePage() {
       setErrorMessage("");
       try {
         const [myRes, teamRes] = await Promise.all([
-          getMyAttendance({ month: selectedMonth }),
-          getTeamAttendance({ month: selectedMonth }),
+          getMyAttendance({ month: selectedMonth, ...unitParams }),
+          getTeamAttendance({ month: selectedMonth, ...unitParams }),
         ]);
         if (!mounted) return;
         const myData = myRes || {};
@@ -772,7 +779,7 @@ export function AttendancePage() {
     return () => {
       mounted = false;
     };
-  }, [selectedMonth]);
+  }, [selectedMonth, unitParams]);
 
   useEffect(() => {
     let mounted = true;
@@ -862,7 +869,7 @@ export function AttendancePage() {
   /* ── Clock Handlers ── */
   const reloadMyAttendance = async () => {
     try {
-      const res = await getMyAttendance({ month: selectedMonth });
+      const res = await getMyAttendance({ month: selectedMonth, ...unitParams });
       const data = res || {};
       if (Array.isArray(data.records)) setMyRecords(data.records);
       if (data.stats) setMyStats(data.stats);
@@ -877,7 +884,6 @@ export function AttendancePage() {
       reloadMyAttendance();
     }, 60_000);
     return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, selectedMonth]);
 
   /* ── Correction Handlers ── */
@@ -979,7 +985,7 @@ export function AttendancePage() {
       });
       setShowCorrectionForm(false);
       setCorrectionForm(INITIAL_CORRECTION_FORM);
-      const res = await getMyAttendance({ month: selectedMonth });
+      const res = await getMyAttendance({ month: selectedMonth, ...unitParams });
       setMyRecords(Array.isArray(res?.records) ? res.records : []);
     } catch (err: any) {
       setErrorMessage(
@@ -1295,7 +1301,7 @@ export function AttendancePage() {
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* HEADER */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+          <div data-tour="attendance-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
             <div>
               <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
                 {fixedAttendanceModule
@@ -1308,6 +1314,11 @@ export function AttendancePage() {
                   : "Track attendance, manage corrections, and view team availability."}
               </p>
             </div>
+            {isFounderScope ? (
+              <div data-tour="attendance-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+              </div>
+            ) : null}
           </div>
 
           {errorMessage ? (

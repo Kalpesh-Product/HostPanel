@@ -17,6 +17,8 @@ import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDon
 import PageFrame from "../../../components/Pages/PageFrame";
 import cafeBannerImage from "../../../assets/cafe-banner.jpg";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
+import { getStoredUser } from "../../../lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../../components/UnitScopeSelector";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
 import {
   getCafeAnalytics,
@@ -138,6 +140,14 @@ export default function CafeOrdersDashboard() {
   const [analytics, setAnalytics] = useState<CafeAnalytics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const user = useMemo(() => getStoredUser(), []);
+  const role = String(user?.workspaceMembership?.role || user?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const isFounderScope = role === "owner" || role === "founder" || role === "super_admin";
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const scopeParams = useMemo(
+    () => isFounderScope ? unitScopeQueryParam(unitScope) : {},
+    [isFounderScope, unitScope],
+  );
 
   const formatCurrency = (value = 0) =>
     formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 0 });
@@ -145,11 +155,11 @@ export default function CafeOrdersDashboard() {
   useEffect(() => {
     let cancelled = false;
     Promise.allSettled([
-      getCafeTables(),
-      getCafeOrders({ scope: "open" }),
-      getCafeOrders({ scope: "history" }),
-      getCafeReservations(localDateInput()),
-      getCafeAnalytics(30),
+      getCafeTables(scopeParams),
+      getCafeOrders({ scope: "open", ...scopeParams }),
+      getCafeOrders({ scope: "history", ...scopeParams }),
+      getCafeReservations(localDateInput(), scopeParams),
+      getCafeAnalytics(30, scopeParams),
     ]).then((results) => {
       if (cancelled) return;
       const [tablesResult, openResult, historyResult, reservationsResult, analyticsResult] = results;
@@ -164,7 +174,7 @@ export default function CafeOrdersDashboard() {
       setIsLoading(false);
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [scopeParams]);
 
   const paidOrders = historyOrders.filter((order) => order.status === "Paid");
   const orderStatuses = useMemo(() => {
@@ -263,6 +273,11 @@ export default function CafeOrdersDashboard() {
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div data-tour="cafe-orders-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+          {isFounderScope ? (
+            <div data-tour="cafe-orders-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            </div>
+          ) : null}
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img src={cafeBannerImage} alt="" aria-hidden="true" className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]" style={{ WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)", maskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)" }} />
             <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3B82F6]/25 to-[#60A5FA]/15" />

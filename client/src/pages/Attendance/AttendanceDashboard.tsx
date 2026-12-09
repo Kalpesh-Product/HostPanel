@@ -35,6 +35,10 @@ import { getMyAttendance, getTeamAttendance } from "../../services/attendance";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { getWorkspaceDateKey } from "../../lib/workspaceLocalization";
 import { formatTime12h } from "../../utils/time";
+import UnitScopeSelector, {
+  unitScopeQueryParam,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
 
 type AttendanceRecord = Record<string, any>;
 type Tone = "blue" | "green" | "amber" | "violet" | "rose" | "slate";
@@ -184,6 +188,9 @@ export default function AttendanceDashboard() {
 
   const user = useMemo(() => getStoredUser(), []);
   const role = normalize(user?.workspaceMembership?.role || user?.role);
+  const isFounderScope =
+    role === "owner" || role === "founder" || role === "super_admin";
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const canManageAttendance =
     role === "owner" ||
     role === "founder" ||
@@ -211,8 +218,8 @@ export default function AttendanceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     Promise.allSettled([
-      getMyAttendance({ month: monthKey }),
-      getTeamAttendance({ month: monthKey }),
+      getMyAttendance({ month: monthKey, ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}) }),
+      getTeamAttendance({ month: monthKey, ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}) }),
     ])
       .then(([myResult, teamResult]) => {
         if (cancelled) return;
@@ -249,7 +256,7 @@ export default function AttendanceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [monthKey]);
+  }, [isFounderScope, monthKey, unitScope]);
 
   const visibleRecords = useMemo(() => {
     const source =
@@ -441,7 +448,12 @@ export default function AttendanceDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <div data-tour="attendance-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+          {isFounderScope ? (
+            <div data-tour="attendance-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            </div>
+          ) : null}
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={attendanceBannerImage}

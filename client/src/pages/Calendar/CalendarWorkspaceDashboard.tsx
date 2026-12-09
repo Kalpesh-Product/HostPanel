@@ -18,6 +18,8 @@ import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { getWorkspaceDateKey } from "@/lib/workspaceLocalization";
 import { getMyCalendar } from "@/services/calendar";
 import calendarBannerImage from "@/assets/calendar-dashboard-banner.png";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 
 type EventType =
   | "booking"
@@ -177,11 +179,15 @@ export default function CalendarWorkspaceDashboard() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const user = useMemo(() => getStoredUser(), []);
+  const role = String(user?.workspaceMembership?.role || user?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const isFounderScope = role === "owner" || role === "founder" || role === "super_admin";
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    getMyCalendar()
+    getMyCalendar(isFounderScope ? unitScopeQueryParam(unitScope) : undefined)
       .then((response: any) => {
         if (cancelled) return;
         const payload = response?.data || response || {};
@@ -200,7 +206,7 @@ export default function CalendarWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   const visibleEvents = useMemo(() => {
     if (workspacePlan === "custom") return events;
@@ -320,6 +326,11 @@ export default function CalendarWorkspaceDashboard() {
           data-tour="calendar-dashboard-banner"
           className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
         >
+          {isFounderScope ? (
+            <div data-tour="calendar-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            </div>
+          ) : null}
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={calendarBannerImage}

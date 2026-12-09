@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CreditCard, Loader2, ReceiptText, Save } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
+import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceSettings, updateWorkspaceSettings } from "../../services/unit-settings";
 import {
@@ -16,12 +17,14 @@ export default function UnitBillingPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [billing, setBilling] = useState<WorkspaceBillingConfig>(() => getCountryBillingDefaults("IN"));
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const unitTargetId = unitScope === "current" ? undefined : unitScope;
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const res = await getWorkspaceSettings(axiosPrivate);
+        const res = await getWorkspaceSettings(axiosPrivate, unitTargetId);
         const preferences = res?.data?.data?.settings?.preferences;
         if (mounted && preferences) {
           setBilling(normalizeBillingConfig(preferences.billing));
@@ -35,7 +38,7 @@ export default function UnitBillingPage() {
     return () => {
       mounted = false;
     };
-  }, [axiosPrivate]);
+  }, [axiosPrivate, unitTargetId]);
 
   const togglePaymentMethod = (code: string) => {
     if (code === "cash") return;
@@ -53,9 +56,11 @@ export default function UnitBillingPage() {
   const savePreferences = async () => {
     try {
       setIsSaving(true);
-      await updateWorkspaceSettings(axiosPrivate, {
-        preferences: { billing },
-      });
+      await updateWorkspaceSettings(
+        axiosPrivate,
+        { preferences: { billing } },
+        unitTargetId,
+      );
       toast.success("Tax and payment preferences updated successfully.");
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Failed to update tax and payment preferences.");
@@ -77,8 +82,15 @@ export default function UnitBillingPage() {
                   Billing & Payments
                 </h2>
                 <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  Manage tax rules and accepted payment methods for the active unit.
+                  Manage tax rules and accepted payment methods for the selected unit.
                 </p>
+              </div>
+              <div data-tour="unit-billing-unit-scope" className="shrink-0">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  allowAllUnits={false}
+                />
               </div>
             </div>
 

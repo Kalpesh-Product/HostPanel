@@ -18,6 +18,8 @@ import PageFrame from "../../../components/Pages/PageFrame";
 import { useAppConfirm } from "../../../components/app/AppConfirmProvider";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
+import { getStoredUser } from "../../../lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../../components/UnitScopeSelector";
 import ReservationsPanel from "../CafeShared/ReservationsPanel";
 import {
   billCafeOrder,
@@ -129,6 +131,14 @@ export default function CafeOrdersPage() {
   const [dialog, setDialog] = useState<{ table: CafeTable; order: CafeOrder | null; readOnly: boolean; initialCustomerName?: string } | null>(null);
   const [reservations, setReservations] = useState<CafeReservation[]>([]);
   const [now, setNow] = useState(() => Date.now());
+  const storedUser = useMemo(() => getStoredUser(), []);
+  const role = String(storedUser?.workspaceMembership?.role || storedUser?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const isFounderScope = role === "owner" || role === "founder" || role === "super_admin";
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const scopeParams = useMemo(
+    () => isFounderScope ? unitScopeQueryParam(unitScope) : {},
+    [isFounderScope, unitScope],
+  );
 
   useEffect(() => {
     const nextTab = CAFE_ORDER_TABS.includes(requestedTab as Tab)
@@ -142,14 +152,14 @@ export default function CafeOrdersPage() {
     setSearchParams({ tab: nextTab }, { replace: true });
   };
 
-  const loadLive = async () => {
+  const loadLive = useCallback(async () => {
     try {
       const [tablesRes, menuRes, openRes, settingsRes, reservationsRes] = await Promise.all([
-        getCafeTables(),
+        getCafeTables(scopeParams),
         getCafeMenuItems(),
-        getCafeOrders({ scope: "open" }),
+        getCafeOrders({ scope: "open", ...scopeParams }),
         getCafeSettings(),
-        getCafeReservations(todayInput()),
+        getCafeReservations(todayInput(), scopeParams),
       ]);
       setTables(Array.isArray(tablesRes?.data?.data) ? tablesRes.data.data : []);
       setMenuItems(Array.isArray(menuRes?.data?.data) ? menuRes.data.data : []);
@@ -160,18 +170,18 @@ export default function CafeOrdersPage() {
         const refreshed = nextOpenOrders.find((entry: CafeOrder) => entry._id === current.order?._id);
         return refreshed ? { ...current, order: refreshed } : null;
       });
-      setSettings(settingsRes?.data?.data || settings);
+      setSettings((current) => settingsRes?.data?.data || current);
       setReservations(Array.isArray(reservationsRes?.data?.data) ? reservationsRes.data.data : []);
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to load cafe data."));
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [scopeParams]);
 
   useEffect(() => {
     void loadLive();
-  }, []);
+  }, [loadLive]);
 
   // The Reservations tab keeps its own copy of today's reservations and calls
   // this after any create/seat/no-show/cancel, so the Live Tables lock map
@@ -179,7 +189,7 @@ export default function CafeOrdersPage() {
   // instead of going stale until a full reload.
   const refreshReservations = async () => {
     try {
-      const res = await getCafeReservations(todayInput());
+      const res = await getCafeReservations(todayInput(), scopeParams);
       setReservations(Array.isArray(res?.data?.data) ? res.data.data : []);
     } catch {
       // Live Tables just keeps showing the previous lock state until the next reload.
@@ -222,6 +232,11 @@ export default function CafeOrdersPage() {
             <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">Cafe Orders</h2>
             <p className="text-xs font-pmedium text-slate-500 mt-1">Take orders by table, track what sells, and review settled bills.</p>
           </div>
+          {isFounderScope ? (
+            <div data-tour="cafe-orders-unit-scope">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+            </div>
+          ) : null}
         </div>
 
         {/* The open view is also the guide's tab scope, so replaying the tour walks only the view in front of the user. */}
@@ -242,6 +257,7 @@ export default function CafeOrdersPage() {
             <div data-tour="cafe-orders-reservations">
               <ReservationsPanel
                 tables={tables}
+                requestParams={scopeParams}
                 allowCreate={false}
                 onChanged={refreshReservations}
                 onTakeOrder={(reservation, tableId) => {
@@ -253,10 +269,12 @@ export default function CafeOrdersPage() {
               />
             </div>
           )}
-          {tab === "insights" && <InsightsTab formatCurrency={formatCurrency} />}
+          {tab === "insights" && <InsightsTab formatCurrency={formatCurrency} unitScope={unitScope} isFounderScope={isFounderScope} />}
           {tab === "history" && (
             <OrderHistoryTab
               tables={tables}
+              unitScope={unitScope}
+              isFounderScope={isFounderScope}
               formatCurrency={formatCurrency}
               onView={(table, order) => setDialog({ table, order, readOnly: true })}
             />
@@ -1149,7 +1167,7 @@ function OrderDialog({
   );
 }
 
-function InsightsTab({ formatCurrency }: { formatCurrency: (value?: number) => string }) {
+function InsightsTab({ formatCurrency, unitScope, isFounderScope }: { formatCurrency: (value?: number) => string; unitScope: UnitScope; isFounderScope: boolean }) {
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -1157,7 +1175,7 @@ function InsightsTab({ formatCurrency }: { formatCurrency: (value?: number) => s
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    getCafeAnalytics(days)
+    getCafeAnalytics(days, isFounderScope ? unitScopeQueryParam(unitScope) : undefined)
       .then((res) => {
         if (!cancelled) setData(res?.data?.data || null);
       })
@@ -1170,7 +1188,7 @@ function InsightsTab({ formatCurrency }: { formatCurrency: (value?: number) => s
     return () => {
       cancelled = true;
     };
-  }, [days]);
+  }, [days, isFounderScope, unitScope]);
 
   const maxQuantity = Math.max(1, ...(data?.topItems || []).map((item: any) => item.quantity));
   const maxHourOrders = Math.max(1, ...(data?.peakHours || []).map((hour: any) => hour.orders));
@@ -1287,10 +1305,14 @@ function OrderHistoryTab({
   tables,
   formatCurrency,
   onView,
+  unitScope,
+  isFounderScope,
 }: {
   tables: CafeTable[];
   formatCurrency: (value?: number) => string;
   onView: (table: CafeTable, order: CafeOrder) => void;
+  unitScope: UnitScope;
+  isFounderScope: boolean;
 }) {
   const [orders, setOrders] = useState<CafeOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -1306,6 +1328,7 @@ function OrderHistoryTab({
       scope: "history",
       from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
       to: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
+      ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}),
     })
       .then((res) => {
         if (!cancelled) setOrders(Array.isArray(res?.data?.data) ? res.data.data : []);
@@ -1319,7 +1342,7 @@ function OrderHistoryTab({
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
+  }, [from, isFounderScope, to, unitScope]);
 
   const tableName = (tableId: string | null) => tables.find((table) => table._id === tableId)?.name || "—";
 
