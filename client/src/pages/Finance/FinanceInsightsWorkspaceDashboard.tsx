@@ -10,8 +10,8 @@ import {
   Ruler,
   TrendingUp,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -428,63 +428,68 @@ export default function FinanceInsightsWorkspaceDashboard() {
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Finance Insights modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          Each analysis below is also a direct entry point.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DashboardModuleCard
-            icon={<TrendingUp size={19} />}
-            title="P&L Trend"
-            route="/department-accesses/finance-department/insights/trend"
-            description="Month-by-month revenue, cost, result and margin"
-            color="#10B981"
-          />
-          <DashboardModuleCard
-            icon={<CalendarClock size={19} />}
-            title="Committed Forecast"
-            route="/department-accesses/finance-department/insights/forecast"
-            description="What is already owed in and out over the next three months"
-            color="#F59E0B"
-          />
-          <DashboardModuleCard
-            icon={<Building2 size={19} />}
-            title="Department View"
-            route="/department-accesses/finance-department/insights/departments"
-            description="Frozen department plans against the spend behind them"
-            color="#2563EB"
-          />
-          <DashboardModuleCard
-            icon={<BarChart3 size={19} />}
-            title="3-Year Snapshot"
-            route="/department-accesses/finance-department/insights/snapshot"
-            description="Fiscal-year comparison with occupancy context"
-            color="#7C3AED"
-          />
-          <DashboardModuleCard
-            icon={<Ruler size={19} />}
-            title="Space Metrics"
-            route="/department-accesses/finance-department/insights/space"
-            description="Revenue, cost and profit per sq ft, building by building"
-            color="#0D9488"
-          />
-          <DashboardModuleCard
-            icon={<Building2 size={19} />}
-            title="Space Detail"
-            route="/department-accesses/finance-department/insights/spaces"
-            description="Per-unit area, occupant and revenue per sq ft"
-            color="#0891B2"
-          />
-          <DashboardModuleCard
-            icon={<BarChart3 size={19} />}
-            title="Utility Meters"
-            route="/department-accesses/finance-department/insights/utilities"
-            description="Sub-meter readings, computed bills and monthly consumption"
-            color="#475569"
-          />
-        </div>
+        <ModuleGridSection
+          title="Finance Insights modules"
+          description="Each analysis below is also a direct entry point."
+          items={[
+            {
+              icon: <TrendingUp size={19} />,
+              title: "P&L Trend",
+              route: "/department-accesses/finance-department/insights/trend",
+              description: "Month-by-month revenue, cost, result and margin",
+              color: "#10B981",
+              meta: "Trend",
+            },
+            {
+              icon: <CalendarClock size={19} />,
+              title: "Committed Forecast",
+              route: "/department-accesses/finance-department/insights/forecast",
+              description: "What is already owed in and out over the next three months",
+              color: "#F59E0B",
+              meta: "Forecast",
+            },
+            {
+              icon: <Building2 size={19} />,
+              title: "Department View",
+              route: "/department-accesses/finance-department/insights/departments",
+              description: "Frozen department plans against the spend behind them",
+              color: "#2563EB",
+              meta: "Departments",
+            },
+            {
+              icon: <BarChart3 size={19} />,
+              title: "3-Year Snapshot",
+              route: "/department-accesses/finance-department/insights/snapshot",
+              description: "Fiscal-year comparison with occupancy context",
+              color: "#7C3AED",
+              meta: "3 years",
+            },
+            {
+              icon: <Ruler size={19} />,
+              title: "Space Metrics",
+              route: "/department-accesses/finance-department/insights/space",
+              description: "Revenue, cost and profit per sq ft, building by building",
+              color: "#0D9488",
+              meta: "Per sq ft",
+            },
+            {
+              icon: <Building2 size={19} />,
+              title: "Space Detail",
+              route: "/department-accesses/finance-department/insights/spaces",
+              description: "Per-unit area, occupant and revenue per sq ft",
+              color: "#0891B2",
+              meta: "Spaces",
+            },
+            {
+              icon: <BarChart3 size={19} />,
+              title: "Utility Meters",
+              route: "/department-accesses/finance-department/insights/utilities",
+              description: "Sub-meter readings, computed bills and monthly consumption",
+              color: "#475569",
+              meta: "Meters",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (

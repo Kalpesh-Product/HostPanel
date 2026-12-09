@@ -9,8 +9,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -335,35 +335,36 @@ export default function ClientInvoicesWorkspaceDashboard() {
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Client Invoices modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          The register opens filtered to what the card is about.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DashboardModuleCard
-            icon={<Receipt size={19} />}
-            title="Invoice Register"
-            route="/department-accesses/finance-department/client-invoices/register"
-            description="Create, issue and collect numbered invoices with tax"
-            color="#2563EB"
-          />
-          <DashboardModuleCard
-            icon={<AlertTriangle size={19} />}
-            title="Overdue Follow-ups"
-            route="/department-accesses/finance-department/client-invoices/overdue"
-            description="Invoices past their due date, ready for a chase"
-            color="#EF4444"
-          />
-          <DashboardModuleCard
-            icon={<Clock size={19} />}
-            title="Draft Invoices"
-            route="/department-accesses/finance-department/client-invoices/drafts"
-            description="Finish and issue invoices that are still drafts"
-            color="#F59E0B"
-          />
-        </div>
+        <ModuleGridSection
+          title="Client Invoices modules"
+          description="The register opens filtered to what the card is about."
+          items={[
+            {
+              icon: <Receipt size={19} />,
+              title: "Invoice Register",
+              route: "/department-accesses/finance-department/client-invoices/register",
+              description: "Create, issue and collect numbered invoices with tax",
+              color: "#2563EB",
+              meta: "Register",
+            },
+            {
+              icon: <AlertTriangle size={19} />,
+              title: "Overdue Follow-ups",
+              route: "/department-accesses/finance-department/client-invoices/overdue",
+              description: "Invoices past their due date, ready for a chase",
+              color: "#EF4444",
+              meta: "Overdue",
+            },
+            {
+              icon: <Clock size={19} />,
+              title: "Draft Invoices",
+              route: "/department-accesses/finance-department/client-invoices/drafts",
+              description: "Finish and issue invoices that are still drafts",
+              color: "#F59E0B",
+              meta: "Drafts",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (

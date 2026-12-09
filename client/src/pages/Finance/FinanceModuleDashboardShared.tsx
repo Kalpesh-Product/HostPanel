@@ -196,6 +196,26 @@ export function mergeFinanceMonths<T extends Record<string, any>>(list: T[]): T[
   return order.map((key) => merged.get(key) as T);
 }
 
+/** Maps an old stat tile's `border-l-*` accent class to the shared metric
+ * card's tone, so a page can keep its existing card data as-is. */
+export function financeToneFromAccent(accent?: string):
+  | "blue"
+  | "amber"
+  | "violet"
+  | "emerald"
+  | "rose"
+  | "cyan"
+  | "slate" {
+  const value = String(accent || "");
+  if (value.includes("emerald") || value.includes("green")) return "emerald";
+  if (value.includes("amber")) return "amber";
+  if (value.includes("rose") || value.includes("red")) return "rose";
+  if (value.includes("violet") || value.includes("purple")) return "violet";
+  if (value.includes("cyan") || value.includes("teal")) return "cyan";
+  if (value.includes("slate")) return "slate";
+  return "blue";
+}
+
 /** Percent a value is of a total, clamped to 0–100, for a stat card's slim
  * share bar. A zero or missing total gives an empty bar, never NaN. */
 export function financeShare(value: number, total: number): number {

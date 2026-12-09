@@ -12,8 +12,8 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -387,35 +387,36 @@ export default function CashflowWorkspaceDashboard() {
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Cashflow & Calendar modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          The movement ledger, the operational due calendar and the cash-out breakdown.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DashboardModuleCard
-            icon={<TrendingUp size={19} />}
-            title="Cashflow Ledger"
-            route="/department-accesses/finance-department/cashflow/ledger"
-            description="Month-by-month in and out, split by the ledger it came from"
-            color="#10B981"
-          />
-          <DashboardModuleCard
-            icon={<CalendarDays size={19} />}
-            title="Payment Calendar"
-            route="/department-accesses/finance-department/cashflow/calendar"
-            description="Every open due date in and out, with the overdue ones flagged"
-            color="#F59E0B"
-          />
-          <DashboardModuleCard
-            icon={<Building2 size={19} />}
-            title="Cash Out by Property / Unit"
-            route="/department-accesses/finance-department/cashflow/by-unit"
-            description="Landlord rent actually paid, grouped by the unit on the agreement"
-            color="#2563EB"
-          />
-        </div>
+        <ModuleGridSection
+          title="Cashflow & Calendar modules"
+          description="The movement ledger, the operational due calendar and the cash-out breakdown."
+          items={[
+            {
+              icon: <TrendingUp size={19} />,
+              title: "Cashflow Ledger",
+              route: "/department-accesses/finance-department/cashflow/ledger",
+              description: "Month-by-month in and out, split by the ledger it came from",
+              color: "#10B981",
+              meta: "Ledger",
+            },
+            {
+              icon: <CalendarDays size={19} />,
+              title: "Payment Calendar",
+              route: "/department-accesses/finance-department/cashflow/calendar",
+              description: "Every open due date in and out, with the overdue ones flagged",
+              color: "#F59E0B",
+              meta: "Calendar",
+            },
+            {
+              icon: <Building2 size={19} />,
+              title: "Cash Out by Property / Unit",
+              route: "/department-accesses/finance-department/cashflow/by-unit",
+              description: "Landlord rent actually paid, grouped by the unit on the agreement",
+              color: "#2563EB",
+              meta: "By unit",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (

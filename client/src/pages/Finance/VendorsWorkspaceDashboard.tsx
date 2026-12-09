@@ -9,8 +9,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -331,21 +331,20 @@ export default function VendorsWorkspaceDashboard() {
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Vendors & Payables modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          The vendor master and every bill behind it live in one register.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DashboardModuleCard
-            icon={<Users size={19} />}
-            title="Vendor Master & Bills Ledger"
-            route="/department-accesses/finance-department/vendors/register"
-            description="Tax, bank and contact details with every bill raised against the vendor"
-            color="#2563EB"
-          />
-        </div>
+        <ModuleGridSection
+          title="Vendors & Payables modules"
+          description="The vendor master and every bill behind it live in one register."
+          items={[
+            {
+              icon: <Users size={19} />,
+              title: "Vendor Master & Bills Ledger",
+              route: "/department-accesses/finance-department/vendors/register",
+              description: "Tax, bank and contact details with every bill raised against the vendor",
+              color: "#2563EB",
+              meta: "Vendors",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (

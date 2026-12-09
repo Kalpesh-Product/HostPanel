@@ -20,7 +20,14 @@ import {
   X,
 } from "lucide-react";
 import PageFrame from "@/components/Pages/PageFrame";
+import DataTable from "@/components/page/DataTable";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleHeader from "@/components/page/ModuleHeader";
 import ComplianceDocumentsPanel from "./ComplianceDocumentsPanel";
+import {
+  financeShare,
+  financeToneFromAccent,
+} from "./FinanceModuleDashboardShared";
 import { TablePageSkeleton } from "@/components/ui/Skeleton";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
@@ -283,6 +290,8 @@ export default function StatutoryCompliancePage() {
     );
   }, [obligations, search]);
 
+  const statutoryTotal =
+    Number(statutorySummary.pendingCount || 0) + Number(statutorySummary.overdueCount || 0);
   const statCards = [
     {
       key: "pending",
@@ -292,6 +301,8 @@ export default function StatutoryCompliancePage() {
       icon: Clock,
       accent: "border-l-blue-500",
       iconClass: "bg-blue-50 text-blue-600",
+      badge: Number(statutorySummary.pendingCount || 0) ? "Pending" : "Clear",
+      progress: financeShare(Number(statutorySummary.pendingCount || 0), statutoryTotal),
     },
     {
       key: "overdue",
@@ -301,6 +312,8 @@ export default function StatutoryCompliancePage() {
       icon: AlertTriangle,
       accent: "border-l-rose-500",
       iconClass: "bg-rose-50 text-rose-600",
+      badge: Number(statutorySummary.overdueCount || 0) ? "Past due" : "None",
+      progress: financeShare(Number(statutorySummary.overdueCount || 0), statutoryTotal),
     },
     {
       key: "paid",
@@ -310,6 +323,8 @@ export default function StatutoryCompliancePage() {
       icon: CheckCircle2,
       accent: "border-l-emerald-500",
       iconClass: "bg-emerald-50 text-emerald-600",
+      badge: "Paid",
+      progress: Number(statutorySummary.paidThisYear || 0) ? 100 : 0,
     },
     {
       key: "proof",
@@ -319,6 +334,8 @@ export default function StatutoryCompliancePage() {
       icon: ShieldCheck,
       accent: "border-l-amber-500",
       iconClass: "bg-amber-50 text-amber-600",
+      badge: Number(statutorySummary.missingReferenceCount || 0) ? "Missing" : "None",
+      progress: Number(statutorySummary.missingReferenceCount || 0) ? 100 : 0,
     },
   ];
 
@@ -454,44 +471,11 @@ export default function StatutoryCompliancePage() {
     <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
-          {/* ── Header ── */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Compliance
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Core Module | Statutory filing register, finance SOPs and the audit trail of every money movement
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => void load()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
-              >
-                <RefreshCw size={14} /> Refresh
-              </button>
-              {tab === "statutory" ? (
-                <button
-                  type="button"
-                  onClick={openCreateObligation}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
-                >
-                  <Plus size={14} /> Add filing
-                </button>
-              ) : null}
-              {tab === "sops" ? (
-                <button
-                  type="button"
-                  onClick={() => setSopForm({ ...EMPTY_SOP })}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
-                >
-                  <Plus size={14} /> Add document
-                </button>
-              ) : null}
-            </div>
-          </div>
+          <ModuleHeader
+            icon={ShieldCheck}
+            title="Compliance"
+            subtitle="Core Module | Statutory filing register, finance SOPs and the audit trail of every money movement"
+          />
 
           {error ? (
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-pmedium text-rose-700">
@@ -545,10 +529,10 @@ export default function StatutoryCompliancePage() {
           </div>
 
           {/* ── Stats ── */}
-          <div
-            className={`grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0 ${tab === "documents" ? "hidden" : ""}`}
-          >
-            {(tab === "statutory"
+          <div className={tab === "documents" ? "hidden" : ""}>
+            <MetricCardGrid
+              columns={4}
+              cards={(tab === "statutory"
               ? statCards
               : tab === "agreements"
                 ? [
@@ -632,257 +616,178 @@ export default function StatutoryCompliancePage() {
                     iconClass: "bg-amber-50 text-amber-600",
                   },
                 ]
-            ).map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.key}
-                  className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 ${card.accent}`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{card.label}</p>
-                    <p className="mt-1 truncate text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                    <p className="mt-0.5 truncate text-[10px] text-slate-400">{card.sub}</p>
-                  </div>
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${card.iconClass}`}>
-                    <Icon size={18} />
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* ── Filters ── */}
-          <div
-            className={`${tab === "documents" || tab === "agreements" ? "hidden" : "flex"} flex-col gap-2 sm:flex-row sm:items-center sm:justify-between`}
-          >
-            <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:max-w-sm">
-              <Search size={15} className="text-slate-400" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={
-                  tab === "statutory"
-                    ? "Search type, reference or notes"
-                    : tab === "sops"
-                      ? "Search title, owner, version"
-                      : "Search action, actor or entity"
-                }
-                className="w-full bg-transparent text-[12px] font-pmedium text-slate-900 outline-none placeholder:text-slate-400"
-              />
-            </div>
-            {tab === "statutory" ? (
-              <div className="flex items-center gap-2">
-                <select
-                  value={typeFilter}
-                  onChange={(event) => setTypeFilter(event.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-                >
-                  <option value="All">All types</option>
-                  {OBLIGATION_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={status}
-                  onChange={(event) => setStatus(event.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-                >
-                  <option value="All">All statuses</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Overdue">Overdue</option>
-                  <option value="Paid">Paid</option>
-                  <option value="Cancelled">Cancelled</option>
-                </select>
-              </div>
-            ) : null}
-            {tab === "sops" ? (
-              <select
-                value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-              >
-                <option value="All">All categories</option>
-                {SOP_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-            {tab === "activity" ? (
-              <select
-                value={auditEntity}
-                onChange={(event) => setAuditEntity(event.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-              >
-                <option value="All">All entities</option>
-                <option value="landlord">Landlord</option>
-                <option value="landlord-rent">Landlord rent</option>
-                <option value="statutory">Statutory</option>
-                <option value="vendor">Vendor</option>
-                <option value="sop">SOP</option>
-              </select>
-            ) : null}
+            ).map((card) => ({
+              label: card.label,
+              value: card.value,
+              note: card.sub,
+              icon: card.icon,
+              tone: financeToneFromAccent(card.accent),
+              badge: (card as any).badge,
+              progress: (card as any).progress,
+            }))}
+            />
           </div>
 
           {/* ── Agreement vault ── */}
           {tab === "agreements" ? (
             <>
-              <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Client agreements</p>
-                  <p className="text-[10px] text-slate-400">Uploaded from tenant onboarding — read-only here</p>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[900px] border-collapse text-left">
-                    <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                      <tr>
-                        <th className="px-5 py-3">Tenant</th>
-                        <th className="px-3 py-3">Contract</th>
-                        <th className="px-3 py-3 text-right">Monthly rent</th>
-                        <th className="px-3 py-3">Lease</th>
-                        <th className="px-3 py-3">Coverage</th>
-                        <th className="px-5 py-3">Documents</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {vault.tenants.map((row: any) => (
-                        <tr key={row.companyId || row.companyName} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                          <td className="px-5 py-3">
-                            <p className="font-pmedium text-slate-900">{row.companyName}</p>
-                            <p className="text-[9px] uppercase tracking-wider text-slate-400">{row.status || "—"}</p>
-                          </td>
-                          <td className="px-3 py-3">
-                            {row.startDateLabel || "—"} → {row.endDateLabel || "—"}
-                          </td>
-                          <td className="px-3 py-3 text-right">{money(Number(row.monthlyRent || 0))}</td>
-                          <td className="px-3 py-3">
-                            <span
-                              className={
-                                typeof row.daysToExpiry === "number" && row.daysToExpiry < 0
-                                  ? "text-rose-600"
-                                  : typeof row.daysToExpiry === "number" && row.daysToExpiry <= 90
-                                    ? "text-amber-600"
-                                    : "text-slate-500"
-                              }
-                            >
-                              {row.leaseState}
-                            </span>
-                          </td>
-                          <td className="px-3 py-3">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${
-                                row.coverage === "Filed"
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-rose-50 text-rose-700"
-                              }`}
-                            >
-                              {row.coverage}
-                            </span>
-                          </td>
-                          <td className="px-5 py-3">
-                            {row.documentCount ? (
-                              <div className="space-y-0.5">
-                                {row.documents.slice(0, 2).map((document: any) => (
-                                  <a
-                                    key={document.id}
-                                    href={document.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="flex items-center gap-1 text-[10px] font-pmedium text-blue-700 hover:underline"
-                                  >
-                                    <ExternalLink size={11} /> {document.name}
-                                  </a>
-                                ))}
-                                {row.documentCount > 2 ? (
-                                  <p className="text-[9px] text-slate-400">+{row.documentCount - 2} more</p>
-                                ) : null}
-                              </div>
-                            ) : (
-                              <span className="text-[10px] text-slate-400">No copy on file</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                      {!vault.tenants.length ? (
-                        <tr>
-                          <td colSpan={6} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                            No tenant companies yet.
-                          </td>
-                        </tr>
-                      ) : null}
-                    </tbody>
-                  </table>
-                </div>
+              <div className="flex items-center justify-between px-1">
+                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Client agreements</p>
+                <p className="text-[10px] text-slate-400">Uploaded from tenant onboarding — read-only here</p>
               </div>
+              <DataTable
+                rows={vault.tenants}
+                rowKey={(row: any) => String(row.companyId || row.companyName)}
+                pageSize={15}
+                emptyText="No tenant companies yet."
+                columns={[
+                  {
+                    key: "tenant",
+                    header: "Tenant",
+                    render: (row: any) => (
+                      <div>
+                        <p className="font-pmedium text-slate-900">{row.companyName}</p>
+                        <p className="text-[9px] uppercase tracking-wider text-slate-400">{row.status || "—"}</p>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "contract",
+                    header: "Contract",
+                    render: (row: any) => `${row.startDateLabel || "—"} → ${row.endDateLabel || "—"}`,
+                  },
+                  {
+                    key: "rent",
+                    header: "Monthly rent",
+                    className: "text-right",
+                    render: (row: any) => money(Number(row.monthlyRent || 0)),
+                  },
+                  {
+                    key: "lease",
+                    header: "Lease",
+                    render: (row: any) => (
+                      <span
+                        className={
+                          typeof row.daysToExpiry === "number" && row.daysToExpiry < 0
+                            ? "text-rose-600"
+                            : typeof row.daysToExpiry === "number" && row.daysToExpiry <= 90
+                              ? "text-amber-600"
+                              : "text-slate-500"
+                        }
+                      >
+                        {row.leaseState}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "coverage",
+                    header: "Coverage",
+                    render: (row: any) => (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${
+                          row.coverage === "Filed"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-rose-50 text-rose-700"
+                        }`}
+                      >
+                        {row.coverage}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "documents",
+                    header: "Documents",
+                    render: (row: any) =>
+                      row.documentCount ? (
+                        <div className="space-y-0.5">
+                          {row.documents.slice(0, 2).map((document: any) => (
+                            <a
+                              key={document.id}
+                              href={document.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex items-center gap-1 text-[10px] font-pmedium text-blue-700 hover:underline"
+                            >
+                              <ExternalLink size={11} /> {document.name}
+                            </a>
+                          ))}
+                          {row.documentCount > 2 ? (
+                            <p className="text-[9px] text-slate-400">+{row.documentCount - 2} more</p>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-slate-400">No copy on file</span>
+                      ),
+                  },
+                ]}
+              />
 
-              <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Landlord leases</p>
-                  <p className="text-[10px] text-slate-400">Executed lease copies from Landlord Payables</p>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[880px] border-collapse text-left">
-                    <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                      <tr>
-                        <th className="px-5 py-3">Landlord</th>
-                        <th className="px-3 py-3">Property</th>
-                        <th className="px-3 py-3">Agreement no.</th>
-                        <th className="px-3 py-3">Lease</th>
-                        <th className="px-3 py-3">Coverage</th>
-                        <th className="px-5 py-3">Document</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {vault.landlords.map((row: any) => (
-                        <tr key={row.id || row.name} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                          <td className="px-5 py-3 font-pmedium text-slate-900">{row.name}</td>
-                          <td className="px-3 py-3">{[row.propertyName, row.unitLabel].filter(Boolean).join(" · ") || "—"}</td>
-                          <td className="px-3 py-3">{row.agreementNumber || "—"}</td>
-                          <td className="px-3 py-3">
-                            {row.startDateLabel || "—"} → {row.endDateLabel || "—"}
-                          </td>
-                          <td className="px-3 py-3">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${
-                                row.coverage === "Filed"
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-rose-50 text-rose-700"
-                              }`}
-                            >
-                              {row.coverage}
-                            </span>
-                          </td>
-                          <td className="px-5 py-3">
-                            {row.documentUrl ? (
-                              <a
-                                href={row.documentUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="flex items-center gap-1 text-[10px] font-pmedium text-blue-700 hover:underline"
-                              >
-                                <ExternalLink size={11} /> {row.documentName || "Open lease"}
-                              </a>
-                            ) : (
-                              <span className="text-[10px] text-slate-400">No copy on file</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                      {!vault.landlords.length ? (
-                        <tr>
-                          <td colSpan={6} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                            No landlords on file yet.
-                          </td>
-                        </tr>
-                      ) : null}
-                    </tbody>
-                  </table>
-                </div>
+              <div className="flex items-center justify-between px-1">
+                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Landlord leases</p>
+                <p className="text-[10px] text-slate-400">Executed lease copies from Landlord Payables</p>
               </div>
+              <DataTable
+                rows={vault.landlords}
+                rowKey={(row: any) => String(row.id || row.name)}
+                pageSize={15}
+                emptyText="No landlords on file yet."
+                columns={[
+                  {
+                    key: "landlord",
+                    header: "Landlord",
+                    className: "font-pmedium text-slate-900",
+                    render: (row: any) => row.name,
+                  },
+                  {
+                    key: "property",
+                    header: "Property",
+                    render: (row: any) =>
+                      [row.propertyName, row.unitLabel].filter(Boolean).join(" · ") || "—",
+                  },
+                  {
+                    key: "agreement",
+                    header: "Agreement no.",
+                    render: (row: any) => row.agreementNumber || "—",
+                  },
+                  {
+                    key: "lease",
+                    header: "Lease",
+                    render: (row: any) => `${row.startDateLabel || "—"} → ${row.endDateLabel || "—"}`,
+                  },
+                  {
+                    key: "coverage",
+                    header: "Coverage",
+                    render: (row: any) => (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${
+                          row.coverage === "Filed"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-rose-50 text-rose-700"
+                        }`}
+                      >
+                        {row.coverage}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "document",
+                    header: "Document",
+                    render: (row: any) =>
+                      row.documentUrl ? (
+                        <a
+                          href={row.documentUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-1 text-[10px] font-pmedium text-blue-700 hover:underline"
+                        >
+                          <ExternalLink size={11} /> {row.documentName || "Open lease"}
+                        </a>
+                      ) : (
+                        <span className="text-[10px] text-slate-400">No copy on file</span>
+                      ),
+                  },
+                ]}
+              />
 
               {/* <div className="rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
                 <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Why this register exists</p>
@@ -898,116 +803,155 @@ export default function StatutoryCompliancePage() {
 
           {/* ── Statutory table ── */}
           {tab === "statutory" ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-left">
-                  <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Filing</th>
-                      <th className="px-3 py-3">Period</th>
-                      <th className="px-3 py-3">Due date</th>
-                      <th className="px-3 py-3 text-right">Tax</th>
-                      <th className="px-3 py-3 text-right">Penalty</th>
-                      <th className="px-3 py-3">Status</th>
-                      <th className="px-3 py-3">Reference</th>
-                      <th className="px-5 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {visibleObligations.map((entry) => (
-                      <tr key={entry.id} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                        <td className="px-5 py-3">
-                          <p className="truncate font-pmedium text-slate-900">
-                            {entry.obligationType}
-                            {entry.label ? ` — ${entry.label}` : ""}
-                          </p>
-                          <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
-                            {entry.notes || "No note"}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3">{entry.periodLabel || periodLabel(entry.periodKey)}</td>
-                        <td className="px-3 py-3">{entry.dueDateLabel || "—"}</td>
-                        <td className="px-3 py-3 text-right font-pmedium text-slate-900">{money(entry.amount)}</td>
-                        <td className="px-3 py-3 text-right">{entry.penaltyAmount ? money(entry.penaltyAmount) : "—"}</td>
-                        <td className="px-3 py-3">
-                          <StatusPill status={entry.displayStatus} />
-                        </td>
-                        <td className="px-3 py-3">
-                          {entry.referenceNumber ? (
-                            <span className="font-pmedium text-slate-700">{entry.referenceNumber}</span>
-                          ) : (
-                            <span className="text-[10px] text-amber-600">
-                              {entry.status === "Paid" ? "Missing challan/CIN" : "—"}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {entry.status === "Pending" ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setPayFor(entry);
-                                    setPayForm({
-                                      paidAmount: String(entry.totalAmount || entry.amount || ""),
-                                      paidOn: todayInput(),
-                                      referenceNumber: entry.referenceNumber || "",
-                                    });
-                                  }}
-                                  className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100"
-                                  title="Record deposit"
-                                >
-                                  <CheckCircle2 size={13} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setObligationForm({
-                                      id: entry.id,
-                                      obligationType: entry.obligationType,
-                                      label: entry.label,
-                                      periodKey: entry.periodKey,
-                                      dueDate: entry.dueDate ? entry.dueDate.slice(0, 10) : "",
-                                      amount: String(entry.amount ?? ""),
-                                      penaltyAmount: entry.penaltyAmount ? String(entry.penaltyAmount) : "",
-                                      notes: entry.notes || "",
-                                    })
-                                  }
-                                  className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                                  title="Edit before payment"
-                                >
-                                  <Pencil size={13} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setCancelFor(entry)}
-                                  className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition hover:border-rose-200 hover:text-rose-600"
-                                  title="Cancel with reason"
-                                >
-                                  <Ban size={13} />
-                                </button>
-                              </>
-                            ) : (
-                              <span className="text-[10px] text-slate-400">
-                                {entry.paidOnLabel ? `Paid ${entry.paidOnLabel}` : "Closed"}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+            <DataTable
+              rows={visibleObligations}
+              rowKey={(entry) => String(entry.id)}
+              pageSize={15}
+              emptyText="No filings recorded yet. Add GST, TDS, PF or ESI due dates so a deadline can never be missed silently."
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search type, reference or notes"
+              filters={
+                <>
+                  <select
+                    value={typeFilter}
+                    onChange={(event) => setTypeFilter(event.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    <option value="All">All types</option>
+                    {OBLIGATION_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
                     ))}
-                    {!visibleObligations.length ? (
-                      <tr>
-                        <td colSpan={8} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                          No filings recorded yet. Add GST, TDS, PF or ESI due dates so a deadline can never be missed silently.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                  </select>
+                  <select
+                    value={status}
+                    onChange={(event) => setStatus(event.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    <option value="All">All statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Overdue">Overdue</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </>
+              }
+              toolbarActions={
+                <button
+                  type="button"
+                  onClick={openCreateObligation}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
+                >
+                  <Plus size={14} /> Add filing
+                </button>
+              }
+              columns={[
+                {
+                  key: "filing",
+                  header: "Filing",
+                  render: (entry) => (
+                    <div>
+                      <p className="truncate font-pmedium text-slate-900">
+                        {entry.obligationType}
+                        {entry.label ? ` — ${entry.label}` : ""}
+                      </p>
+                      <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
+                        {entry.notes || "No note"}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  key: "period",
+                  header: "Period",
+                  render: (entry) => entry.periodLabel || periodLabel(entry.periodKey),
+                },
+                { key: "due", header: "Due date", render: (entry) => entry.dueDateLabel || "—" },
+                {
+                  key: "tax",
+                  header: "Tax",
+                  className: "text-right font-pmedium text-slate-900",
+                  render: (entry) => money(entry.amount),
+                },
+                {
+                  key: "penalty",
+                  header: "Penalty",
+                  className: "text-right",
+                  render: (entry) => (entry.penaltyAmount ? money(entry.penaltyAmount) : "—"),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (entry) => <StatusPill status={entry.displayStatus} />,
+                },
+                {
+                  key: "reference",
+                  header: "Reference",
+                  render: (entry) =>
+                    entry.referenceNumber ? (
+                      <span className="font-pmedium text-slate-700">{entry.referenceNumber}</span>
+                    ) : (
+                      <span className="text-[10px] text-amber-600">
+                        {entry.status === "Paid" ? "Missing challan/CIN" : "—"}
+                      </span>
+                    ),
+                },
+              ]}
+              actions={(entry) =>
+                entry.status === "Pending" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPayFor(entry);
+                        setPayForm({
+                          paidAmount: String(entry.totalAmount || entry.amount || ""),
+                          paidOn: todayInput(),
+                          referenceNumber: entry.referenceNumber || "",
+                        });
+                      }}
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100"
+                      title="Record deposit"
+                    >
+                      <CheckCircle2 size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setObligationForm({
+                          id: entry.id,
+                          obligationType: entry.obligationType,
+                          label: entry.label,
+                          periodKey: entry.periodKey,
+                          dueDate: entry.dueDate ? entry.dueDate.slice(0, 10) : "",
+                          amount: String(entry.amount ?? ""),
+                          penaltyAmount: entry.penaltyAmount ? String(entry.penaltyAmount) : "",
+                          notes: entry.notes || "",
+                        })
+                      }
+                      className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                      title="Edit before payment"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCancelFor(entry)}
+                      className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition hover:border-rose-200 hover:text-rose-600"
+                      title="Cancel with reason"
+                    >
+                      <Ban size={13} />
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-[10px] text-slate-400">
+                    {entry.paidOnLabel ? `Paid ${entry.paidOnLabel}` : "Closed"}
+                  </span>
+                )
+              }
+            />
           ) : null}
 
           {/* ── Compliance documents (registrations + director KYC) ── */}
@@ -1015,157 +959,187 @@ export default function StatutoryCompliancePage() {
 
           {/* ── SOP table ── */}
           {tab === "sops" ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-left">
-                  <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Document</th>
-                      <th className="px-3 py-3">Category</th>
-                      <th className="px-3 py-3">Version</th>
-                      <th className="px-3 py-3">Owner</th>
-                      <th className="px-3 py-3">Next review</th>
-                      <th className="px-3 py-3">Status</th>
-                      <th className="px-5 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {sops.map((doc) => (
-                      <tr key={doc.id} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                        <td className="px-5 py-3">
-                          <p className="truncate font-pmedium text-slate-900">{doc.title}</p>
-                          <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
-                            {doc.notes || "No note"}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3">{doc.category}</td>
-                        <td className="px-3 py-3">{doc.version}</td>
-                        <td className="px-3 py-3">{doc.ownerName || "—"}</td>
-                        <td className="px-3 py-3">
-                          <span className={doc.reviewOverdue ? "font-pmedium text-rose-600" : ""}>
-                            {doc.reviewDateLabel || "—"}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3">
-                          <StatusPill status={doc.isActive ? "Active" : "Archived"} />
-                        </td>
-                        <td className="px-5 py-3">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {doc.documentUrl ? (
-                              <a
-                                href={doc.documentUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                                title="Open document"
-                              >
-                                <ExternalLink size={13} />
-                              </a>
-                            ) : null}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSopForm({
-                                  id: doc.id,
-                                  title: doc.title,
-                                  category: doc.category,
-                                  version: doc.version,
-                                  ownerName: doc.ownerName,
-                                  documentUrl: doc.documentUrl,
-                                  reviewDate: doc.reviewDate ? doc.reviewDate.slice(0, 10) : "",
-                                  notes: doc.notes,
-                                })
-                              }
-                              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                              title="Edit entry"
-                            >
-                              <Pencil size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void toggleSop(doc)}
-                              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition hover:border-rose-200 hover:text-rose-600"
-                              title={doc.isActive ? "Archive document" : "Reactivate document"}
-                            >
-                              <Ban size={13} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                    {!sops.length ? (
-                      <tr>
-                        <td colSpan={7} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                          No finance documents registered. Add the vendor-payment SOP, approval matrix and close checklist so the current version is never in doubt.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <DataTable
+              rows={sops}
+              rowKey={(doc) => String(doc.id)}
+              pageSize={15}
+              emptyText="No finance documents registered. Add the vendor-payment SOP, approval matrix and close checklist so the current version is never in doubt."
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search title, owner, version"
+              filters={
+                <select
+                  value={categoryFilter}
+                  onChange={(event) => setCategoryFilter(event.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                >
+                  <option value="All">All categories</option>
+                  {SOP_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              }
+              toolbarActions={
+                <button
+                  type="button"
+                  onClick={() => setSopForm({ ...EMPTY_SOP })}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
+                >
+                  <Plus size={14} /> Add document
+                </button>
+              }
+              columns={[
+                {
+                  key: "document",
+                  header: "Document",
+                  render: (doc) => (
+                    <div>
+                      <p className="truncate font-pmedium text-slate-900">{doc.title}</p>
+                      <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
+                        {doc.notes || "No note"}
+                      </p>
+                    </div>
+                  ),
+                },
+                { key: "category", header: "Category", render: (doc) => doc.category },
+                { key: "version", header: "Version", render: (doc) => doc.version },
+                { key: "owner", header: "Owner", render: (doc) => doc.ownerName || "—" },
+                {
+                  key: "review",
+                  header: "Next review",
+                  render: (doc) => (
+                    <span className={doc.reviewOverdue ? "font-pmedium text-rose-600" : ""}>
+                      {doc.reviewDateLabel || "—"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (doc) => <StatusPill status={doc.isActive ? "Active" : "Archived"} />,
+                },
+              ]}
+              actions={(doc) => (
+                <>
+                  {doc.documentUrl ? (
+                    <a
+                      href={doc.documentUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                      title="Open document"
+                    >
+                      <ExternalLink size={13} />
+                    </a>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSopForm({
+                        id: doc.id,
+                        title: doc.title,
+                        category: doc.category,
+                        version: doc.version,
+                        ownerName: doc.ownerName,
+                        documentUrl: doc.documentUrl,
+                        reviewDate: doc.reviewDate ? doc.reviewDate.slice(0, 10) : "",
+                        notes: doc.notes,
+                      })
+                    }
+                    className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                    title="Edit entry"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void toggleSop(doc)}
+                    className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition hover:border-rose-200 hover:text-rose-600"
+                    title={doc.isActive ? "Archive document" : "Reactivate document"}
+                  >
+                    <Ban size={13} />
+                  </button>
+                </>
+              )}
+            />
           ) : null}
 
           {/* ── Audit trail ── */}
           {tab === "activity" ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-left">
-                  <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">When</th>
-                      <th className="px-3 py-3">Action</th>
-                      <th className="px-3 py-3">Entity</th>
-                      <th className="px-3 py-3 text-right">Amount</th>
-                      <th className="px-3 py-3">Actor</th>
-                      <th className="px-5 py-3">Note</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {auditEvents.map((event) => (
-                      <tr key={event.id} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                        <td className="px-5 py-3 whitespace-nowrap">
-                          {event.at
-                            ? new Date(event.at).toLocaleString("en-IN", {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })
-                            : "—"}
-                        </td>
-                        <td className="px-3 py-3">
-                          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider text-slate-600">
-                            {event.action}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3">
-                          <p className="truncate font-pmedium text-slate-900">{event.entityLabel || event.entityType}</p>
-                          <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
-                            {event.entityType} {event.entityId ? `· ${event.entityId}` : ""}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3 text-right font-pmedium text-slate-900">
-                          {typeof event.amount === "number" ? money(event.amount) : "—"}
-                        </td>
-                        <td className="px-3 py-3">{event.actorName || "System"}</td>
-                        <td className="px-5 py-3">
-                          <p className="truncate text-slate-500">{event.note || "—"}</p>
-                        </td>
-                      </tr>
-                    ))}
-                    {!auditEvents.length ? (
-                      <tr>
-                        <td colSpan={6} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                          No audited finance actions yet. Landlord, statutory, vendor and SOP changes appear here automatically.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <DataTable
+              rows={auditEvents}
+              rowKey={(event) => String(event.id)}
+              pageSize={15}
+              emptyText="No audited finance actions yet. Landlord, statutory, vendor and SOP changes appear here automatically."
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search action, actor or entity"
+              filters={
+                <select
+                  value={auditEntity}
+                  onChange={(event) => setAuditEntity(event.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                >
+                  <option value="All">All entities</option>
+                  <option value="landlord">Landlord</option>
+                  <option value="landlord-rent">Landlord rent</option>
+                  <option value="statutory">Statutory</option>
+                  <option value="vendor">Vendor</option>
+                  <option value="sop">SOP</option>
+                </select>
+              }
+              columns={[
+                {
+                  key: "when",
+                  header: "When",
+                  render: (event) =>
+                    event.at
+                      ? new Date(event.at).toLocaleString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : "—",
+                },
+                {
+                  key: "action",
+                  header: "Action",
+                  render: (event) => (
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider text-slate-600">
+                      {event.action}
+                    </span>
+                  ),
+                },
+                {
+                  key: "entity",
+                  header: "Entity",
+                  render: (event) => (
+                    <div>
+                      <p className="truncate font-pmedium text-slate-900">{event.entityLabel || event.entityType}</p>
+                      <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
+                        {event.entityType} {event.entityId ? `· ${event.entityId}` : ""}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  key: "amount",
+                  header: "Amount",
+                  className: "text-right font-pmedium text-slate-900",
+                  render: (event) => (typeof event.amount === "number" ? money(event.amount) : "—"),
+                },
+                { key: "actor", header: "Actor", render: (event) => event.actorName || "System" },
+                {
+                  key: "note",
+                  header: "Note",
+                  render: (event) => <p className="truncate text-slate-500">{event.note || "—"}</p>,
+                },
+              ]}
+            />
           ) : null}
         </div>
       </PageFrame>

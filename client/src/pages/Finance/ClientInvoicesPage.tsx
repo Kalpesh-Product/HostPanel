@@ -19,7 +19,11 @@ import {
   X,
 } from "lucide-react";
 import PageFrame from "@/components/Pages/PageFrame";
+import DataTable from "@/components/page/DataTable";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleHeader from "@/components/page/ModuleHeader";
 import { TablePageSkeleton } from "@/components/ui/Skeleton";
+import { financeShare } from "./FinanceModuleDashboardShared";
 import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
@@ -443,15 +447,18 @@ export default function ClientInvoicesPage() {
     }
   };
 
+  const outstanding = Number(summary.outstanding || 0);
+  const collected = Number(summary.collected || 0);
   const statCards = [
     {
       key: "outstanding",
       label: "Outstanding",
-      value: money(Number(summary.outstanding || 0)),
+      value: money(outstanding),
       sub: `${summary.overdueCount ?? 0} overdue`,
       icon: Wallet,
-      accent: "border-l-amber-500",
-      iconClass: "bg-amber-50 text-amber-600",
+      tone: "amber" as const,
+      badge: outstanding ? "Due" : "Clear",
+      progress: financeShare(outstanding, outstanding + collected),
     },
     {
       key: "overdue",
@@ -459,17 +466,19 @@ export default function ClientInvoicesPage() {
       value: money(Number(summary.overdueAmount || 0)),
       sub: "Past the due date",
       icon: AlertTriangle,
-      accent: "border-l-rose-500",
-      iconClass: "bg-rose-50 text-rose-600",
+      tone: "rose" as const,
+      badge: Number(summary.overdueAmount || 0) ? "Past due" : "None",
+      progress: financeShare(Number(summary.overdueAmount || 0), outstanding),
     },
     {
       key: "collected",
       label: "Collected",
-      value: money(Number(summary.collected || 0)),
+      value: money(collected),
       sub: "Posted to income ledger",
       icon: CheckCircle2,
-      accent: "border-l-emerald-500",
-      iconClass: "bg-emerald-50 text-emerald-600",
+      tone: "emerald" as const,
+      badge: "Posted",
+      progress: financeShare(collected, outstanding + collected),
     },
     {
       key: "drafts",
@@ -477,8 +486,9 @@ export default function ClientInvoicesPage() {
       value: String(summary.draftCount ?? 0),
       sub: "Not issued to the customer yet",
       icon: Clock,
-      accent: "border-l-blue-500",
-      iconClass: "bg-blue-50 text-blue-600",
+      tone: "blue" as const,
+      badge: Number(summary.draftCount || 0) ? "Draft" : "None",
+      progress: Number(summary.draftCount || 0) ? 100 : 0,
     },
   ];
 
@@ -490,16 +500,11 @@ export default function ClientInvoicesPage() {
     <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
-          {/* ── Header ── */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Client Invoices
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Core Module | Numbered receivables with tax, ageing and a collections ledger that posts to the books
-              </p>
-            </div>
+          <ModuleHeader
+            icon={Receipt}
+            title="Client Invoices"
+            subtitle="Core Module | Numbered receivables with tax, ageing and a collections ledger that posts to the books"
+            actions={
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
                 <Receipt size={18} className="text-[#2563EB]" />
@@ -544,22 +549,9 @@ export default function ClientInvoicesPage() {
               >
                 <Download size={14} /> Export
               </button>
-              <button
-                type="button"
-                onClick={() => void load()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
-              >
-                <RefreshCw size={14} /> Refresh
-              </button>
-              <button
-                type="button"
-                onClick={openCreate}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
-              >
-                <Plus size={14} /> New invoice
-              </button>
             </div>
-          </div>
+            }
+          />
 
           {error ? (
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-pmedium text-rose-700">
@@ -575,174 +567,161 @@ export default function ClientInvoicesPage() {
           ) : null}
 
           {/* ── Stats ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-            {statCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.key}
-                  className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 ${card.accent}`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{card.label}</p>
-                    <p className="mt-1 truncate text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                    <p className="mt-0.5 truncate text-[10px] text-slate-400">{card.sub}</p>
+          <MetricCardGrid
+            columns={4}
+            cards={statCards.map((card) => ({
+              label: card.label,
+              value: card.value,
+              note: card.sub,
+              badge: card.badge,
+              progress: card.progress,
+              icon: card.icon,
+              tone: card.tone,
+            }))}
+          />
+
+          {/* ── Invoice table ── */}
+          <DataTable
+            rows={visibleInvoices}
+            rowKey={(invoice) => String(invoice.id)}
+            pageSize={15}
+            emptyText="No client invoices yet. Raise one for a month of co-working, a fit-out charge or a damage recovery."
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search invoice no., customer, GSTIN"
+            filters={
+              <select
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+              >
+                <option value="All">All statuses</option>
+                <option value="Draft">Draft</option>
+                <option value="Issued">Issued</option>
+                <option value="Partially Paid">Partially paid</option>
+                <option value="Paid">Paid</option>
+                <option value="Overdue">Overdue</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            }
+            toolbarActions={
+              <button
+                type="button"
+                onClick={openCreate}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
+              >
+                <Plus size={14} /> New invoice
+              </button>
+            }
+            columns={[
+              {
+                key: "invoice",
+                header: "Invoice",
+                render: (invoice) => (
+                  <div>
+                    <p className="truncate font-pmedium text-slate-900">{invoice.customerName}</p>
+                    <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
+                      {invoice.invoiceNumber}
+                      {invoice.customerGstin ? ` · ${invoice.customerGstin}` : ""}
+                    </p>
                   </div>
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${card.iconClass}`}>
-                    <Icon size={18} />
+                ),
+              },
+              { key: "issued", header: "Issued", render: (invoice) => invoice.issueDateLabel || "—" },
+              { key: "due", header: "Due", render: (invoice) => invoice.dueDateLabel || "—" },
+              {
+                key: "total",
+                header: "Total",
+                className: "text-right font-pmedium text-slate-900",
+                render: (invoice) => money(invoice.total),
+              },
+              { key: "paid", header: "Paid", className: "text-right", render: (invoice) => money(invoice.paidAmount) },
+              {
+                key: "balance",
+                header: "Balance",
+                className: "text-right font-pmedium text-slate-900",
+                render: (invoice) => money(invoice.balance),
+              },
+              {
+                key: "ageing",
+                header: "Ageing",
+                render: (invoice) => (
+                  <span className={invoice.isOverdue ? "font-pmedium text-rose-600" : "text-slate-500"}>
+                    {invoice.ageingBucket || "—"}
                   </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* ── Filters ── */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:max-w-sm">
-              <Search size={15} className="text-slate-400" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search invoice no., customer, GSTIN"
-                className="w-full bg-transparent text-[12px] font-pmedium text-slate-900 outline-none placeholder:text-slate-400"
-              />
-            </div>
-            <select
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-            >
-              <option value="All">All statuses</option>
-              <option value="Draft">Draft</option>
-              <option value="Issued">Issued</option>
-              <option value="Partially Paid">Partially paid</option>
-              <option value="Paid">Paid</option>
-              <option value="Overdue">Overdue</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
-          </div>
-
-          {/* ── Table ── */}
-          <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1000px] border-collapse text-left">
-                <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3">Invoice</th>
-                    <th className="px-3 py-3">Issued</th>
-                    <th className="px-3 py-3">Due</th>
-                    <th className="px-3 py-3 text-right">Total</th>
-                    <th className="px-3 py-3 text-right">Paid</th>
-                    <th className="px-3 py-3 text-right">Balance</th>
-                    <th className="px-3 py-3">Ageing</th>
-                    <th className="px-3 py-3">Status</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {visibleInvoices.map((invoice) => (
-                    <tr key={invoice.id} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                      <td className="px-5 py-3">
-                        <p className="truncate font-pmedium text-slate-900">{invoice.customerName}</p>
-                        <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
-                          {invoice.invoiceNumber}
-                          {invoice.customerGstin ? ` · ${invoice.customerGstin}` : ""}
-                        </p>
-                      </td>
-                      <td className="px-3 py-3">{invoice.issueDateLabel || "—"}</td>
-                      <td className="px-3 py-3">{invoice.dueDateLabel || "—"}</td>
-                      <td className="px-3 py-3 text-right font-pmedium text-slate-900">{money(invoice.total)}</td>
-                      <td className="px-3 py-3 text-right">{money(invoice.paidAmount)}</td>
-                      <td className="px-3 py-3 text-right font-pmedium text-slate-900">{money(invoice.balance)}</td>
-                      <td className="px-3 py-3">
-                        <span className={invoice.isOverdue ? "font-pmedium text-rose-600" : "text-slate-500"}>
-                          {invoice.ageingBucket || "—"}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <StatusPill invoice={invoice} />
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                const data: any = await getClientInvoice(invoice.id);
-                                setDetail(data?.invoice || null);
-                              } catch (detailError: any) {
-                                toast.error(errorMessage(detailError, "Could not open this invoice."));
-                              }
-                            }}
-                            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                            title="View invoice"
-                          >
-                            <Eye size={13} />
-                          </button>
-                          {invoice.status === "Draft" || (invoice.status === "Issued" && invoice.paidAmount === 0) ? (
-                            <button
-                              type="button"
-                              onClick={() => void openEdit(invoice)}
-                              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                              title="Edit before payment"
-                            >
-                              <Pencil size={13} />
-                            </button>
-                          ) : null}
-                          {invoice.status === "Draft" ? (
-                            <button
-                              type="button"
-                              onClick={() => void submitIssue(invoice)}
-                              className="rounded-lg border border-blue-200 bg-blue-50 p-2 text-blue-700 transition hover:bg-blue-100"
-                              title="Issue to customer"
-                            >
-                              <Send size={13} />
-                            </button>
-                          ) : null}
-                          {invoice.status !== "Draft" && invoice.status !== "Cancelled" && invoice.balance > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPayFor(invoice);
-                                setPayForm({
-                                  amount: String(invoice.balance ?? ""),
-                                  paidOn: todayInput(),
-                                  method: "Bank Transfer",
-                                  reference: "",
-                                  note: "",
-                                });
-                              }}
-                              className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100"
-                              title="Record collection"
-                            >
-                              <CheckCircle2 size={13} />
-                            </button>
-                          ) : null}
-                          {invoice.status !== "Cancelled" && invoice.paidAmount === 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => setCancelFor(invoice)}
-                              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition hover:border-rose-200 hover:text-rose-600"
-                              title="Cancel invoice"
-                            >
-                              <Ban size={13} />
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {!visibleInvoices.length ? (
-                    <tr>
-                      <td colSpan={9} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                        No client invoices yet. Raise one for a month of co-working, a fit-out charge or a damage recovery.
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                ),
+              },
+              { key: "status", header: "Status", render: (invoice) => <StatusPill invoice={invoice} /> },
+            ]}
+            actions={(invoice) => (
+              <>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const data: any = await getClientInvoice(invoice.id);
+                      setDetail(data?.invoice || null);
+                    } catch (detailError: any) {
+                      toast.error(errorMessage(detailError, "Could not open this invoice."));
+                    }
+                  }}
+                  className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                  title="View invoice"
+                >
+                  <Eye size={13} />
+                </button>
+                {invoice.status === "Draft" || (invoice.status === "Issued" && invoice.paidAmount === 0) ? (
+                  <button
+                    type="button"
+                    onClick={() => void openEdit(invoice)}
+                    className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                    title="Edit before payment"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                ) : null}
+                {invoice.status === "Draft" ? (
+                  <button
+                    type="button"
+                    onClick={() => void submitIssue(invoice)}
+                    className="rounded-lg border border-blue-200 bg-blue-50 p-2 text-blue-700 transition hover:bg-blue-100"
+                    title="Issue to customer"
+                  >
+                    <Send size={13} />
+                  </button>
+                ) : null}
+                {invoice.status !== "Draft" && invoice.status !== "Cancelled" && invoice.balance > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayFor(invoice);
+                      setPayForm({
+                        amount: String(invoice.balance ?? ""),
+                        paidOn: todayInput(),
+                        method: "Bank Transfer",
+                        reference: "",
+                        note: "",
+                      });
+                    }}
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100"
+                    title="Record collection"
+                  >
+                    <CheckCircle2 size={13} />
+                  </button>
+                ) : null}
+                {invoice.status !== "Cancelled" && invoice.paidAmount === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setCancelFor(invoice)}
+                    className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition hover:border-rose-200 hover:text-rose-600"
+                    title="Cancel invoice"
+                  >
+                    <Ban size={13} />
+                  </button>
+                ) : null}
+              </>
+            )}
+          />
         </div>
       </PageFrame>
 

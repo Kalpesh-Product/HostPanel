@@ -10,8 +10,8 @@ import {
   Receipt,
   ShieldCheck,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -408,49 +408,52 @@ export default function StatutoryComplianceWorkspaceDashboard() {
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Statutory & Compliance modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          Every register behind this module is one click away.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DashboardModuleCard
-            icon={<Receipt size={19} />}
-            title="Statutory Filings"
-            route="/department-accesses/finance-department/statutory-payments/statutory"
-            description="GST, TDS, PF, ESI and PT obligations with challan references"
-            color="#2563EB"
-          />
-          <DashboardModuleCard
-            icon={<BookOpen size={19} />}
-            title="Finance SOPs & Policies"
-            route="/department-accesses/finance-department/statutory-payments/sops"
-            description="Versioned processes with an owner and a review date"
-            color="#7C3AED"
-          />
-          <DashboardModuleCard
-            icon={<FileText size={19} />}
-            title="Compliance Documents"
-            route="/department-accesses/finance-department/statutory-payments/documents"
-            description="Registration certificates, PAN, GST and TDS records"
-            color="#0D9488"
-          />
-          <DashboardModuleCard
-            icon={<FileSignature size={19} />}
-            title="Agreement Vault"
-            route="/department-accesses/finance-department/statutory-payments/agreements"
-            description="Tenant leases and landlord agreements with signed copies"
-            color="#F59E0B"
-          />
-          <DashboardModuleCard
-            icon={<History size={19} />}
-            title="Audit Activity Trail"
-            route="/department-accesses/finance-department/statutory-payments/activity"
-            description="Who recorded, paid, voided or cancelled a finance record"
-            color="#475569"
-          />
-        </div>
+        <ModuleGridSection
+          title="Statutory & Compliance modules"
+          description="Every register behind this module is one click away."
+          items={[
+            {
+              icon: <Receipt size={19} />,
+              title: "Statutory Filings",
+              route: "/department-accesses/finance-department/statutory-payments/statutory",
+              description: "GST, TDS, PF, ESI and PT obligations with challan references",
+              color: "#2563EB",
+              meta: "Filings",
+            },
+            {
+              icon: <BookOpen size={19} />,
+              title: "Finance SOPs & Policies",
+              route: "/department-accesses/finance-department/statutory-payments/sops",
+              description: "Versioned processes with an owner and a review date",
+              color: "#7C3AED",
+              meta: "Policies",
+            },
+            {
+              icon: <FileText size={19} />,
+              title: "Compliance Documents",
+              route: "/department-accesses/finance-department/statutory-payments/documents",
+              description: "Registration certificates, PAN, GST and TDS records",
+              color: "#0D9488",
+              meta: "Documents",
+            },
+            {
+              icon: <FileSignature size={19} />,
+              title: "Agreement Vault",
+              route: "/department-accesses/finance-department/statutory-payments/agreements",
+              description: "Tenant leases and landlord agreements with signed copies",
+              color: "#F59E0B",
+              meta: "Vault",
+            },
+            {
+              icon: <History size={19} />,
+              title: "Audit Activity Trail",
+              route: "/department-accesses/finance-department/statutory-payments/activity",
+              description: "Who recorded, paid, voided or cancelled a finance record",
+              color: "#475569",
+              meta: "Audit",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (

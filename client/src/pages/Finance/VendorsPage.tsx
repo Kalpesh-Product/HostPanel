@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -7,12 +7,15 @@ import {
   FileText,
   Pencil,
   RefreshCw,
-  Search,
   Users,
   Wallet,
   X,
 } from "lucide-react";
 import PageFrame from "@/components/Pages/PageFrame";
+import DataTable from "@/components/page/DataTable";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import { financeShare } from "./FinanceModuleDashboardShared";
 import { TablePageSkeleton } from "@/components/ui/Skeleton";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
@@ -173,47 +176,6 @@ export default function VendorsPage() {
     void load();
   }, [load]);
 
-  const statCards = useMemo(
-    () => [
-      {
-        key: "vendors",
-        label: "Vendors",
-        value: String(summary.active ?? 0),
-        sub: `${summary.total ?? 0} in master`,
-        icon: Users,
-        accent: "border-l-blue-500",
-        iconClass: "bg-blue-50 text-blue-600",
-      },
-      {
-        key: "billed",
-        label: "Total Billed",
-        value: money(Number(summary.totalBilled || 0)),
-        sub: "All recorded vendor bills",
-        icon: FileText,
-        accent: "border-l-slate-400",
-        iconClass: "bg-slate-100 text-slate-600",
-      },
-      {
-        key: "outstanding",
-        label: "Outstanding",
-        value: money(Number(summary.totalOutstanding || 0)),
-        sub: `${summary.vendorsWithDues ?? 0} vendors with dues`,
-        icon: Wallet,
-        accent: "border-l-amber-500",
-        iconClass: "bg-amber-50 text-amber-600",
-      },
-      {
-        key: "unregistered",
-        label: "Not in Master",
-        value: String(summary.unregisteredCount ?? 0),
-        sub: "Bill payees without a vendor record",
-        icon: AlertTriangle,
-        accent: "border-l-rose-500",
-        iconClass: "bg-rose-50 text-rose-600",
-      },
-    ],
-    [summary],
-  );
 
   const submitEdit = async () => {
     if (!editForm) return;
@@ -284,24 +246,11 @@ export default function VendorsPage() {
     <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
-          {/* ── Header ── */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Vendors & Payables
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Core Module | Vendor master with tax and bank details, and a per-vendor bill ledger
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
-            >
-              <RefreshCw size={14} /> Refresh
-            </button>
-          </div>
+          <ModuleHeader
+            icon={Users}
+            title="Vendors & Payables"
+            subtitle="Core Module | Vendor master with tax and bank details, and a per-vendor bill ledger"
+          />
 
           {error ? (
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-pmedium text-rose-700">
@@ -317,125 +266,160 @@ export default function VendorsPage() {
           ) : null}
 
           {/* ── Stats ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-            {statCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.key}
-                  className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 ${card.accent}`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{card.label}</p>
-                    <p className="mt-1 truncate text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                    <p className="mt-0.5 truncate text-[10px] text-slate-400">{card.sub}</p>
-                  </div>
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${card.iconClass}`}>
-                    <Icon size={18} />
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* ── Filters ── */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:max-w-sm">
-              <Search size={15} className="text-slate-400" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search name, category, GSTIN, contact"
-                className="w-full bg-transparent text-[12px] font-pmedium text-slate-900 outline-none placeholder:text-slate-400"
-              />
-            </div>
-            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-600 shadow-sm">
-              <input
-                type="checkbox"
-                checked={includeArchived}
-                onChange={(event) => setIncludeArchived(event.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300"
-              />
-              Include archived vendors
-            </label>
-          </div>
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Vendors",
+                value: String(summary.active ?? 0),
+                note: `${summary.total ?? 0} in master`,
+                badge: `${financeShare(Number(summary.active || 0), Number(summary.total || 0))}% active`,
+                icon: Users,
+                tone: "blue",
+                progress: financeShare(
+                  Number(summary.active || 0),
+                  Number(summary.total || 0),
+                ),
+              },
+              {
+                label: "Total Billed",
+                value: money(Number(summary.totalBilled || 0)),
+                note: "All recorded vendor bills",
+                badge: "Billed",
+                icon: FileText,
+                tone: "slate",
+                progress: financeShare(
+                  Number(summary.totalBilled || 0) - Number(summary.totalOutstanding || 0),
+                  Number(summary.totalBilled || 0),
+                ),
+              },
+              {
+                label: "Outstanding",
+                value: money(Number(summary.totalOutstanding || 0)),
+                note: `${summary.vendorsWithDues ?? 0} vendors with dues`,
+                badge: Number(summary.totalOutstanding || 0) ? "Due" : "Clear",
+                icon: Wallet,
+                tone: "amber",
+                progress: financeShare(
+                  Number(summary.totalOutstanding || 0),
+                  Number(summary.totalBilled || 0),
+                ),
+              },
+              {
+                label: "Not in Master",
+                value: String(summary.unregisteredCount ?? 0),
+                note: "Bill payees without a vendor record",
+                badge: Number(summary.unregisteredCount || 0) ? "Unlinked" : "None",
+                icon: AlertTriangle,
+                tone: "rose",
+                progress: Number(summary.unregisteredCount || 0) ? 100 : 0,
+              },
+            ]}
+          />
 
           {/* ── Vendor table ── */}
-          <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] border-collapse text-left">
-                <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3">Vendor</th>
-                    <th className="px-3 py-3">Type</th>
-                    <th className="px-3 py-3">Contact</th>
-                    <th className="px-3 py-3 text-right">Billed</th>
-                    <th className="px-3 py-3 text-right">Paid</th>
-                    <th className="px-3 py-3 text-right">Outstanding</th>
-                    <th className="px-3 py-3">Last bill</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {vendors.map((vendor) => (
-                    <tr key={vendor.id} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                      <td className="px-5 py-3">
-                        <p className="truncate font-pmedium text-slate-900">{vendor.name}</p>
-                        <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
-                          {vendor.gstin ? `GSTIN ${vendor.gstin}` : "No GSTIN"}
-                          {vendor.isActive ? "" : " · Archived"}
-                        </p>
-                      </td>
-                      <td className="px-3 py-3">{vendor.vendorType || "Company"}</td>
-                      <td className="px-3 py-3">
-                        <p className="truncate">{vendor.contactPerson || "—"}</p>
-                        <p className="truncate text-[9px] text-slate-400">{vendor.phone || vendor.email || ""}</p>
-                      </td>
-                      <td className="px-3 py-3 text-right font-pmedium text-slate-900">{money(vendor.billed)}</td>
-                      <td className="px-3 py-3 text-right">{money(vendor.paid)}</td>
-                      <td className="px-3 py-3 text-right font-pmedium text-amber-700">{money(vendor.outstanding)}</td>
-                      <td className="px-3 py-3">{vendor.lastBillDateLabel || "—"}</td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => void openLedger(vendor)}
-                            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                            title="View bill ledger"
-                          >
-                            <FileText size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditForm({ ...EMPTY_VENDOR, ...vendor })}
-                            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                            title="Edit vendor master"
-                          >
-                            <Pencil size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setArchiveTarget(vendor)}
-                            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition hover:border-rose-200 hover:text-rose-600"
-                            title={vendor.isActive ? "Archive vendor" : "Reactivate vendor"}
-                          >
-                            <Ban size={13} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {!vendors.length ? (
-                    <tr>
-                      <td colSpan={8} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                        No vendors in the master yet. A vendor is created when the first bill is entered in Expenses & Budget.
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataTable
+            rows={vendors}
+            rowKey={(vendor) => String(vendor.id)}
+            pageSize={15}
+            emptyText="No vendors in the master yet. A vendor is created when the first bill is entered in Expenses & Budget."
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search name, category, GSTIN, contact"
+            filters={
+              <select
+                value={includeArchived ? "all" : "active"}
+                onChange={(event) => setIncludeArchived(event.target.value === "all")}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+              >
+                <option value="active">Active vendors</option>
+                <option value="all">Include archived</option>
+              </select>
+            }
+            columns={[
+              {
+                key: "vendor",
+                header: "Vendor",
+                render: (vendor) => (
+                  <div>
+                    <p className="truncate font-pmedium text-slate-900">{vendor.name}</p>
+                    <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
+                      {vendor.gstin ? `GSTIN ${vendor.gstin}` : "No GSTIN"}
+                      {vendor.isActive ? "" : " · Archived"}
+                    </p>
+                  </div>
+                ),
+              },
+              {
+                key: "type",
+                header: "Type",
+                render: (vendor) => vendor.vendorType || "Company",
+              },
+              {
+                key: "contact",
+                header: "Contact",
+                render: (vendor) => (
+                  <div>
+                    <p className="truncate">{vendor.contactPerson || "—"}</p>
+                    <p className="truncate text-[9px] text-slate-400">
+                      {vendor.phone || vendor.email || ""}
+                    </p>
+                  </div>
+                ),
+              },
+              {
+                key: "billed",
+                header: "Billed",
+                className: "text-right font-pmedium text-slate-900",
+                render: (vendor) => money(vendor.billed),
+              },
+              {
+                key: "paid",
+                header: "Paid",
+                className: "text-right",
+                render: (vendor) => money(vendor.paid),
+              },
+              {
+                key: "outstanding",
+                header: "Outstanding",
+                className: "text-right font-pmedium text-amber-700",
+                render: (vendor) => money(vendor.outstanding),
+              },
+              {
+                key: "lastBill",
+                header: "Last bill",
+                render: (vendor) => vendor.lastBillDateLabel || "—",
+              },
+            ]}
+            actions={(vendor) => (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void openLedger(vendor)}
+                  className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                  title="View bill ledger"
+                >
+                  <FileText size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditForm({ ...EMPTY_VENDOR, ...vendor })}
+                  className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                  title="Edit vendor master"
+                >
+                  <Pencil size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setArchiveTarget(vendor)}
+                  className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition hover:border-rose-200 hover:text-rose-600"
+                  title={vendor.isActive ? "Archive vendor" : "Reactivate vendor"}
+                >
+                  <Ban size={13} />
+                </button>
+              </>
+            )}
+          />
 
           {/* ── Unregistered payees ── */}
           {unregistered.length ? (
@@ -448,24 +432,33 @@ export default function VendorsPage() {
                   These names were used on bills but never registered, so no GSTIN, bank or TDS detail exists for them.
                 </p>
               </div>
-              <table className="w-full border-collapse text-left">
-                <thead className="text-[9px] uppercase tracking-[0.08em] text-amber-700/70">
-                  <tr>
-                    <th className="px-5 py-2.5">Name used on bills</th>
-                    <th className="px-3 py-2.5 text-right">Bills</th>
-                    <th className="px-5 py-2.5 text-right">Billed</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-amber-200/60">
-                  {unregistered.map((entry) => (
-                    <tr key={entry.name} className="text-[11px] text-amber-900">
-                      <td className="px-5 py-2.5 font-pmedium">{entry.name}</td>
-                      <td className="px-3 py-2.5 text-right">{entry.billCount}</td>
-                      <td className="px-5 py-2.5 text-right font-pmedium">{money(entry.billed)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <DataTable
+                compact
+                paginate={false}
+                rows={unregistered}
+                rowKey={(entry) => String(entry.name)}
+                emptyText="No unregistered payees."
+                columns={[
+                  {
+                    key: "name",
+                    header: "Name used on bills",
+                    className: "font-pmedium",
+                    render: (entry) => entry.name,
+                  },
+                  {
+                    key: "bills",
+                    header: "Bills",
+                    className: "text-right",
+                    render: (entry) => entry.billCount,
+                  },
+                  {
+                    key: "billed",
+                    header: "Billed",
+                    className: "text-right font-pmedium",
+                    render: (entry) => money(entry.billed),
+                  },
+                ]}
+              />
             </div>
           ) : null}
         </div>
@@ -641,50 +634,64 @@ export default function VendorsPage() {
           onClose={() => setLedger(null)}
         >
           <div className="overflow-hidden rounded-xl border border-slate-100">
-            <table className="w-full border-collapse text-left">
-              <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                <tr>
-                  <th className="px-4 py-2.5">Bill</th>
-                  <th className="px-3 py-2.5">Month</th>
-                  <th className="px-3 py-2.5">Due</th>
-                  <th className="px-3 py-2.5 text-right">Amount</th>
-                  <th className="px-4 py-2.5">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {(ledger?.bills || []).map((bill: any) => (
-                  <tr key={bill.id} className="text-[11px] text-slate-600">
-                    <td className="px-4 py-2.5">
+            <DataTable
+              compact
+              paginate={false}
+              rows={ledger?.bills || []}
+              rowKey={(bill: any) => String(bill.id)}
+              emptyText="No bills recorded against this vendor yet."
+              columns={[
+                {
+                  key: "bill",
+                  header: "Bill",
+                  render: (bill: any) => (
+                    <div>
                       <p className="truncate font-pmedium text-slate-900">{bill.title}</p>
-                      <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">{bill.tag || bill.id}</p>
-                    </td>
-                    <td className="px-3 py-2.5">{bill.monthLabel || bill.monthKey || "—"}</td>
-                    <td className="px-3 py-2.5">
-                      {bill.dueDate
-                        ? new Date(bill.dueDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
-                        : "—"}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-pmedium text-slate-900">{money(bill.amount)}</td>
-                    <td className="px-4 py-2.5">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider ${
-                          bill.paid ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
-                        }`}
-                      >
-                        {bill.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                {!(ledger?.bills || []).length ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-[11px] text-slate-400">
-                      No bills recorded against this vendor yet.
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
+                      <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
+                        {bill.tag || bill.id}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  key: "month",
+                  header: "Month",
+                  render: (bill: any) => bill.monthLabel || bill.monthKey || "—",
+                },
+                {
+                  key: "due",
+                  header: "Due",
+                  render: (bill: any) =>
+                    bill.dueDate
+                      ? new Date(bill.dueDate).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                        })
+                      : "—",
+                },
+                {
+                  key: "amount",
+                  header: "Amount",
+                  className: "text-right font-pmedium text-slate-900",
+                  render: (bill: any) => money(bill.amount),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (bill: any) => (
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider ${
+                        bill.paid
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-amber-100 text-amber-700"
+                      }`}
+                    >
+                      {bill.status}
+                    </span>
+                  ),
+                },
+              ]}
+            />
           </div>
         </Modal>
       ) : null}

@@ -9,8 +9,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -407,29 +407,28 @@ export default function LandlordPayablesWorkspaceDashboard() {
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Landlord Payables modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          Open each register directly; every card is a working area of this
-          module.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
-          <DashboardModuleCard
-            icon={<CreditCard size={19} />}
-            title="Rent Payables Ledger"
-            route="/department-accesses/finance-department/landlord-payables/payables"
-            description="Raise monthly rent, record part payments, void a mistake with a reason"
-            color="#2563EB"
-          />
-          <DashboardModuleCard
-            icon={<Users size={19} />}
-            title="Landlords & Leases"
-            route="/department-accesses/finance-department/landlord-payables/landlords"
-            description="Owner master with rent, deposit, due day and agreement window"
-            color="#0D9488"
-          />
-        </div>
+        <ModuleGridSection
+          title="Landlord Payables modules"
+          description="Open each register directly; every card is a working area of this module."
+          items={[
+            {
+              icon: <CreditCard size={19} />,
+              title: "Rent Payables Ledger",
+              route: "/department-accesses/finance-department/landlord-payables/payables",
+              description: "Raise monthly rent, record part payments, void a mistake with a reason",
+              color: "#2563EB",
+              meta: "Payables",
+            },
+            {
+              icon: <Users size={19} />,
+              title: "Landlords & Leases",
+              route: "/department-accesses/finance-department/landlord-payables/landlords",
+              description: "Owner master with rent, deposit, due day and agreement window",
+              color: "#0D9488",
+              meta: "Leases",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (
