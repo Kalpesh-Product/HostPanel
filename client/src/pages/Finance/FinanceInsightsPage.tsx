@@ -1062,10 +1062,6 @@ export default function FinanceInsightsPage() {
           {/* ── Forecast table ── */}
           {tab === "forecast" ? (
             <>
-              <div className="flex items-center justify-between px-1">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Committed by due month</p>
-                <p className="text-[10px] text-slate-400">Unpaid rent, payables, filings and bills — nothing projected</p>
-              </div>
               <DataTable
                 rows={projectionRows}
                 rowKey={(row) => String(row.periodKey)}
@@ -1164,12 +1160,6 @@ export default function FinanceInsightsPage() {
           {/* ── 3-year fiscal snapshot ── */}
           {tab === "snapshot" ? (
             <>
-              <div className="flex items-center justify-between px-1">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Fiscal years</p>
-                <p className="text-[10px] text-slate-400">
-                  April–March from the same ledgers · no projected year, no property valuation · occupancy as of today
-                </p>
-              </div>
               <DataTable
                 rows={snapshotRows}
                 rowKey={(row) => String(row.fiscalYear)}
@@ -1240,10 +1230,6 @@ export default function FinanceInsightsPage() {
           {/* ── Space metrics + utility sub-meter billing ── */}
           {tab === "space" ? (
             <>
-              <div className="flex items-center justify-between px-1">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Per building</p>
-                <p className="text-[10px] text-slate-400">Cost is a sq-ft allocation of real operating cost</p>
-              </div>
               <DataTable
                 rows={filteredBuildings}
                 rowKey={(row: any) => String(row.name)}
@@ -1333,10 +1319,6 @@ export default function FinanceInsightsPage() {
                 </div>
               ) : null}
 
-              <div className="flex items-center justify-between px-1">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Spaces</p>
-                <p className="text-[10px] text-slate-400">Revenue split across a tenant's spaces by area</p>
-              </div>
               <DataTable
                 rows={filteredSpaces.slice(0, 100)}
                 rowKey={(row: any) => String(row.id || row.name)}
