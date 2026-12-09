@@ -42,6 +42,7 @@ import {
   recentRows,
   useFinanceModuleDashboardData,
 } from "./FinanceModuleDashboardShared";
+import { bookingRevenueSections } from "./BookingPayoutRevenue";
 
 const MODULES = [
   {
@@ -90,8 +91,16 @@ const MODULES = [
     meta: "Bookings",
     icon: Calendar,
     color: "#2563EB",
-    description: "Generate booking invoices and track payment state",
+    description: "Review meeting room invoices and WoNo payouts",
   },
+  ...bookingRevenueSections.filter(({ slug }) => slug).map(({ slug, label }) => ({
+    title: `${label} Revenue`,
+    tab: `bookings/${slug}`,
+    meta: "Bookings",
+    icon: Calendar,
+    color: "#2563EB",
+    description: "Track received and pending WoNo payouts",
+  })),
   {
     title: "Payroll",
     tab: "payroll",

@@ -2515,6 +2515,20 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
       { label: "Billing & Payments" },
     ],
   },
+  ...[
+    ["hostel", "Hostel"],
+    ["coliving", "Co-Living"],
+    ["cafe", "Café"],
+    ["day-pass", "Day Pass"],
+  ].map(([service, label]) => ({
+    pattern: `/department-accesses/finance-department/billing-payments/bookings/${service}`,
+    crumbs: [
+      { label: SECTION_LABELS.departmentAccesses, path: "/department-accesses" },
+      { label: "Finance Department", path: "/department-accesses/finance-department" },
+      { label: "Billing & Payments", path: "/department-accesses/finance-department/billing-payments" },
+      { label },
+    ],
+  })),
   {
     pattern: "/department-accesses/finance-department/billing-payments/:section",
     crumbs: [

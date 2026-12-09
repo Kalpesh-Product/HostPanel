@@ -3,6 +3,27 @@ import { axiosPrivate } from '../utils/axios';
 const unwrap = <T = any>(response: any): T =>
   response?.data?.data ?? response?.data ?? response;
 
+export interface BookingPayoutRevenue {
+  id: string;
+  bookingCode: string;
+  bookingType: string;
+  resourceName: string;
+  guestName: string;
+  amount: number;
+  currency: string;
+  status: 'Requested' | 'Paid';
+  requestedAt: string;
+  paidAt?: string | null;
+  invoicePdfUrl: string;
+}
+
+export const getBookingPayoutRevenue = async (workspaceId?: string) => {
+  const response = await axiosPrivate.get('/api/finance/booking-payout-revenue', {
+    params: workspaceId ? { workspaceId } : undefined,
+  });
+  return unwrap<BookingPayoutRevenue[]>(response);
+};
+
 /**
  * Get the full finance snapshot for a given fiscal year.
  */

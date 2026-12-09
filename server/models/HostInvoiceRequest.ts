@@ -19,11 +19,24 @@ import mongoose, { Schema, Document } from "mongoose";
 export const HOST_INVOICE_STATUSES = ["Requested", "Paid", "Rejected"] as const;
 export type HostInvoiceStatus = (typeof HOST_INVOICE_STATUSES)[number];
 
+const HOST_PAYOUT_BOOKING_TYPES = ["MeetingRoom", "CoLiving", "Hostel", "Cafe", "DayPass"] as const;
+type HostPayoutBookingType = (typeof HOST_PAYOUT_BOOKING_TYPES)[number];
+
+export function resolveHostPayoutBookingType(
+    bookingCode: string,
+    bookingType: HostPayoutBookingType,
+): HostPayoutBookingType {
+    // Older invoices stored café reservations and day passes as meeting rooms.
+    if (bookingCode.startsWith("CR-")) return "Cafe";
+    if (bookingCode.startsWith("DP-")) return "DayPass";
+    return bookingType;
+}
+
 export interface IHostInvoiceRequestBooking {
     leadId: mongoose.Types.ObjectId;
     bookingId?: mongoose.Types.ObjectId | null;
     bookingCode: string;
-    bookingType: "MeetingRoom" | "CoLiving" | "Hostel";
+    bookingType: HostPayoutBookingType;
     resourceName: string;
     guestName: string;
     startDate?: Date | null;
@@ -53,7 +66,7 @@ const hostInvoiceRequestBookingSchema = new Schema<IHostInvoiceRequestBooking>(
         leadId: { type: Schema.Types.ObjectId, ref: "WebsiteLead", required: true },
         bookingId: { type: Schema.Types.ObjectId, default: null },
         bookingCode: { type: String, trim: true, required: true },
-        bookingType: { type: String, required: true, enum: ["MeetingRoom", "CoLiving", "Hostel"] },
+        bookingType: { type: String, required: true, enum: HOST_PAYOUT_BOOKING_TYPES },
         resourceName: { type: String, trim: true, default: "" },
         guestName: { type: String, trim: true, default: "" },
         startDate: { type: Date, default: null },

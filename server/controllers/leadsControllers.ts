@@ -29,7 +29,7 @@ import {
   releaseRoomStayPaymentHold,
 } from "./roomStayController.js";
 import { RoomStayNightAllocation } from "../models/RoomStayNightAllocation.js";
-import { HostInvoiceRequest } from "../models/HostInvoiceRequest.js";
+import { HostInvoiceRequest, resolveHostPayoutBookingType } from "../models/HostInvoiceRequest.js";
 import { buildHostInvoicePdfBuffer } from "../utils/hostInvoicePdfGenerator.js";
 import { uploadFileToS3 } from "../config/s3config.js";
 import WorkspaceSubscription from "../models/WorkspaceSubscription.js";
@@ -2778,7 +2778,10 @@ const resolveUnbilledLeadBundle = async (hostWorkspaceId, { leadId = "", leadIds
     const meta = readLeadMeta(lead);
     const room = await resolveRoomForLead(lead);
     const isStay = isStayVertical(lead, room);
-    const bookingType = !isStay ? "MeetingRoom" : room?.type === "Dorm" ? "Hostel" : "CoLiving";
+    const bookingType = resolveHostPayoutBookingType(
+      lead.bookingCode,
+      !isStay ? "MeetingRoom" : room?.type === "Dorm" ? "Hostel" : "CoLiving",
+    );
     const { startDate: bookingStart, endDate: bookingEnd } = isStay
       ? (() => {
           const stay = resolveStaySchedule(meta, null, null);

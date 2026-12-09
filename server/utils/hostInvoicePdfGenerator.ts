@@ -36,7 +36,9 @@ const fmtDate = (value) => {
   return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 };
 
-const BOOKING_TYPE_LABELS = { MeetingRoom: "Meeting Room", CoLiving: "Co-Living", Hostel: "Hostel" };
+const BOOKING_TYPE_LABELS = {
+  MeetingRoom: "Meeting Room", CoLiving: "Co-Living", Hostel: "Hostel", Cafe: "Café", DayPass: "Day Pass",
+};
 
 // Best-effort logo fetch — invoice still renders fine without it.
 const fetchLogoBuffer = async (logoUrl) => {

@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { Request, Response, NextFunction } from "express";
+import { HostInvoiceRequest, resolveHostPayoutBookingType } from "../models/HostInvoiceRequest.js";
 import {
   getDepartmentFinanceForManagerInternal,
   submitBudgetRequestForDepartmentInternal,
@@ -721,6 +722,36 @@ export async function getIncomeLedgerRecords(req: Request, res: Response, next: 
       message: "Income ledger loaded successfully.",
       data: result,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getBookingPayoutRevenue(req: Request, res: Response, next: NextFunction) {
+  try {
+    const workspaceId = await getWorkspaceId(req);
+    if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
+
+    const invoices = await HostInvoiceRequest.find({ workspaceId, status: { $in: ["Requested", "Paid"] } })
+      .select("bookings currency status requestedAt paidAt invoicePdfUrl")
+      .sort({ requestedAt: -1, _id: -1 })
+      .lean()
+      .exec();
+
+    const data = invoices.flatMap((invoice) => invoice.bookings.map((booking) => ({
+      id: `${invoice._id}:${booking.leadId}`,
+      bookingCode: booking.bookingCode,
+      bookingType: resolveHostPayoutBookingType(booking.bookingCode, booking.bookingType),
+      resourceName: booking.resourceName,
+      guestName: booking.guestName,
+      amount: booking.amount,
+      currency: invoice.currency,
+      status: invoice.status,
+      requestedAt: invoice.requestedAt,
+      paidAt: invoice.paidAt,
+      invoicePdfUrl: invoice.invoicePdfUrl,
+    })));
+    return res.status(200).json({ success: true, data });
   } catch (error) {
     next(error);
   }

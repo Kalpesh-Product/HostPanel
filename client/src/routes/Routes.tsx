@@ -76,6 +76,7 @@ import { FinanceBudgetReviewPage } from "../pages/Finance/FinanceBudgetReviewPag
 import { FinanceMonthExpensesPage } from "../pages/Finance/FinanceMonthExpensesPage";
 import { FinanceDepartmentOverviewPage } from "../pages/Finance/FinanceDepartmentOverviewPage";
 import { BillingPaymentsPage } from "../pages/Finance/BillingPaymentsPage";
+import { BookingPayoutRevenuePage } from "../pages/Finance/BookingPayoutRevenue";
 import BillingPaymentsWorkspaceDashboard from "../pages/Finance/BillingPaymentsWorkspaceDashboard";
 import AccountingPage from "../pages/Finance/AccountingPage";
 import AccountingWorkspaceDashboard from "../pages/Finance/AccountingWorkspaceDashboard";
@@ -2233,6 +2234,10 @@ export const routes = createBrowserRouter([
               {
                 path: "department-accesses/finance-department/billing-payments/:section",
                 element: <BillingPaymentsPage />,
+              },
+              {
+                path: "department-accesses/finance-department/billing-payments/bookings/:service",
+                element: <BookingPayoutRevenuePage />,
               },
               {
                 path: "department-accesses/finance-department/accounting",
