@@ -15,8 +15,10 @@ import PageFrame from "@/components/Pages/PageFrame";
 import DataTable from "@/components/page/DataTable";
 import MetricCardGrid from "@/components/page/MetricCardGrid";
 import ModuleHeader from "@/components/page/ModuleHeader";
+import ReportExportButton from "@/components/ReportExportButton";
 import { financeShare } from "./FinanceModuleDashboardShared";
 import { TablePageSkeleton } from "@/components/ui/Skeleton";
+import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import {
@@ -238,6 +240,43 @@ export default function VendorsPage() {
     }
   };
 
+  const handleExport = () => {
+    if (!vendors.length) {
+      toast.error("Nothing to export yet.");
+      return;
+    }
+    const columns: ExportColumn[] = [
+      { header: "Vendor", key: "name", width: 1.4 },
+      { header: "Type", key: "vendorType", width: 1 },
+      { header: "Contact", key: "contactPerson", width: 1.2 },
+      { header: "Phone", key: "phone", width: 1 },
+      { header: "Email", key: "email", width: 1.2 },
+      { header: "GSTIN", key: "gstin", width: 1 },
+      { header: "Billed", key: "billed", width: 1 },
+      { header: "Paid", key: "paid", width: 1 },
+      { header: "Outstanding", key: "outstanding", width: 1 },
+      { header: "Last bill", key: "lastBillDateLabel", width: 1 },
+      { header: "Status", key: "status", width: 1 },
+    ];
+    exportRowsAsCsv(
+      `vendors-${new Date().toISOString().slice(0, 10)}`,
+      columns,
+      vendors.map((vendor: any) => ({
+        name: vendor.name,
+        vendorType: vendor.vendorType || "Company",
+        contactPerson: vendor.contactPerson || "",
+        phone: vendor.phone || "",
+        email: vendor.email || "",
+        gstin: vendor.gstin || "",
+        billed: vendor.billed,
+        paid: vendor.paid,
+        outstanding: vendor.outstanding,
+        lastBillDateLabel: vendor.lastBillDateLabel || "",
+        status: vendor.isActive ? "Active" : "Archived",
+      })),
+    );
+  };
+
   if (isLoading && !vendors.length) {
     return <TablePageSkeleton rows={6} columns={6} />;
   }
@@ -250,6 +289,7 @@ export default function VendorsPage() {
             icon={Users}
             title="Vendors & Payables"
             subtitle="Core Module | Vendor master with tax and bank details, and a per-vendor bill ledger"
+            actions={<ReportExportButton onClick={handleExport} />}
           />
 
           {error ? (

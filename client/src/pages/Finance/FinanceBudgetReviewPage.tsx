@@ -332,19 +332,20 @@ export function FinanceBudgetReviewPage() {
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
+          <button
+            type="button"
+            onClick={exitToBack}
+            title="Back"
+            className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-500 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+          >
+            <ArrowLeft size={13} /> Back
+          </button>
           <ModuleHeader
             icon={PieChart}
             title={`${request.department} Annual Budget Review`}
             subtitle={`${reviewer === 'owner' ? 'Founder approval desk' : 'Finance Manager approval desk'} | ${request.department}`}
             actions={
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <button
-                  onClick={exitToBack}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
-                  title="Back"
-                >
-                  <ArrowLeft size={14} /> Back
-                </button>
+              <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 shrink-0">
                   <Calendar size={12} /> {fiscalYear}
                 </span>

@@ -1110,12 +1110,6 @@ export default function FinanceInsightsPage() {
           {/* ── Department plan vs spend ── */}
           {tab === "departments" ? (
             <>
-              <div className="flex items-center justify-between px-1">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Plan vs actual</p>
-                <p className="text-[10px] text-slate-400">
-                  Frozen plan{deptSummary?.fiscalYear ? ` for FY ${deptSummary.fiscalYear}` : " for the latest fiscal year on file"} · red rows are over budget
-                </p>
-              </div>
               <DataTable
                 rows={filteredDeptRows}
                 rowKey={(row) => String(row.planId || row.department)}

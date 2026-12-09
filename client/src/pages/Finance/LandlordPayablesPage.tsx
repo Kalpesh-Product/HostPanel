@@ -22,7 +22,9 @@ import PageFrame from "@/components/Pages/PageFrame";
 import DataTable from "@/components/page/DataTable";
 import MetricCardGrid from "@/components/page/MetricCardGrid";
 import ModuleHeader from "@/components/page/ModuleHeader";
+import ReportExportButton from "@/components/ReportExportButton";
 import { TablePageSkeleton } from "@/components/ui/Skeleton";
+import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
 import { financeShare } from "./FinanceModuleDashboardShared";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
@@ -646,6 +648,70 @@ export default function LandlordPayablesPage() {
     },
   ];
 
+  const handleExport = () => {
+    if (tab === "payables") {
+      if (!visiblePayables.length) {
+        toast.error("Nothing to export yet.");
+        return;
+      }
+      const columns: ExportColumn[] = [
+        { header: "Landlord", key: "landlordName", width: 1.4 },
+        { header: "Property", key: "propertyName", width: 1.4 },
+        { header: "Unit", key: "unitLabel", width: 1 },
+        { header: "Period", key: "periodLabel", width: 1 },
+        { header: "Due date", key: "dueDateLabel", width: 1 },
+        { header: "Amount", key: "totalAmount", width: 1 },
+        { header: "Paid", key: "paidAmount", width: 1 },
+        { header: "Balance", key: "balance", width: 1 },
+        { header: "Status", key: "status", width: 1 },
+      ];
+      exportRowsAsCsv(
+        `landlord-payables-${new Date().toISOString().slice(0, 10)}`,
+        columns,
+        visiblePayables.map((record: any) => ({
+          landlordName: record.landlordName,
+          propertyName: record.propertyName || "",
+          unitLabel: record.unitLabel || "",
+          periodLabel: record.periodLabel,
+          dueDateLabel: record.dueDateLabel || "",
+          totalAmount: record.totalAmount,
+          paidAmount: record.paidAmount,
+          balance: record.balance,
+          status: record.status,
+        })),
+      );
+      return;
+    }
+    if (!visibleLandlords.length) {
+      toast.error("Nothing to export yet.");
+      return;
+    }
+    const columns: ExportColumn[] = [
+      { header: "Landlord", key: "name", width: 1.4 },
+      { header: "Contact", key: "contactPerson", width: 1.2 },
+      { header: "Property", key: "propertyName", width: 1.4 },
+      { header: "Unit", key: "unitLabel", width: 1 },
+      { header: "Rent / month", key: "monthlyRent", width: 1 },
+      { header: "Due day", key: "paymentDueDay", width: 1 },
+      { header: "Deposit held", key: "securityDepositHeld", width: 1 },
+      { header: "Status", key: "status", width: 1 },
+    ];
+    exportRowsAsCsv(
+      `landlords-${new Date().toISOString().slice(0, 10)}`,
+      columns,
+      visibleLandlords.map((landlord: any) => ({
+        name: landlord.name,
+        contactPerson: landlord.contactPerson || landlord.phone || "",
+        propertyName: landlord.propertyName || "",
+        unitLabel: landlord.unitLabel || "",
+        monthlyRent: landlord.monthlyRent,
+        paymentDueDay: landlord.paymentDueDay,
+        securityDepositHeld: landlord.securityDepositHeld,
+        status: landlord.status,
+      })),
+    );
+  };
+
   if (isLoading && !payables.length && !landlords.length) {
     return <TablePageSkeleton rows={6} columns={6} />;
   }
@@ -658,6 +724,7 @@ export default function LandlordPayablesPage() {
             icon={CreditCard}
             title="Landlord Payables"
             subtitle="Core Module | Rent payable to property owners, with a lease register and an append-only payment ledger"
+            actions={<ReportExportButton onClick={handleExport} />}
           />
 
           {error ? (

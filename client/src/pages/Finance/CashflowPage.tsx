@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -98,6 +98,7 @@ export default function CashflowPage() {
   const [to, setTo] = useState(addDaysInput(45));
   const [events, setEvents] = useState<any[]>([]);
   const [calendarSummary, setCalendarSummary] = useState<any>({});
+  const [eventSearch, setEventSearch] = useState("");
 
   const loadCashflow = useCallback(async () => {
     setIsLoading(true);
@@ -136,6 +137,16 @@ export default function CashflowPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const filteredEvents = useMemo(() => {
+    const term = eventSearch.trim().toLowerCase();
+    if (!term) return events;
+    return events.filter((event) =>
+      [event.title, event.party, event.category, event.status, event.periodLabel, event.dateLabel]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(term)),
+    );
+  }, [events, eventSearch]);
 
   const cashCards = [
     {
@@ -514,10 +525,13 @@ export default function CashflowPage() {
           {/* ── Payment calendar ── */}
           {tab === "calendar" ? (
             <DataTable
-              rows={events}
+              rows={filteredEvents}
               rowKey={(event) => String(event.id)}
               pageSize={15}
               emptyText="Nothing due in this window. Widen the dates, or raise this month's rent in Landlord Payables."
+              searchValue={eventSearch}
+              onSearchChange={setEventSearch}
+              searchPlaceholder="Search party, category, reference..."
               filters={
                 <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
                   <input

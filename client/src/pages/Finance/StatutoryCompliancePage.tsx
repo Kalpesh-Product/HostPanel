@@ -23,7 +23,9 @@ import PageFrame from "@/components/Pages/PageFrame";
 import DataTable from "@/components/page/DataTable";
 import MetricCardGrid from "@/components/page/MetricCardGrid";
 import ModuleHeader from "@/components/page/ModuleHeader";
+import ReportExportButton from "@/components/ReportExportButton";
 import ComplianceDocumentsPanel from "./ComplianceDocumentsPanel";
+import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
 import {
   financeShare,
   financeToneFromAccent,
@@ -463,6 +465,145 @@ export default function StatutoryCompliancePage() {
     }
   };
 
+  const handleExport = () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (tab === "statutory") {
+      if (!visibleObligations.length) {
+        toast.error("Nothing to export yet.");
+        return;
+      }
+      const columns: ExportColumn[] = [
+        { header: "Type", key: "obligationType", width: 1.2 },
+        { header: "Label", key: "label", width: 1.2 },
+        { header: "Period", key: "periodLabel", width: 1 },
+        { header: "Due date", key: "dueDateLabel", width: 1 },
+        { header: "Tax", key: "amount", width: 1 },
+        { header: "Penalty", key: "penaltyAmount", width: 1 },
+        { header: "Status", key: "displayStatus", width: 1 },
+        { header: "Reference", key: "referenceNumber", width: 1.2 },
+        { header: "Notes", key: "notes", width: 1.4 },
+      ];
+      exportRowsAsCsv(
+        `statutory-filings-${stamp}`,
+        columns,
+        visibleObligations.map((entry: any) => ({
+          obligationType: entry.obligationType,
+          label: entry.label || "",
+          periodLabel: entry.periodLabel || periodLabel(entry.periodKey),
+          dueDateLabel: entry.dueDateLabel || "",
+          amount: entry.amount,
+          penaltyAmount: entry.penaltyAmount || 0,
+          displayStatus: entry.displayStatus,
+          referenceNumber: entry.referenceNumber || "",
+          notes: entry.notes || "",
+        })),
+      );
+      return;
+    }
+    if (tab === "sops") {
+      if (!sops.length) {
+        toast.error("Nothing to export yet.");
+        return;
+      }
+      const columns: ExportColumn[] = [
+        { header: "Document", key: "title", width: 1.4 },
+        { header: "Category", key: "category", width: 1 },
+        { header: "Version", key: "version", width: 1 },
+        { header: "Owner", key: "ownerName", width: 1.2 },
+        { header: "Next review", key: "reviewDateLabel", width: 1 },
+        { header: "Status", key: "status", width: 1 },
+        { header: "Notes", key: "notes", width: 1.4 },
+      ];
+      exportRowsAsCsv(
+        `sops-policies-${stamp}`,
+        columns,
+        sops.map((doc: any) => ({
+          title: doc.title,
+          category: doc.category,
+          version: doc.version,
+          ownerName: doc.ownerName || "",
+          reviewDateLabel: doc.reviewDateLabel || "",
+          status: doc.isActive ? "Active" : "Archived",
+          notes: doc.notes || "",
+        })),
+      );
+      return;
+    }
+    if (tab === "agreements") {
+      const rows = [
+        ...vault.tenants.map((row: any) => ({
+          register: "Client agreement",
+          name: row.companyName,
+          property: "",
+          status: row.status || "",
+          agreementNumber: "",
+          from: row.startDateLabel || "",
+          to: row.endDateLabel || "",
+          monthlyAmount: row.monthlyRent || 0,
+          coverage: row.coverage || "",
+        })),
+        ...vault.landlords.map((row: any) => ({
+          register: "Landlord lease",
+          name: row.name,
+          property: [row.propertyName, row.unitLabel].filter(Boolean).join(" · "),
+          status: row.leaseState || "",
+          agreementNumber: row.agreementNumber || "",
+          from: row.startDateLabel || "",
+          to: row.endDateLabel || "",
+          monthlyAmount: row.monthlyRent || 0,
+          coverage: row.coverage || "",
+        })),
+      ];
+      if (!rows.length) {
+        toast.error("Nothing to export yet.");
+        return;
+      }
+      const columns: ExportColumn[] = [
+        { header: "Register", key: "register", width: 1.2 },
+        { header: "Name", key: "name", width: 1.4 },
+        { header: "Property", key: "property", width: 1.4 },
+        { header: "Status", key: "status", width: 1 },
+        { header: "Agreement no.", key: "agreementNumber", width: 1 },
+        { header: "From", key: "from", width: 1 },
+        { header: "To", key: "to", width: 1 },
+        { header: "Monthly amount", key: "monthlyAmount", width: 1 },
+        { header: "Coverage", key: "coverage", width: 1 },
+      ];
+      exportRowsAsCsv(`agreement-vault-${stamp}`, columns, rows);
+      return;
+    }
+    if (tab === "activity") {
+      if (!auditEvents.length) {
+        toast.error("Nothing to export yet.");
+        return;
+      }
+      const columns: ExportColumn[] = [
+        { header: "When", key: "when", width: 1.2 },
+        { header: "Action", key: "action", width: 1 },
+        { header: "Entity", key: "entity", width: 1.4 },
+        { header: "Entity type", key: "entityType", width: 1 },
+        { header: "Amount", key: "amount", width: 1 },
+        { header: "Actor", key: "actorName", width: 1 },
+        { header: "Note", key: "note", width: 1.6 },
+      ];
+      exportRowsAsCsv(
+        `audit-trail-${stamp}`,
+        columns,
+        auditEvents.map((event: any) => ({
+          when: event.at ? new Date(event.at).toLocaleString("en-IN") : "",
+          action: event.action,
+          entity: event.entityLabel || event.entityType,
+          entityType: event.entityType,
+          amount: typeof event.amount === "number" ? event.amount : "",
+          actorName: event.actorName || "System",
+          note: event.note || "",
+        })),
+      );
+      return;
+    }
+    toast.error("Nothing to export from this view.");
+  };
+
   if (isLoading && !obligations.length && !sops.length && !auditEvents.length) {
     return <TablePageSkeleton rows={6} columns={6} />;
   }
@@ -475,6 +616,7 @@ export default function StatutoryCompliancePage() {
             icon={ShieldCheck}
             title="Compliance"
             subtitle="Core Module | Statutory filing register, finance SOPs and the audit trail of every money movement"
+            actions={tab !== "documents" ? <ReportExportButton onClick={handleExport} /> : undefined}
           />
 
           {error ? (
