@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import DashboardModuleCard from "../../../components/DashboardModuleCard";
-import DonutChart from "../../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "../../../components/Pages/PageFrame";
 import cafeBannerImage from "../../../assets/cafe-banner.jpg";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
@@ -209,7 +209,7 @@ export default function CafeOrdersDashboard() {
   );
 
   const orderTrendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "56%" } },
     dataLabels: { enabled: false },
     colors: ["#2563EB"],
@@ -220,7 +220,7 @@ export default function CafeOrdersDashboard() {
   };
 
   const revenueTrendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     dataLabels: { enabled: false },
     stroke: { width: 3, curve: "smooth" as const },
     colors: ["#10B981"],
@@ -239,7 +239,7 @@ export default function CafeOrdersDashboard() {
   };
 
   const peakOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "58%" } },
     dataLabels: { enabled: false },
     colors: ["#2563EB"],
@@ -250,7 +250,7 @@ export default function CafeOrdersDashboard() {
 
   const topItems = (analytics?.topItems || []).slice(0, 8);
   const topItemsOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "58%" } },
     dataLabels: { enabled: false },
     colors: ["#4F46E5"],
@@ -260,7 +260,7 @@ export default function CafeOrdersDashboard() {
   };
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div data-tour="cafe-orders-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">

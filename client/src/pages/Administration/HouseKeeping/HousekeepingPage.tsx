@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import PageFrame from '@/components/Pages/PageFrame';
 import { HousekeepingSkeleton } from '@/components/ui/Skeleton';
 import { formatTime12h } from '@/utils/time';
@@ -488,7 +489,7 @@ class HousekeepingErrorBoundary extends React.Component<ErrorBoundaryProps, Erro
   render(): React.ReactNode {
     if (this.state.error) {
       return (
-          <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+          <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
             <PageFrame>
               <div className="mx-auto max-w-4xl rounded-[2rem] border border-red-200 bg-white p-6 shadow-sm">
                 <div className="flex items-start gap-4">
@@ -1296,7 +1297,6 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
   }
 
   async function downloadBulkTemplate(): Promise<void> {
-    const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
 
     const instructionsSheet = XLSX.utils.aoa_to_sheet([
@@ -1372,7 +1372,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
   const assignedLeaveTypes = leaveBalance?.leaveTypes || leaveTypes;
 
   return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col gap-4">
 

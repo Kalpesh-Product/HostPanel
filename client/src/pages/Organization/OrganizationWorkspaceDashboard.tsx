@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import organizationBannerImage from "../../assets/WONO_images/img/website-builder/emerald-studio-professional-team.png";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import useAuth from "../../hooks/useAuth";
@@ -320,7 +320,7 @@ export default function OrganizationWorkspaceDashboard() {
   );
 
   const departmentChartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "44%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -333,7 +333,7 @@ export default function OrganizationWorkspaceDashboard() {
   const loading = isPending || access.isLoading;
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div
           data-tour="organization-dashboard-banner"

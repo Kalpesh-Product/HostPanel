@@ -1,9 +1,7 @@
 import { RiPagesLine } from "react-icons/ri";
 import { MdFormatListBulleted, MdMiscellaneousServices } from "react-icons/md";
 import { CgProfile } from "react-icons/cg";
-import Card from "../../components/Card";
 import WidgetSection from "../../components/WidgetSection";
-import DataCard from "../../components/DataCard";
 import MuiTable from "../../components/Tables/MuiTable";
 import PieChartMui from "../../components/graphs/PieChartMui";
 import { myTodayMeetingsColumns, recentlyAddedTasksCol } from "./TasksData";
@@ -17,7 +15,15 @@ import YearlyGraph from "../../components/graphs/YearlyGraph";
 import { PERMISSIONS } from "../../constants/permissions";
 import useAuth from "../../hooks/useAuth";
 import { configYearlyGrpah, filterPermissions } from "../../utils/accessConfig";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "../../components/page/PageShell";
+import HeroBanner from "../../components/page/HeroBanner";
+import MetricCardGrid, {
+  type MetricCard,
+  type MetricTone,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
+import taskBannerImage from "../../assets/module-banners/unit-operations-banner.webp";
+import { CheckCircle2, Clock3, ListTodo } from "lucide-react";
 
 const TasksDashboard = () => {
   const axios = useAxiosPrivate();
@@ -160,7 +166,7 @@ const TasksDashboard = () => {
     chart: {
       type: "bar",
       stacked: true,
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
       toolbar: { show: false },
     },
     colors: ["#00C49F", "#FF4D4F"],
@@ -169,7 +175,7 @@ const TasksDashboard = () => {
       title: {
         text: "Overall task completion (%)",
         style: {
-          fontFamily: "Poppins-Regular",
+          fontFamily: "Poppins-SemiBold",
           fontSize: "12px",
         },
       },
@@ -183,7 +189,7 @@ const TasksDashboard = () => {
       formatter: (val) => `${val}%`,
       style: {
         fontSize: "12px",
-        fontFamily: "Poppins-Regular",
+        fontFamily: "Poppins-SemiBold",
         colors: ["#ffff"], // Optional: black labels
       },
     },
@@ -202,7 +208,7 @@ const TasksDashboard = () => {
         };
 
         return `
-      <div style="padding: 10px; font-family: Poppins-Regular; font-size: 13px;">
+      <div style="padding: 10px; font-family: Poppins-SemiBold; font-size: 13px;">
         <div style="margin : 10px 0"><strong>Month:</strong> ${month}</div>
         <div><strong>Total Tasks:</strong> ${counts.total}</div>
         <div><strong>Completed:</strong> ${counts.completed}</div>
@@ -363,7 +369,7 @@ const TasksDashboard = () => {
   const dynamicTasksPieChartOptions = {
     labels: ["Completed", "Pending"],
     chart: {
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     tooltip: {
       y: {
@@ -448,7 +454,7 @@ const TasksDashboard = () => {
     labels: departmentPendingStats.map((d) => d.label),
     chart: {
       type: "pie",
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     tooltip: {
       y: {
@@ -635,6 +641,73 @@ const TasksDashboard = () => {
     (card) => !card.permission || userPermissions.includes(card.permission)
   );
 
+  const CARD_DESCRIPTIONS: Record<string, string> = {
+    "My Tasks": "Work through tasks currently assigned to you",
+    "Department Tasks": "Review tasks routed through your department",
+    "Team Members": "See the people available to take task work",
+    "Reports": "Review task activity and completion reporting",
+    "Settings": "Configure task categories and routing",
+  };
+
+  const CARD_META: Record<string, string> = {
+    "My Tasks": "Assigned to you",
+    "Department Tasks": "Your department",
+    "Team Members": "Team directory",
+    Reports: "Task reporting",
+    Settings: "Task configuration",
+  };
+
+  const MODULE_TONES: MetricTone[] = [
+    "blue",
+    "amber",
+    "emerald",
+  ];
+
+  const totalVisibleTasks = allTasksQuery.isLoading
+    ? 0
+    : allTasksQuery.data.length;
+
+  const metricCards: MetricCard[] = allowedDataCards.map((config, index) => {
+    let dataCount = 0;
+
+    if (config.dataType === "all") {
+      dataCount = totalVisibleTasks;
+    } else if (config.dataType === "pending") {
+      dataCount = allTasksQuery.isLoading
+        ? 0
+        : allTasksQuery.data.filter((task) => task.status === "Pending").length;
+    } else if (config.dataType === "completed") {
+      dataCount = allTasksQuery.isLoading
+        ? 0
+        : allTasksQuery.data.filter((task) => task.status === "Completed")
+            .length;
+    }
+
+    const share = totalVisibleTasks
+      ? Math.round((dataCount / totalVisibleTasks) * 100)
+      : 0;
+
+    return {
+      label: config.description,
+      value: dataCount,
+      note:
+        config.dataType === "all"
+          ? "Department tasks visible to you"
+          : config.dataType === "pending"
+            ? "Waiting to be picked up"
+            : "Finished and approved work",
+      badge: totalVisibleTasks ? `${share}%` : "No data",
+      progress: share,
+      icon:
+        config.dataType === "pending"
+          ? Clock3
+          : config.dataType === "completed"
+            ? CheckCircle2
+            : ListTodo,
+      tone: MODULE_TONES[index] || "blue",
+    };
+  });
+
   //---------------------------------------------
   // ✅ 1. Yearly Graph Config
   //---------------------------------------------
@@ -724,7 +797,7 @@ const TasksDashboard = () => {
     (card) => !card.key || userPermissions.includes(card.key)
   ); 
 
-  const meetingsWidgets = [
+  const contentWidgets = [
     {
       layout: allowedGraph.length,
       widgets: allowedGraph.map((config) => (
@@ -739,50 +812,6 @@ const TasksDashboard = () => {
           onYearChange={handleYearChange}
         />
       )),
-    },
-    {
-      layout: allowedCards.length, // ✅ dynamic layout
-      widgets: allowedCards.map((card) => (
-        <Card
-          key={card.title}
-          route={card.route}
-          title={card.title}
-          icon={card.icon}
-        />
-      )),
-    },
-    //---------------------------------------------
-    // All other widgets from config
-    //---------------------------------------------
-    {
-      layout: allowedDataCards.length,
-      widgets: allowedDataCards.map((config) => {
-        let dataCount = 0;
-
-        if (config.dataType === "all") {
-          dataCount = allTasksQuery.isLoading ? 0 : allTasksQuery.data.length;
-        } else if (config.dataType === "pending") {
-          dataCount = allTasksQuery.isLoading
-            ? 0
-            : allTasksQuery.data.filter((task) => task.status === "Pending")
-                .length;
-        } else if (config.dataType === "completed") {
-          dataCount = allTasksQuery.isLoading
-            ? 0
-            : allTasksQuery.data.filter((task) => task.status === "Completed")
-                .length;
-        }
-
-        return (
-          <DataCard
-            key={config.key}
-            title={config.title}
-            data={dataCount}
-            description={config.description}
-            route={config.route}
-          />
-        );
-      }),
     },
     {
       layout: allowedPieCharts.length,
@@ -809,7 +838,7 @@ const TasksDashboard = () => {
       widgets: allowedTables.map((config) => (
         <WidgetSection key={config.key} layout={2} padding>
           <MuiTable
-            key={config.length}
+            key={config.key}
             scroll
             rowsToDisplay={4}
             Title={config.priority.title}
@@ -823,7 +852,7 @@ const TasksDashboard = () => {
             rows={myTodayMeetingsData}
             rowKey="id"
             rowsToDisplay={10}
-            scroll={true}
+            scroll
             className="h-full"
           />
         </WidgetSection>
@@ -839,42 +868,63 @@ const TasksDashboard = () => {
             rows={recentlyAddedTasksData}
             rowKey="id"
             rowsToDisplay={10}
-            scroll={true}
+            scroll
             className="h-full"
           />
         </WidgetSection>
       )),
     },
   ];
+
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
+    <PageShell>
+      <HeroBanner
+        image={taskBannerImage}
+        titlePrimary="Tasks"
+        titleAccent="Dashboard"
+        description="Monitor task progress, track assignments, and manage department workloads."
+        tags={["Assignments", "Priorities", "Completion"]}
+      />
 
-          {/* 1. HEADER */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Tasks Dashboard
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Monitor task progress, track assignments, and manage department workloads.
-              </p>
-            </div>
-          </div>
-
-          {/* 2. WIDGETS */}
-          {meetingsWidgets.map((widget, index) => (
-            <div key={index}>
-              <WidgetSection layout={widget.layout} padding>
-                {widget?.widgets}
-              </WidgetSection>
-            </div>
+      {allTasksQuery.isLoading ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          {Array.from({ length: 3 }, (_, key) => (
+            <div
+              key={key}
+              className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
+            />
           ))}
-
         </div>
-      </PageFrame>
-    </div>
+      ) : (
+        <MetricCardGrid cards={metricCards} columns={3} />
+      )}
+
+      <ModuleGridSection
+        title="Manage tasks"
+        description="Open the task queues, team, reports, and settings your role can access."
+        items={allowedCards.map((card) => ({
+          icon: (
+            <span className="inline-flex h-[19px] w-[19px] items-center justify-center [&>svg]:h-[19px] [&>svg]:w-[19px]">
+              {card.icon}
+            </span>
+          ),
+          title: card.title,
+          route: card.route,
+          description:
+            CARD_DESCRIPTIONS[card.title] || "Open this task section",
+          color: "#2563EB",
+          meta: CARD_META[card.title],
+        }))}
+      />
+
+      {contentWidgets.map((widget, index) => (
+        <div key={index}>
+          <WidgetSection layout={widget.layout} padding>
+            {widget.widgets}
+          </WidgetSection>
+        </div>
+      ))}
+    </PageShell>
   );
 };
 

@@ -584,7 +584,7 @@ export default function SalesArchitectureWorkspaceDashboard() {
   const dashboardTourKey = contextKey;
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           dataTour="sa-workspace-header"
@@ -683,7 +683,7 @@ export default function SalesArchitectureWorkspaceDashboard() {
           </p>
           <div
             className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": visibleModules.length } as CSSProperties}
+            style={{ "--module-cols": Math.min(visibleModules.length, 4) } as CSSProperties}
           >
             {visibleModules.map((module) => {
               const Icon = module.icon;

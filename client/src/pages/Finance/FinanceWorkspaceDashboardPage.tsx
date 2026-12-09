@@ -19,6 +19,7 @@ import {
 import { Link } from "react-router-dom";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
 import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import financeBannerImage from "../../assets/finance-dashboard-banner.webp";
@@ -518,7 +519,7 @@ export default function FinanceWorkspaceDashboardPage() {
       )
       .slice(0, 8);
   const chartBase = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -540,7 +541,7 @@ export default function FinanceWorkspaceDashboardPage() {
   };
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
@@ -705,7 +706,7 @@ export default function FinanceWorkspaceDashboardPage() {
               <RefreshCw size={13} /> Refresh
             </button>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className={getModuleGridClass(modules.length)}>
             {modules.map((module) => {
               const Icon = module.icon;
               return (

@@ -70,6 +70,7 @@ import ExportReportModal, {
   type ExportParams,
 } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
+import UnitScopeSelector, { unitScopeQueryParam, useUnitScopeOptions, type UnitScope } from "@/components/UnitScopeSelector";
 
 interface Member {
   userId?: string;
@@ -105,6 +106,8 @@ interface Asset {
   _id?: string;
   id?: string;
   assetCode?: string;
+  workspaceId?: string;
+  unitName?: string;
   name: string;
   category?: string;
   categoryId?:
@@ -168,6 +171,7 @@ interface AssetForm {
   wing: string;
   unitPrice: string;
   notes: string;
+  targetUnitId: string;
 }
 
 interface AssetCategoryOption {
@@ -237,7 +241,7 @@ function displayDate(value?: string): string {
   return `${day}/${month}/${year}`;
 }
 
-function getRoleBand(role: string): string {
+export function getRoleBand(role: string): string {
   const r = String(role || "")
     .trim()
     .toLowerCase()
@@ -548,6 +552,7 @@ const INITIAL_ASSET_FORM: AssetForm = {
   wing: "",
   unitPrice: "",
   notes: "",
+  targetUnitId: "",
 };
 
 type AssetModuleView = "overall-assets" | "asset-requests";
@@ -565,6 +570,8 @@ export function AssetsPage() {
     fixedAssetModule === "asset-requests" ? "requests" : "assets",
   );
   const [showExportModal, setShowExportModal] = useState(false);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits } = useUnitScopeOptions();
   const storedUser = getStoredUser();
   const rawUserName: string = storedUser?.fullName || "Founder";
   const isOwnerProfile = (storedUser?.role || "owner") === "owner";
@@ -575,6 +582,7 @@ export function AssetsPage() {
     .toLowerCase();
   const roleBand = getRoleBand(normalizedRole);
   const isFounderScope = roleBand === "owner" || roleBand === "super_admin";
+  const isAllUnitsView = isFounderScope && unitScope === "all";
   const isDeptScope = roleBand === "admin" || roleBand === "manager";
   const canManageAssets = roleBand !== "employee";
   const canAddAssets = isFounderScope || isDeptScope;
@@ -794,13 +802,14 @@ export function AssetsPage() {
     };
   }, []);
 
-  const loadAssetTaxonomy = async () => {
+  const loadAssetTaxonomy = async (unitOverride?: string) => {
     try {
+      const unitParams = unitOverride ? { params: { workspaceId: unitOverride } } : undefined;
       const [categoryResponse, subCategoryResponse, vendorResponse] =
         await Promise.all([
-          axiosPrivate.get("/api/assets/get-category"),
-          axiosPrivate.get("/api/assets/get-subcategory"),
-          axiosPrivate.get("/api/finance/vendors"),
+          axiosPrivate.get("/api/assets/get-category", unitParams),
+          axiosPrivate.get("/api/assets/get-subcategory", unitParams),
+          axiosPrivate.get("/api/finance/vendors", unitParams),
         ]);
       setAssetCategories(
         Array.isArray(categoryResponse.data) ? categoryResponse.data : [],
@@ -922,7 +931,11 @@ export function AssetsPage() {
     if (replace) setIsLoadingAssets(true);
     else setIsLoadingMoreAssets(true);
     try {
-      const response = await getAssets({ page, limit: ASSETS_PAGE_SIZE });
+      const response = await getAssets({
+        page,
+        limit: ASSETS_PAGE_SIZE,
+        ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}),
+      });
       const rawAssets = (response?.data?.assets ||
         response?.assets ||
         []) as any[];
@@ -969,7 +982,7 @@ export function AssetsPage() {
 
   useEffect(() => {
     loadAssetsPage(1, { replace: true });
-  }, [location.key]);
+  }, [location.key, unitScope]);
 
   // Infinite scroll: observe a sentinel row/card at the bottom of the currently visible
   // (desktop table or mobile card) list and load the next page once it scrolls into view.
@@ -1049,6 +1062,23 @@ export function AssetsPage() {
     department: defaultDepartment,
     assignedTo: defaultDepartment,
   });
+
+  // Creating an asset for a unit other than the active one needs that unit's
+  // own categories/sub-categories/vendors — ids are workspace-scoped, so the
+  // active unit's lists would make category selection fail server-side.
+  useEffect(() => {
+    if (!isAllUnitsView || editingAsset) return;
+    let mounted = true;
+    setAssetForm((prev) => ({ ...prev, categoryId: "", subCategoryId: "", vendorId: "" }));
+    (async () => {
+      if (!mounted) return;
+      await loadAssetTaxonomy(assetForm.targetUnitId || undefined);
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [isAllUnitsView, editingAsset, assetForm.targetUnitId]);
+
   const [transferForm, setTransferForm] = useState<TransferForm>({
     department: "",
     assignedToType: "department",
@@ -1255,6 +1285,7 @@ export function AssetsPage() {
       wing,
       unitPrice: asset.unitPrice === "-" ? "" : asset.unitPrice || "",
       notes: asset.notes || "",
+      targetUnitId: "",
     });
     setFloorMode(
       floor && !resourceFloors.includes(floor) ? "custom" : "select",
@@ -1606,6 +1637,10 @@ export function AssetsPage() {
 
   async function handleSaveAsset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!editingAsset && isAllUnitsView && !assetForm.targetUnitId) {
+      setErrorMessage("Pick which unit this asset belongs to.");
+      return;
+    }
     setErrorMessage("");
     setIsSaving(true);
     try {
@@ -1673,6 +1708,16 @@ export function AssetsPage() {
       appendPayload("notes", assetForm.notes);
       appendPayload("assetImage", assetForm.assetImage);
       appendPayload("warrantyDocument", assetForm.warrantyDocument);
+      appendPayload(
+        "workspaceId",
+        editingAsset
+          ? editingAsset.workspaceId
+          : isAllUnitsView
+            ? assetForm.targetUnitId
+            : unitScope !== "current"
+              ? unitScope
+              : undefined,
+      );
       const response = editingAsset?.recordId
         ? await updateAsset(editingAsset.recordId, payload)
         : await createAsset(payload);
@@ -1837,6 +1882,7 @@ export function AssetsPage() {
             : null,
         quantity: Math.max(1, Number(transferForm.quantity) || 1),
         transferReason: transferForm.transferReason,
+        workspaceId: activeAssetForTransfer.workspaceId,
       });
       const updated = response?.data?.asset || response?.asset;
       if (updated) {
@@ -1884,6 +1930,7 @@ export function AssetsPage() {
           reason: allocation.userId
             ? "Employee assignment removed"
             : "Returned to owning department",
+          workspaceId: viewingAsset.workspaceId,
         },
       );
       const updated = response?.data?.asset || response?.asset;
@@ -2144,7 +2191,7 @@ export function AssetsPage() {
 
   return (
     <>
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-pmedium text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
         <PageFrame>
           {isInitialLoading && <AssetsSkeleton />}
           {!isInitialLoading && (
@@ -2160,6 +2207,9 @@ export function AssetsPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
+                  {isFounderScope && (
+                    <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+                  )}
                   {canAddAssets && (
                     <button
                       type="button"
@@ -2379,6 +2429,7 @@ export function AssetsPage() {
                     <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                       <tr>
                         <th className="px-5 py-4">Asset Identity</th>
+                        {unitScope !== "current" && <th className="px-5 py-4">Unit</th>}
                         <th className="px-5 py-4">Owning Dept</th>
                         <th className="px-5 py-4">Assigned Dept</th>
                         <th className="px-5 py-4 text-center">Batch Qty</th>
@@ -2415,6 +2466,11 @@ export function AssetsPage() {
                                 </div>
                               ) : null}
                             </td>
+                            {unitScope !== "current" && (
+                              <td className="px-5 py-4 align-top text-[12px] text-slate-600">
+                                {asset.unitName || "—"}
+                              </td>
+                            )}
                             <td className="px-5 py-4 align-top">
                               <span className="inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-pmedium text-[#0F172A]">
                                 <Building2
@@ -3259,6 +3315,31 @@ export function AssetsPage() {
                         </div>
                       )}
                     </div>
+                    {!editingAsset && isAllUnitsView && (
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
+                          Which Unit <span className="text-red-400">*</span>
+                        </label>
+                        <select
+                          required
+                          value={assetForm.targetUnitId}
+                          onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                            setAssetForm((prev) => ({
+                              ...prev,
+                              targetUnitId: e.target.value,
+                            }))
+                          }
+                          className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer"
+                        >
+                          <option value="">Select unit</option>
+                          {accessibleUnits.map((unit) => (
+                            <option key={unit.id} value={unit.id}>
+                              {unit.workspaceName}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <div className="flex flex-col gap-1">
                       <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
                         Assign To

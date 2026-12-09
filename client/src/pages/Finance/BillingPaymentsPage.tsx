@@ -40,6 +40,8 @@ import {
 import { getTenantCompanies, updateTenantCompanyCreditRequest } from '@/services/tenant-companies';
 import { downloadReportFile } from '@/utils/report-download';
 import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions, getFiscalYearStartMonth } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
@@ -271,6 +273,12 @@ interface PayrollEmployee {
     netSalary?: number;
     paymentStatus?: string;
     payslipId?: string;
+    // India-only statutory deductions (zero elsewhere) — see payrollService.ts.
+    employeePf?: number;
+    employerPf?: number;
+    employeeEsi?: number;
+    employerEsi?: number;
+    tds?: number;
   };
   payment?: {
     status?: string;
@@ -303,6 +311,11 @@ interface PayrollCycle {
   summary?: {
     totalEmployees?: number;
     totalNetPayable?: number;
+    totalEmployeePf?: number;
+    totalEmployerPf?: number;
+    totalEmployeeEsi?: number;
+    totalEmployerEsi?: number;
+    totalTds?: number;
   };
 }
 
@@ -588,6 +601,21 @@ function buildPayrollReportRows(records: any[] = [], cycle: PayrollCycle | null 
     { label: 'Search Filter', value: filters.searchQuery || 'All' },
     { label: 'Past Cycles', value: String(Array.isArray(payrollCycleHistory) ? payrollCycleHistory.length : 0) },
   ];
+
+  // Statutory liability — the amounts due to EPFO/ESIC/Income Tax for this
+  // cycle, zero for every non-India workspace (see payrollService.ts).
+  const s = cycle?.summary;
+  const totalPfPayable = (s?.totalEmployeePf || 0) + (s?.totalEmployerPf || 0);
+  const totalEsiPayable = (s?.totalEmployeeEsi || 0) + (s?.totalEmployerEsi || 0);
+  if (totalPfPayable > 0 || totalEsiPayable > 0 || (s?.totalTds || 0) > 0) {
+    rows.push(
+      { label: 'Statutory Liability — PF Payable (Employee + Employer)', value: formatCurrency(totalPfPayable, filters.currency) },
+      { label: 'Statutory Liability — ESI Payable (Employee + Employer)', value: formatCurrency(totalEsiPayable, filters.currency) },
+      { label: 'Statutory Liability — TDS Payable', value: formatCurrency(s?.totalTds || 0, filters.currency) },
+      { label: 'Statutory Liability — Total Due This Cycle', value: formatCurrency(totalPfPayable + totalEsiPayable + (s?.totalTds || 0), filters.currency) },
+    );
+  }
+
   records.forEach((employee: any, index: number) => {
     const paymentStatus = String(employee.payment?.status || employee.financials?.paymentStatus || 'Pending');
     rows.push({
@@ -600,6 +628,9 @@ function buildPayrollReportRows(records: any[] = [], cycle: PayrollCycle | null 
         employee.bankDetails?.accountHolderName ? `Account Holder: ${employee.bankDetails.accountHolderName}` : '',
         employee.bankDetails?.accountNumber ? `Account Number: ${employee.bankDetails.accountNumber}` : '',
         employee.bankDetails?.ifscCode ? `IFSC: ${employee.bankDetails.ifscCode}` : '',
+        (employee.financials?.employeePf || 0) > 0 ? `PF: ${formatCurrency(employee.financials.employeePf, filters.currency)} (employee) + ${formatCurrency(employee.financials.employerPf || 0, filters.currency)} (employer)` : '',
+        (employee.financials?.employeeEsi || 0) > 0 ? `ESI: ${formatCurrency(employee.financials.employeeEsi, filters.currency)} (employee) + ${formatCurrency(employee.financials.employerEsi || 0, filters.currency)} (employer)` : '',
+        (employee.financials?.tds || 0) > 0 ? `TDS: ${formatCurrency(employee.financials.tds, filters.currency)}` : '',
         employee.payslip?.id ? `Payslip: ${employee.payslip.id}` : '',
       ].filter(Boolean).join(' | '),
     });
@@ -735,7 +766,9 @@ export function BillingPaymentsPage() {
   const navigate = useNavigate();
   const fiscalYearOptions = useMemo(() => getFiscalYearOptions(), []);
   const [selectedFY, setSelectedFY] = useState(DEFAULT_FISCAL_YEAR);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
   const currentUser = getStoredUser();
+  const isFounder = isFounderFinanceRole((currentUser as any)?.workspaceMembership?.role || (currentUser as any)?.role);
   const currentUserName = String(
     currentUser?.fullName ||
     currentUser?.name ||
@@ -853,15 +886,16 @@ export function BillingPaymentsPage() {
       setErrorMessage('');
 
       try {
+        const unitParam = isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : {};
         const [billingRes, bookingRes, payrollRes, creditRes, rentRes, voRes, incomeRes, revenueRes] = await Promise.allSettled([
-          getTenantBillingSnapshot({ fiscalYear: selectedFY }),
-          getMeetingRoomBookings({ fiscalYear: selectedFY }),
-          getPayrollSnapshot(),
-          getTenantCompanies({ fiscalYear: selectedFY }),
-          getTenantRentRecords(),
-          getVirtualOfficeRentRecords(),
-          getFinanceIncomeLedger(),
-          getFinanceRevenueEntries(),
+          getTenantBillingSnapshot({ fiscalYear: selectedFY, ...unitParam }),
+          getMeetingRoomBookings({ fiscalYear: selectedFY, ...unitParam }),
+          getPayrollSnapshot(unitParam),
+          getTenantCompanies({ fiscalYear: selectedFY, ...unitParam }),
+          getTenantRentRecords(unitParam),
+          getVirtualOfficeRentRecords(unitParam),
+          getFinanceIncomeLedger(unitParam),
+          getFinanceRevenueEntries(unitParam),
         ]);
 
         if (!alive) return;
@@ -959,7 +993,7 @@ export function BillingPaymentsPage() {
       alive = false;
       window.removeEventListener('finance:snapshot-updated', refresh);
     };
-  }, [selectedFY]);
+  }, [selectedFY, isFounder, unitScope]);
 
   /* ── Derived data ── */
 
@@ -1422,7 +1456,7 @@ export function BillingPaymentsPage() {
 
   const refreshRevenueEntries = async () => {
     try {
-      const res = await getFinanceRevenueEntries();
+      const res = await getFinanceRevenueEntries(isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : undefined);
       const data = res?.data?.data || res?.data || res || {};
       setRevenueRecords(Array.isArray(data) ? data : Array.isArray(data?.records) ? data.records : []);
     } catch (error: any) {
@@ -1623,7 +1657,7 @@ export function BillingPaymentsPage() {
   if (isLoading) return <TablePageSkeleton rows={6} columns={6} />;
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
@@ -1637,7 +1671,10 @@ export function BillingPaymentsPage() {
                 {isDedicatedRoute ? BILLING_SECTION_META[routeSection!].subtitle : 'Core Module | Invoicing, payroll & payment management'}
               </p>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+              {isFounder && (
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              )}
               <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
                 <Calendar size={18} className="text-[#2563EB]" />
                 <select

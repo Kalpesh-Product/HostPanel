@@ -280,7 +280,7 @@ export function FinanceBudgetReviewPage() {
 
   if (isLoading && !request) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <TablePageSkeleton rows={8} columns={5} />
       </div>
     );
@@ -288,7 +288,7 @@ export function FinanceBudgetReviewPage() {
 
   if (!request) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
             <AlertCircle size={28} className="text-red-400" />
@@ -317,7 +317,7 @@ export function FinanceBudgetReviewPage() {
     : String(rawRequest?.reason || rawRequest?.breakdown || '');
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* Header — back arrow beside title (matches Visitor Management frontdesk pattern) */}

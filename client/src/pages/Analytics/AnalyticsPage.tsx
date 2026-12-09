@@ -19,7 +19,7 @@ import {
 import analyticsBannerImage from "../../assets/finance-dashboard-banner.webp";
 import PageFrame from "../../components/Pages/PageFrame";
 import WidgetSection from "../../components/WidgetSection";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import LineGraph from "../../components/graphs/LineGraph";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
@@ -298,7 +298,7 @@ function ChartCard({ title, subtitle, children, dataTour }: { title: string; sub
 }
 
 const barChartOptions = (categories: string[], colors: string[] = ["#2563EB"]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { borderRadius: 4, columnWidth: "50%" } },
   dataLabels: { enabled: false },
   grid: { borderColor: "#EEF2F7" },
@@ -309,7 +309,7 @@ const barChartOptions = (categories: string[], colors: string[] = ["#2563EB"]) =
 });
 
 const horizontalBarChartOptions = (categories: string[]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "55%" } },
   dataLabels: { enabled: true, style: { fontSize: "10px" } },
   grid: { borderColor: "#EEF2F7" },
@@ -319,7 +319,7 @@ const horizontalBarChartOptions = (categories: string[]) => ({
 });
 
 const horizontalCountBarChartOptions = (categories: string[], colors: string[] = ["#EF4444"]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "55%" } },
   dataLabels: { enabled: true, style: { fontSize: "10px" } },
   grid: { borderColor: "#EEF2F7" },
@@ -329,7 +329,7 @@ const horizontalCountBarChartOptions = (categories: string[], colors: string[] =
 });
 
 const horizontalGroupedBarChartOptions = (categories: string[]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "65%" } },
   dataLabels: { enabled: false },
   grid: { borderColor: "#EEF2F7" },
@@ -340,7 +340,7 @@ const horizontalGroupedBarChartOptions = (categories: string[]) => ({
 });
 
 const lineChartOptions = (categories: string[]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   dataLabels: { enabled: false },
   stroke: { curve: "smooth", width: 2.5 },
   grid: { borderColor: "#EEF2F7" },
@@ -840,7 +840,7 @@ const AnalyticsPage = () => {
   const canSwitchUnits = String(data?.plan || plan || "").trim().toLowerCase() !== "basic" && units.length > 1;
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         {/* 1. Banner — same hero treatment as the other module dashboards. */}
         <div data-tour="analytics-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">

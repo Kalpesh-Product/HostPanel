@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertCircle,
   Building2,
@@ -11,10 +11,13 @@ import {
   Wallet,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import financeBannerImage from "@/assets/finance-dashboard-banner.png";
 import {
   DashboardBanner,
@@ -32,14 +35,20 @@ import {
 
 type DepartmentBudget = {
   name: string;
+  unitName?: string;
   projected: number;
   actual: number;
   requests: number;
 };
 
 export default function ExpensesBudgetWorkspaceDashboard() {
-  const { data, isLoading, loadError, refresh } =
-    useFinanceModuleDashboardData();
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
+  const { data, isLoading, loadError, refresh } = useFinanceModuleDashboardData(
+    isFounder ? unitScope : "current",
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -74,6 +83,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
       );
       return {
         name: String(plan.department || plan.departmentName || "Department"),
+        unitName: String(plan.unitName || ""),
         projected,
         actual,
         requests: expenses.length,
@@ -95,6 +105,20 @@ export default function ExpensesBudgetWorkspaceDashboard() {
       utilization: projected ? Math.round((actual / projected) * 100) : 0,
     };
   }, [data.snapshot]);
+
+  const isAllUnitsView = isFounder && unitScope === "all";
+  const byUnit = useMemo(() => {
+    if (!isAllUnitsView) return [];
+    const totals = new Map<string, { unitName: string; projected: number; actual: number }>();
+    for (const department of budget.departments) {
+      const unitName = department.unitName || "Unknown unit";
+      const entry = totals.get(unitName) || { unitName, projected: 0, actual: 0 };
+      entry.projected += department.projected;
+      entry.actual += department.actual;
+      totals.set(unitName, entry);
+    }
+    return Array.from(totals.values()).sort((a, b) => b.projected - a.projected);
+  }, [isAllUnitsView, budget.departments]);
 
   const annualRequests = rows(data.snapshot.annualRequests);
   const extraRequests = rows(data.snapshot.extraRequests);
@@ -127,7 +151,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
   ).length;
 
   const chartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#2563EB", "#10B981"],
     dataLabels: { enabled: false },
     grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
@@ -161,6 +185,11 @@ export default function ExpensesBudgetWorkspaceDashboard() {
           "Invoices",
         ]}
         image={financeBannerImage}
+        rightSlot={
+          isFounder ? (
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+          ) : undefined
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
@@ -316,6 +345,39 @@ export default function ExpensesBudgetWorkspaceDashboard() {
               )}
             </DashboardSection>
           </div>
+
+          {isAllUnitsView && byUnit.length > 0 ? (
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+              <DashboardSection
+                title="Projected vs actual spend by unit"
+                subtitle="Budget control compared across every unit."
+              >
+                <GroupedBarGraph
+                  options={{
+                    ...chartOptions,
+                    xaxis: { ...chartOptions.xaxis, categories: byUnit.map((unit) => unit.unitName) },
+                  }}
+                  series={[
+                    { name: "Projected", data: byUnit.map((unit) => unit.projected) },
+                    { name: "Actual", data: byUnit.map((unit) => unit.actual) },
+                  ]}
+                />
+              </DashboardSection>
+              <DashboardSection
+                title="Actual spend share by unit"
+                subtitle="Which units account for the most recorded spend."
+              >
+                <DonutChart
+                  centerLabel="Spend"
+                  labels={byUnit.map((unit) => unit.unitName)}
+                  series={byUnit.map((unit) => unit.actual)}
+                  tooltipValue={byUnit.map((unit) => money(unit.actual))}
+                  wrapLabels
+                />
+              </DashboardSection>
+            </div>
+          ) : null}
+
           <DashboardSection
             title="Department utilisation"
             subtitle="Budget position, utilisation, and expense-entry volume by department."

@@ -13,7 +13,8 @@ import {
   XCircle,
 } from "lucide-react";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import HeatMap from "../../components/graphs/HeatMap";
 import PageFrame from "../../components/Pages/PageFrame";
@@ -423,7 +424,7 @@ export default function MeetingRoomBookingDashboard() {
   ];
 
   const chartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "52%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -441,7 +442,7 @@ export default function MeetingRoomBookingDashboard() {
   };
 
   const busyTimeOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     dataLabels: { enabled: false },
     stroke: { width: 2, colors: ["#FFFFFF"] },
     plotOptions: {
@@ -462,7 +463,7 @@ export default function MeetingRoomBookingDashboard() {
   };
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div
           data-tour="meetings-dashboard-banner"
@@ -524,7 +525,7 @@ export default function MeetingRoomBookingDashboard() {
         <div data-tour="meetings-dashboard-modules" className="mb-6">
           <p className="text-sm font-pmedium text-slate-900">Manage booking operations</p>
           <p className="mt-1 text-[10px] text-slate-500">Open a booking module to access its tabs, summary cards, filters, and records.</p>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className={getModuleGridClass(modules.length)}>
             {modules.map((module) => {
               if (!module.enabled) {
                 return <LockedModuleCard key={module.id} title={module.label} description={module.description} />;

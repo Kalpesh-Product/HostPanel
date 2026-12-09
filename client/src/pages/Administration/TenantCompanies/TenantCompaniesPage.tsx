@@ -17,6 +17,13 @@ import {
   updateTenantCompany,
 } from '@/services/tenant-companies';
 import { getPricingPackages } from '@/services/pricing-packages';
+import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from '@/components/UnitScopeSelector';
+
+const isFounderRole = (rawRole: unknown) => {
+  const role = String(rawRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return role === 'owner' || role === 'founder' || role === 'super_admin' || role === 'superadmin';
+};
 import {
   Search,
   X,
@@ -216,6 +223,7 @@ interface TenantCompany {
   recordId: string;
   id: string;
   name: string;
+  unitName?: string;
   contactPerson: string;
   email: string;
   phone: string;
@@ -1001,6 +1009,10 @@ export default function AdministrationTenantCompaniesPage() {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All Status');
   const [packageFilter, setPackageFilter] = useState('All Packages');
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const isFounder = isFounderRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
   const [companiesPage, setCompaniesPage] = useState(1);
   const [companiesTotalPages, setCompaniesTotalPages] = useState(1);
   const [isLoadingMoreCompanies, setIsLoadingMoreCompanies] = useState(false);
@@ -1074,6 +1086,7 @@ export default function AdministrationTenantCompaniesPage() {
         ...(debouncedSearchQuery ? { search: debouncedSearchQuery } : {}),
         ...(statusFilter !== 'All Status' ? { status: statusFilter } : {}),
         ...(packageFilter !== 'All Packages' ? { packageFilter } : {}),
+        ...(isFounder ? unitScopeQueryParam(unitScope) : {}),
       });
       if (companiesRequestIdRef.current !== requestId) return;
       const payload = response?.data || {};
@@ -1106,7 +1119,7 @@ export default function AdministrationTenantCompaniesPage() {
         if (replace) setIsFilteringCompanies(false); else setIsLoadingMoreCompanies(false);
       }
     }
-  }, [debouncedSearchQuery, statusFilter, packageFilter]);
+  }, [debouncedSearchQuery, statusFilter, packageFilter, isFounder, unitScope]);
 
   // Fetches just the one company that changed after an edit/renew/upload,
   // patching it into the loaded list in place — far cheaper than reloading the
@@ -1155,7 +1168,7 @@ export default function AdministrationTenantCompaniesPage() {
     }
     loadCompaniesPage(1, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearchQuery, statusFilter, packageFilter]);
+  }, [debouncedSearchQuery, statusFilter, packageFilter, unitScope]);
 
   // Infinite scroll: observe a sentinel row at the bottom of the table and load
   // the next page once it scrolls into view.
@@ -1180,13 +1193,13 @@ export default function AdministrationTenantCompaniesPage() {
   // (not a full list reload) so scroll position and loaded rows stay put.
   const refreshCompaniesSummary = useCallback(async () => {
     try {
-      const response = await getTenantCompanies({ page: 1, limit: 1 });
+      const response = await getTenantCompanies({ page: 1, limit: 1, ...(isFounder ? unitScopeQueryParam(unitScope) : {}) });
       const payload = response?.data || {};
       if (payload.summary) setCompaniesSummary(payload.summary);
     } catch {
       // best-effort background refresh; ignore failures
     }
-  }, []);
+  }, [isFounder, unitScope]);
 
   useEffect(() => {
     window.addEventListener('focus', refreshCompaniesSummary);
@@ -1260,6 +1273,7 @@ export default function AdministrationTenantCompaniesPage() {
         ...(debouncedSearchQuery ? { search: debouncedSearchQuery } : {}),
         ...(statusFilter !== 'All Status' ? { status: statusFilter } : {}),
         ...(packageFilter !== 'All Packages' ? { packageFilter } : {}),
+        ...(isFounder ? unitScopeQueryParam(unitScope) : {}),
       });
       const rawExportTenants = Array.isArray(exportResponse?.data?.tenants) ? exportResponse.data.tenants : [];
 
@@ -1397,14 +1411,14 @@ export default function AdministrationTenantCompaniesPage() {
   };
 
   if (isLoading) return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame><SalesTenantCompaniesSkeleton /></PageFrame>
     </div>
   );
 
   return (
     <>
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col">
           <div className="mb-3 flex flex-col md:flex-row md:items-end justify-between gap-3 shrink-0">
@@ -1414,7 +1428,8 @@ export default function AdministrationTenantCompaniesPage() {
               </h2>
               <p className="text-xs font-pmedium text-slate-500 mt-1">Manage client contracts, allocations and company profiles.</p>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
               <ReportExportButton onClick={() => setShowExportModal(true)} />
             </div>
           </div>
@@ -1489,6 +1504,7 @@ export default function AdministrationTenantCompaniesPage() {
                   <tr>
                     <th className="px-3.5 py-2 w-[50px] text-center">#</th>
                     <th className="px-3.5 py-2 min-w-[220px]">Company Info</th>
+                    {unitScope !== 'current' && <th className="px-3.5 py-2">Unit</th>}
                     <th className="px-3.5 py-2 min-w-[180px]">Contact Details</th>
                     <th className="px-3.5 py-2">Contract Period</th>
                     <th className="px-3.5 py-2 text-center">Credits</th>
@@ -1509,6 +1525,9 @@ export default function AdministrationTenantCompaniesPage() {
                           </div>
                         </div>
                       </td>
+                      {unitScope !== 'current' && (
+                        <td className="px-3.5 py-2 text-[11px] text-slate-600">{company.unitName || '—'}</td>
+                      )}
                       <td className="px-3.5 py-2 space-y-1">
                         <p className="font-pmedium text-slate-800 text-xs break-words">{company.contactPerson}</p>
                         <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5"><Mail size={10} /> <span className="break-all">{company.email}</span></p>
@@ -1542,19 +1561,19 @@ export default function AdministrationTenantCompaniesPage() {
                     </tr>
                   ))}
                   {filteredCompanies.length === 0 && companies.length > 0 && searchQuery.trim() && !isFilteringCompanies && (
-                    <tr><td colSpan={7} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No companies match your search.</td></tr>
+                    <tr><td colSpan={unitScope !== 'current' ? 8 : 7} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No companies match your search.</td></tr>
                   )}
                   {filteredCompanies.length === 0 && !isFilteringCompanies && (
-                    <tr><td colSpan={7} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No companies match the current filters.</td></tr>
+                    <tr><td colSpan={unitScope !== 'current' ? 8 : 7} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No companies match the current filters.</td></tr>
                   )}
                   {isFilteringCompanies && (
-                    <tr><td colSpan={7} className="text-center py-16 text-slate-400 font-pmedium bg-slate-50/50">
+                    <tr><td colSpan={unitScope !== 'current' ? 8 : 7} className="text-center py-16 text-slate-400 font-pmedium bg-slate-50/50">
                       <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> Searching...</span>
                     </td></tr>
                   )}
                   {filteredCompanies.length > 0 && companiesPage < companiesTotalPages && (
                     <tr>
-                      <td colSpan={7} ref={loadMoreSentinelRef} className="py-6 text-center text-[11px] font-pmedium text-slate-400">
+                      <td colSpan={unitScope !== 'current' ? 8 : 7} ref={loadMoreSentinelRef} className="py-6 text-center text-[11px] font-pmedium text-slate-400">
                         {isLoadingMoreCompanies && (
                           <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> Loading more...</span>
                         )}

@@ -2,7 +2,7 @@ import { RiArchiveDrawerLine, RiPagesLine } from "react-icons/ri";
 import { MdFormatListBulleted } from "react-icons/md";
 import { CgProfile } from "react-icons/cg";
 import Card from "../../components/Card";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import WidgetSection from "../../components/WidgetSection";
 import DataCard from "../../components/DataCard";
 import MuiTable from "../../components/Tables/MuiTable";
@@ -136,7 +136,7 @@ const VisitorDashboard = () => {
     chart: {
       type: "bar",
       toolbar: { show: false },
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     yaxis: {
       max: 50, // ✅ Add this line
@@ -291,7 +291,7 @@ const VisitorDashboard = () => {
   const genderPieChart = {
     chart: {
       type: "pie",
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
       // events: {
       //   dataPointSelection: () => {
       //     navigate("employee/view-employees");
@@ -374,7 +374,7 @@ const VisitorDashboard = () => {
 
   const departmentPieOptionsMonth = {
     chart: {
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     labels: departmentPieDataMonth.map((item) => item.label),
     legend: { show: true },
@@ -460,7 +460,7 @@ const VisitorDashboard = () => {
   const checkInPieOptions = {
     chart: {
       type: "pie",
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     labels: ["Checked Out", "Yet To Check Out"],
     colors: ["#28a745", "#dc3545"],
@@ -516,7 +516,7 @@ const VisitorDashboard = () => {
     },
     chart: {
       type: "pie",
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
     },
     colors: ["#FFB946", "#54C4A7", "#6A5ACD", "#FF4D4F", "#00C49F"], // Extend as needed
   };

@@ -431,7 +431,7 @@ export default function TenantCompanyDetailPage() {
   // ---------- Loading / Not found ----------
   if (isLoading) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="space-y-4 w-full animate-pulse">
             <div className="h-8 bg-slate-200 rounded w-1/4" />
@@ -445,7 +445,7 @@ export default function TenantCompanyDetailPage() {
   }
   if (!tenant) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex items-center justify-center min-h-[40vh]"><p className="text-sm font-pmedium text-slate-400">Tenant company not found.</p></div>
         </PageFrame>
@@ -460,7 +460,7 @@ export default function TenantCompanyDetailPage() {
   // ====================================================================
   return (
     <>
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col gap-4">
 

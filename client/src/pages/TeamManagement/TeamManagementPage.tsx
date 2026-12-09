@@ -26,12 +26,12 @@ const TeamManagementPage = ({ title, description, requiresCustomPlan = false }: 
   }, [isCustomPlan, navigate, requiresCustomPlan]);
 
   if (isLoading) {
-    return <div className="min-h-full p-2 lg:p-2.5"><PageFrame><TeamManagementSkeleton /></PageFrame></div>;
+    return <div className="min-h-full"><PageFrame><TeamManagementSkeleton /></PageFrame></div>;
   }
 
   if (!isManager && !isOwnerOrSuperAdmin && !isAdmin) {
     return (
-      <div className="min-h-full p-2 lg:p-2.5">
+      <div className="min-h-full">
         <PageFrame>
           <div className="flex flex-col items-center gap-2 py-16 text-center">
             <UsersRound className="text-slate-300" size={28} />
@@ -46,7 +46,7 @@ const TeamManagementPage = ({ title, description, requiresCustomPlan = false }: 
 
   if (isManager && !managedDepartment) {
     return (
-      <div className="min-h-full p-2 lg:p-2.5">
+      <div className="min-h-full">
         <PageFrame>
           <div className="flex flex-col items-center gap-2 py-16 text-center">
             <UsersRound className="text-slate-300" size={28} />
@@ -60,7 +60,7 @@ const TeamManagementPage = ({ title, description, requiresCustomPlan = false }: 
   }
 
   return (
-    <div className="min-h-full p-2 font-sans text-[12px] text-[#0F172A] lg:p-2.5">
+    <div className="min-h-full font-sans text-[12px] text-[#0F172A]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           <div>

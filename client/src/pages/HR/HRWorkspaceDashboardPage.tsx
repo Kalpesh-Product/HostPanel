@@ -22,7 +22,7 @@ import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
-import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isModuleUsable, getModuleGridClass } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import hrBannerImage from "../../assets/hr-dashboard-banner.webp";
 import { DEFAULT_FISCAL_YEAR } from "../../features/finance/utils/fiscalYear";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
@@ -753,7 +753,7 @@ export default function HRWorkspaceDashboardPage() {
     [data.teamAttendance],
   );
   const baseChartOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -772,7 +772,7 @@ export default function HRWorkspaceDashboardPage() {
   };
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <header className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
@@ -993,7 +993,7 @@ export default function HRWorkspaceDashboardPage() {
               Refresh
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          <div className={getModuleGridClass(enabledModules.length)}>
             {enabledModules.map((module) => {
               const Icon = module.icon;
               return (

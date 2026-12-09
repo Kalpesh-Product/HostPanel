@@ -29,7 +29,7 @@ const HrExpenseGraph = ({ utilisedData, maxBudget, route }) => {
       type: "bar",
       toolbar: { show: false },
       stacked: true,
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
       events: {
         dataPointSelection: () => navigate(route),
       },

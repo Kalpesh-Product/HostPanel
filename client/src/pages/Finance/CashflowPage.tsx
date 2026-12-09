@@ -208,6 +208,23 @@ export default function CashflowPage() {
     return <TablePageSkeleton rows={6} columns={6} />;
   }
 
+  // The URL section names the exact page, so the page title should match the
+  // breadcrumb instead of repeating the module name on every sub-page.
+  const pageTitle = isByUnit
+    ? "Cash Out by Property / Unit"
+    : isDedicatedRoute
+      ? tab === "calendar"
+        ? "Payment Calendar"
+        : "Cashflow Ledger"
+      : "Cashflow & Calendar";
+  const pageSubtitle = isByUnit
+    ? "Core Module | Landlord rent actually paid, grouped by the unit on the agreement"
+    : isDedicatedRoute
+      ? tab === "calendar"
+        ? "Core Module | Every open due date on one timeline"
+        : "Core Module | Money in vs money out, month by month"
+      : "Core Module | Money in vs money out each month, and every open due date on one timeline";
+
   return (
     <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
@@ -216,13 +233,9 @@ export default function CashflowPage() {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
             <div>
               <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {isByUnit ? "Cash Out by Property / Unit" : "Cashflow & Calendar"}
+                {pageTitle}
               </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {isByUnit
-                  ? "Core Module | Landlord rent actually paid, grouped by the unit on the agreement"
-                  : "Core Module | Money in vs money out each month, and every open due date on one timeline"}
-              </p>
+              <p className="text-xs font-pmedium text-slate-500 mt-1">{pageSubtitle}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               {tab === "cashflow" || isByUnit ? (

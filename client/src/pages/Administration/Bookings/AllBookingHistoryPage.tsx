@@ -142,7 +142,7 @@ export default function AllBookingHistoryPage() {
   }, [rows, verticalFilter, searchQuery]);
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           <div className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">

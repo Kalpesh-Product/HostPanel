@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -10,10 +10,13 @@ import {
   TrendingUp,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import accountingBannerImage from "@/assets/module-banners/accounting-finance-banner.png";
 import {
   DashboardBanner,
@@ -44,8 +47,13 @@ type LedgerRow = Record<string, any> & {
 };
 
 export default function AccountingWorkspaceDashboard() {
-  const { data, isLoading, loadError, refresh } =
-    useFinanceModuleDashboardData();
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
+  const { data, isLoading, loadError, refresh } = useFinanceModuleDashboardData(
+    isFounder ? unitScope : "current",
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -70,12 +78,27 @@ export default function AccountingWorkspaceDashboard() {
         );
         return {
           name: String(plan.department || plan.departmentName || "Department"),
+          unitName: String(plan.unitName || ""),
           projected,
           actual,
         };
       }),
     [data.snapshot],
   );
+
+  const isAllUnitsView = isFounder && unitScope === "all";
+  const byUnit = useMemo(() => {
+    if (!isAllUnitsView) return [];
+    const totals = new Map<string, { unitName: string; projected: number; actual: number }>();
+    for (const plan of departmentRows) {
+      const unitName = plan.unitName || "Unknown unit";
+      const entry = totals.get(unitName) || { unitName, projected: 0, actual: 0 };
+      entry.projected += plan.projected;
+      entry.actual += plan.actual;
+      totals.set(unitName, entry);
+    }
+    return Array.from(totals.values()).sort((a, b) => b.projected - a.projected);
+  }, [isAllUnitsView, departmentRows]);
 
   const ledger = useMemo<LedgerRow[]>(() => {
     const income = [...data.income, ...data.revenue]
@@ -194,7 +217,7 @@ export default function AccountingWorkspaceDashboard() {
   }, [ledger]);
 
   const trendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#10B981", "#EF4444"],
     plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
     dataLabels: { enabled: false },
@@ -218,7 +241,7 @@ export default function AccountingWorkspaceDashboard() {
     },
   };
   const departmentOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
     colors: ["#2563EB", "#F59E0B"],
     plotOptions: {
       bar: { horizontal: true, borderRadius: 4, barHeight: "52%" },
@@ -253,6 +276,11 @@ export default function AccountingWorkspaceDashboard() {
         description="A reconciled view of revenue, expenses, departmental spend, payroll costs, ledger movement, and profit performance."
         tags={["Ledger", "Departments", "Profit & Loss", "Reconciliation"]}
         image={accountingBannerImage}
+        rightSlot={
+          isFounder ? (
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+          ) : undefined
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
@@ -427,6 +455,39 @@ export default function AccountingWorkspaceDashboard() {
               )}
             </DashboardSection>
           </div>
+
+          {isAllUnitsView && byUnit.length > 0 ? (
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+              <DashboardSection
+                title="Projected vs actual spend by unit"
+                subtitle="How each unit's accounting position compares."
+              >
+                <GroupedBarGraph
+                  options={{
+                    ...departmentOptions,
+                    xaxis: { ...departmentOptions.xaxis, categories: byUnit.map((unit) => unit.unitName) },
+                  }}
+                  series={[
+                    { name: "Projected", data: byUnit.map((unit) => unit.projected) },
+                    { name: "Actual", data: byUnit.map((unit) => unit.actual) },
+                  ]}
+                />
+              </DashboardSection>
+              <DashboardSection
+                title="Actual spend share by unit"
+                subtitle="Which units account for the most posted spend."
+              >
+                <DonutChart
+                  centerLabel="Spend"
+                  labels={byUnit.map((unit) => unit.unitName)}
+                  series={byUnit.map((unit) => unit.actual)}
+                  tooltipValue={byUnit.map((unit) => money(unit.actual))}
+                  wrapLabels
+                />
+              </DashboardSection>
+            </div>
+          ) : null}
+
           <DashboardSection
             title="Recent ledger activity"
             subtitle="Latest posted income and expense entries across finance sources."

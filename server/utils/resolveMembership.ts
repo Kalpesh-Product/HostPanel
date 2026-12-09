@@ -119,6 +119,19 @@ export const resolveAccessibleWorkspaceMemberships = async (userId: any) => {
 };
 
 /**
+ * Every workspace ("unit") this user is an active member of, as plain id
+ * strings. Used to validate a cross-unit workspaceId/unitScope request
+ * before letting it override the caller's own active workspace.
+ */
+export const getAccessibleWorkspaceIds = async (userId: any): Promise<string[]> => {
+  if (!userId) return [];
+  const memberships = await resolveAccessibleWorkspaceMemberships(userId);
+  return memberships
+    .map((membership: any) => String(membership?.workspace?._id || membership?.workspace || ""))
+    .filter(Boolean);
+};
+
+/**
  * Resolve a single WorkspaceMember for a specific (workspace, user) pair with
  * the `role` field populated, while tolerating legacy rows where `role` is
  * still stored as a plain string (e.g. "founder"). Such legacy values would

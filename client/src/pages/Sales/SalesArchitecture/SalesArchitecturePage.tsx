@@ -1263,7 +1263,7 @@ export default function SalesArchitecturePage({
   const usagePct = floorStats.total > 0 ? Math.round((floorStats.assigned / floorStats.total) * 100) : 0;
 
   if (loading) return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame><SalesArchitectureSkeleton /></PageFrame>
     </div>
   );
@@ -2368,7 +2368,7 @@ export default function SalesArchitecturePage({
   };
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* HEADER — same title block on the dashboard and curated module routes */}

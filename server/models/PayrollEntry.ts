@@ -57,6 +57,13 @@ export interface IPayrollEntry extends Document {
         hrDeductions: number;
         bonusReason?: string;
         deductionReason?: string;
+        // India-only statutory deductions, zero when the workspace's country
+        // isn't India (see isIndiaWorkspace in payrollService.ts).
+        employeePf: number;
+        employerPf: number;
+        employeeEsi: number;
+        employerEsi: number;
+        tds: number;
         netSalary: number;
         currency: string;
         prorationFactor: number;
@@ -77,6 +84,9 @@ export interface IPayrollEntry extends Document {
     manualAdjustments: IPayrollAdjustment[];
     adjustmentReason?: string;
     hasSalaryPackage: boolean;
+    // Dropped from this cycle by HR without touching eligibility rules;
+    // reset on the next cycle since every "Pending" cycle rebuilds from scratch.
+    isExcluded: boolean;
     createdAt?: Date;
     updatedAt?: Date;
 }
@@ -218,6 +228,11 @@ const payrollEntrySchema = new Schema<IPayrollEntry>(
             hrDeductions: { type: Number, required: true, min: 0, default: 0 },
             bonusReason: { type: String, trim: true, default: "", maxlength: 1200 },
             deductionReason: { type: String, trim: true, default: "", maxlength: 1200 },
+            employeePf: { type: Number, required: true, min: 0, default: 0 },
+            employerPf: { type: Number, required: true, min: 0, default: 0 },
+            employeeEsi: { type: Number, required: true, min: 0, default: 0 },
+            employerEsi: { type: Number, required: true, min: 0, default: 0 },
+            tds: { type: Number, required: true, min: 0, default: 0 },
             netSalary: { type: Number, required: true, min: 0, default: 0 },
             currency: { type: String, trim: true, default: "INR" },
             prorationFactor: { type: Number, required: true, min: 0, default: 0 },
@@ -247,6 +262,7 @@ const payrollEntrySchema = new Schema<IPayrollEntry>(
         manualAdjustments: { type: [payrollAdjustmentSchema], default: [] },
         adjustmentReason: { type: String, trim: true, default: "", maxlength: 1200 },
         hasSalaryPackage: { type: Boolean, default: true, index: true },
+        isExcluded: { type: Boolean, default: false, index: true },
     },
     {
         timestamps: true,

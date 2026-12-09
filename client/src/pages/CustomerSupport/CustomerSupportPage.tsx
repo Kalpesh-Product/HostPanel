@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Upload,
   X,
-  Search,
+  Headphones,
   AlertCircle,
   AlertTriangle,
   Clock,
@@ -14,6 +14,7 @@ import {
   Pencil,
   Trash2,
   Paperclip,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation } from "react-router-dom";
@@ -21,7 +22,12 @@ import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
 import { canExportReports } from "../../utils/workspacePlanAccess";
 import PageFrame from "../../components/Pages/PageFrame";
-import ThreeDotMenu from "../../components/ThreeDotMenu";
+import PageShell from "../../components/page/PageShell";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import DataTable from "../../components/page/DataTable";
 import { statusPillClass } from "../../lib/status-pill";
 import { createReport } from "../../services/reports";
 import ExportReportModal, {
@@ -717,9 +723,93 @@ export default function CustomerSupportPage({
     }
   };
 
+  const totalRaised = supportData.raised.length + (draftTicket ? 1 : 0);
+  const totalHistory = supportData.history.length;
+  const shareOf = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+
+  const summaryCards: MetricCard[] =
+    activeTab === "raised"
+      ? [
+          {
+            label: "Total Raised",
+            value: totalRaised,
+            note: `${openCount} open \u00b7 ${inProgressCount} in progress`,
+            badge: `${acceptedCount} accepted`,
+            progress: shareOf(openCount + acceptedCount + inProgressCount, totalRaised),
+            icon: AlertCircle,
+            tone: "blue",
+          },
+          {
+            label: "Open (Raised)",
+            value: openCount,
+            note: `${shareOf(openCount, totalRaised)}% await first action`,
+            badge: openCount ? "Waiting" : "Clear",
+            progress: shareOf(openCount, totalRaised),
+            icon: AlertTriangle,
+            tone: "amber",
+          },
+          {
+            label: "Accepted",
+            value: acceptedCount,
+            note: `${shareOf(acceptedCount, totalRaised)}% acknowledged`,
+            badge: acceptedCount ? "Acknowledged" : "None",
+            progress: shareOf(acceptedCount, totalRaised),
+            icon: UserCheck,
+            tone: "violet",
+          },
+          {
+            label: "In Progress",
+            value: inProgressCount,
+            note: `${shareOf(inProgressCount, totalRaised)}% being resolved`,
+            badge: inProgressCount ? "Active work" : "None",
+            progress: shareOf(inProgressCount, totalRaised),
+            icon: Clock,
+            tone: "cyan",
+          },
+        ]
+      : [
+          {
+            label: "Total Resolved",
+            value: totalHistory,
+            note: `${resolvedOnlyCount} resolved \u00b7 ${closedOnlyCount} closed`,
+            badge: `${resolvedThisMonthCount} this month`,
+            progress: shareOf(resolvedOnlyCount, totalHistory),
+            icon: AlertCircle,
+            tone: "blue",
+          },
+          {
+            label: "Resolved",
+            value: resolvedOnlyCount,
+            note: `${shareOf(resolvedOnlyCount, totalHistory)}% with a closure note`,
+            badge: resolvedOnlyCount ? "Completed" : "None",
+            progress: shareOf(resolvedOnlyCount, totalHistory),
+            icon: CheckCircle2,
+            tone: "emerald",
+          },
+          {
+            label: "Closed",
+            value: closedOnlyCount,
+            note: `${shareOf(closedOnlyCount, totalHistory)}% closed by you`,
+            badge: closedOnlyCount ? "Closed" : "None",
+            progress: shareOf(closedOnlyCount, totalHistory),
+            icon: FileText,
+            tone: "slate",
+          },
+          {
+            label: "Resolved This Month",
+            value: resolvedThisMonthCount,
+            note: "Closed in the current calendar month",
+            badge: "This month",
+            progress: shareOf(resolvedThisMonthCount, totalHistory),
+            icon: Clock,
+            tone: "cyan",
+          },
+        ];
+
   if (isLoading) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <CustomerSupportSkeleton />
         </PageFrame>
@@ -728,78 +818,39 @@ export default function CustomerSupportPage({
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          {/* 1. HEADER */}
-          <div
-            data-tour="cs-header"
-            className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5"
-          >
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {modulePage
-                  ? activeTab === "raised"
-                    ? "Issues Raised"
-                    : "Resolved Issues"
-                  : "Customer Support"}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {activeTab === "raised"
-                  ? "Raise issues to the WoNo Team — every ticket is sent to the WoNo Team for reference and resolution."
-                  : "Review resolved and closed ticket history."}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap self-end md:self-auto">
-              {showReportExports && (
-                <>
-                  <ReportExportButton
-                    onClick={() => setShowExportModal(true)}
-                    isExporting={Boolean(isExportingReport)}
-                    aria-label="Export support issues"
-                  />
-                </>
-              )}
-            </div>
-          </div>
+    <>
+    <PageShell>
+      {/* 1. HEADER */}
+      <ModuleHeader
+        tourId="cs-header"
+        icon={Headphones}
+        title={
+          modulePage
+            ? activeTab === "raised"
+              ? "Issues Raised"
+              : "Resolved Issues"
+            : "Customer Support"
+        }
+        subtitle={
+          activeTab === "raised"
+            ? "Raise issues to the WoNo Team — every ticket is sent to the WoNo Team for reference and resolution."
+            : "Review resolved and closed ticket history."
+        }
+        actions={
+          showReportExports ? (
+            <ReportExportButton
+              onClick={() => setShowExportModal(true)}
+              isExporting={Boolean(isExportingReport)}
+              aria-label="Export support issues"
+            />
+          ) : undefined
+        }
+      />
 
-          {/* 2. STAT CARDS */}
-          <div data-tour="cs-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {(activeTab === "raised"
-              ? [
-                  { label: "Total Raised", value: supportData.raised.length + (draftTicket ? 1 : 0), icon: AlertCircle, toneClass: "bg-slate-50 text-slate-600", accentClass: "" },
-                  { label: "Open (Raised)", value: openCount, icon: AlertTriangle, toneClass: "bg-amber-50 text-amber-600", accentClass: "border-l-4 border-l-amber-500", labelClass: "text-amber-600" },
-                  { label: "Accepted", value: acceptedCount, icon: UserCheck, toneClass: "bg-violet-50 text-violet-600", accentClass: "border-l-4 border-l-violet-500", labelClass: "text-violet-600" },
-                  { label: "In Progress", value: inProgressCount, icon: Clock, toneClass: "bg-blue-50 text-blue-600", accentClass: "border-l-4 border-l-blue-500", labelClass: "text-blue-600" },
-                ]
-              : [
-                  { label: "Total Resolved", value: supportData.history.length, icon: AlertCircle, toneClass: "bg-slate-50 text-slate-600", accentClass: "" },
-                  { label: "Resolved", value: resolvedOnlyCount, icon: CheckCircle2, toneClass: "bg-emerald-50 text-emerald-600", accentClass: "border-l-4 border-l-emerald-500", labelClass: "text-emerald-600" },
-                  { label: "Closed", value: closedOnlyCount, icon: FileText, toneClass: "bg-slate-100 text-slate-500", accentClass: "border-l-4 border-l-slate-400", labelClass: "text-slate-500" },
-                  { label: "Resolved This Month", value: resolvedThisMonthCount, icon: Clock, toneClass: "bg-blue-50 text-blue-600", accentClass: "border-l-4 border-l-blue-500", labelClass: "text-blue-600" },
-                ]
-            ).map((card) => {
-              const CardIcon = card.icon;
-              return (
-                <div
-                  key={card.label}
-                  className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.accentClass}`}
-                >
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${card.labelClass || "text-slate-400"} uppercase tracking-widest mb-1`}>
-                      {card.label}
-                    </p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.toneClass} shrink-0`}>
-                    <CardIcon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {/* 2. STAT CARDS */}
+      <MetricCardGrid tourId="cs-summary" columns={4} cards={summaryCards} />
 
-          {/* 3. MAIN TABS */}
+      {/* 3. MAIN TABS */}
           {!modulePage ? (
           <div data-tour="cs-tabs" className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             <button
@@ -827,213 +878,150 @@ export default function CustomerSupportPage({
           </div>
           ) : null}
 
-          {/* 4. DATA PANEL */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            {/* Toolbar */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              {activeTab === "raised" ? (
-                <div data-tour="cs-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                  {[
-                    "All",
-                    "Draft",
-                    "Open",
-                    "In Progress",
-                  ].map((status) => (
-                    <button
-                      key={status}
-                      onClick={() => setStatusFilter(status)}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                        statusFilter === status
-                          ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                          : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                      }`}
-                    >
-                      {status === "Open" ? "Raised" : status}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div data-tour="cs-search" className="relative w-full">
-                  <Search
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                    size={15}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Search tickets..."
-                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
+      {/* 4. DATA PANEL */}
+      <DataTable
+        tableTourId="cs-table"
+        rows={filteredList}
+        rowKey={(ticket) => ticket.id}
+        pageSize={15}
+        emptyText="No issues found."
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search tickets..."
+        filters={
+          activeTab === "raised" ? (
+            <div data-tour="cs-status-filters" className="relative flex items-center">
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                aria-label="Filter issues by status"
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+              >
+                {[
+                  { value: "All", label: "All statuses" },
+                  { value: "Draft", label: "Draft" },
+                  { value: "Open", label: "Raised" },
+                  { value: "In Progress", label: "In Progress" },
+                ].map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={13}
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 text-slate-400"
+              />
+            </div>
+          ) : undefined
+        }
+        toolbarActions={
+          activeTab === "raised" ? (
+            <button
+              type="button"
+              data-tour="cs-raise"
+              onClick={openCreateModal}
+              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
+            >
+              <Plus size={13} strokeWidth={3} /> RAISE ISSUE TO WONO TEAM
+            </button>
+          ) : undefined
+        }
+        columns={[
+          {
+            key: "ticketId",
+            header: "Ticket ID",
+            render: (ticket) => (
+              <span className="whitespace-nowrap font-pmedium text-slate-600">
+                {ticket.ticketId || "N/A"}
+              </span>
+            ),
+          },
+          {
+            key: "title",
+            header: "Issue Title",
+            render: (ticket) => (
+              <div className="max-w-[220px] truncate text-[13px] font-pmedium text-[#0F172A]">
+                {ticket.title}
+              </div>
+            ),
+          },
+          {
+            key: "requestedAt",
+            header: "Requested At",
+            render: (ticket) => formatDate(ticket.requestedAt),
+          },
+          {
+            key: "resolvedBy",
+            header: "Resolved By",
+            render: (ticket) => ticket.resolvedByName || "-",
+          },
+          {
+            key: "status",
+            header: "Status",
+            render: (ticket) => (
+              <span className={statusPillClass(ticket.status)}>{ticket.status}</span>
+            ),
+          },
+          {
+            key: "acceptedBy",
+            header: "Accepted By",
+            render: (ticket) => ticket.acceptedByName || "-",
+          },
+        ]}
+        actions={(ticket) =>
+          ticket.status === "Draft" ? (
+            <>
+              <button
+                type="button"
+                onClick={openCreateModal}
+                title="Edit draft"
+                aria-label="Edit ticket draft"
+                className="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+              >
+                <Pencil size={15} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void removeDraft()}
+                disabled={isRemovingDraft}
+                title="Remove draft"
+                aria-label="Remove ticket draft"
+                className="p-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Trash2 size={15} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedTicket(ticket);
+                  setIsDetailsModalOpen(true);
+                }}
+                title="View details"
+                aria-label={`View details for ${ticket.ticketId || ticket.title}`}
+                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+              >
+                <Eye size={15} strokeWidth={2.5} aria-hidden="true" />
+              </button>
+              {ticket.status === "Open" && (
+                <button
+                  type="button"
+                  onClick={() => openEditModal(ticket)}
+                  title="Edit ticket"
+                  aria-label={`Edit ticket ${ticket.ticketId || ticket.title}`}
+                  className="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                >
+                  <Pencil size={15} strokeWidth={2.5} aria-hidden="true" />
+                </button>
               )}
-              {activeTab === "raised" ? (
-                <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                  <div data-tour="cs-search" className="relative flex-1 min-w-[180px]">
-                    <Search
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={15}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Search tickets..."
-                      className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    data-tour="cs-raise"
-                    onClick={openCreateModal}
-                    className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-                  >
-                    <Plus size={13} strokeWidth={3} /> RAISE ISSUE TO WONO TEAM
-                  </button>
-                </div>
-              ) : null}
-            </div>
-            <div className="overflow-x-auto flex-1">
-              <table data-tour="cs-table" className="w-full text-left border-collapse">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-4 py-3.5 text-[11px] font-pmedium text-slate-400 uppercase tracking-widest text-left">
-                      Ticket ID
-                    </th>
-                    <th className="px-4 py-3.5 text-[11px] font-pmedium text-slate-400 uppercase tracking-widest text-left">
-                      Issue Title
-                    </th>
-                    <th className="px-4 py-3.5 text-[11px] font-pmedium text-slate-400 uppercase tracking-widest text-left">
-                      Requested At
-                    </th>
-                    <th className="px-4 py-3.5 text-[11px] font-pmedium text-slate-400 uppercase tracking-widest text-left">
-                      Resolved By
-                    </th>
-                    <th className="px-4 py-3.5 text-[11px] font-pmedium text-slate-400 uppercase tracking-widest text-left">
-                      Status
-                    </th>
-                    <th className="px-4 py-3.5 text-[11px] font-pmedium text-slate-400 uppercase tracking-widest text-left">
-                      Accepted By
-                    </th>
-                    <th className="px-4 py-3.5 text-[11px] font-pmedium text-slate-400 uppercase tracking-widest text-left">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredList.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={7}
-                        className="text-center py-20 text-slate-400 font-pmedium"
-                      >
-                        No issues found.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredList.map((ticket) => (
-                      <tr
-                        key={ticket.id}
-                        className="hover:bg-slate-50/50 transition-colors group"
-                      >
-                        <td className="px-5 py-4 align-top whitespace-nowrap">
-                          <div className="font-pmedium text-slate-600 inline-flex items-center gap-1 whitespace-nowrap">
-                            {ticket.ticketId || "N/A"}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="font-pmedium text-[#0F172A] text-[13px] truncate max-w-[200px]">
-                            {ticket.title}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top text-xs font-pmedium text-slate-600 whitespace-nowrap">
-                          {formatDate(ticket.requestedAt)}
-                        </td>
-                        <td className="px-5 py-4 align-top text-xs font-pmedium text-slate-600 whitespace-nowrap">
-                          {ticket.resolvedByName || "-"}
-                        </td>
-                        <td className="px-5 py-4 align-top text-center">
-                          <span className={statusPillClass(ticket.status)}>
-                            {ticket.status}
-                          </span>
-                        </td>
-                        <td className="px-5 py-4 align-top text-xs font-pmedium text-slate-600 whitespace-nowrap">
-                          {ticket.acceptedByName || "-"}
-                        </td>
-                        <td className="px-5 py-4 align-top text-center whitespace-nowrap">
-                          <div className="flex items-center justify-center gap-1">
-                            {ticket.status === "Draft" ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={openCreateModal}
-                                  title="Edit draft"
-                                  aria-label="Edit ticket draft"
-                                  className="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-                                >
-                                  <Pencil
-                                    size={15}
-                                    strokeWidth={2.5}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void removeDraft()}
-                                  disabled={isRemovingDraft}
-                                  title="Remove draft"
-                                  aria-label="Remove ticket draft"
-                                  className="p-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                  <Trash2
-                                    size={15}
-                                    strokeWidth={2.5}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedTicket(ticket);
-                                    setIsDetailsModalOpen(true);
-                                  }}
-                                  title="View details"
-                                  aria-label={`View details for ${ticket.ticketId || ticket.title}`}
-                                  className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-                                >
-                                  <Eye
-                                    size={15}
-                                    strokeWidth={2.5}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                                {ticket.status === "Open" && (
-                                  <ThreeDotMenu
-                                    rowId={ticket.id}
-                                    menuItems={[
-                                      {
-                                        label: "Edit Ticket",
-                                        onClick: () => openEditModal(ticket),
-                                      },
-                                    ]}
-                                  />
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </PageFrame>
+            </>
+          )
+        }
+      />
 
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
@@ -1730,6 +1718,7 @@ export default function CustomerSupportPage({
         defaultDataWindow="Custom"
         onExport={handleExportIssues}
       />
-    </div>
+    </PageShell>
+    </>
   );
 }

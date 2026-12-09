@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import companyManagementBannerImage from "@/assets/company-management-dashboard-banner.png";
 import useDashboardAccess from "@/hooks/useDashboardAccess";
@@ -214,7 +214,7 @@ export default function CompanyManagementWorkspaceDashboard() {
 
   const growthChartOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "Poppins, sans-serif" },
+      chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
       colors: ["#2563EB"],
       dataLabels: { enabled: false },
       stroke: { curve: "smooth" as const, width: 3 },
@@ -229,10 +229,10 @@ export default function CompanyManagementWorkspaceDashboard() {
 
   const coverageChartOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
       colors: ["#0D9488"],
       plotOptions: { bar: { horizontal: true, borderRadius: 5, barHeight: "48%" } },
-      dataLabels: { enabled: true, formatter: (value: number) => `${Math.round(value)}%`, style: { colors: ["#FFFFFF"], fontSize: "10px", fontWeight: 500 } },
+      dataLabels: { enabled: true, formatter: (value: number) => `${Math.round(value)}%`, style: { colors: ["#FFFFFF"], fontSize: "10px" } },
       grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
       xaxis: { categories: departmentCoverage.map((row) => row.department), min: 0, max: 100, tickAmount: 4, labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: string) => `${Math.round(Number(value))}%` } },
       yaxis: { labels: { maxWidth: 135, style: { colors: "#475569", fontSize: "10px" } } },
@@ -254,7 +254,7 @@ export default function CompanyManagementWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Company Management"

@@ -44,19 +44,6 @@ import ThemeGrid from "../pages/Dashboard/FrontendDashboard/WebsiteBuilder/Theme
 import ViewTheme from "../pages/Dashboard/FrontendDashboard/WebsiteBuilder/ViewTheme";
 import PageDemo from "../pages/Dashboard/FrontendDashboard/WebsiteBuilder/PageDemo";
 import FrontendSettings from "../pages/Dashboard/FrontendDashboard/FrontendSettings/FrontendSettings";
-import AssetsLayout from "../pages/Assets/AssetsLayout";
-import AssetsDashboard from "../pages/Assets/AssetsDashboard";
-import AssignAssets from "../pages/Assets/ManageAssets/AssignAssets";
-import ManageAssets from "../pages/Assets/ManageAssets/ManageAssets";
-import AssignedAssets from "../pages/Assets/ManageAssets/AssignedAssets";
-import Approvals from "../pages/Assets/ManageAssets/Approvals";
-import AssetReports from "../pages/Assets/Reports/AssetReports";
-import AssetsCategoriesLayout from "../pages/Assets/AssetsCategory/AssetsCategoriesLayout";
-import AssetsCategories from "../pages/Assets/AssetsCategory/AssetsCategories";
-import AssetsSubCategories from "../pages/Assets/AssetsCategory/AssetsSubCategories";
-import ListOfAssets from "../pages/Assets/AssetsCategory/ListOfAssets";
-import AssetsSettings from "../pages/Assets/AssetsSettings/AssetsSettings";
-import AssetsBulkUpload from "../pages/Assets/AssetsSettings/BulkUpload";
 import TasksLayout from "../pages/Tasks/TasksLayout";
 import TasksDashboard from "../pages/Tasks/TasksDashboard";
 import MyTaskListLayout from "../pages/Tasks/My-Tasklist/MyTaskListLayout";
@@ -105,9 +92,8 @@ import FinanceInsightsWorkspaceDashboard from "../pages/Finance/FinanceInsightsW
 import CashflowWorkspaceDashboard from "../pages/Finance/CashflowWorkspaceDashboard";
 import FinanceInsightsPage from "../pages/Finance/FinanceInsightsPage";
 import VendorTable from "../components/Pages/VendorTable";
-import AssetsHome from "../pages/Assets/AssetsHome";
-import ManageAssetsHome from "../pages/Assets/ManageAssetsHome";
-import { AssetsPage } from "../pages/Assets/AssetsPage";
+import { AssetsPage, getRoleBand } from "../pages/Assets/AssetsPage";
+import { DepartmentAssetsPage } from "../pages/Assets/DepartmentAssetsPage";
 import AssetsWorkspaceDashboard from "../pages/Assets/AssetsWorkspaceDashboard";
 import LogPage from "../pages/LogPage";
 import AccessPages from "../pages/Access/AccessPages";
@@ -338,6 +324,15 @@ function FinanceManagementSubRoute({
 
 function FinanceRoute() {
   return <FinanceManagementWorkspaceDashboard />;
+}
+
+function AssetsOverallRoute() {
+  const user = getStoredUser();
+  const role = String(
+    user?.workspaceMembership?.role || user?.role || "",
+  );
+  const founder = ["owner", "super_admin"].includes(getRoleBand(role));
+  return founder ? <AssetsPage /> : <DepartmentAssetsPage />;
 }
 
 function VerticalPickerRoute() {
@@ -1296,7 +1291,7 @@ export const routes = createBrowserRouter([
               },
               {
                 path: "extra-common-modules/assets/overall-assets",
-                element: <AssetsPage />,
+                element: <AssetsOverallRoute />,
               },
               {
                 path: "extra-common-modules/assets/asset-requests",
@@ -1595,76 +1590,6 @@ export const routes = createBrowserRouter([
                 element: <Navigate to="/common-modules/tickets" replace />,
               },
               {
-                path: "assets",
-                element: <AssetsLayout />,
-                children: [
-                  {
-                    path: "",
-                    element: <AssetsDashboard />,
-                  },
-                  {
-                    path: "view-assets",
-                    element: <AssetsHome />,
-                  },
-                  {
-                    path: "view-assets/:department",
-                    element: <AssetsCategoriesLayout />,
-                    children: [
-                      {
-                        path: "assets-categories",
-                        index: true,
-                        element: <AssetsCategories />,
-                      },
-                      {
-                        path: "assets-sub-categories",
-                        element: <AssetsSubCategories />,
-                      },
-                      {
-                        path: "list-of-assets",
-                        element: <ListOfAssets />,
-                      },
-                    ],
-                  },
-                  {
-                    path: "manage-assets",
-                    element: <ManageAssetsHome />,
-                  },
-                  {
-                    path: "manage-assets/:department",
-                    element: <ManageAssets />,
-                    children: [
-                      {
-                        path: "assign-assets",
-                        element: <AssignAssets />,
-                      },
-                      {
-                        path: "assigned-assets",
-                        element: <AssignedAssets />,
-                      },
-                      {
-                        path: "approvals",
-                        element: <Approvals />,
-                      },
-                    ],
-                  },
-
-                  {
-                    path: "reports",
-                    element: <AssetReports />,
-                  },
-                  {
-                    path: "settings",
-                    element: <AssetsSettings />,
-                    children: [
-                      {
-                        path: "bulk-upload",
-                        element: <AssetsBulkUpload />,
-                      },
-                    ],
-                  },
-                ],
-              },
-              {
                 path: "performance",
                 element: <PerformanceLayout />,
                 children: [
@@ -1756,25 +1681,6 @@ export const routes = createBrowserRouter([
                     element: <TeamMember />,
                   },
                   {
-                    path: "manage-assets",
-                    element: <ManageAssets />,
-                    children: [
-                      {
-                        path: "assign-assets",
-                        element: <AssignAssets />,
-                      },
-                      {
-                        path: "assigned-assets",
-                        element: <AssignedAssets />,
-                      },
-                      {
-                        path: "approvals",
-                        element: <Approvals />,
-                      },
-                    ],
-                  },
-
-                  {
                     path: "reports",
                     element: <TaskReportLayout />,
                     children: [
@@ -1789,16 +1695,6 @@ export const routes = createBrowserRouter([
                       {
                         path: "department-task-reports",
                         element: <DepartmentTaskReports />,
-                      },
-                    ],
-                  },
-                  {
-                    path: "settings",
-                    element: <AssetsSettings />,
-                    children: [
-                      {
-                        path: "bulk-upload",
-                        element: <AssetsBulkUpload />,
                       },
                     ],
                   },

@@ -7,18 +7,9 @@ import { AssetCategory } from "../models/AssetCategory.js";
 import { AssetSubCategory } from "../models/AssetSubCategory.js";
 import FinanceVendor from "../models/FinanceVendor.js";
 import { uploadFileToS3 } from "../config/s3config.js";
+import { resolveRequestedWorkspaceId, resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
-const getCurrentWorkspaceId = (req) => {
-    return (
-        req.workspaceMembership?.workspace ||
-        req.user?.activeWorkspaceId ||
-        req.user?.activeWorkspace ||
-        req.user?.primaryWorkspace ||
-        req.user?.workspaceId ||
-        req.body?.workspaceId ||
-        req.query?.workspaceId
-    );
-};
+const getCurrentWorkspaceId = resolveRequestedWorkspaceId;
 
 const getCurrentUserId = (req) => {
     return req.user?._id || req.user?.id || req.user || null;
@@ -131,6 +122,8 @@ function serializeAsset(asset, fallbacks = {}) {
         ...asset,
         departmentId: getPopulatedId(asset.departmentId),
         department: asset.departmentId?.name || fallbacks.department || "",
+        workspaceId: getPopulatedId(asset.workspaceId),
+        unitName: asset.workspaceId?.workspaceName || fallbacks.unitName || "",
         allocations,
         allocatedQuantity,
         availableQuantity: Math.max(0, totalQuantity - allocatedQuantity),
@@ -286,6 +279,7 @@ async function uploadAssetFile(workspaceId, file, kind) {
 }
 
 const assetPopulateFields = [
+    { path: "workspaceId", select: "workspaceName" },
     { path: "departmentId", select: "name" },
     { path: "assignedToDepartmentId", select: "name" },
     { path: "assignedToUserId", select: "name firstName lastName email" },
@@ -298,7 +292,7 @@ const assetPopulateFields = [
 
 export const createAsset = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
 
         if (!workspaceId) {
@@ -503,13 +497,14 @@ function toObjectId(value) {
 // Shared by getAssets and getAssetSummary so list results and summary totals always agree:
 // a Founder/Super Admin sees everything in the workspace, everyone else only sees assets
 // their own department(s) own, have been allocated, or that are assigned to them personally.
-async function buildAssetScopeFilter(req, workspaceId) {
+async function buildAssetScopeFilter(req, workspaceIdOrIds) {
     const userId = getCurrentUserId(req);
-    const filter = { workspaceId: toObjectId(workspaceId) };
+    const workspaceIds = Array.isArray(workspaceIdOrIds) ? workspaceIdOrIds : [workspaceIdOrIds];
+    const filter = { workspaceId: { $in: workspaceIds.map(toObjectId) } };
 
     const roleBand = getRoleBand(req.workspaceMembership?.role);
     if (roleBand !== "owner" && roleBand !== "super_admin") {
-        const assignedDepartmentIds = await resolveAssignedDepartmentIds(workspaceId, userId);
+        const assignedDepartmentIds = await resolveAssignedDepartmentIds(workspaceIds[0], userId);
         const deptObjectIds = assignedDepartmentIds
             .filter((id) => mongoose.Types.ObjectId.isValid(id))
             .map((id) => new mongoose.Types.ObjectId(id));
@@ -533,9 +528,9 @@ async function buildAssetScopeFilter(req, workspaceId) {
 
 export const getAssets = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
 
-        if (!workspaceId) {
+        if (!workspaceIds.length) {
             return res.status(400).json({
                 message: "Workspace is required",
             });
@@ -555,7 +550,7 @@ export const getAssets = async (req, res, next) => {
             limit = 20,
         } = req.query;
 
-        const filter = await buildAssetScopeFilter(req, workspaceId);
+        const filter = await buildAssetScopeFilter(req, workspaceIds);
 
         if (status) filter.status = status;
         if (category) filter.category = category;
@@ -612,7 +607,7 @@ export const getAssets = async (req, res, next) => {
 
 export const getAssetById = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         const { assetId } = req.params;
 
@@ -673,7 +668,7 @@ export const getAssetById = async (req, res, next) => {
 
 export const updateAsset = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         const { assetId } = req.params;
 
@@ -912,7 +907,7 @@ async function populatedAsset(assetId, workspaceId) {
 
 export const transferAsset = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         const { assetId } = req.params;
         const {
@@ -1003,7 +998,7 @@ export const transferAsset = async (req, res, next) => {
 
 export const releaseAssetAllocation = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         const { assetId, allocationId } = req.params;
         const quantity = allocationQuantity(req.body?.quantity || 1);
@@ -1070,7 +1065,7 @@ export const releaseAssetAllocation = async (req, res, next) => {
 };
 export const deleteAsset = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         const { assetId } = req.params;
 
@@ -1115,16 +1110,16 @@ export const deleteAsset = async (req, res, next) => {
 
 export const getAssetSummary = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
 
-        if (!workspaceId) {
+        if (!workspaceIds.length) {
             return res.status(400).json({
                 message: "Workspace is required",
             });
         }
 
         const { departmentId } = req.query;
-        const filter = await buildAssetScopeFilter(req, workspaceId);
+        const filter = await buildAssetScopeFilter(req, workspaceIds);
         if (departmentId && mongoose.Types.ObjectId.isValid(departmentId)) {
             filter.departmentId = new mongoose.Types.ObjectId(departmentId);
         }

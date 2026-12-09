@@ -8,9 +8,13 @@ import {
   Headphones,
   UserCheck,
 } from "lucide-react";
-import PageFrame from "../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
+import PageShell from "../../components/page/PageShell";
+import HeroBanner from "../../components/page/HeroBanner";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import supportBannerImage from "../../assets/module-banners/customer-support-banner.webp";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
@@ -85,54 +89,6 @@ function ChartCard({
       </div>
       <div className={bodyClassName}>{children}</div>
     </section>
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] font-pmedium text-slate-500">
-            {sub}
-          </p>
-        ) : null}
-      </div>
-    </div>
   );
 }
 
@@ -258,7 +214,7 @@ export default function CustomerSupportDashboard() {
   );
 
   const trendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -268,161 +224,129 @@ export default function CustomerSupportDashboard() {
     tooltip: { theme: "light" },
   };
 
+  const activeTickets = stats.raised + stats.accepted + stats.inProgress;
+  const shareOfTotal = (value: number) =>
+    stats.total ? Math.round((value / stats.total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total tickets",
+      value: stats.total,
+      note: `${activeTickets} active \u00b7 ${stats.resolved} completed`,
+      badge: `${activeTickets} active`,
+      progress: shareOfTotal(activeTickets),
+      icon: Headphones,
+      tone: "blue",
+    },
+    {
+      label: "Raised",
+      value: stats.raised,
+      note: stats.raised ? `${shareOfTotal(stats.raised)}% await first action` : "Queue is clear",
+      badge: stats.raised ? "Waiting" : "Clear",
+      progress: shareOfTotal(stats.raised),
+      icon: AlertCircle,
+      tone: "amber",
+    },
+    {
+      label: "Accepted",
+      value: stats.accepted,
+      note: `${shareOfTotal(stats.accepted)}% acknowledged`,
+      badge: stats.accepted ? "Acknowledged" : "None",
+      progress: shareOfTotal(stats.accepted),
+      icon: UserCheck,
+      tone: "violet",
+    },
+    {
+      label: "In progress",
+      value: stats.inProgress,
+      note: `${shareOfTotal(stats.inProgress)}% being resolved`,
+      badge: stats.inProgress ? "Active work" : "None",
+      progress: shareOfTotal(stats.inProgress),
+      icon: Clock3,
+      tone: "cyan",
+    },
+    {
+      label: "Escalated",
+      value: stats.escalated,
+      note: stats.escalated ? `${shareOfTotal(stats.escalated)}% need urgent action` : "Nothing escalated",
+      badge: stats.escalated ? "Urgent" : "None",
+      progress: shareOfTotal(stats.escalated),
+      icon: AlertTriangle,
+      tone: "rose",
+    },
+    {
+      label: "Resolved / closed",
+      value: stats.resolved,
+      note: `${shareOfTotal(stats.resolved)}% of all tickets`,
+      badge: stats.resolved ? "Completed" : "No history",
+      progress: shareOfTotal(stats.resolved),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+  ];
+
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
-      <PageFrame>
-        <div
-          data-tour="cs-dashboard-banner"
-          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
-        >
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={supportBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[70%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Customer Support</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Live visibility into raised issues, active resolution work,
-                escalations, and completed support.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Raised", "Accepted", "In Progress", "Resolved"].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                    >
-                      {tag}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+    <PageShell>
+      <HeroBanner
+        tourId="cs-dashboard-banner"
+        image={supportBannerImage}
+        titlePrimary="Customer Support"
+        titleAccent="Dashboard"
+        description="Live visibility into raised issues, active resolution work, escalations, and completed support."
+        tags={["Raised", "Accepted", "In Progress", "Resolved"]}
+      />
 
         {loadError ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
             <AlertTriangle size={16} />
             {loadError}
           </div>
         ) : null}
 
-        {isLoading ? (
-          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3">
-            {Array.from({ length: 6 }, (_, key) => (
-              <div
-                key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
-              />
-            ))}
-          </div>
-        ) : (
-          <div
-            data-tour="cs-dashboard-stats"
-            className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3"
-          >
-            <StatTile
-              icon={<Headphones size={20} />}
-              label="Total tickets"
-              value={stats.total}
-              sub="All support issues in this workspace"
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          {Array.from({ length: 6 }, (_, key) => (
+            <div
+              key={key}
+              className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
             />
-            <StatTile
-              icon={<AlertCircle size={20} />}
-              label="Raised"
-              value={stats.raised}
-              sub="Open issues awaiting support action"
-              status={stats.raised ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<UserCheck size={20} />}
-              label="Accepted"
-              value={stats.accepted}
-              sub="Issues acknowledged by the WoNo team"
-            />
-            <StatTile
-              icon={<Clock3 size={20} />}
-              label="In progress"
-              value={stats.inProgress}
-              sub="Issues currently being resolved"
-              status={stats.inProgress ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<AlertTriangle size={20} />}
-              label="Escalated"
-              value={stats.escalated}
-              sub="Issues needing urgent attention"
-              status={stats.escalated ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Resolved / closed"
-              value={stats.resolved}
-              sub="Completed support resolutions"
-              status="success"
-            />
-          </div>
-        )}
-
-        <div data-tour="cs-dashboard-modules" className="mb-6">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">
-              Manage customer support
-            </p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-              Open the live issue register or review completed support history.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <DashboardModuleCard
-              icon={<Headphones size={19} />}
-              title="Issues Raised"
-              route="/common-modules/customer-support/raised"
-              description="Raise, edit, and track active support issues"
-              color="#2563EB"
-            />
-            <DashboardModuleCard
-              icon={<FileCheck2 size={19} />}
-              title="Resolved Issues"
-              route="/common-modules/customer-support/resolved"
-              description="Review resolved and closed ticket history"
-              color="#7C3AED"
-            />
-          </div>
+          ))}
         </div>
+      ) : (
+        <MetricCardGrid
+          cards={metricCards}
+          columns={3}
+          tourId="cs-dashboard-stats"
+        />
+      )}
+
+      <ModuleGridSection
+        tourId="cs-dashboard-modules"
+        title="Manage customer support"
+        description="Open the live issue register or review completed support history."
+        items={[
+          {
+            icon: <Headphones size={19} />,
+            title: "Issues Raised",
+            route: "/common-modules/customer-support/raised",
+            description: "Raise, edit, and track active support issues",
+            color: "#2563EB",
+            meta: `${activeTickets} active tickets`,
+          },
+          {
+            icon: <FileCheck2 size={19} />,
+            title: "Resolved Issues",
+            route: "/common-modules/customer-support/resolved",
+            description: "Review resolved and closed ticket history",
+            color: "#7C3AED",
+            meta: `${stats.resolved} completed tickets`,
+          },
+        ]}
+      />
 
         {!isLoading ? (
           <>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <div data-tour="cs-dashboard-activity" className="min-w-0">
                 <ChartCard
                   title="Monthly Ticket Activity"
@@ -459,7 +383,7 @@ export default function CustomerSupportDashboard() {
               </div>
             </div>
 
-            <div data-tour="cs-dashboard-recent" className="mb-4">
+            <div data-tour="cs-dashboard-recent">
               <ChartCard
                 title="Recent Support Tickets"
                 subtitle="The latest issues raised across the workspace."
@@ -518,7 +442,6 @@ export default function CustomerSupportDashboard() {
             </div>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }

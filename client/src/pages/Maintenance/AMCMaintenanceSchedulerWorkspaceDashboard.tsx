@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import maintenanceBannerImage from "@/assets/maintenance-dashboard-banner.webp";
 import {
@@ -235,7 +235,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
 
   const frequencyOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
       colors: ["#2563EB"],
       plotOptions: {
         bar: { horizontal: true, borderRadius: 5, barHeight: "48%" },
@@ -244,7 +244,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
         enabled: true,
         offsetX: 14,
         formatter: (value: number) => `${value}`,
-        style: { colors: ["#475569"], fontSize: "10px", fontWeight: 500 },
+        style: { colors: ["#475569"], fontSize: "10px" },
       },
       grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
       xaxis: {
@@ -261,7 +261,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="AMC Maintenance Scheduler"
@@ -359,7 +359,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
           </p>
           <div
             className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": MODULES.length } as CSSProperties}
+            style={{ "--module-cols": Math.min(MODULES.length, 4) } as CSSProperties}
           >
             {MODULES.map((module) => {
               const Icon = module.icon;

@@ -215,7 +215,7 @@ export default function CafeOrdersPage() {
   const occupiedCount = openOrderByTable.size;
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div data-tour="cafe-orders-header" className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>

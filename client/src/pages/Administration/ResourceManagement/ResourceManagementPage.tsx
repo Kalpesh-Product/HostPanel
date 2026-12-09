@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { AppShell } from '@/components/layout/AppShell';
 import PageFrame from '@/components/Pages/PageFrame';
 import BulkUploadModal from '@/components/BulkUploadModal';
@@ -447,7 +448,6 @@ function buildBulkResourcePayload(row: Record<string, unknown>): { payload: Part
 }
 
 async function readSpreadsheetRows(file: File): Promise<Record<string, unknown>[]> {
-  const XLSX = await import('xlsx');
   const name = String(file?.name || '').toLowerCase();
   const isCsv = name.endsWith('.csv');
   const workbook = isCsv
@@ -491,7 +491,7 @@ class ResourceManagementErrorBoundary extends React.Component<ErrorBoundaryProps
     if (this.state.error) {
       return (
         <AppShell>
-          <div className="overflow-x-hidden min-h-full bg-white p-2 lg:p-2.5 text-[#0F172A] font-sans text-[12px]">
+          <div className="overflow-x-hidden min-h-full bg-white text-[#0F172A] font-sans text-[12px]">
             <PageFrame>
               <div className="mx-auto max-w-4xl rounded-3xl border border-red-200 bg-white p-6 shadow-sm">
                 <div className="flex items-start gap-4">
@@ -757,7 +757,6 @@ function ResourceManagementPageInner() {
   const isSingleDeskInventory = form.resourceCategory === 'open_desk' && form.inventoryMode === 'single';
 
   async function downloadBulkTemplate(): Promise<void> {
-    const XLSX = await import('xlsx');
     const workbook = XLSX.utils.book_new();
     const templateRow = Object.fromEntries(BULK_TEMPLATE_HEADERS.map((header) => [header, '']));
     const worksheet = XLSX.utils.json_to_sheet([templateRow]);
@@ -978,7 +977,7 @@ function ResourceManagementPageInner() {
 
   return (
     <AppShell>
-      <div className="overflow-x-hidden min-h-full bg-white p-2 lg:p-2.5 text-[#0F172A] font-sans text-[12px]">
+      <div className="overflow-x-hidden min-h-full bg-white text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col gap-4">
 

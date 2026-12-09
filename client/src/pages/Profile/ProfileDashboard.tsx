@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
+import { getModuleGridClass } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import PageFrame from "../../components/Pages/PageFrame";
 import profileDashboardBanner from "../../assets/profile-dashboard-banner.png";
 import useAuth from "../../hooks/useAuth";
@@ -208,15 +209,8 @@ export default function ProfileDashboard() {
     };
   }, [axiosPrivate, displayName, hasCustomProfileModules, userId]);
 
-  const renderModules = (
-    items: typeof modules,
-    columns: "three" | "four" = "four",
-  ) => (
-    <div
-      className={`mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 ${
-        columns === "three" ? "xl:grid-cols-3" : "xl:grid-cols-3"
-      }`}
-    >
+  const renderModules = (items: typeof modules) => (
+    <div className={getModuleGridClass(items.length)}>
       {items.map((item) => {
         const Icon = ICONS[item.id];
         return (
@@ -234,7 +228,7 @@ export default function ProfileDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Profile"
@@ -324,7 +318,7 @@ export default function ProfileDashboard() {
             <p className="mt-1 text-[10px] text-slate-500">
               Employee self-service records and requests included with the Custom plan.
             </p>
-            {renderModules(customModules, "three")}
+            {renderModules(customModules)}
           </div>
         ) : null}
 

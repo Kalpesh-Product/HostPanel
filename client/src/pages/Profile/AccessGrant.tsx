@@ -1487,7 +1487,7 @@ export default function AccessGrantsPage() {
 
   if (isLoading) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col gap-4 animate-pulse">
             <div className="h-8 bg-slate-200 rounded w-1/4" />
@@ -1503,7 +1503,7 @@ export default function AccessGrantsPage() {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
@@ -1798,7 +1798,7 @@ export default function AccessGrantsPage() {
                 </div>
 
                 <div className="space-y-3">
-                    <h3 className="font-pmedium text-slate-700 text-sm uppercase ">Available Actions</h3>
+                    <h3 className="font-pmedium text-slate-700 text-sm uppercase">Available Actions</h3>
 
                     {canEditAccessGrants && (
                       <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-pmedium text-blue-800">

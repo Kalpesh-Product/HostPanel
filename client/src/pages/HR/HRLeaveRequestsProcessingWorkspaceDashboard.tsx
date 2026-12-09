@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import leaveBannerImage from "@/assets/module-banners/leave-requests-banner.webp";
 import {
@@ -23,6 +24,7 @@ import {
   getLeaveRequests,
   getLeaveTypes,
 } from "@/services/leave-requests";
+import { useActivityPeriods, type ActivityBand } from "@/hooks/useActivityPeriods";
 import {
   DashboardBanner,
   DashboardSection,
@@ -69,7 +71,14 @@ const dateValue = (value: unknown) => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const monthKey = (value: unknown) => dateKey(value).slice(0, 7);
+type LeaveActivityEvent = { kind: "submitted" | "approved"; date: string };
+
+const getLeaveActivityDate = (event: LeaveActivityEvent) => event.date;
+
+const LEAVE_ACTIVITY_BANDS: ActivityBand<LeaveActivityEvent>[] = [
+  { key: "submitted", label: "Requests submitted", predicate: (event) => event.kind === "submitted" },
+  { key: "approved", label: "Requests approved", predicate: (event) => event.kind === "approved" },
+];
 
 export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
   const [requests, setRequests] = useState<LeaveRecord[]>([]);
@@ -173,33 +182,42 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
     return [...groups.entries()].sort((left, right) => right[1] - left[1]);
   }, [requests]);
 
-  const monthlyActivity = useMemo(() => {
-    const now = new Date();
-    const months = Array.from({ length: 6 }, (_, index) => {
-      const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
-      return {
-        key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
-        label: date.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }),
-        submitted: 0,
-        approved: 0,
-      };
-    });
-    const byMonth = new Map(months.map((month) => [month.key, month]));
-
+  const departmentRows = useMemo(() => {
+    const groups = new Map<string, number>();
     requests.forEach((request) => {
-      const submittedMonth = byMonth.get(monthKey(request.createdAt));
-      if (submittedMonth) submittedMonth.submitted += 1;
+      const key = String(request.department || "Not assigned");
+      groups.set(key, (groups.get(key) || 0) + 1);
+    });
+    return [...groups.entries()].sort((left, right) => right[1] - left[1]).slice(0, 6);
+  }, [requests]);
 
+  const leaveActivityEvents = useMemo(() => {
+    const events: LeaveActivityEvent[] = [];
+    requests.forEach((request) => {
+      events.push({ kind: "submitted", date: request.createdAt || "" });
       if (normalize(request.status) === "approved") {
-        const approvedMonth = byMonth.get(
-          monthKey(request.actionedAt || request.updatedAt || request.createdAt),
-        );
-        if (approvedMonth) approvedMonth.approved += 1;
+        events.push({
+          kind: "approved",
+          date: request.actionedAt || request.updatedAt || request.createdAt || "",
+        });
       }
     });
-
-    return months;
+    return events;
   }, [requests]);
+
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods<LeaveActivityEvent>({
+    records: leaveActivityEvents,
+    getDate: getLeaveActivityDate,
+    bands: LEAVE_ACTIVITY_BANDS,
+  });
 
   const leaveDayDemand = useMemo(() => {
     const groups = new Map<string, number>();
@@ -228,44 +246,10 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
       .slice(0, 6);
   }, [requests]);
 
-  const activityChartOptions = useMemo(
-    () => ({
-      chart: {
-        toolbar: { show: false },
-        zoom: { enabled: false },
-        fontFamily: "Poppins, sans-serif",
-      },
-      colors: ["#2563EB", "#10B981"],
-      dataLabels: { enabled: false },
-      stroke: { curve: "smooth" as const, width: 3 },
-      fill: {
-        type: "gradient",
-        gradient: { opacityFrom: 0.26, opacityTo: 0.04, stops: [0, 95, 100] },
-      },
-      grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
-      legend: { position: "top" as const, horizontalAlign: "right" as const },
-      xaxis: {
-        categories: monthlyActivity.map((month) => month.label),
-        labels: { style: { colors: "#64748B", fontSize: "10px" } },
-        axisBorder: { show: false },
-        axisTicks: { show: false },
-      },
-      yaxis: {
-        min: 0,
-        forceNiceScale: true,
-        labels: {
-          style: { colors: "#64748B", fontSize: "10px" },
-          formatter: (value: number) => String(Math.round(value)),
-        },
-      },
-      tooltip: { shared: true, intersect: false },
-    }),
-    [monthlyActivity],
-  );
 
   const leaveDemandChartOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
       colors: ["#2563EB"],
       plotOptions: {
         bar: { horizontal: true, borderRadius: 5, barHeight: "48%" },
@@ -274,7 +258,7 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
         enabled: true,
         offsetX: 14,
         formatter: (value: number) => `${value}d`,
-        style: { colors: ["#475569"], fontSize: "10px", fontWeight: 500 },
+        style: { colors: ["#475569"], fontSize: "10px" },
       },
       grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
       xaxis: {
@@ -301,7 +285,7 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Leave Request Processing"
@@ -355,28 +339,29 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
               </DashboardSection>
             </div>
 
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="mb-4">
               <DashboardSection
-                title="Six-month leave activity"
-                subtitle="Leave requests submitted versus requests approved each month."
+                title="Leave activity"
+                subtitle="Switch between fiscal-year, month, and week views to see requests submitted versus approved."
               >
-                <ReactApexChart
-                  type="area"
+                <ActivityPeriodChart
+                  period={activityPeriod}
+                  onPeriodChange={setActivityPeriod}
+                  onMove={moveActivityPeriod}
+                  periodLabel={activityPeriodLabel}
+                  categories={activityCategories}
+                  total={activityTotal}
+                  totalLabel="requests submitted"
                   height={310}
-                  options={activityChartOptions}
                   series={[
-                    {
-                      name: "Requests submitted",
-                      data: monthlyActivity.map((month) => month.submitted),
-                    },
-                    {
-                      name: "Requests approved",
-                      data: monthlyActivity.map((month) => month.approved),
-                    },
+                    { name: "Requests submitted", data: activitySeriesMap.submitted, color: "#2563EB" },
+                    { name: "Requests approved", data: activitySeriesMap.approved, color: "#10B981" },
                   ]}
                 />
               </DashboardSection>
+            </div>
 
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
                 title="Leave-day demand by type"
                 subtitle="Total requested days grouped by leave type, regardless of outcome."
@@ -396,6 +381,27 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
                 ) : (
                   <div className="flex h-[310px] items-center justify-center text-[11px] text-slate-500">
                     No leave-day demand is available yet.
+                  </div>
+                )}
+              </DashboardSection>
+              <DashboardSection
+                title="Requests by department"
+                subtitle="Leave requests grouped by the requesting employee's department."
+              >
+                {departmentRows.length ? (
+                  <DonutChart
+                    centerLabel="Requests"
+                    labels={departmentRows.map(([name]) => name)}
+                    series={departmentRows.map(([, value]) => value)}
+                    colors={["#2563EB", "#0D9488", "#7C3AED", "#F59E0B", "#06B6D4", "#EF4444"]}
+                    tooltipValue={departmentRows.map(
+                      ([, value]) => `${value} requests`,
+                    )}
+                    wrapLabels
+                  />
+                ) : (
+                  <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
+                    No department leave data recorded yet.
                   </div>
                 )}
               </DashboardSection>

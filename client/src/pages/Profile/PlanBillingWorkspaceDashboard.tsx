@@ -13,7 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
 import financeDashboardBannerImage from "@/assets/finance-dashboard-banner.webp";
@@ -299,7 +299,7 @@ export default function PlanBillingWorkspaceDashboard() {
       chart: {
         toolbar: { show: false },
         zoom: { enabled: false },
-        fontFamily: "Poppins, sans-serif",
+        fontFamily: "Poppins-SemiBold, sans-serif",
       },
       colors: ["#2563EB"],
       dataLabels: { enabled: false },
@@ -333,7 +333,7 @@ export default function PlanBillingWorkspaceDashboard() {
   const isLoading = summaryLoading || (planId !== "basic" && invoicesLoading);
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Plan & Billing"

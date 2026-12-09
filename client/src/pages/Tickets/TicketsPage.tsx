@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
-  Search, Plus, Eye, CheckCircle2, Clock, AlertCircle,
+  Plus, Eye, CheckCircle2, Clock, AlertCircle, Inbox,
   Calendar, User, FileText, X, AlertTriangle,
-  MessageSquare, Building2, Filter, Reply, CheckSquare, Shield, Wrench, ChevronDown,
+  MessageSquare, Building2, Reply, CheckSquare, Shield, Wrench, ChevronDown,
   Download, Loader2, UserPlus, Save, Pencil, Trash2, Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import PageFrame from '../../components/Pages/PageFrame';
+import PageShell from '../../components/page/PageShell';
+import ModuleHeader from '../../components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '../../components/page/MetricCardGrid';
+import DataTable from '../../components/page/DataTable';
 import AttachmentDropzone from '../../components/AttachmentDropzone';
 import { StoredAttachmentList } from '../../components/AttachmentPreview';
 import {
@@ -2425,32 +2428,84 @@ export function TicketsPage() {
     return null;
   }
 
+  const ticketRows = statsBase as Array<{ status?: string }>;
+  const ticketTotal = ticketRows.length;
+  const ticketShare = (value: number) =>
+    ticketTotal ? Math.round((value / ticketTotal) * 100) : 0;
+  const openTicketCount = ticketRows.filter((t) => t.status === 'Open').length;
+  const inProgressTicketCount = ticketRows.filter((t) => t.status === 'In Progress').length;
+  const resolvedTicketCount = ticketRows.filter((t) => t.status === 'Resolved').length;
+  const closedTicketCount = ticketRows.filter((t) => t.status === 'Closed').length;
+
+  const ticketMetricCards: MetricCard[] = [
+    {
+      label: 'Total Tickets',
+      value: ticketTotal,
+      note: 'Tickets in the open view',
+      badge: `${openTicketCount} raised`,
+      progress: ticketTotal ? 100 : 0,
+      icon: AlertCircle,
+      tone: 'blue',
+    },
+    {
+      label: 'Open (Raised)',
+      value: openTicketCount,
+      note: `${ticketShare(openTicketCount)}% awaiting acceptance`,
+      badge: openTicketCount ? 'Waiting' : 'Clear',
+      progress: ticketShare(openTicketCount),
+      icon: AlertTriangle,
+      tone: 'amber',
+    },
+    {
+      label: 'In Progress',
+      value: inProgressTicketCount,
+      note: `${ticketShare(inProgressTicketCount)}% being resolved`,
+      badge: inProgressTicketCount ? 'Active work' : 'None',
+      progress: ticketShare(inProgressTicketCount),
+      icon: Clock,
+      tone: 'cyan',
+    },
+    {
+      label: 'Resolved',
+      value: resolvedTicketCount,
+      note: `${ticketShare(resolvedTicketCount)}% marked resolved`,
+      badge: resolvedTicketCount ? 'Completed' : 'None',
+      progress: ticketShare(resolvedTicketCount),
+      icon: CheckCircle2,
+      tone: 'emerald',
+    },
+    {
+      label: 'Closed',
+      value: closedTicketCount,
+      note: `${ticketShare(closedTicketCount)}% archived by the raiser`,
+      badge: closedTicketCount ? 'Archived' : 'None',
+      progress: ticketShare(closedTicketCount),
+      icon: Lock,
+      tone: 'slate',
+    },
+  ];
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-pmedium text-[12px]">
-      <PageFrame>
+    <PageShell>
         {isInitialLoading && <TicketsSkeleton />}
         {!isInitialLoading && (
           <div className="flex flex-col gap-4 text-slate-700 font-pmedium">
 
             {/* 1. HEADER */}
-            <div data-tour="tickets-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-              <div>
-                <h2 data-tour="tickets-heading" className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  {activeViewTitle}
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  {activeViewDescription}
-                </p>
-              </div>
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
+            <ModuleHeader
+              tourId="tickets-header"
+              icon={Inbox}
+              title={activeViewTitle}
+              subtitle={activeViewDescription}
+              actions={
+                <ReportExportButton onClick={() => setShowExportModal(true)} />
+              }
+            />
 
             {errorMessage ? (
               <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
                 {errorMessage}
               </div>
             ) : null}
-
             {/* 2. MAIN TABS (pill-style matching meetings page) */}
             <div data-tour="tickets-tabs" className="hidden">
               {isAdminTicketProfile ? (
@@ -2532,269 +2587,192 @@ export function TicketsPage() {
               )}
             </div>
 
-            {/* 3. STATS CARDS (matching meetings page exactly) */}
-            <div data-tour="tickets-summary" className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-3 shrink-0">
-              {[
-                { key: 'total', label: 'Total Tickets', value: statsBase.length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md', icon: AlertCircle, iconClass: 'bg-slate-50 text-slate-600' },
-                { key: 'open', label: 'Open (Raised)', value: statsBase.filter(t => t.status === 'Open').length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500', icon: AlertTriangle, iconClass: 'bg-amber-50 text-amber-600' },
-                { key: 'progress', label: 'In Progress', value: statsBase.filter(t => t.status === 'In Progress').length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500', icon: Clock, iconClass: 'bg-blue-50 text-blue-600' },
-                { key: 'resolved', label: 'Resolved', value: statsBase.filter(t => t.status === 'Resolved').length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500', icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-600' },
-                { key: 'closed', label: 'Closed', value: statsBase.filter(t => t.status === 'Closed').length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-slate-500', icon: Lock, iconClass: 'bg-slate-50 text-slate-600' },
-              ].map((card) => {
-                const Icon = card.icon;
-                const labelToneClass = card.cardClass.includes('border-l')
-                  ? (card.iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400')
-                  : 'text-slate-400';
-                return (
-                  <div key={card.key} className={card.cardClass}>
-                    <div className="min-w-0">
-                      <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                      <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                    </div>
-                    <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}><Icon size={16}/></div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* 4. WORKSPACE CONTROLS & TABLE */}
-            <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-
-              {/* Search + Filters + Action (matching meetings style) */}
-              <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-
-                <div data-tour="tickets-status-filter" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                  {(isViewingRaisedTab ? ['All', 'Draft', 'Open', 'In Progress', 'Resolved', 'Closed'] : ['All', 'Open', 'In Progress', 'Resolved', 'Closed']).map((status) => (
-                    <button
-                      key={status}
-                      data-tour={`tickets-status-${status === 'Open' ? 'raised' : status.toLowerCase().replace(/\s+/g, '-')}`}
-                      onClick={() => setStatusFilter(status)}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${statusFilter === status
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
+            {/* 3. STAT CARDS */}
+            <MetricCardGrid
+              tourId="tickets-summary"
+              columns={5}
+              cards={ticketMetricCards}
+            />
+              {/* Ticket toolbar + list */}
+              <div data-tour="tickets-list">
+                <DataTable
+                  tableTourId="tickets-table"
+                  rows={displayedTickets}
+                  rowKey={(ticket) => String(ticket.id)}
+                  pageSize={15}
+                  emptyText="No tickets found. Try adjusting your filters or search terms."
+                  searchValue={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  searchTourId="tickets-search"
+                  searchPlaceholder="Search tickets..."
+                  filters={
+                    <div
+                      data-tour="tickets-search-filter"
+                      className="flex flex-wrap items-center gap-1.5"
                     >
-                      {status === 'Open' ? 'Raised' : status}
-                    </button>
-                  ))}
-                </div>
-
-                <div data-tour="tickets-search-filter" className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                  <div className="relative">
-                    <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]" size={13} />
-                    <select
-                      className="pl-9 pr-8 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[100px]"
-                      value={selectedDeptFilter} onChange={(e) => setSelectedDeptFilter(e.target.value)}
-                    >
-                      <option value="All">All Tickets</option>
-                      {availableDepartments.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
-                    </select>
-                    <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none" size={13} />
-                  </div>
-                  <div className="relative flex-1 min-w-[180px]">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                    <input
-                      type="text" placeholder="Search tickets..."
-                      className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                      value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-                  {isViewingRaisedTab || activeTab === 'all' ? (
-                    <button
-                      data-tour="tickets-raise-btn"
-                      onClick={openCreateModal}
-                      className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-                    >
-                      <Plus size={13} strokeWidth={3} /> RAISE TICKET
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-
-              {/* Table (Desktop) / Cards (Mobile) */}
-              <div data-tour="tickets-list" className="overflow-x-auto flex-1 [&::-webkit-scrollbar]:hidden bg-white/20">
-
-                {/* Desktop Table */}
-                <table data-tour="tickets-table" className="hidden lg:table w-full min-w-max text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4">Ticket ID</th>
-                      <th className="px-5 py-4">Ticket Type</th>
-                      <th className="px-5 py-4">Raised To</th>
-                      <th className="px-5 py-4">Raised By</th>
-                      <th className="px-5 py-4">Raised On</th>
-                      <th className="px-5 py-4">Status</th>
-                      <th className="px-5 py-4 text-center">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {displayedTickets.map((ticket) => (
-                      <tr key={ticket.id} className="hover:bg-[#E0E7FF]/30 transition-all group">
-                        <td className="px-5 sm:px-6 py-4 sm:py-5 align-top">
-                          <span className="text-[12px] font-pmedium text-slate-600">{ticket.id}</span>
-                        </td>
-                        <td className="px-5 sm:px-6 py-4 sm:py-5 align-top whitespace-nowrap">
-                          <div className="font-pmedium text-[#0F172A] text-[13px] sm:text-[14px]" title={ticket.title}>{ticket.title}</div>
-                        </td>
-                        <td className="px-5 sm:px-6 py-4 sm:py-5 align-top">
-                          <div className="text-[12px] sm:text-[13px] font-pmedium text-[#0F172A] min-w-[140px]">
-                            
-                            {ticket.department || '-'}
-                          </div>
-                        </td>
-                        <td className="px-5 sm:px-6 py-4 sm:py-5 align-top">
-                          <div className="text-[12px] sm:text-[13px] font-pmedium text-[#0F172A] min-w-[180px]">
-                            {formatPersonLabel(ticket.submittedBy, ticket.submittedByDept)}
-                            {getSubmittedByBadgeLabel(ticket.submittedByDept) ? (
-                              <span className={statusPillClass(getSubmittedByBadgeLabel(ticket.submittedByDept))}>
-                                {getSubmittedByBadgeLabel(ticket.submittedByDept)}
-                              </span>
-                            ) : null}
-                            {getCompanyBadgeLabel(ticket) ? (
-                              <span className={statusPillClass("Tenant •")}>
-                                Tenant • {getCompanyBadgeLabel(ticket)}
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className="px-5 sm:px-6 py-4 sm:py-5 align-top font-pmedium text-[12px] text-slate-500">{ticket.created}</td>
-                        <td className="px-5 sm:px-6 py-4 sm:py-5 align-top">
-                          {getStatusBadge(ticket.status)}
-                          {/* {ticket.status === 'Resolved' && ticket.resolutionNote && (
-                            <p className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest mt-1.5 flex items-center gap-1">
-                              <FileText size={10} strokeWidth={2.5} /> Note Attached
-                            </p>
-                          )} */}
-                        </td>
-                        <td className="px-5 sm:px-6 py-4 sm:py-5 align-top text-center">
-                          {ticket.status === 'Draft' ? (
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                onClick={openCreateModal}
-                                className="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-                                aria-label="Edit ticket draft"
-                                title="Edit draft"
-                              >
-                                <Pencil size={15} strokeWidth={2.5} aria-hidden="true" />
-                              </button>
-                              <button data-readonly-write
-                                onClick={() => void removeDraft()}
-                                disabled={isRemovingDraft}
-                                className="p-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 disabled:cursor-not-allowed disabled:opacity-50"
-                                aria-label="Remove ticket draft"
-                                title="Remove draft"
-                              >
-                                <Trash2 size={15} strokeWidth={2.5} aria-hidden="true" />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setViewingTicket(ticket)}
-                              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 mx-auto"
-                              aria-label={`View details for ${ticket.id || ticket.title}`}
-                              title="View details"
-                            >
-                              <Eye size={15} strokeWidth={2.5} aria-hidden="true" />
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {/* Mobile Card Grid */}
-                <div className="flex flex-col gap-3 lg:hidden p-3 bg-slate-50/30">
-                  {displayedTickets.map((ticket) => {
-                    const isTicketOpen = ticket.status === 'Open';
-                    return (
-                      <div key={ticket.id} className={`bg-white border p-4 rounded-[20px] shadow-sm flex flex-col gap-3 transition-all ${isTicketOpen ? 'border-amber-200 bg-amber-50/10' : 'border-slate-200/60'}`}>
-                        <div className="flex justify-between items-start gap-3">
-                          <div className="flex-1 flex flex-col gap-1.5">
-                            <span className="font-pmedium text-[10px] text-slate-500">{ticket.id}</span>
-                            <h3 className="font-pmedium text-[#0F172A] text-[13px] sm:text-[14px]">
-                              {ticket.title}
-                            </h3>
-                          </div>
-                          <div className="flex flex-col items-end gap-1 shrink-0">
-                            {getStatusBadge(ticket.status)}
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100 mt-1">
-                          <div>
-                            <span className={statusPillClass("Raised By")}>Raised By</span>
-                            <span className="text-[11px] font-pmedium text-[#0F172A] truncate block" title={ticket.submittedBy}>{formatPersonLabel(ticket.submittedBy, ticket.submittedByDept)}</span>
-                            {getSubmittedByBadgeLabel(ticket.submittedByDept) ? (
-                              <span className={statusPillClass(getSubmittedByBadgeLabel(ticket.submittedByDept))}>
-                                {getSubmittedByBadgeLabel(ticket.submittedByDept)}
-                              </span>
-                            ) : null}
-                          </div>
-                          <div>
-                            <span className={statusPillClass("Raised To")}>Raised To</span>
-                            <span className="text-[11px] font-pmedium text-[#2563EB] truncate block" title={ticket.department}>{ticket.department}</span>
-                          </div>
-                          <div>
-                            <span className={statusPillClass("Raised On")}>Raised On</span>
-                            <span className="text-[11px] font-pmedium text-slate-600 truncate block" title={ticket.created}>{ticket.created}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex justify-end items-center gap-1 mt-1 border-t border-slate-100/60 pt-3">
-                          {ticket.status === 'Draft' ? (
-                            <>
-                              <button
-                                onClick={openCreateModal}
-                                className="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-                                aria-label="Edit ticket draft"
-                                title="Edit draft"
-                              >
-                                <Pencil size={15} strokeWidth={2.5} aria-hidden="true" />
-                              </button>
-                              <button data-readonly-write
-                                onClick={() => void removeDraft()}
-                                disabled={isRemovingDraft}
-                                className="p-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 disabled:cursor-not-allowed disabled:opacity-50"
-                                aria-label="Remove ticket draft"
-                                title="Remove draft"
-                              >
-                                <Trash2 size={15} strokeWidth={2.5} aria-hidden="true" />
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              onClick={() => setViewingTicket(ticket)}
-                              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-                              aria-label={`View details for ${ticket.id || ticket.title}`}
-                              title="View details"
-                            >
-                              <Eye size={15} strokeWidth={2.5} aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
+                      <div data-tour="tickets-status-filter" className="relative flex items-center">
+                        <select
+                          aria-label="Filter tickets by status"
+                          value={statusFilter}
+                          onChange={(e) => setStatusFilter(e.target.value)}
+                          className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                        >
+                          {(isViewingRaisedTab
+                            ? [
+                                { value: 'All', label: 'All statuses' },
+                                { value: 'Draft', label: 'Draft' },
+                                { value: 'Open', label: 'Raised' },
+                                { value: 'In Progress', label: 'In Progress' },
+                                { value: 'Resolved', label: 'Resolved' },
+                                { value: 'Closed', label: 'Closed' },
+                              ]
+                            : [
+                                { value: 'All', label: 'All statuses' },
+                                { value: 'Open', label: 'Raised' },
+                                { value: 'In Progress', label: 'In Progress' },
+                                { value: 'Resolved', label: 'Resolved' },
+                                { value: 'Closed', label: 'Closed' },
+                              ]
+                          ).map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          size={13}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-3 text-slate-400"
+                        />
                       </div>
-                    );
-                  })}
-                </div>
-
-                {/* Empty State */}
-                {displayedTickets.length === 0 && (
-                  <div className="text-center py-20 px-4">
-                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-50 mb-4 border border-slate-100">
-                      <Search className="text-slate-400" size={24} />
+                      <div className="relative flex items-center">
+                        <select
+                          aria-label="Filter tickets by department"
+                          value={selectedDeptFilter}
+                          onChange={(e) => setSelectedDeptFilter(e.target.value)}
+                          className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                        >
+                          <option value="All">All Tickets</option>
+                          {availableDepartments.map((dept) => (
+                            <option key={dept} value={dept}>
+                              {dept}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          size={13}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-3 text-slate-400"
+                        />
+                      </div>
                     </div>
-                    <p className="text-slate-500 font-pmedium mb-1">No tickets found</p>
-                    <p className="text-slate-400 text-[13px]">Try adjusting your filters or search terms.</p>
-                  </div>
-                )}
+                  }
+                  toolbarActions={
+                    isViewingRaisedTab || activeTab === 'all' ? (
+                      <button
+                        type="button"
+                        data-tour="tickets-raise-btn"
+                        onClick={openCreateModal}
+                        className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
+                      >
+                        <Plus size={13} strokeWidth={3} /> RAISE TICKET
+                      </button>
+                    ) : undefined
+                  }
+                  columns={[
+                    {
+                      key: 'id',
+                      header: 'Ticket ID',
+                      render: (ticket) => (
+                        <span className="whitespace-nowrap font-pmedium text-slate-600">
+                          {ticket.id}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'title',
+                      header: 'Ticket Type',
+                      render: (ticket) => (
+                        <div className="max-w-[260px] truncate text-[13px] font-pmedium text-[#0F172A]" title={ticket.title}>
+                          {ticket.title}
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'department',
+                      header: 'Raised To',
+                      render: (ticket) => ticket.department || '-',
+                    },
+                    {
+                      key: 'submittedBy',
+                      header: 'Raised By',
+                      render: (ticket) => (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{formatPersonLabel(ticket.submittedBy, ticket.submittedByDept)}</span>
+                          {getSubmittedByBadgeLabel(ticket.submittedByDept) ? (
+                            <span className={statusPillClass(getSubmittedByBadgeLabel(ticket.submittedByDept))}>
+                              {getSubmittedByBadgeLabel(ticket.submittedByDept)}
+                            </span>
+                          ) : null}
+                          {getCompanyBadgeLabel(ticket) ? (
+                            <span className={statusPillClass('Tenant •')}>
+                              Tenant • {getCompanyBadgeLabel(ticket)}
+                            </span>
+                          ) : null}
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'created',
+                      header: 'Raised On',
+                      render: (ticket) => ticket.created,
+                    },
+                    {
+                      key: 'status',
+                      header: 'Status',
+                      render: (ticket) => getStatusBadge(ticket.status),
+                    },
+                  ]}
+                  actions={(ticket) =>
+                    ticket.status === 'Draft' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={openCreateModal}
+                          className="p-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                          aria-label="Edit ticket draft"
+                          title="Edit draft"
+                        >
+                          <Pencil size={15} strokeWidth={2.5} aria-hidden="true" />
+                        </button>
+                        <button
+                          data-readonly-write
+                          type="button"
+                          onClick={() => void removeDraft()}
+                          disabled={isRemovingDraft}
+                          className="p-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 disabled:cursor-not-allowed disabled:opacity-50"
+                          aria-label="Remove ticket draft"
+                          title="Remove draft"
+                        >
+                          <Trash2 size={15} strokeWidth={2.5} aria-hidden="true" />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setViewingTicket(ticket)}
+                        className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                        aria-label={`View details for ${ticket.id || ticket.title}`}
+                        title="View details"
+                      >
+                        <Eye size={15} strokeWidth={2.5} aria-hidden="true" />
+                      </button>
+                    )
+                  }
+                />
               </div>
-            </div>
-
           </div>
         )}
-
-        {/* ======================================================= */}
         {/* MODAL 1: RAISE NEW TICKET */}
         {/* ======================================================= */}
         {isCreateModalOpen && (
@@ -3353,7 +3331,6 @@ export function TicketsPage() {
           onExport={handleExportReport}
         />
 
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }

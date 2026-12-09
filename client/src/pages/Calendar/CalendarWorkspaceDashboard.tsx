@@ -10,7 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import PageFrame from "@/components/Pages/PageFrame";
 import useModuleAccessMap from "@/hooks/useModuleAccessMap";
@@ -314,7 +314,7 @@ export default function CalendarWorkspaceDashboard() {
   const showLoading = isLoading || isPlanLoading;
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div
           data-tour="calendar-dashboard-banner"
@@ -421,7 +421,7 @@ export default function CalendarWorkspaceDashboard() {
               >
                 <GroupedBarGraph
                   options={{
-                    chart: { toolbar: { show: false } },
+                    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
                     xaxis: { categories: monthBuckets.map((row) => row.label) },
                     colors: ["#2563EB"],
                     dataLabels: { enabled: false },

@@ -406,7 +406,7 @@ export function AssetRequestsPanel({
 
   if (isLoading) {
     return (
-      <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-pmedium text-[12px]">
+      <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
         <PageFrame>
           <RequestsSkeleton />
         </PageFrame>
@@ -415,7 +415,7 @@ export function AssetRequestsPanel({
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-pmedium text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* HEADER */}
