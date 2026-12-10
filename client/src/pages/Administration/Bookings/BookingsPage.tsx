@@ -2178,6 +2178,7 @@ export default function BookingsPage() {
                 type="button"
                 disabled={!cancelForm.reason || savingBookingUpdate}
                 onClick={handleCancelBooking}
+                data-readonly-write
                 className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-pmedium text-white transition-all hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {savingBookingUpdate ? 'Cancelling...' : 'Confirm Cancellation'}
@@ -2320,6 +2321,7 @@ export default function BookingsPage() {
                 type="button"
                 disabled={!bookingActionPreview?.available || savingBookingUpdate}
                 onClick={handleRescheduleBooking}
+                data-readonly-write
                 className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-pmedium text-white transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {savingBookingUpdate ? 'Updating...' : bookingActionMode === 'extend' ? 'Confirm Extension' : 'Confirm Reschedule'}
