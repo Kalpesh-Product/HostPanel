@@ -5,6 +5,7 @@ import { updateVirtualOffice } from "../../../services/virtual-offices";
 import { parseDateForInput, computeTermEnd, formatDisplayDate } from "./virtualOfficeFormUtils";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
+import DatePickerField from "../../../components/ui/DatePickerField";
 
 function dayAfter(dateValue) {
   const base = dateValue ? new Date(dateValue) : new Date();
@@ -75,7 +76,7 @@ export default function VirtualOfficeRenewModal({ open, record, onClose, onRenew
           </p>
           <label className="block">
             <span className="mb-1 block text-[10px] font-pmedium uppercase tracking-widest text-slate-500">New Term Start Date</span>
-            <input type="date" className={inputClass} value={termStart} onChange={(e) => setTermStart(e.target.value)} />
+            <DatePickerField value={termStart} onChange={setTermStart} ariaLabel="New term start date" placeholder="Select date" size="field" />
           </label>
           <label className="block">
             <span className="mb-1 block text-[10px] font-pmedium uppercase tracking-widest text-slate-500">New Term (months)</span>

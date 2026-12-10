@@ -21,6 +21,7 @@ import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../lib/workspaceLocalization";
 import { formatTime12h } from "../../utils/time";
 import TimePicker12h from "../../components/ui/TimePicker12h";
+import DatePickerField from "../../components/ui/DatePickerField";
 import RoomReservationsPanel from "../RoomStays/RoomReservationsPanel";
 import {
   getRoomBookings,
@@ -191,8 +192,8 @@ function BookingHistoryPanel({ roomType, noun, formatCurrency }: { roomType: Gue
             <input className={`${FIELD} pl-9`} placeholder="Search booking # or guest..." value={query} onChange={(event) => setQuery(event.target.value)} />
           </div>
           <div className="flex items-center gap-2">
-            <input type="date" className={`${FIELD} w-auto`} value={from} onChange={(event) => setFrom(event.target.value)} aria-label="From date" />
-            <input type="date" className={`${FIELD} w-auto`} value={to} onChange={(event) => setTo(event.target.value)} aria-label="To date" />
+            <DatePickerField value={from} onChange={setFrom} ariaLabel="From date" placeholder="From date" size="compact" className="w-[146px]" />
+            <DatePickerField value={to} onChange={setTo} ariaLabel="To date" placeholder="To date" size="compact" className="w-[146px]" />
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-auto">

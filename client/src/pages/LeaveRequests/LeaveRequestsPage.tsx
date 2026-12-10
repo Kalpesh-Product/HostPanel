@@ -31,6 +31,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "react-router-dom";
 import PageFrame from "@/components/Pages/PageFrame";
+import DatePickerField from "@/components/ui/DatePickerField";
 import {
   getLeaveRequests,
   updateLeaveRequest,
@@ -2729,19 +2730,21 @@ export function LeaveRequestsPage() {
                             <label className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest">
                               Date *
                             </label>
-                            <input
-                              type="date"
+                            <DatePickerField
                               required
                               min={todayDateKey}
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/60 rounded-xl font-pmedium text-[#0F172A] text-[12px] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
                               value={formData.start}
-                              onChange={(e) =>
+                              onChange={(nextDate) =>
                                 setFormData({
                                   ...formData,
-                                  start: e.target.value,
-                                  end: e.target.value,
+                                  start: nextDate,
+                                  end: nextDate,
                                 })
                               }
+                              ariaLabel="Half-day leave date"
+                              placeholder="Select date"
+                              size="field"
+                              surface="muted"
                             />
                           </div>
                           <div className="space-y-1">
@@ -2779,19 +2782,21 @@ export function LeaveRequestsPage() {
                             <label className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest">
                               Date *
                             </label>
-                            <input
-                              type="date"
+                            <DatePickerField
                               required
                               min={todayDateKey}
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/60 rounded-xl font-pmedium text-[#0F172A] text-[12px] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
                               value={formData.start}
-                              onChange={(e) =>
+                              onChange={(nextDate) =>
                                 setFormData({
                                   ...formData,
-                                  start: e.target.value,
+                                  start: nextDate,
                                   end: "",
                                 })
                               }
+                              ariaLabel="Partial-day leave date"
+                              placeholder="Select date"
+                              size="field"
+                              surface="muted"
                             />
                           </div>
                           <div className="space-y-1">
@@ -2837,40 +2842,44 @@ export function LeaveRequestsPage() {
                             <label className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest">
                               From Date *
                             </label>
-                            <input
-                              type="date"
+                            <DatePickerField
                               required
                               min={todayDateKey}
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/60 rounded-xl font-pmedium text-[#0F172A] text-[12px] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
                               value={formData.start}
-                              onChange={(e) =>
+                              onChange={(nextDate) =>
                                 setFormData({
                                   ...formData,
-                                  start: e.target.value,
+                                  start: nextDate,
                                 })
                               }
+                              ariaLabel="Leave start date"
+                              placeholder="From date"
+                              size="field"
+                              surface="muted"
                             />
                           </div>
                           <div className="space-y-1">
                             <label className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest">
                               To Date *
                             </label>
-                            <input
-                              type="date"
+                            <DatePickerField
                               required
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/60 rounded-xl font-pmedium text-[#0F172A] text-[12px] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
                               min={
                                 formData.start && formData.start > todayDateKey
                                   ? formData.start
                                   : todayDateKey
                               }
                               value={formData.end}
-                              onChange={(e) =>
+                              onChange={(nextDate) =>
                                 setFormData({
                                   ...formData,
-                                  end: e.target.value,
+                                  end: nextDate,
                                 })
                               }
+                              ariaLabel="Leave end date"
+                              placeholder="To date"
+                              size="field"
+                              surface="muted"
                             />
                           </div>
                         </div>

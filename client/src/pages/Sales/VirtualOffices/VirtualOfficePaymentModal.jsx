@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { recordVirtualOfficeRentPayment } from "../../../services/virtual-offices";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
+import DatePickerField from "../../../components/ui/DatePickerField";
 
 const EMPTY_PAYMENT = {
   monthLabel: "",
@@ -136,10 +137,10 @@ export default function VirtualOfficePaymentModal({ open, record = null, records
                 <input type="number" min="0" className={inputClass} value={payment.amount} onChange={(e) => setPayment({ ...payment, amount: e.target.value })} />
               </Field>
               <Field label="Period Start">
-                <input type="date" className={inputClass} value={payment.periodStart} onChange={(e) => setPayment({ ...payment, periodStart: e.target.value })} />
+                <DatePickerField value={payment.periodStart} onChange={(nextDate) => setPayment({ ...payment, periodStart: nextDate })} ariaLabel="Payment period start" placeholder="Select start date" size="field" />
               </Field>
               <Field label="Period End">
-                <input type="date" className={inputClass} value={payment.periodEnd} onChange={(e) => setPayment({ ...payment, periodEnd: e.target.value })} />
+                <DatePickerField value={payment.periodEnd} min={payment.periodStart || undefined} onChange={(nextDate) => setPayment({ ...payment, periodEnd: nextDate })} ariaLabel="Payment period end" placeholder="Select end date" size="field" />
               </Field>
               <Field label="Payment Method">
                 <input className={inputClass} value={payment.paymentMethod} onChange={(e) => setPayment({ ...payment, paymentMethod: e.target.value })} placeholder="e.g. Bank Transfer" />

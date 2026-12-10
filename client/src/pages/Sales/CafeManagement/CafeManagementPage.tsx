@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
 import WebsiteFormField from "../../../components/WebsiteFormField";
+import DatePickerField from "../../../components/ui/DatePickerField";
 import BulkUploadModal from "../../../components/BulkUploadModal";
 import ReservationsPanel from "../CafeShared/ReservationsPanel";
 import { useAppConfirm } from "../../../components/app/AppConfirmProvider";
@@ -938,14 +939,16 @@ function FloorOrdersPanel({
                 {scope}
               </button>
             ))}
-            <input
-              type="date"
+            <DatePickerField
               value={customDate}
-              onChange={(event) => {
-                onCustomDateChange(event.target.value);
+              onChange={(nextDate) => {
+                onCustomDateChange(nextDate);
                 onDateScopeChange("custom");
               }}
-              className={`rounded-lg px-3 py-1.5 text-[11px] font-pmedium border ${dateScope === "custom" ? "bg-[#2563EB] text-white border-[#2563EB]" : "bg-slate-100 text-slate-500 border-transparent"}`}
+              ariaLabel="Custom order date"
+              placeholder="Custom date"
+              size="compact"
+              className="w-[146px]"
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -1057,8 +1060,8 @@ function OrderHistoryPanel({
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
               <input className={`${FIELD} pl-9`} placeholder="Search order #, customer or table..." value={query} onChange={(event) => setQuery(event.target.value)} />
             </div>
-            <input type="date" className={`${FIELD} w-auto`} value={from} onChange={(event) => setFrom(event.target.value)} aria-label="From date" />
-            <input type="date" className={`${FIELD} w-auto`} value={to} onChange={(event) => setTo(event.target.value)} aria-label="To date" />
+            <DatePickerField value={from} onChange={setFrom} ariaLabel="From date" placeholder="From date" size="compact" className="w-[146px]" />
+            <DatePickerField value={to} onChange={setTo} ariaLabel="To date" placeholder="To date" size="compact" className="w-[146px]" />
           </div>
         </div>
 

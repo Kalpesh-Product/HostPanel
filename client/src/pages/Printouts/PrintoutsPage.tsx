@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Printer, Plus, X, Paperclip, Clock, Pencil, Eye, XCircle as CancelIcon,
-  Search, ListChecks, Hourglass, XCircle, CheckCircle2, AlertTriangle,
+  ChevronDown, ListChecks, Hourglass, XCircle, CheckCircle2, AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
 import AttachmentDropzone from '@/components/AttachmentDropzone';
-import { CardsGridSkeleton } from '@/components/ui/Skeleton';
 import { statusPillClass } from '@/lib/status-pill';
 import humanDate from '@/utils/humanDateForamt';
 import { getStoredUser } from '@/lib/auth-session';
@@ -220,12 +222,14 @@ export default function PrintoutsPage() {
     );
   };
 
-  const statCards = [
-    { key: 'total', label: 'Total', value: stats.total, icon: ListChecks, iconClass: 'bg-slate-50 text-slate-600', labelClass: 'text-slate-400', borderClass: '' },
-    { key: 'pending', label: 'Pending', value: stats.pending, icon: Hourglass, iconClass: 'bg-amber-50 text-amber-600', labelClass: 'text-amber-600', borderClass: 'border-l-4 border-l-amber-500' },
-    { key: 'inProgress', label: 'In Progress', value: stats.inProgress, icon: Printer, iconClass: 'bg-blue-50 text-blue-600', labelClass: 'text-blue-600', borderClass: 'border-l-4 border-l-blue-500' },
-    { key: 'rejected', label: 'Rejected', value: stats.rejected, icon: XCircle, iconClass: 'bg-rose-50 text-rose-600', labelClass: 'text-rose-600', borderClass: 'border-l-4 border-l-rose-500' },
-    { key: 'completed', label: 'Completed', value: stats.completed, icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-600', labelClass: 'text-emerald-600', borderClass: 'border-l-4 border-l-emerald-500' },
+  const share = (value: number) => (stats.total ? Math.round((value / stats.total) * 100) : 0);
+
+  const metricCards: MetricCard[] = [
+    { label: 'Total', value: stats.total, note: 'Every printout request you can see', badge: stats.pending ? `${stats.pending} pending` : 'Up to date', progress: stats.total ? 100 : 0, icon: ListChecks, tone: 'blue' },
+    { label: 'Pending', value: stats.pending, note: 'Awaiting front-desk action', badge: stats.pending ? 'Waiting' : 'Clear', progress: share(stats.pending), icon: Hourglass, tone: 'amber' },
+    { label: 'In Progress', value: stats.inProgress, note: 'Currently being printed', badge: stats.inProgress ? 'In progress' : 'None', progress: share(stats.inProgress), icon: Printer, tone: 'cyan' },
+    { label: 'Rejected', value: stats.rejected, note: 'Declined by the front desk', badge: stats.rejected ? 'Declined' : 'None', progress: share(stats.rejected), icon: XCircle, tone: 'rose' },
+    { label: 'Completed', value: stats.completed, note: 'Ready for pickup or delivered', badge: `${share(stats.completed)}% done`, progress: share(stats.completed), icon: CheckCircle2, tone: 'emerald' },
   ];
 
   const statusFootnote = (request: PrintoutRequestRecord) => {
@@ -239,7 +243,7 @@ export default function PrintoutsPage() {
   };
 
   const rowActions = (request: PrintoutRequestRecord) => (
-    <div className="flex items-center gap-1.5">
+    <>
       <button
         onClick={() => setViewingRequest(request)}
         className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
@@ -265,173 +269,87 @@ export default function PrintoutsPage() {
           </button>
         </>
       )}
-    </div>
+    </>
   );
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-
-          {/* HEADER */}
-          <div data-tour="printouts-header" className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-3">
-            <div className="flex items-center gap-3">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase">Printouts</h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">Send a document to the front desk to get it printed.</p>
-              </div>
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="printouts-header"
+          icon={Printer}
+          title="Printouts"
+          subtitle="Send a document to the front desk to get it printed."
+          actions={isFounderScope ? (
+            <div data-tour="printouts-unit-scope">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
             </div>
-            {isFounderScope ? (
-              <div data-tour="printouts-unit-scope">
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
-              </div>
-            ) : null}
-          </div>
+          ) : undefined}
+        />
 
-          {/* STAT CARDS */}
-          <div data-tour="printouts-summary" className="grid grid-cols-2 md:grid-cols-5 gap-3 shrink-0">
-            {statCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${card.labelClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}><Icon size={16} /></div>
-                </div>
-              );
-            })}
-          </div>
+        <MetricCardGrid tourId="printouts-summary" columns={5} cards={metricCards} />
 
-          {/* DATA PANEL */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-
-            {/* Toolbar */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              <div data-tour="printouts-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+        <DataTable
+          tableTourId="printouts-table"
+          rows={displayedRequests}
+          rowKey={(request) => request._id}
+          loading={loading}
+          emptyText="No printout requests found."
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search by title or code..."
+          searchTourId="printouts-search"
+          filters={
+            <div data-tour="printouts-status-filters" className="relative flex items-center">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter requests by status"
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+              >
                 {['All', ...STATUS_OPTIONS].map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === status
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {status}
-                  </button>
+                  <option key={status} value={status}>{status}</option>
                 ))}
-              </div>
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <div data-tour="printouts-search" className="relative flex-1 min-w-[180px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    type="text"
-                    placeholder="Search by title or code..."
-                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-                <button
-                  data-tour="printouts-new-request"
-                  onClick={() => setShowNewRequest(true)}
-                  className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-                >
-                  <Plus size={13} strokeWidth={3} /> NEW REQUEST
-                </button>
-              </div>
+              </select>
+              <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
             </div>
-
-            {loading ? (
-              <div className="p-4"><CardsGridSkeleton /></div>
-            ) : (
-              <div className="overflow-x-auto flex-1 [&::-webkit-scrollbar]:hidden bg-white/20">
-                {/* DESKTOP TABLE */}
-                <table data-tour="printouts-table" className="hidden lg:table w-full text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-4 py-3">Print ID</th>
-                      <th className="px-4 py-3">Request</th>
-                      <th className="px-4 py-3">Copies</th>
-                      <th className="px-4 py-3">Priority</th>
-                      <th className="px-4 py-3">Attachments</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Submitted</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {displayedRequests.map((request) => (
-                      <tr key={request._id} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-slate-500">{request.requestCode}</td>
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-[#0F172A]">{request.title}</td>
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-slate-700">{request.copies}</td>
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-slate-700">{request.priority}</td>
-                        <td className="px-4 py-3">{renderAttachments(request.attachments)}</td>
-                        <td className="px-4 py-3">
-                          <span className={statusPillClass(request.status)}>{request.status}</span>
-                          {statusFootnote(request)}
-                        </td>
-                        <td className="px-4 py-3 text-[11px] font-pmedium text-slate-500">
-                          <span className="flex items-center gap-1"><Clock size={11} className="text-slate-400" /> {humanDate(request.createdAt)}</span>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end">{rowActions(request)}</div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {/* MOBILE CARD VIEW */}
-                <div data-tour="printouts-table" className="flex flex-col gap-3 lg:hidden p-3 sm:p-4 bg-slate-50/30">
-                  {displayedRequests.map((request) => (
-                    <div key={request._id} className="bg-white border border-slate-200/60 p-4 sm:p-5 rounded-[20px] shadow-sm flex flex-col gap-3">
-                      <div className="flex justify-between items-start gap-3">
-                        <div className="min-w-0">
-                          <h3 className="font-pmedium text-[#0F172A] text-[13px] sm:text-[14px] truncate">{request.title}</h3>
-                          <p className="text-[10px] font-pmedium text-slate-400">{request.requestCode}</p>
-                        </div>
-                        <div className="flex flex-col items-end shrink-0">
-                          <span className={statusPillClass(request.status)}>{request.status}</span>
-                          {statusFootnote(request)}
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                        <div>
-                          <span className="text-[9px] text-slate-400 uppercase font-pmedium tracking-widest block">Copies</span>
-                          <span className="text-[11px] font-pmedium text-[#0F172A] block">{request.copies}</span>
-                        </div>
-                        <div>
-                          <span className="text-[9px] text-slate-400 uppercase font-pmedium tracking-widest block">Priority</span>
-                          <span className="text-[11px] font-pmedium text-[#0F172A] block">{request.priority}</span>
-                        </div>
-                        <div className="col-span-2">
-                          <span className="text-[9px] text-slate-400 uppercase font-pmedium tracking-widest block">Attachments</span>
-                          {renderAttachments(request.attachments)}
-                        </div>
-                      </div>
-                      <div className="flex justify-between items-center border-t border-slate-100/60 pt-3">
-                        <span className="font-pmedium text-slate-500 text-[11px] flex items-center gap-1.5"><Clock size={12} /> {humanDate(request.createdAt)}</span>
-                        {rowActions(request)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {displayedRequests.length === 0 && (
-                  <div className="text-center py-20 text-slate-400 font-pmedium">
-                    No printout requests found.
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </PageFrame>
+          }
+          toolbarActions={
+            <button
+              data-tour="printouts-new-request"
+              onClick={() => setShowNewRequest(true)}
+              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
+            >
+              <Plus size={13} strokeWidth={3} /> NEW REQUEST
+            </button>
+          }
+          columns={[
+            { key: 'requestCode', header: 'Print ID', render: (request) => <span className="text-slate-500">{request.requestCode}</span> },
+            { key: 'title', header: 'Request', render: (request) => <span className="text-[#0F172A]">{request.title}</span> },
+            { key: 'copies', header: 'Copies', render: (request) => request.copies },
+            { key: 'priority', header: 'Priority', render: (request) => request.priority },
+            { key: 'attachments', header: 'Attachments', render: (request) => renderAttachments(request.attachments) },
+            {
+              key: 'status',
+              header: 'Status',
+              render: (request) => (
+                <>
+                  <span className={statusPillClass(request.status)}>{request.status}</span>
+                  {statusFootnote(request)}
+                </>
+              ),
+            },
+            {
+              key: 'createdAt',
+              header: 'Submitted',
+              render: (request) => (
+                <span className="flex items-center gap-1 text-[11px] text-slate-500"><Clock size={11} className="text-slate-400" /> {humanDate(request.createdAt)}</span>
+              ),
+            },
+          ]}
+          actions={(request) => rowActions(request)}
+        />
+      </PageShell>
 
       {/* NEW / EDIT REQUEST MODAL */}
       {showNewRequest && (
@@ -646,6 +564,6 @@ export default function PrintoutsPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

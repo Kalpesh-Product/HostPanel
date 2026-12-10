@@ -17,6 +17,7 @@ import ModuleHeader from '../../components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard } from '../../components/page/MetricCardGrid';
 import DataTable from '../../components/page/DataTable';
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from '../../components/UnitScopeSelector';
+import DatePickerField from '../../components/ui/DatePickerField';
 import { formatTime12h } from '../../utils/time';
 import { getEmployeeDisplayName } from '../../utils/user-helpers';
 import {
@@ -1950,9 +1951,8 @@ function ExternalBookingDialog({
                     {/* -- Row 3: Start Date (left) + End Date (right) ---------------- */}
                     <div className="flex flex-col gap-1">
                       <label className="text-[11px] font-pmedium uppercase tracking-widest text-slate-500">Start Date</label>
-                      <input
+                      <DatePickerField
                         id="external-field-date"
-                        type="date"
                         value={bookingForm.date}
                         min={(() => {
                           const parts = new Intl.DateTimeFormat('en-GB', {
@@ -1961,8 +1961,10 @@ function ExternalBookingDialog({
                           const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
                           return `${p.year}-${p.month}-${p.day}`;
                         })()}
-                        onChange={(e) => {
-                          const nextDate = e.target.value;
+                        ariaLabel="Choose external booking start date"
+                        placeholder="Select start date"
+                        size="form"
+                        onChange={(nextDate) => {
                           setBookingForm((f) => ({
                             ...f,
                             date: nextDate,
@@ -1972,7 +1974,7 @@ function ExternalBookingDialog({
                           }));
                           if (bookingErrors.date) setBookingErrors((prev) => { const n = { ...prev }; delete n.date; return n; });
                         }}
-                        className="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                        className="w-full"
                       />
                       {bookingErrors.date && (
                         <p className="text-[11px] text-red-500 font-pmedium mt-0.5">{bookingErrors.date}</p>
@@ -1981,18 +1983,19 @@ function ExternalBookingDialog({
 
                     <div className="flex flex-col gap-1">
                       <label className="text-[11px] font-pmedium uppercase tracking-widest text-slate-500">End Date</label>
-                      <input
+                      <DatePickerField
                         id="external-field-endDate"
-                        type="date"
                         value={bookingForm.endDate || bookingForm.date}
                         min={bookingForm.date || undefined}
                         disabled={!bookingForm.date}
-                        onChange={(e) => {
-                          const nextEndDate = e.target.value;
+                        ariaLabel="Choose external booking end date"
+                        placeholder="Select end date"
+                        size="form"
+                        onChange={(nextEndDate) => {
                           setBookingForm((f) => ({ ...f, endDate: nextEndDate }));
                           if (bookingErrors.endDate) setBookingErrors((prev) => { const n = { ...prev }; delete n.endDate; return n; });
                         }}
-                        className="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                        className="w-full"
                       />
                       {bookingErrors.endDate && (
                         <p className="text-[11px] text-red-500 font-pmedium mt-0.5">{bookingErrors.endDate}</p>
@@ -3249,7 +3252,10 @@ export function MeetingRoomsPage() {
           if ((b as any).paymentStatus !== externalPaymentFilter) return false;
         }
         if (externalStatusFilter !== 'all') {
-          if (getBookingDisplayStatus(b) !== externalStatusFilter) return false;
+          const matchesExternalStatus = externalStatusFilter === 'rescheduled'
+            ? isRescheduledBooking(b)
+            : getBookingDisplayStatus(b) === externalStatusFilter;
+          if (!matchesExternalStatus) return false;
         }
         return doesBookingOverlapDateRange(b, bookingDateFrom, bookingDateTo);
       })
@@ -3331,9 +3337,11 @@ export function MeetingRoomsPage() {
       const inviteName = resolveInviteDisplayName(invite);
       const matchesSearch = (invite.roomName || '').toLowerCase().includes(searchQuery.toLowerCase()) || (invite.bookedByName || '').toLowerCase().includes(searchQuery.toLowerCase()) || inviteName.toLowerCase().includes(searchQuery.toLowerCase()) || ((invite as any).purpose || '').toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === 'all' || invite.status === statusFilter;
-      return matchesSearch && matchesStatus;
+      const inviteDate = String(invite.date || '');
+      const matchesDateRange = (!bookingDateFrom || inviteDate >= bookingDateFrom) && (!bookingDateTo || inviteDate <= bookingDateTo);
+      return matchesSearch && matchesStatus && matchesDateRange;
     });
-  }, [receivedInvites, searchQuery, statusFilter, isEmployeeProfile, resolveInviteDisplayName]);
+  }, [receivedInvites, searchQuery, statusFilter, bookingDateFrom, bookingDateTo, isEmployeeProfile, resolveInviteDisplayName]);
 
   const upcomingReservations = useMemo(() => {
     return visibleBookings
@@ -4484,35 +4492,87 @@ export function MeetingRoomsPage() {
   }, [isFounderScope, mainBookingTab, unitScope]);
 
   // --------- SUMMARY CARDS (change per mainBookingTab) ---------
-  const meetingSummaryCards = useMemo(() => {
-    const cardClass = 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md';
+  const meetingSummaryCards = useMemo<MetricCard[]>(() => {
     const tabBookings = visibleBookings.filter((booking) => isBookingInActiveTab(booking));
+    const tabShare = (value: number) => tabBookings.length
+      ? Math.round((value / tabBookings.length) * 100)
+      : 0;
 
     if (activeTab === 'invites') {
+      const pending = receivedInvites.filter(invite => normalize(invite.status) === 'pending').length;
+      const accepted = receivedInvites.filter(invite => normalize(invite.status) === 'accepted').length;
+      const rejected = receivedInvites.filter(invite => normalize(invite.status) === 'rejected').length;
+      const inviteShare = (value: number) => receivedInvites.length
+        ? Math.round((value / receivedInvites.length) * 100)
+        : 0;
       return [
-        { key: 'invite-total', icon: UserCheck, label: 'Total Invites', value: receivedInvites.length, cardClass, iconClass: 'bg-blue-50 text-blue-600' },
-        { key: 'invite-pending', icon: Clock, label: 'Pending', value: receivedInvites.filter(invite => normalize(invite.status) === 'pending').length, cardClass: `${cardClass} border-l-4 border-l-amber-500`, iconClass: 'bg-amber-50 text-amber-600' },
-        { key: 'invite-accepted', icon: CheckCircle2, label: 'Accepted', value: receivedInvites.filter(invite => normalize(invite.status) === 'accepted').length, cardClass: `${cardClass} border-l-4 border-l-emerald-500`, iconClass: 'bg-emerald-50 text-emerald-600' },
-        { key: 'invite-rejected', icon: XCircle, label: 'Rejected', value: receivedInvites.filter(invite => normalize(invite.status) === 'rejected').length, cardClass: `${cardClass} border-l-4 border-l-red-500`, iconClass: 'bg-red-50 text-red-600' },
+        { icon: UserCheck, label: 'Total invites', value: receivedInvites.length, note: 'Meeting invitations sent to you', badge: pending ? `${pending} pending` : 'Up to date', progress: receivedInvites.length ? 100 : 0, tone: 'blue' },
+        { icon: Clock, label: 'Pending', value: pending, note: 'Invites awaiting your response', badge: pending ? 'Waiting' : 'Clear', progress: inviteShare(pending), tone: 'amber' },
+        { icon: CheckCircle2, label: 'Accepted', value: accepted, note: 'Invitations you accepted', badge: `${inviteShare(accepted)}% accepted`, progress: inviteShare(accepted), tone: 'emerald' },
+        { icon: XCircle, label: 'Rejected', value: rejected, note: 'Invitations you declined', badge: rejected ? 'Declined' : 'None', progress: inviteShare(rejected), tone: 'rose' },
       ];
     }
 
     if (activeTab === 'booking_history') {
+      const completed = tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'completed').length;
+      const cancelled = tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'cancelled').length;
+      const rescheduled = tabBookings.filter(isRescheduledBooking).length;
       return [
-        { key: 'history-total', icon: CalendarClock, label: 'History Records', value: tabBookings.length, cardClass, iconClass: 'bg-blue-50 text-blue-600' },
-        { key: 'history-completed', icon: CheckCircle2, label: 'Completed', value: tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'completed').length, cardClass: `${cardClass} border-l-4 border-l-emerald-500`, iconClass: 'bg-emerald-50 text-emerald-600' },
-        { key: 'history-cancelled', icon: XCircle, label: 'Cancelled', value: tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'cancelled').length, cardClass: `${cardClass} border-l-4 border-l-red-500`, iconClass: 'bg-red-50 text-red-600' },
-        { key: 'history-rescheduled', icon: CalendarClock, label: 'Rescheduled', value: tabBookings.filter(isRescheduledBooking).length, cardClass: `${cardClass} border-l-4 border-l-violet-500`, iconClass: 'bg-violet-50 text-violet-600' },
+        { icon: CalendarClock, label: 'History records', value: tabBookings.length, note: 'Completed and cancelled bookings', badge: 'History', progress: tabBookings.length ? 100 : 0, tone: 'blue' },
+        { icon: CheckCircle2, label: 'Completed', value: completed, note: 'Bookings completed successfully', badge: `${tabShare(completed)}% done`, progress: tabShare(completed), tone: 'emerald' },
+        { icon: XCircle, label: 'Cancelled', value: cancelled, note: 'Bookings cancelled before completion', badge: cancelled ? 'Cancelled' : 'None', progress: tabShare(cancelled), tone: 'rose' },
+        { icon: CalendarClock, label: 'Rescheduled', value: rescheduled, note: 'Bookings moved to another slot', badge: rescheduled ? 'Changed' : 'None', progress: tabShare(rescheduled), tone: 'violet' },
+      ];
+    }
+
+    const upcoming = tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'booked').length;
+    const inProgress = tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'in progress').length;
+    const completed = tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'completed').length;
+    return [
+      { icon: CalendarClock, label: activeTab === 'bookings' ? 'Active bookings' : 'Visible bookings', value: tabBookings.length, note: 'Bookings in the current view', badge: `${upcoming} upcoming`, progress: tabBookings.length ? 100 : 0, tone: 'blue' },
+      { icon: CalendarCheck, label: 'Upcoming', value: upcoming, note: 'Reserved bookings not started', badge: upcoming ? 'Reserved' : 'None', progress: tabShare(upcoming), tone: 'violet' },
+      { icon: Clock, label: 'In progress', value: inProgress, note: 'Meeting rooms currently in use', badge: inProgress ? 'Live now' : 'None', progress: tabShare(inProgress), tone: 'amber' },
+      { icon: CheckCircle2, label: 'Completed', value: completed, note: 'Bookings completed successfully', badge: `${tabShare(completed)}% done`, progress: tabShare(completed), tone: 'emerald' },
+    ];
+  }, [activeTab, visibleBookings, receivedInvites, isBookingInActiveTab]);
+
+  const bookingStatusOptions = useMemo(() => {
+    if (activeTab === 'invites') {
+      return isEmployeeProfile
+        ? [
+            { value: 'all', label: 'All invite statuses' },
+            { value: 'pending', label: 'Pending' },
+            { value: 'rejected', label: 'Rejected' },
+          ]
+        : [
+            { value: 'all', label: 'All invite statuses' },
+            { value: 'pending', label: 'Pending' },
+            { value: 'accepted', label: 'Accepted' },
+            { value: 'rejected', label: 'Rejected' },
+          ];
+    }
+
+    if (activeTab === 'booking_history') {
+      return [
+        { value: 'all', label: 'All history statuses' },
+        { value: 'completed', label: 'Completed' },
+        { value: 'cancelled', label: 'Cancelled' },
+        { value: 'rescheduled', label: 'Rescheduled' },
       ];
     }
 
     return [
-      { key: 'tab-total', icon: CalendarClock, label: activeTab === 'bookings' ? 'Active Bookings' : 'Visible Bookings', value: tabBookings.length, cardClass, iconClass: 'bg-blue-50 text-blue-600' },
-      { key: 'tab-upcoming', icon: CalendarClock, label: 'Upcoming', value: tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'booked').length, cardClass: `${cardClass} border-l-4 border-l-blue-500`, iconClass: 'bg-blue-50 text-blue-600' },
-      { key: 'tab-progress', icon: Clock, label: 'In Progress', value: tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'in progress').length, cardClass: `${cardClass} border-l-4 border-l-amber-500`, iconClass: 'bg-amber-50 text-amber-600' },
-      { key: 'tab-completed', icon: CheckCircle2, label: 'Completed', value: tabBookings.filter(booking => getBookingDisplayStatus(booking) === 'completed').length, cardClass: `${cardClass} border-l-4 border-l-emerald-500`, iconClass: 'bg-emerald-50 text-emerald-600' },
+      { value: 'all', label: 'All statuses' },
+      { value: 'booked', label: 'Booked' },
+      { value: 'in progress', label: 'In Progress' },
+      { value: 'completed', label: 'Completed' },
+      { value: 'cancelled', label: 'Cancelled' },
+      { value: 'rescheduled', label: 'Rescheduled' },
+      ...(activeTab === 'assigned_dept_bookings'
+        ? [{ value: 'rejected', label: 'Rejected' }]
+        : []),
     ];
-  }, [activeTab, visibleBookings, receivedInvites, isBookingInActiveTab]);
+  }, [activeTab, isEmployeeProfile]);
 
   const bookingScopeTabs = useMemo(() => {
     if (mainBookingTab !== 'my_bookings') {
@@ -4739,6 +4799,72 @@ export function MeetingRoomsPage() {
   const isInvites = activeTab === 'invites';
   const isExternal = mainBookingTab === 'external_booking';
 
+  const renderTableActions = (row: any) => {
+    if (isInvites) {
+      const invite = row as Invite;
+      const inviteLinkedBooking = allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null;
+      const canRespond = isInviteResponseOpen(inviteLinkedBooking) && invite.status === 'pending';
+      return (
+        <>
+          <button onClick={() => setViewingBooking(inviteLinkedBooking)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
+          {invite.status === 'pending' && canRespond && !isReadOnlyUnitScope ? (
+            <>
+              <button onClick={() => handleInviteResponse(invite, 'accepted')} className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-all" title="Accept"><CheckCircle2 size={15} strokeWidth={2.5} /></button>
+              <button onClick={() => handleInviteResponse(invite, 'rejected')} className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-all" title="Reject"><XCircle size={15} strokeWidth={2.5} /></button>
+            </>
+          ) : null}
+          {invite.status === 'pending' && !canRespond ? (
+            <span className="px-2 py-1 rounded-md text-[9px] font-pmedium uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">Expired</span>
+          ) : null}
+          {invite.status === 'rejected' && invite.responseReason ? (
+            <button onClick={() => setViewingBooking(inviteLinkedBooking)} className="p-1.5 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-lg transition-all" title="View Reject Reason">Reason</button>
+          ) : null}
+        </>
+      );
+    }
+
+    const booking = row as Booking;
+    const displayStatus = getBookingDisplayStatus(booking);
+
+    if (isExternal) {
+      const canCancel = displayStatus !== 'cancelled' && displayStatus !== 'completed';
+      return (
+        <>
+          <button onClick={() => setViewingBooking(booking)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
+          {displayStatus === 'booked' && !isReadOnlyUnitScope ? (
+            <button onClick={() => { setRescheduleData(buildRescheduleBookingData(booking)); setRescheduleInviteeIds([]); setShowRescheduleDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-purple-100 hover:text-purple-700 rounded-lg transition-all" title="Reschedule"><CalendarClock size={15} strokeWidth={2.5} /></button>
+          ) : null}
+          {displayStatus === 'in progress' && !isReadOnlyUnitScope ? (
+            <button onClick={() => { setExtendBooking(booking); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all" title="Extend Booking"><Clock size={15} strokeWidth={2.5} /></button>
+          ) : null}
+          {canCancel && !isReadOnlyUnitScope ? (
+            <button onClick={() => { setBookingToCancel(booking); setShowCancelDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Cancel Booking"><XCircle size={15} strokeWidth={2.5} /></button>
+          ) : null}
+        </>
+      );
+    }
+
+    const canManageBooking = !isReadOnlyUnitScope && (mainBookingTab === 'tenant_bookings'
+      ? canManageOwnBooking(booking)
+      : (isMyBooking(booking) && !booking.isInvitedMeeting && canManageOwnBooking(booking)));
+    const canRescheduleBooking = canManageBooking && canRescheduleOwnBooking(booking);
+    const canExtendBooking = canManageBooking && canExtendOwnBooking(booking);
+    return (
+      <>
+        <button onClick={() => setViewingBooking(booking)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
+        {canRescheduleBooking ? (
+          <>
+            <button onClick={() => { setRescheduleData(buildRescheduleBookingData(booking)); setRescheduleInviteeIds(booking.inviteeUserIds || []); setShowRescheduleDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-purple-100 hover:text-purple-700 rounded-lg transition-all" title="Reschedule"><CalendarClock size={15} strokeWidth={2.5} /></button>
+            <button onClick={() => { setBookingToCancel(booking); setShowCancelDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Cancel Booking"><XCircle size={15} strokeWidth={2.5} /></button>
+          </>
+        ) : null}
+        {canExtendBooking ? (
+          <button onClick={() => { setExtendBooking(booking); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all" title="Extend Booking"><Clock size={15} strokeWidth={2.5} /></button>
+        ) : null}
+      </>
+    );
+  };
+
   return (
     <PageShell tourId="meetings-page-content">
       {isInitialLoading && (
@@ -4856,137 +4982,94 @@ export function MeetingRoomsPage() {
             <MetricCardGrid
               tourId="meetings-summary"
               columns={4}
-              cards={meetingSummaryCards.map((card) => {
-                const tone = card.cardClass.includes('border-l-blue-500')
-                  ? 'blue'
-                  : card.cardClass.includes('border-l-amber-500')
-                    ? 'amber'
-                    : card.cardClass.includes('border-l-emerald-500')
-                      ? 'emerald'
-                      : card.cardClass.includes('border-l-red-500')
-                        ? 'rose'
-                        : card.cardClass.includes('border-l-violet-500')
-                          ? 'violet'
-                          : undefined;
-                return {
-                  label: card.label,
-                  value: card.value,
-                  note: '',
-                  icon: card.icon,
-                  tone,
-                } as MetricCard;
-              })}
+              cards={meetingSummaryCards}
             />
 
-                        <div className="flex flex-col gap-6 lg:gap-8">
+            <div className="flex flex-col gap-6 lg:gap-8">
               {/* MAIN DATA TABLE */}
               <DataTable
                 tableTourId="meetings-table"
                 rows={(isInvites ? displayedInvites : isExternal ? externalDisplayedBookings : displayedBookings) as any[]}
                 rowKey={isInvites ? (invite: any) => String(invite.bookingId + "-" + invite.invitedUserId) : (b: any) => String(b.recordId || b.id)}
                 loading={isInitialLoading}
-                paginate={false}
+                pageSize={15}
                 searchValue={mainBookingTab === 'external_booking' ? externalSearchQuery : searchQuery}
                 onSearchChange={(value) => mainBookingTab === 'external_booking' ? setExternalSearchQuery(value) : setSearchQuery(value)}
                 searchPlaceholder={mainBookingTab === 'external_booking' ? 'Search clients, rooms, purpose, or booking codes...' : 'Search rooms, hosts, or purpose...'}
                 searchTourId="meetings-search"
-                filters={activeTab !== 'invites' ? (
+                filters={(
                   <>
-                    <div data-tour="meetings-status-filter" className="flex flex-1 items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                      {(activeTab !== 'invites'
-                        ? activeTab === 'assigned_dept_bookings'
-                          ? [
-                            { key: 'all', label: 'All' },
-                            { key: 'booked', label: 'Booked' },
-                            { key: 'in progress', label: 'In Progress' },
-                            { key: 'completed', label: 'Completed' },
-                            { key: 'cancelled', label: 'Cancelled' },
-                            { key: 'rescheduled', label: 'Rescheduled' },
-                            { key: 'rejected', label: 'Rejected' },
-                          ]
-                          : [
-                            { key: 'all', label: 'All' },
-                            { key: 'booked', label: 'Booked' },
-                            { key: 'in progress', label: 'In Progress' },
-                            { key: 'completed', label: 'Completed' },
-                            { key: 'cancelled', label: 'Cancelled' },
-                            { key: 'rescheduled', label: 'Rescheduled' },
-                          ]
-                        : isEmployeeProfile
-                          ? [
-                            { key: 'all', label: 'All' },
-                            { key: 'pending', label: 'Pending' },
-                            { key: 'rejected', label: 'Rejected' },
-                          ]
-                          : [
-                            { key: 'all', label: 'All' },
-                            { key: 'pending', label: 'Pending' },
-                            { key: 'accepted', label: 'Accepted' },
-                            { key: 'rejected', label: 'Rejected' },
-                          ]
-                      ).map((pill) => (
+                    <div data-tour="meetings-date-filter" className="flex shrink-0 items-center gap-2">
+                      <DatePickerField
+                        value={bookingDateFrom}
+                        max={bookingDateTo || undefined}
+                        ariaLabel="Filter bookings from date"
+                        placeholder="From date"
+                        size="compact"
+                        className="w-[146px]"
+                        onChange={(nextFromDate) => {
+                          setBookingDateFrom(nextFromDate);
+                          if (bookingDateTo && nextFromDate && bookingDateTo < nextFromDate) {
+                            setBookingDateTo(nextFromDate);
+                          }
+                        }}
+                      />
+                      <DatePickerField
+                        value={bookingDateTo}
+                        min={bookingDateFrom || undefined}
+                        ariaLabel="Filter bookings to date"
+                        placeholder="To date"
+                        size="compact"
+                        className="w-[146px]"
+                        onChange={setBookingDateTo}
+                      />
+                      {(bookingDateFrom || bookingDateTo) && (
                         <button
-                          key={pill.key}
-                          onClick={() => setStatusFilter(pill.key)}
-                          className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-all ${statusFilter === pill.key
-                            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                          }`}
+                          type="button"
+                          onClick={() => {
+                            setBookingDateFrom('');
+                            setBookingDateTo('');
+                          }}
+                          className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-[9px] font-pmedium uppercase tracking-wider text-slate-500 shadow-sm transition-colors hover:border-slate-300 hover:text-slate-800"
+                          aria-label="Clear booking date range"
                         >
-                          {pill.label}
+                          <X size={13} /> Clear
                         </button>
-                      ))}
+                      )}
                     </div>
-                    {activeTab !== 'invites' && (
-                      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center shrink-0">
-                        <label className="relative flex min-w-0 items-center rounded-xl border border-slate-200/60 bg-white shadow-sm focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 sm:w-[168px]">
-                          <CalIcon className="absolute left-3 text-slate-400 pointer-events-none" size={15} />
-                          <span className="absolute left-9 top-1 text-[8px] font-pmedium uppercase tracking-widest text-slate-400 pointer-events-none">From</span>
-                          <input
-                            type="date"
-                            aria-label="Filter bookings from date"
-                            value={bookingDateFrom}
-                            max={bookingDateTo || undefined}
-                            onChange={(event) => {
-                              const nextFromDate = event.target.value;
-                              setBookingDateFrom(nextFromDate);
-                              if (bookingDateTo && nextFromDate && bookingDateTo < nextFromDate) {
-                                setBookingDateTo(nextFromDate);
-                              }
-                            }}
-                            className="w-full rounded-xl bg-transparent pb-1.5 pl-9 pr-2 pt-4 text-[11px] font-pmedium text-slate-700 outline-none"
-                          />
-                        </label>
-                        <label className="relative flex min-w-0 items-center rounded-xl border border-slate-200/60 bg-white shadow-sm focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-[#2563EB]/20 sm:w-[168px]">
-                          <CalIcon className="absolute left-3 text-slate-400 pointer-events-none" size={15} />
-                          <span className="absolute left-9 top-1 text-[8px] font-pmedium uppercase tracking-widest text-slate-400 pointer-events-none">To</span>
-                          <input
-                            type="date"
-                            aria-label="Filter bookings to date"
-                            value={bookingDateTo}
-                            min={bookingDateFrom || undefined}
-                            onChange={(event) => setBookingDateTo(event.target.value)}
-                            className="w-full rounded-xl bg-transparent pb-1.5 pl-9 pr-2 pt-4 text-[11px] font-pmedium text-slate-700 outline-none"
-                          />
-                        </label>
-                        {(bookingDateFrom || bookingDateTo) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBookingDateFrom('');
-                              setBookingDateTo('');
-                            }}
-                            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-[9px] font-pmedium uppercase tracking-wider text-slate-500 shadow-sm transition-colors hover:border-slate-300 hover:text-slate-800"
-                            aria-label="Clear booking date range"
-                          >
-                            <X size={13} />
-                            Clear
-                          </button>
-                        )}
+                    <div data-tour="meetings-status-filter" className="relative flex shrink-0 items-center">
+                      <select
+                        aria-label="Filter bookings by status"
+                        value={mainBookingTab === 'external_booking' ? externalStatusFilter : statusFilter}
+                        onChange={(event) => {
+                          if (mainBookingTab === 'external_booking') setExternalStatusFilter(event.target.value);
+                          else setStatusFilter(event.target.value);
+                        }}
+                        className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                      >
+                        {bookingStatusOptions.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                      <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+                    </div>
+                    {mainBookingTab === 'external_booking' ? (
+                      <div data-tour="meetings-payment-filter" className="relative flex shrink-0 items-center">
+                        <select
+                          aria-label="Filter bookings by payment status"
+                          value={externalPaymentFilter}
+                          onChange={(event) => setExternalPaymentFilter(event.target.value as 'all' | 'Paid' | 'Pending')}
+                          className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                        >
+                          <option value="all">All payments</option>
+                          <option value="Paid">Paid</option>
+                          <option value="Pending">Pending</option>
+                        </select>
+                        <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
                       </div>
-                    )}
+                    ) : null}
                   </>
-                ) : undefined}
+                )}
                 toolbarActions={activeTab !== 'invites' ? (
                   <div data-tour="meetings-action-btn" className="flex items-center shrink-0">
                     {mainBookingTab === 'my_bookings' && (
@@ -5076,27 +5159,6 @@ export function MeetingRoomsPage() {
                         {statusLabel(invite.status)}
                       </span>
                     )},
-                    { key: 'action', header: 'Action', render: (invite) => {
-                      const inviteLinkedBooking = allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null;
-                      const canRespond = isInviteResponseOpen(inviteLinkedBooking) && invite.status === 'pending';
-                      return (
-                        <div className="flex justify-center gap-1.5 transition-opacity">
-                          <button onClick={() => setViewingBooking(allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
-                          {invite.status === 'pending' && canRespond && !isReadOnlyUnitScope && (
-                            <>
-                              <button onClick={() => handleInviteResponse(invite, 'accepted')} className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-all" title="Accept"><CheckCircle2 size={15} strokeWidth={2.5} /></button>
-                              <button onClick={() => handleInviteResponse(invite, 'rejected')} className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-all" title="Reject"><XCircle size={15} strokeWidth={2.5} /></button>
-                            </>
-                          )}
-                          {invite.status === 'pending' && !canRespond && (
-                            <span className="px-2 py-1 rounded-md text-[9px] font-pmedium uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">Expired</span>
-                          )}
-                          {invite.status === 'rejected' && invite.responseReason && (
-                            <button onClick={() => setViewingBooking(allBookings.find((booking) => String(booking.recordId) === String(invite.bookingId)) || null)} className="p-1.5 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-lg transition-all" title="View Reject Reason">Reason</button>
-                          )}
-                        </div>
-                      )
-                    }},
                   ] : isExternal ? [
                     { key: 'client', header: 'Client Name', render: (b) => (
                       <p className="font-pmedium text-[#0F172A] text-[13px]">{getExternalClientName(b) || ''}</p>
@@ -5122,25 +5184,6 @@ export function MeetingRoomsPage() {
                         <span className={`${statusPillClass(displayStatus)} justify-center gap-1.5`}>
                           {displayStatus}
                         </span>
-                      )
-                    }},
-                    { key: 'actions', header: 'Actions', render: (b) => {
-                      const displayStatus = getBookingDisplayStatus(b);
-                      const paymentStatus = (b as any).paymentStatus as string | undefined;
-                      const canCancel = displayStatus !== 'cancelled' && displayStatus !== 'completed';
-                      return (
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button onClick={() => setViewingBooking(b)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
-                          {displayStatus === 'booked' && !isReadOnlyUnitScope && (
-                            <button onClick={() => { setRescheduleData(buildRescheduleBookingData(b)); setRescheduleInviteeIds([]); setShowRescheduleDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-purple-100 hover:text-purple-700 rounded-lg transition-all" title="Reschedule"><CalendarClock size={15} strokeWidth={2.5} /></button>
-                          )}
-                          {displayStatus === 'in progress' && !isReadOnlyUnitScope && (
-                            <button onClick={() => { setExtendBooking(b); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all" title="Extend Booking"><Clock size={15} strokeWidth={2.5} /></button>
-                          )}
-                          {canCancel && !isReadOnlyUnitScope && (
-                            <button onClick={() => { setBookingToCancel(b); setShowCancelDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Cancel Booking"><XCircle size={15} strokeWidth={2.5} /></button>
-                          )}
-                        </div>
                       )
                     }},
                   ] : [
@@ -5186,30 +5229,9 @@ export function MeetingRoomsPage() {
                         </span>
                       )
                     }},
-                    { key: 'action', header: 'Action', render: (b) => {
-                      const displayStatus = getBookingDisplayStatus(b);
-                      const canManageBooking = !isReadOnlyUnitScope && (mainBookingTab === 'tenant_bookings'
-                        ? canManageOwnBooking(b)
-                        : (isMyBooking(b) && !b.isInvitedMeeting && canManageOwnBooking(b)));
-                      const canRescheduleBooking = canManageBooking && canRescheduleOwnBooking(b);
-                      const canExtendBooking = canManageBooking && canExtendOwnBooking(b);
-                      return (
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button onClick={() => setViewingBooking(b)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
-                          {canRescheduleBooking && (
-                            <>
-                              <button onClick={() => { setRescheduleData(buildRescheduleBookingData(b)); setRescheduleInviteeIds(b.inviteeUserIds || []); setShowRescheduleDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-purple-100 hover:text-purple-700 rounded-lg transition-all" title="Reschedule"><CalendarClock size={15} strokeWidth={2.5} /></button>
-                              <button onClick={() => { setBookingToCancel(b); setShowCancelDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Cancel Booking"><XCircle size={15} strokeWidth={2.5} /></button>
-                            </>
-                          )}
-                          {canExtendBooking && (
-                            <button onClick={() => { setExtendBooking(b); setExtendForm({ extraMinutes: '30' }); setShowExtendDialog(true); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all" title="Extend Booking"><Clock size={15} strokeWidth={2.5} /></button>
-                          )}
-                        </div>
-                      )
-                    }},
                   ]
                 }
+                actions={renderTableActions}
                 emptyText={
                   isInvites ? 'No meeting invites found.' : isExternal ? 'No external bookings yet. Click "Walk-in Booking" to get started.' : 'No bookings found matching your criteria.'
                 }
@@ -5596,14 +5618,17 @@ export function MeetingRoomsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-2">
                       <label className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest">Date</label>
-                      <input
+                      <DatePickerField
                         id="room-field-date"
-                        type="date"
                         min={todayStr}
                         value={newBooking.date}
-                        className="w-full px-4 py-3.5 bg-slate-50 border-2 border-transparent rounded-2xl font-pmedium text-[13px] text-[#0F172A] outline-none focus:bg-white focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] shadow-sm transition-all"
-                        onChange={(e) => {
-                          setNewBooking({ ...newBooking, date: e.target.value });
+                        ariaLabel="Choose meeting date"
+                        placeholder="Select date"
+                        size="form"
+                        surface="muted"
+                        className="w-full"
+                        onChange={(nextDate) => {
+                          setNewBooking({ ...newBooking, date: nextDate });
                           if (roomFieldErrors.date) setRoomFieldErrors((prev) => { const n = { ...prev }; delete n.date; return n; });
                         }}
                       />
@@ -6632,19 +6657,35 @@ export function MeetingRoomsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <label className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest">New Start Date</label>
-                    <input type="date" min={todayStr} value={rescheduleData.date || ''} className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl font-pmedium text-[13px] text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] shadow-sm transition-all" onChange={(e) => {
-                      const nextDate = e.target.value;
-                      setRescheduleData({
-                        ...rescheduleData,
-                        date: nextDate,
-                        ...(normalize(rescheduleData.bookingType) === 'external' ? { endDate: !(rescheduleData as any).endDate || (rescheduleData as any).endDate < nextDate ? nextDate : (rescheduleData as any).endDate } : {}),
-                      });
-                    }} />
+                    <DatePickerField
+                      min={todayStr}
+                      value={rescheduleData.date || ''}
+                      ariaLabel="Choose new start date"
+                      placeholder="Select start date"
+                      size="form"
+                      className="w-full"
+                      onChange={(nextDate) => {
+                        setRescheduleData({
+                          ...rescheduleData,
+                          date: nextDate,
+                          ...(normalize(rescheduleData.bookingType) === 'external' ? { endDate: !(rescheduleData as any).endDate || (rescheduleData as any).endDate < nextDate ? nextDate : (rescheduleData as any).endDate } : {}),
+                        });
+                      }}
+                    />
                   </div>
                   {normalize(rescheduleData.bookingType) === 'external' && (
                     <div className="space-y-2">
                       <label className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest">New End Date</label>
-                      <input type="date" min={rescheduleData.date || todayStr} value={(rescheduleData as any).endDate || rescheduleData.date || ''} disabled={!rescheduleData.date} className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl font-pmedium text-[13px] text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] shadow-sm transition-all disabled:bg-slate-50 disabled:text-slate-400" onChange={(e) => setRescheduleData({ ...rescheduleData, endDate: e.target.value } as any)} />
+                      <DatePickerField
+                        min={rescheduleData.date || todayStr}
+                        value={(rescheduleData as any).endDate || rescheduleData.date || ''}
+                        disabled={!rescheduleData.date}
+                        ariaLabel="Choose new end date"
+                        placeholder="Select end date"
+                        size="form"
+                        className="w-full"
+                        onChange={(nextDate) => setRescheduleData({ ...rescheduleData, endDate: nextDate } as any)}
+                      />
                     </div>
                   )}
                   <div className="space-y-2">
@@ -7219,7 +7260,15 @@ export function MeetingRoomsPage() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                     <div className="space-y-2">
                       <label className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest">Date *</label>
-                      <input type="date" min={todayStr} className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl font-pmedium text-[13px] text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] shadow-sm transition-all" value={externalBookingForm.date} onChange={e => setExternalBookingForm(f => ({ ...f, date: e.target.value }))} />
+                      <DatePickerField
+                        min={todayStr}
+                        value={externalBookingForm.date}
+                        ariaLabel="Choose external booking date"
+                        placeholder="Select date"
+                        size="form"
+                        className="w-full"
+                        onChange={(nextDate) => setExternalBookingForm(f => ({ ...f, date: nextDate }))}
+                      />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest">Start Time *</label>
@@ -7583,7 +7632,16 @@ export function MeetingRoomsPage() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                     <div className="space-y-2">
                       <label className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest">Date *</label>
-                      <input id="internal-field-date" type="date" min={todayStr} className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl font-pmedium text-[13px] text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] shadow-sm transition-all" value={internalBookingForm.date} onChange={e => { setInternalBookingForm(f => ({ ...f, date: e.target.value })); if (internalFieldErrors.date) setInternalFieldErrors((prev) => { const n = { ...prev }; delete n.date; return n; }); }} />
+                      <DatePickerField
+                        id="internal-field-date"
+                        min={todayStr}
+                        value={internalBookingForm.date}
+                        ariaLabel="Choose internal booking date"
+                        placeholder="Select date"
+                        size="form"
+                        className="w-full"
+                        onChange={(nextDate) => { setInternalBookingForm(f => ({ ...f, date: nextDate })); if (internalFieldErrors.date) setInternalFieldErrors((prev) => { const n = { ...prev }; delete n.date; return n; }); }}
+                      />
                       {internalFieldErrors.date && (
                         <p className="text-[11px] text-red-500 font-pmedium mt-0.5">{internalFieldErrors.date}</p>
                       )}
@@ -8041,7 +8099,16 @@ export function MeetingRoomsPage() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                       <div className="space-y-2">
                         <label className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest">Date *</label>
-                        <input id="tenant-field-date" type="date" min={todayStr} className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl font-pmedium text-[13px] text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] shadow-sm transition-all" value={tenantBookingForm.date} onChange={e => { setTenantBookingForm(f => ({ ...f, date: e.target.value })); if (tenantFieldErrors.date) setTenantFieldErrors((prev) => { const n = { ...prev }; delete n.date; return n; }); }} />
+                        <DatePickerField
+                          id="tenant-field-date"
+                          min={todayStr}
+                          value={tenantBookingForm.date}
+                          ariaLabel="Choose tenant booking date"
+                          placeholder="Select date"
+                          size="form"
+                          className="w-full"
+                          onChange={(nextDate) => { setTenantBookingForm(f => ({ ...f, date: nextDate })); if (tenantFieldErrors.date) setTenantFieldErrors((prev) => { const n = { ...prev }; delete n.date; return n; }); }}
+                        />
                         {tenantFieldErrors.date && (
                           <p className="text-[11px] text-red-500 font-pmedium mt-0.5">{tenantFieldErrors.date}</p>
                         )}

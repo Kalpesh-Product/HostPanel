@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { canAccessAdministrationDashboard, getStoredUser } from '@/lib/auth-session';
 import { BookingsSkeleton } from '@/components/ui/Skeleton';
+import DatePickerField from '@/components/ui/DatePickerField';
 import { formatTime12h } from '@/utils/time';
 import { statusPillClass } from '../../../lib/status-pill';
 import useWorkspacePreferences from '../../../hooks/useWorkspacePreferences';
@@ -2237,11 +2238,13 @@ export default function BookingsPage() {
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-3">
                     <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-500">New Date</label>
-                    <input
-                      type="date"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-pmedium outline-none transition-all focus:ring-2 focus:ring-[#2563EB]"
+                    <DatePickerField
                       value={rescheduleForm.newDate}
-                      onChange={(e) => setRescheduleForm((prev) => ({ ...prev, newDate: e.target.value }))}
+                      onChange={(nextDate) => setRescheduleForm((prev) => ({ ...prev, newDate: nextDate }))}
+                      ariaLabel="New booking date"
+                      placeholder="Select date"
+                      size="field"
+                      surface="muted"
                     />
                   </div>
                   <div>

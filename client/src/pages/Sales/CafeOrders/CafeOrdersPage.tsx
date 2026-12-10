@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   Armchair,
   CheckCircle2,
+  ChevronDown,
   Loader2,
   Minus,
   Plus,
@@ -14,12 +15,16 @@ import {
   Users,
   X,
 } from "lucide-react";
-import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import ModuleHeader from "../../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import DataTable from "../../../components/page/DataTable";
 import { useAppConfirm } from "../../../components/app/AppConfirmProvider";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
 import { getStoredUser } from "../../../lib/auth-session";
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../../components/UnitScopeSelector";
+import DatePickerField from "../../../components/ui/DatePickerField";
 import ReservationsPanel from "../CafeShared/ReservationsPanel";
 import {
   billCafeOrder,
@@ -92,8 +97,6 @@ const TONE_ICON: Record<string, string> = {
   rose: "bg-rose-50 text-rose-600",
 };
 
-const baseCardClass =
-  "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md";
 const FIELD =
   "w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all";
 const LABEL = "mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400";
@@ -105,8 +108,6 @@ const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50";
 const TOOLBAR =
   "p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50";
-const TH = "px-3.5 py-2";
-const TD = "px-3.5 py-2 text-[12px] font-pmedium text-slate-900";
 
 const getErrorMessage = (error: any, fallback: string) =>
   error?.response?.data?.message || error?.message || fallback;
@@ -225,22 +226,22 @@ export default function CafeOrdersPage() {
   const occupiedCount = openOrderByTable.size;
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div data-tour="cafe-orders-header" className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">Cafe Orders</h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">Take orders by table, track what sells, and review settled bills.</p>
-          </div>
-          {isFounderScope ? (
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="cafe-orders-header"
+          icon={Armchair}
+          title="Cafe Orders"
+          subtitle="Take orders by table, track what sells, and review settled bills."
+          actions={isFounderScope ? (
             <div data-tour="cafe-orders-unit-scope">
               <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
             </div>
-          ) : null}
-        </div>
+          ) : undefined}
+        />
 
         {/* The open view is also the guide's tab scope, so replaying the tour walks only the view in front of the user. */}
-        <div data-active-tab={tab}>
+        <div data-active-tab={tab} className="flex flex-col gap-4">
           {tab === "live" && (
             <LiveTablesTab
               isLoading={isLoading}
@@ -280,7 +281,7 @@ export default function CafeOrdersPage() {
             />
           )}
         </div>
-      </PageFrame>
+      </PageShell>
 
       {dialog && (
         <OrderDialog
@@ -295,78 +296,7 @@ export default function CafeOrdersPage() {
           onChanged={loadLive}
         />
       )}
-    </div>
-  );
-}
-
-function SummaryCards({
-  cards,
-  dataTour,
-}: {
-  cards: Array<{ key: string; icon: typeof Armchair; label: string; value: string; cardClass: string; iconClass: string }>;
-  dataTour?: string;
-}) {
-  return (
-    <div data-tour={dataTour} className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4 shrink-0">
-      {cards.map((card) => {
-        const Icon = card.icon;
-        const labelToneClass =
-          card.iconClass.split(" ").find((className) => className.startsWith("text-")) ||
-          "text-slate-400";
-        return (
-          <div key={card.key} className={card.cardClass}>
-            <div className="min-w-0">
-              <p className={`mb-1 text-[10px] font-pmedium uppercase tracking-widest ${labelToneClass}`}>{card.label}</p>
-              <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-            </div>
-            <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>
-              <Icon size={16} />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function StatusPills<T extends string | number>({
-  options,
-  value,
-  onChange,
-  label,
-}: {
-  options: readonly T[];
-  value: T;
-  onChange: (value: T) => void;
-  label?: (value: T) => string;
-}) {
-  return (
-    <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-      {options.map((option) => (
-        <button
-          key={String(option)}
-          type="button"
-          onClick={() => onChange(option)}
-          className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-            value === option
-              ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-              : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-          }`}
-        >
-          {label ? label(option) : option}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function EmptyRow({ colSpan, message }: { colSpan: number; message: string }) {
-  return (
-    <tr>
-      <td colSpan={colSpan} className="bg-slate-50/50 py-20 text-center text-slate-400">
-        <p className="text-sm font-pmedium">{message}</p>
-      </td>
-    </tr>
+    </>
   );
 }
 
@@ -438,27 +368,39 @@ function LiveTablesTab({
     return status;
   };
 
+  const liveSummaryCards: MetricCard[] = [
+    { label: "Active tables", value: activeTableCount, note: "Tables currently enabled for service", badge: `${availableCount} available`, progress: tables.length ? Math.round((activeTableCount / tables.length) * 100) : 0, icon: Armchair, tone: "blue" },
+    { label: "Available", value: availableCount, note: "Free and unreserved right now", badge: availableCount ? "Ready to seat" : "Full", progress: activeTableCount ? Math.round((availableCount / activeTableCount) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+    { label: "Occupied", value: `${occupiedCount} / ${activeTableCount}`, note: "Tables with an open order", badge: occupiedCount ? "In service" : "Clear", progress: activeTableCount ? Math.round((occupiedCount / activeTableCount) * 100) : 0, icon: Users, tone: "amber" },
+    { label: "Open bill value", value: formatCurrency(openValue), note: "Across every open order", badge: `${occupiedCount} bills`, progress: occupiedCount ? 100 : 0, icon: Receipt, tone: "violet" },
+  ];
+
   return (
     <>
-      <SummaryCards
-        dataTour="cafe-orders-live-summary"
-        cards={[
-          { key: "tables", icon: Armchair, label: "Active tables", value: String(activeTableCount), cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
-          { key: "free", icon: CheckCircle2, label: "Available", value: String(availableCount), cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: "bg-emerald-50 text-emerald-600" },
-          { key: "occupied", icon: Users, label: "Occupied", value: `${occupiedCount} / ${tables.length}`, cardClass: `${baseCardClass} border-l-4 border-l-amber-500`, iconClass: "bg-amber-50 text-amber-600" },
-          { key: "value", icon: Receipt, label: "Open bill value", value: formatCurrency(openValue), cardClass: `${baseCardClass} border-l-4 border-l-indigo-500`, iconClass: "bg-indigo-50 text-indigo-600" },
-        ]}
-      />
+      <MetricCardGrid tourId="cafe-orders-live-summary" columns={4} cards={liveSummaryCards} />
 
       <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
         <div data-tour="cafe-orders-live-toolbar" className={TOOLBAR}>
-          <div>
-            <StatusPills options={["All", "Free", "Occupied", "Ready", "Reserved"] as const} value={status} onChange={setStatus} />
-            <p className="mt-2 text-[9px] font-pmedium uppercase tracking-wider text-slate-400">Ready and active kitchen orders are shown first</p>
-          </div>
-          <div className="relative w-full xl:w-72">
+          <div className="relative w-full flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
             <input className={SEARCH_INPUT} placeholder="Search tables..." value={query} onChange={(event) => setQuery(event.target.value)} />
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative flex items-center">
+              <select
+                aria-label="Filter live tables by status"
+                value={status}
+                onChange={(event) => setStatus(event.target.value as typeof status)}
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+              >
+                <option value="All">All table statuses</option>
+                <option value="Free">Free</option>
+                <option value="Occupied">Occupied</option>
+                <option value="Ready">Ready</option>
+                <option value="Reserved">Reserved</option>
+              </select>
+              <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+            </div>
           </div>
         </div>
 
@@ -1197,6 +1139,9 @@ function InsightsTab({ formatCurrency, unitScope, isFounderScope }: { formatCurr
     const match = (data?.peakHours || []).find((entry: any) => entry.hour === hour);
     return { hour, orders: match?.orders || 0 };
   });
+  const insightShare = (value: number) => data?.summary?.billedOrders
+    ? Math.min(100, Math.round((value / data.summary.billedOrders) * 100))
+    : 0;
 
   return (
     <>
@@ -1206,20 +1151,33 @@ function InsightsTab({ formatCurrency, unitScope, isFounderScope }: { formatCurr
         </div>
       ) : (
         <>
-          <SummaryCards
-            dataTour="cafe-orders-insights-summary"
+          <MetricCardGrid
+            tourId="cafe-orders-insights-summary"
+            columns={4}
             cards={[
-              { key: "revenue", icon: Receipt, label: "Revenue", value: formatCurrency(data.summary.revenue), cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
-              { key: "bills", icon: CheckCircle2, label: "Bills settled", value: String(data.summary.billedOrders), cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: "bg-emerald-50 text-emerald-600" },
-              { key: "avg", icon: Tag, label: "Average bill", value: formatCurrency(data.summary.averageBill), cardClass: `${baseCardClass} border-l-4 border-l-indigo-500`, iconClass: "bg-indigo-50 text-indigo-600" },
-              { key: "busy", icon: Users, label: "Busiest hour", value: busiestHour && busiestHour.orders > 0 ? `${String(busiestHour.hour).padStart(2, "0")}:00` : "—", cardClass: `${baseCardClass} border-l-4 border-l-amber-500`, iconClass: "bg-amber-50 text-amber-600" },
+              { label: "Revenue", value: formatCurrency(data.summary.revenue), note: "Settled bills in this period", badge: `${days} days`, progress: data.summary.revenue ? 100 : 0, icon: Receipt, tone: "blue" },
+              { label: "Bills settled", value: data.summary.billedOrders, note: "Paid café orders", badge: data.summary.billedOrders ? "Settled" : "None", progress: data.summary.billedOrders ? 100 : 0, icon: CheckCircle2, tone: "emerald" },
+              { label: "Average bill", value: formatCurrency(data.summary.averageBill), note: "Per settled order", badge: "Average", progress: data.summary.averageBill ? 100 : 0, icon: Tag, tone: "violet" },
+              { label: "Busiest hour", value: busiestHour && busiestHour.orders > 0 ? `${String(busiestHour.hour).padStart(2, "0")}:00` : "—", note: "Highest order volume", badge: busiestHour?.orders ? `${busiestHour.orders} bills` : "No activity", progress: insightShare(busiestHour?.orders || 0), icon: Users, tone: "amber" },
             ]}
           />
 
           <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
             <div data-tour="cafe-orders-insights-period" className={TOOLBAR}>
               <p className="text-[11px] font-pmedium text-slate-500">Based on settled bills in the selected period.</p>
-              <StatusPills options={[7, 30, 90] as const} value={days} onChange={(value) => setDays(value)} label={(value) => `${value} days`} />
+              <div className="relative flex items-center">
+                <select
+                  aria-label="Choose insights period"
+                  value={days}
+                  onChange={(event) => setDays(Number(event.target.value) as 7 | 30 | 90)}
+                  className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                >
+                  <option value={7}>Last 7 days</option>
+                  <option value={30}>Last 30 days</option>
+                  <option value={90}>Last 90 days</option>
+                </select>
+                <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 p-4 xl:grid-cols-2">
@@ -1270,29 +1228,20 @@ function InsightsTab({ formatCurrency, unitScope, isFounderScope }: { formatCurr
               </section>
             </div>
 
-            <div data-tour="cafe-orders-insights-daily" className="min-h-0 flex-1 overflow-auto border-t border-slate-100">
-              <table className="min-w-[480px] w-full text-left">
-                <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-                  <tr>
-                    <th className={TH}>Date</th>
-                    <th className={`${TH} text-center`}>Bills</th>
-                    <th className={`${TH} text-right`}>Revenue</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {data.daily.length === 0 ? (
-                    <EmptyRow colSpan={3} message="No settled bills in this period." />
-                  ) : (
-                    [...data.daily].reverse().map((day: any) => (
-                      <tr key={day.date} className="transition-all hover:bg-blue-50/30">
-                        <td className={TD}>{day.date}</td>
-                        <td className={`${TD} text-center`}>{day.orders}</td>
-                        <td className={`${TD} text-right`}>{formatCurrency(day.revenue)}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+            <div data-tour="cafe-orders-insights-daily" className="border-t border-slate-100">
+              <DataTable
+                compact
+                paginate={false}
+                rows={[...data.daily].reverse()}
+                rowKey={(day: any) => day.date}
+                emptyText="No settled bills in this period."
+                emptyIcon={Receipt}
+                columns={[
+                  { key: "date", header: "Date", render: (day: any) => day.date },
+                  { key: "bills", header: "Bills", className: "text-center", render: (day: any) => day.orders },
+                  { key: "revenue", header: "Revenue", className: "text-right", render: (day: any) => formatCurrency(day.revenue) },
+                ]}
+              />
             </div>
           </div>
         </>
@@ -1358,84 +1307,78 @@ function OrderHistoryTab({
   });
 
   const billedTotal = filtered.filter((order) => order.status === "Paid").reduce((sum, order) => sum + order.total, 0);
+  const paidCount = filtered.filter((order) => order.status === "Paid").length;
+  const cancelledCount = filtered.filter((order) => order.status === "Cancelled").length;
+  const historyShare = (value: number) => filtered.length ? Math.round((value / filtered.length) * 100) : 0;
 
   return (
     <>
-      <SummaryCards
-        dataTour="cafe-orders-history-summary"
+      <MetricCardGrid
+        tourId="cafe-orders-history-summary"
+        columns={4}
         cards={[
-          { key: "orders", icon: Receipt, label: "Orders", value: String(filtered.length), cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
-          { key: "billed", icon: CheckCircle2, label: "Paid", value: String(filtered.filter((o) => o.status === "Paid").length), cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: "bg-emerald-50 text-emerald-600" },
-          { key: "cancelled", icon: X, label: "Cancelled", value: String(filtered.filter((o) => o.status === "Cancelled").length), cardClass: `${baseCardClass} border-l-4 border-l-red-500`, iconClass: "bg-red-50 text-red-600" },
-          { key: "revenue", icon: Tag, label: "Revenue", value: formatCurrency(billedTotal), cardClass: `${baseCardClass} border-l-4 border-l-indigo-500`, iconClass: "bg-indigo-50 text-indigo-600" },
+          { label: "Orders", value: filtered.length, note: "Matching the current filters", badge: `${paidCount} paid`, progress: filtered.length ? 100 : 0, icon: Receipt, tone: "blue" },
+          { label: "Paid", value: paidCount, note: "Settled café bills", badge: `${historyShare(paidCount)}% settled`, progress: historyShare(paidCount), icon: CheckCircle2, tone: "emerald" },
+          { label: "Cancelled", value: cancelledCount, note: "Voided orders", badge: cancelledCount ? "Voided" : "None", progress: historyShare(cancelledCount), icon: X, tone: "rose" },
+          { label: "Revenue", value: formatCurrency(billedTotal), note: "Collected from paid orders", badge: "Paid value", progress: billedTotal ? 100 : 0, icon: Tag, tone: "violet" },
         ]}
       />
 
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-        <div data-tour="cafe-orders-history-toolbar" className={TOOLBAR}>
-          <StatusPills options={["All", "Paid", "Cancelled"] as const} value={status} onChange={setStatus} />
-          <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input className={SEARCH_INPUT} placeholder="Search order #, customer or table..." value={query} onChange={(event) => setQuery(event.target.value)} />
+      <DataTable
+        tableTourId="cafe-orders-history-table"
+        rows={filtered}
+        rowKey={(order) => order._id}
+        loading={isLoading}
+        pageSize={15}
+        emptyText="No orders match these filters."
+        emptyIcon={Receipt}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search order #, customer or table..."
+        searchTourId="cafe-orders-history-search"
+        filters={
+          <div data-tour="cafe-orders-history-toolbar" className="flex flex-wrap items-center gap-2">
+            <DatePickerField value={from} max={to || undefined} onChange={setFrom} ariaLabel="From date" placeholder="From date" size="compact" className="w-[146px]" />
+            <DatePickerField value={to} min={from || undefined} onChange={setTo} ariaLabel="To date" placeholder="To date" size="compact" className="w-[146px]" />
+            <div className="relative flex items-center">
+              <select
+                aria-label="Filter order history by status"
+                value={status}
+                onChange={(event) => setStatus(event.target.value as typeof status)}
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+              >
+                <option value="All">All statuses</option>
+                <option value="Paid">Paid</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+              <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
             </div>
-            <input type="date" className={`${FIELD} w-auto`} value={from} onChange={(event) => setFrom(event.target.value)} aria-label="From date" />
-            <input type="date" className={`${FIELD} w-auto`} value={to} onChange={(event) => setTo(event.target.value)} aria-label="To date" />
           </div>
-        </div>
-
-        <div data-tour="cafe-orders-history-table" className="min-h-0 flex-1 overflow-auto">
-          {isLoading ? (
-            <div className="flex items-center gap-2 p-6 text-sm text-slate-500">
-              <Loader2 size={16} className="animate-spin" /> Loading history...
-            </div>
-          ) : (
-            <table className="min-w-[960px] w-full text-left">
-              <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-                <tr>
-                  <th className={TH}>Order</th>
-                  <th className={TH}>Table</th>
-                  <th className={TH}>Customer</th>
-                  <th className={`${TH} text-center`}>Items</th>
-                  <th className={TH}>Date</th>
-                  <th className={`${TH} text-right`}>Total</th>
-                  <th className={`${TH} text-center`}>Status</th>
-                  <th className={`${TH} text-center`}>Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {filtered.length === 0 ? (
-                  <EmptyRow colSpan={8} message="No orders match these filters." />
-                ) : (
-                  filtered.map((order) => {
-                    const table = tables.find((entry) => entry._id === String(order.tableId));
-                    return (
-                      <tr key={order._id} className="transition-all hover:bg-blue-50/30">
-                        <td className={TD}>#{order.orderNumber}</td>
-                        <td className={TD}>{tableName(order.tableId)}</td>
-                        <td className={`${TD} text-slate-600`}>{order.customerName || "—"}</td>
-                        <td className={`${TD} text-center text-slate-600`}>{order.items.reduce((sum, line) => sum + line.quantity, 0)}</td>
-                        <td className={`${TD} text-slate-500`}>{new Date(order.billedAt || order.createdAt || "").toLocaleString()}</td>
-                        <td className={`${TD} text-right`}>{formatCurrency(order.total)}</td>
-                        <td className="px-3.5 py-2 text-center">
-                          <span className={pill(TONE[order.status])} title={order.status === "Cancelled" && order.cancelReason ? `Void reason: ${order.cancelReason}` : undefined}>{order.status}</span>
-                        </td>
-                        <td className="px-3.5 py-2 text-center">
-                          {table && (
-                            <button type="button" onClick={() => onView(table, order)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
-                              View
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
+        }
+        columns={[
+          { key: "order", header: "Order", render: (order) => `#${order.orderNumber}` },
+          { key: "table", header: "Table", render: (order) => tableName(order.tableId) },
+          { key: "customer", header: "Customer", render: (order) => order.customerName || "—" },
+          { key: "items", header: "Items", render: (order) => order.items.reduce((sum, line) => sum + line.quantity, 0) },
+          { key: "date", header: "Date", render: (order) => new Date(order.billedAt || order.createdAt || "").toLocaleString() },
+          { key: "total", header: "Total", render: (order) => formatCurrency(order.total) },
+          {
+            key: "status",
+            header: "Status",
+            render: (order) => (
+              <span className={pill(TONE[order.status])} title={order.status === "Cancelled" && order.cancelReason ? `Void reason: ${order.cancelReason}` : undefined}>{order.status}</span>
+            ),
+          },
+        ]}
+        actions={(order) => {
+          const table = tables.find((entry) => entry._id === String(order.tableId));
+          return table ? (
+            <button type="button" onClick={() => onView(table, order)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
+              View
+            </button>
+          ) : null;
+        }}
+      />
     </>
   );
 }

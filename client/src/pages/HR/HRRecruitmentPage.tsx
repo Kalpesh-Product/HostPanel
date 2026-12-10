@@ -21,6 +21,7 @@ import { downloadReportFile } from "@/utils/report-download";
 import ExportReportModal, { type ExportParams } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
 import BulkUploadModal from "@/components/BulkUploadModal";
+import DatePickerField from "@/components/ui/DatePickerField";
 import useReadOnlySession from "../../hooks/useReadOnlySession";
 import {
   createRecruitmentCandidate,
@@ -540,7 +541,7 @@ function AddCandidateModal({
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Date of Birth</label>
-                <input type="date" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} />
+                <DatePickerField value={form.dob} onChange={(nextDate) => setForm({ ...form, dob: nextDate })} ariaLabel="Date of birth" placeholder="Select date" size="field" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Mobile Number <span className="text-red-400">*</span></label>
@@ -623,7 +624,7 @@ function AddCandidateModal({
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Earliest Start Date</label>
-                <input type="date" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" value={form.earliestStartDate} onChange={(e) => setForm({ ...form, earliestStartDate: e.target.value })} />
+                <DatePickerField value={form.earliestStartDate} onChange={(nextDate) => setForm({ ...form, earliestStartDate: nextDate })} ariaLabel="Earliest start date" placeholder="Select date" size="field" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Salary Expectations</label>

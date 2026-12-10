@@ -12,9 +12,11 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import DashboardModuleCard from "../../../components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import HeroBanner from "../../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../../components/page/ModuleGridSection";
 import cafeBannerImage from "../../../assets/cafe-banner.jpg";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { getStoredUser } from "../../../lib/auth-session";
@@ -94,43 +96,6 @@ function SectionCard({
   );
 }
 
-function StatTile({ icon, label, value, sub, tone = "blue" }: {
-  icon: ReactNode;
-  label: string;
-  value: string | number;
-  sub: string;
-  tone?: "blue" | "amber" | "emerald" | "violet";
-}) {
-  const tones = {
-    blue: {
-      card: "hover:border-l-blue-600",
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-    },
-    amber: {
-      card: "hover:border-l-amber-500",
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-    },
-    emerald: {
-      card: "hover:border-l-emerald-500",
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    violet: {
-      card: "hover:border-l-violet-500",
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-    },
-  };
-  return (
-    <div className={`flex min-h-[108px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${tones[tone].card}`}>
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}>{icon}</div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">{label}</p>
-        <p className="mt-1 text-[20px] font-pmedium leading-none text-slate-900">{value}</p>
-        <p className="mt-2 truncate text-[9px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
-
 export default function CafeOrdersDashboard() {
   const workspacePreferences = useWorkspacePreferences();
   const [tables, setTables] = useState<CafeTable[]>([]);
@@ -207,11 +172,25 @@ export default function CafeOrdersDashboard() {
   const readyOrders = openOrders.filter((order) => order.status === "Ready").length;
   const confirmedReservations = reservations.filter((reservation) => reservation.status === "Confirmed").length;
 
+  const occupancyRate = activeTables ? Math.round((occupiedTables / activeTables) * 100) : 0;
+  const openShare = (value: number) => (openOrders.length ? Math.round((value / openOrders.length) * 100) : 0);
+
   const modules = [
-    { id: "live", title: "Live Tables", description: "Take table orders and track service status", icon: Armchair, color: "#2563EB" },
-    { id: "reservations", title: "Reservations", description: "Review arrivals and seat reserved guests", icon: CalendarClock, color: "#4F46E5" },
-    { id: "insights", title: "Insights", description: "Monitor sales, demand, and popular items", icon: BarChart3, color: "#7C3AED" },
-    { id: "history", title: "Order History", description: "Review settled and cancelled café orders", icon: Receipt, color: "#0F766E" },
+    { id: "live", title: "Live Tables", description: "Take table orders and track service status", icon: Armchair, color: "#2563EB", meta: `${occupiedTables} occupied · ${readyOrders} ready` },
+    { id: "reservations", title: "Reservations", description: "Review arrivals and seat reserved guests", icon: CalendarClock, color: "#4F46E5", meta: `${confirmedReservations} confirmed today` },
+    { id: "insights", title: "Insights", description: "Monitor sales, demand, and popular items", icon: BarChart3, color: "#7C3AED", meta: `${analytics?.summary?.billedOrders || 0} settled in 30 days` },
+    { id: "history", title: "Order History", description: "Review settled and cancelled café orders", icon: Receipt, color: "#0F766E", meta: `${historyOrders.length} historical orders` },
+  ];
+
+  const metricCards: MetricCard[] = [
+    { label: "Active tables", value: activeTables, note: `${occupiedTables} currently occupied`, badge: `${occupancyRate}% occupied`, progress: occupancyRate, icon: Armchair, tone: "blue" },
+    { label: "Open orders", value: openOrders.length, note: "Across live tables", badge: openOrders.length ? "Live" : "Clear", progress: openOrders.length ? 100 : 0, icon: Receipt, tone: "amber" },
+    { label: "In kitchen", value: kitchenOrders, note: "Placed or preparing", badge: kitchenOrders ? "Cooking" : "Clear", progress: openShare(kitchenOrders), icon: ChefHat, tone: "amber" },
+    { label: "Ready", value: readyOrders, note: "Awaiting service", badge: readyOrders ? "Awaiting pickup" : "Clear", progress: openShare(readyOrders), icon: Clock3, tone: "violet" },
+    { label: "Reservations", value: confirmedReservations, note: "Confirmed today", badge: confirmedReservations ? "Confirmed" : "None", progress: confirmedReservations ? 100 : 0, icon: Users, tone: "cyan" },
+    { label: "Revenue", value: formatCurrency(analytics?.summary?.revenue || 0), note: "Last 30 days", badge: "30-day", progress: analytics?.summary?.revenue ? 100 : 0, icon: TrendingUp, tone: "emerald" },
+    { label: "Bills settled", value: analytics?.summary?.billedOrders || 0, note: "Last 30 days", badge: "Settled", progress: analytics?.summary?.billedOrders ? 100 : 0, icon: CheckCircle2, tone: "emerald" },
+    { label: "Average bill", value: formatCurrency(analytics?.summary?.averageBill || 0), note: "Settled orders", badge: "Avg", progress: analytics?.summary?.averageBill ? 100 : 0, icon: Receipt, tone: "violet" },
   ];
 
   const dailyCategories = (analytics?.daily || []).map((item) =>
@@ -270,56 +249,47 @@ export default function CafeOrdersDashboard() {
   };
 
   return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <div data-tour="cafe-orders-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          {isFounderScope ? (
-            <div data-tour="cafe-orders-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
-            </div>
-          ) : null}
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img src={cafeBannerImage} alt="" aria-hidden="true" className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]" style={{ WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)", maskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)" }} />
-            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3B82F6]/25 to-[#60A5FA]/15" />
-            <div aria-hidden="true" className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]" style={{ WebkitMaskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)", maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)" }} />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[76%]">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Cafe Orders</span><span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-md text-[11px] font-pmedium leading-5 text-slate-500">Live table service, reservations, kitchen flow, sales performance, and order history.</p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Tables", "Kitchen", "Sales", "Reservations"].map((tag) => <span key={tag} className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600">{tag}</span>)}
-              </div>
-            </div>
+    <PageShell>
+      <div className="relative">
+        {isFounderScope ? (
+          <div data-tour="cafe-orders-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
           </div>
-        </div>
+        ) : null}
+        <HeroBanner
+          tourId="cafe-orders-dashboard-banner"
+          image={cafeBannerImage}
+          titlePrimary="Cafe Orders"
+          titleAccent="Dashboard"
+          description="Live table service, reservations, kitchen flow, sales performance, and order history."
+          tags={["Tables", "Kitchen", "Sales", "Reservations"]}
+        />
+      </div>
 
-        {loadError && !isLoading ? <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800"><AlertTriangle size={16} />{loadError}</div> : null}
+      {loadError && !isLoading ? <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800"><AlertTriangle size={16} />{loadError}</div> : null}
 
-        {!isLoading ? <>
-          <div data-tour="cafe-orders-dashboard-stats" className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-4">
-            <StatTile icon={<Armchair size={18} />} label="Active tables" value={activeTables} sub={`${occupiedTables} currently occupied`} />
-            <StatTile icon={<Receipt size={18} />} label="Open orders" value={openOrders.length} sub="Across live tables" tone="amber" />
-            <StatTile icon={<ChefHat size={18} />} label="In kitchen" value={kitchenOrders} sub="Placed or preparing" tone="amber" />
-            <StatTile icon={<Clock3 size={18} />} label="Ready" value={readyOrders} sub="Awaiting service" tone="violet" />
-            <StatTile icon={<Users size={18} />} label="Reservations" value={confirmedReservations} sub="Confirmed today" />
-            <StatTile icon={<TrendingUp size={18} />} label="Revenue" value={formatCurrency(analytics?.summary?.revenue || 0)} sub="Last 30 days" tone="emerald" />
-            <StatTile icon={<CheckCircle2 size={18} />} label="Bills settled" value={analytics?.summary?.billedOrders || 0} sub="Last 30 days" tone="emerald" />
-            <StatTile icon={<Receipt size={18} />} label="Average bill" value={formatCurrency(analytics?.summary?.averageBill || 0)} sub="Settled orders" tone="violet" />
-          </div>
+      {!isLoading ? <>
+          <MetricCardGrid tourId="cafe-orders-dashboard-stats" columns={4} cards={metricCards} />
 
-          <div data-tour="cafe-orders-dashboard-modules" className="mb-6">
-            <p className="text-sm font-pmedium text-slate-900">Manage café order operations</p>
-            <p className="mt-1 text-[10px] text-slate-500">Open a module to work with its dedicated café order view.</p>
-            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {modules.map((module) => {
-                const Icon = module.icon;
-                return <DashboardModuleCard key={module.id} icon={<Icon size={19} />} title={module.title} route={`/common-modules/cafe-orders/list?tab=${module.id}`} description={module.description} color={module.color} state={{ moduleTitle: module.title }} />;
-              })}
-            </div>
-          </div>
+          <ModuleGridSection
+            tourId="cafe-orders-dashboard-modules"
+            title="Manage café order operations"
+            description="Open a module to work with its dedicated café order view."
+            items={modules.map((module) => {
+              const Icon = module.icon;
+              return {
+                icon: <Icon size={19} />,
+                title: module.title,
+                route: `/common-modules/cafe-orders/list?tab=${module.id}`,
+                description: module.description,
+                color: module.color,
+                meta: module.meta,
+                state: { moduleTitle: module.title },
+              };
+            })}
+          />
 
-          <div className="mb-4 flex flex-col gap-4">
+          <div className="flex flex-col gap-4">
             <SectionCard dataTour="cafe-orders-dashboard-order-trend" title="Order trend" subtitle="Settled café order count across the last 30 days.">
               {(analytics?.daily || []).length ? <ReactApexChart type="bar" height={320} options={orderTrendOptions} series={[{ name: "Orders", data: (analytics?.daily || []).map((item) => item.orders) }]} /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No settled-order trend recorded yet.</div>}
             </SectionCard>
@@ -328,7 +298,7 @@ export default function CafeOrdersDashboard() {
             </SectionCard>
           </div>
 
-          <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <SectionCard dataTour="cafe-orders-dashboard-status" title="Order status" subtitle="Current operational and historical order distribution.">
               {orderStatuses.length ? <DonutChart centerLabel="Orders" labels={orderStatuses.map((item) => item.label)} series={orderStatuses.map((item) => item.value)} colors={["#2563EB", "#F59E0B", "#7C3AED", "#10B981", "#0F766E", "#EF4444"]} tooltipValue={orderStatuses.map((item) => `${item.value} orders`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No order-status data yet.</div>}
             </SectionCard>
@@ -337,7 +307,7 @@ export default function CafeOrdersDashboard() {
             </SectionCard>
           </div>
 
-          <div className="mb-4 flex flex-col gap-4">
+          <div className="flex flex-col gap-4">
             <SectionCard dataTour="cafe-orders-dashboard-peak" title="Peak order hours" subtitle="Settled bills grouped by the hour they were completed.">
               {(analytics?.peakHours || []).length ? <ReactApexChart type="bar" height={320} options={peakOptions} series={[{ name: "Orders", data: (analytics?.peakHours || []).map((item) => item.orders) }]} /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No hourly order demand recorded yet.</div>}
             </SectionCard>
@@ -355,7 +325,6 @@ export default function CafeOrdersDashboard() {
             </table>
           </SectionCard>
         </> : <div className="flex min-h-[300px] items-center justify-center text-[11px] text-slate-500">Loading café order dashboard...</div>}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }

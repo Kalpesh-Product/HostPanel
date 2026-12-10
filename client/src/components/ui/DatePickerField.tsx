@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 type DatePickerFieldProps = {
+  id?: string;
   value: string;
   onChange?: (value: string) => void;
   onBlur?: () => void;
@@ -13,6 +14,9 @@ type DatePickerFieldProps = {
   max?: string;
   className?: string;
   ariaLabel?: string;
+  placeholder?: string;
+  size?: "default" | "compact" | "field" | "form";
+  surface?: "white" | "muted";
 };
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -32,9 +36,9 @@ function formatDateValue(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function formatDateLabel(value: string): string {
+function formatDateLabel(value: string, placeholder = "Select date"): string {
   const date = parseDateValue(value);
-  if (!date) return "Select date";
+  if (!date) return placeholder;
   return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date);
 }
 
@@ -53,6 +57,7 @@ function isSameDay(left: Date, right: Date): boolean {
 }
 
 export default function DatePickerField({
+  id,
   value,
   onChange,
   onBlur,
@@ -63,6 +68,9 @@ export default function DatePickerField({
   max,
   className = "",
   ariaLabel = "Select date",
+  placeholder = "Select date",
+  size = "default",
+  surface = "white",
 }: DatePickerFieldProps) {
   const pickerId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -139,6 +147,7 @@ export default function DatePickerField({
   return (
     <div ref={rootRef} className={`relative ${className}`}>
       <button
+        id={id}
         ref={triggerRef}
         type="button"
         disabled={disabled}
@@ -151,13 +160,29 @@ export default function DatePickerField({
         onClick={() => {
           if (!readOnly) setIsOpen((open) => !open);
         }}
-        className="flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 text-left text-[13px] font-pmedium text-slate-900 shadow-sm outline-none transition hover:border-slate-300 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 disabled:shadow-none"
+        className={`flex w-full items-center justify-between text-left font-pmedium text-slate-900 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 disabled:shadow-none ${
+          size === "compact"
+            ? "h-10 gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] hover:border-slate-300"
+            : size === "field"
+              ? `h-10 gap-2.5 rounded-xl px-3 text-[12px] ${
+                  surface === "muted"
+                    ? "border border-slate-200 bg-slate-50 hover:border-slate-300 focus:bg-white"
+                    : "border border-slate-200 bg-white hover:border-slate-300"
+                }`
+            : size === "form"
+              ? `h-[52px] gap-3 rounded-2xl px-4 text-[13px] shadow-sm ${
+                  surface === "muted"
+                    ? "border-2 border-transparent bg-slate-50 hover:border-slate-200 focus:bg-white"
+                    : "border border-slate-200 bg-white hover:border-slate-300"
+                }`
+              : "h-11 gap-3 rounded-xl border border-slate-200 bg-white px-3.5 text-[13px] shadow-sm hover:border-slate-300"
+        }`}
       >
-        <span className="flex min-w-0 items-center gap-2.5">
-          <CalendarDays size={16} className="shrink-0 text-[#2563EB]" aria-hidden="true" />
-          <span className="truncate">{formatDateLabel(value)}</span>
+        <span className={`flex min-w-0 items-center ${size === "compact" ? "gap-2" : "gap-2.5"}`}>
+          <CalendarDays size={size === "compact" ? 14 : 16} className="shrink-0 text-[#2563EB]" aria-hidden="true" />
+          <span className="truncate">{formatDateLabel(value, placeholder)}</span>
         </span>
-        {!readOnly ? <ChevronDown size={15} className={`shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" /> : null}
+        {!readOnly ? <ChevronDown size={size === "compact" ? 13 : 15} className={`shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" /> : null}
       </button>
 
       {isOpen && createPortal(

@@ -341,6 +341,7 @@ export default function MeetingRoomBookingDashboard() {
       description: "Reserve rooms and manage your meetings",
       icon: CalendarCheck,
       color: "#2563EB",
+      meta: `${stats.total} visible`,
       enabled: true,
     },
     {
@@ -349,6 +350,7 @@ export default function MeetingRoomBookingDashboard() {
       description: "Book meeting rooms for workspace members",
       icon: UserPlus,
       color: "#4F46E5",
+      meta: `${stats.internal} member bookings`,
       enabled: true,
     },
     {
@@ -357,6 +359,7 @@ export default function MeetingRoomBookingDashboard() {
       description: "Handle client and walk-in room bookings",
       icon: Globe,
       color: "#7C3AED",
+      meta: `${stats.external} client bookings`,
       enabled: hasExternalAndTenantAccess,
     },
     {
@@ -365,7 +368,86 @@ export default function MeetingRoomBookingDashboard() {
       description: "Manage room bookings for tenant companies",
       icon: Building2,
       color: "#0F766E",
+      meta: `${stats.tenant} tenant bookings`,
       enabled: hasExternalAndTenantAccess,
+    },
+  ];
+
+  const share = (value: number) =>
+    stats.total ? Math.round((value / stats.total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total bookings",
+      value: stats.total,
+      note: `${roomCount} active room${roomCount === 1 ? "" : "s"}`,
+      badge: stats.upcoming ? `${stats.upcoming} upcoming` : "No upcoming",
+      progress: stats.total ? 100 : 0,
+      icon: CalendarCheck,
+      tone: "blue",
+    },
+    {
+      label: "Today",
+      value: stats.today,
+      note: "Bookings scheduled today",
+      badge: stats.today ? "Today's schedule" : "Clear",
+      progress: share(stats.today),
+      icon: Clock3,
+      tone: "amber",
+    },
+    {
+      label: "Upcoming",
+      value: stats.upcoming,
+      note: "Current and future bookings",
+      badge: stats.upcoming ? "Reserved" : "None",
+      progress: share(stats.upcoming),
+      icon: DoorOpen,
+      tone: "violet",
+    },
+    {
+      label: "Completed",
+      value: stats.completed,
+      note: "Bookings completed successfully",
+      badge: `${share(stats.completed)}% done`,
+      progress: share(stats.completed),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Cancelled",
+      value: stats.cancelled,
+      note: "Cancelled room bookings",
+      badge: stats.cancelled ? "Needs review" : "None",
+      progress: share(stats.cancelled),
+      icon: XCircle,
+      tone: "rose",
+    },
+    {
+      label: "Internal",
+      value: stats.internal,
+      note: "Workspace member bookings",
+      badge: `${share(stats.internal)}% of total`,
+      progress: share(stats.internal),
+      icon: Users,
+      tone: "blue",
+    },
+    {
+      label: "External",
+      value: stats.external,
+      note: "Client and walk-in bookings",
+      badge: `${share(stats.external)}% of total`,
+      progress: share(stats.external),
+      icon: Globe,
+      tone: "violet",
+    },
+    {
+      label: "Tenant",
+      value: stats.tenant,
+      note: "Tenant company bookings",
+      badge: `${share(stats.tenant)}% of total`,
+      progress: share(stats.tenant),
+      icon: Building2,
+      tone: "slate",
     },
   ];
 
@@ -445,16 +527,7 @@ export default function MeetingRoomBookingDashboard() {
         <MetricCardGrid
           tourId="meetings-dashboard-stats"
           columns={4}
-          cards={[
-            { label: "Total bookings", value: stats.total, note: `${roomCount} active room${roomCount === 1 ? "" : "s"}`, icon: CalendarCheck, tone: "blue" },
-            { label: "Today", value: stats.today, note: "Bookings scheduled today", icon: Clock3, tone: "amber" },
-            { label: "Upcoming", value: stats.upcoming, note: "Current and future bookings", icon: DoorOpen, tone: "violet" },
-            { label: "Completed", value: stats.completed, note: "Bookings completed successfully", icon: CheckCircle2, tone: "emerald" },
-            { label: "Cancelled", value: stats.cancelled, note: "Cancelled room bookings", icon: XCircle, tone: "rose" },
-            { label: "Internal", value: stats.internal, note: "Workspace member bookings", icon: Users, tone: "blue" },
-            { label: "External", value: stats.external, note: "Client and walk-in bookings", icon: Globe, tone: "violet" },
-            { label: "Tenant", value: stats.tenant, note: "Tenant company bookings", icon: Building2, tone: "slate" },
-          ]}
+          cards={metricCards}
         />
       )}
 
@@ -471,6 +544,7 @@ export default function MeetingRoomBookingDashboard() {
             route: `/common-modules/meeting-room-booking/list?module=${module.id}`,
             description: module.description,
             color: module.color,
+            meta: module.meta,
             state: { moduleTitle: module.label },
             locked,
             lockedReason: locked ? "This booking module is not enabled for your role or department." : undefined,

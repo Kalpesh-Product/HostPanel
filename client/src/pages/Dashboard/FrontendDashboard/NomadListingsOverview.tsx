@@ -5,12 +5,16 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import ExistingCompanyClaimModal, {
   CLAIM_STATUS_QUERY_KEY,
 } from "./ExistingCompanyClaimModal";
-import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import ModuleHeader from "../../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import DataTable from "../../../components/page/DataTable";
+import DatePickerField from "../../../components/ui/DatePickerField";
 import { useLocation, useNavigate } from "react-router-dom";
 import useAuth from "../../../hooks/useAuth";
 import useRefresh from "../../../hooks/useRefresh";
 import { toast } from "sonner";
-import { AlertTriangle, Building2, CheckCircle2, Clock, Edit3, ExternalLink, Eye, Globe, Layers, ListChecks, Loader2, Lock, Plus, RotateCcw, Search, Target, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, ChevronDown, Edit3, ExternalLink, Eye, Globe, Layers, ListChecks, Loader2, Lock, Plus, RotateCcw, Search, Target, Trash2, XCircle } from "lucide-react";
 import { MdVerified } from "react-icons/md";
 import { statusPillClass } from '../../../lib/status-pill';
 import useNomadListingCapacity, {
@@ -63,6 +67,8 @@ export default function NomadListingsOverview() {
 
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [createdDateFilter, setCreatedDateFilter] = useState("");
+  const renderLegacyTable = false;
   // Mirrors UnitManagementPage's delete-confirmation modal design: a real
   // confirm dialog for the delete itself, and a separate "you can't yet"
   // dialog when Master Status is still active.
@@ -314,6 +320,7 @@ export default function NomadListingsOverview() {
     let result = listings;
     if (statusFilter === "active") result = result.filter((l) => l.isActive);
     if (statusFilter === "inactive") result = result.filter((l) => !l.isActive);
+    if (createdDateFilter) result = result.filter((l) => String(l.createdAt || l.createdDate || "").slice(0, 10) === createdDateFilter);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       result = result.filter(
@@ -326,7 +333,7 @@ export default function NomadListingsOverview() {
       );
     }
     return result;
-  }, [listings, statusFilter, searchQuery]);
+  }, [listings, statusFilter, searchQuery, createdDateFilter]);
 
   // Listings of the requested company (still with our team) are shown in the
   // same table as read-only rows. They have no Active/Inactive state yet, so
@@ -354,6 +361,7 @@ export default function NomadListingsOverview() {
   const clearFilters = () => {
     setStatusFilter("all");
     setSearchQuery("");
+    setCreatedDateFilter("");
   };
 
   const handleEdit = (item) => {
@@ -374,21 +382,30 @@ export default function NomadListingsOverview() {
     });
   };
 
+  const listingCards: MetricCard[] = [
+    { label: "Total Listings", value: totalListings, note: "Listings using your plan capacity", badge: limit === null ? "Unlimited" : `${remaining ?? 0} left`, progress: limit ? Math.round((totalListings / limit) * 100) : totalListings ? 100 : 0, icon: Layers, tone: "blue" },
+    { label: "Active", value: activeListings, note: "Approved listings ready for visibility", badge: activeListings ? "Live" : "None", progress: totalListings ? Math.round((activeListings / totalListings) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+    { label: "Inactive", value: inactiveListings, note: "Listings awaiting action or approval", badge: inactiveListings ? "Needs attention" : "Clear", progress: totalListings ? Math.round((inactiveListings / totalListings) * 100) : 0, icon: XCircle, tone: "rose" },
+    { label: "Product Types", value: typeLimit === null ? usedTypes : `${usedTypes}/${typeLimit}`, note: "Distinct listing types in use", badge: typeLimit === null ? "Unlimited" : `${Math.max(0, typeLimit - usedTypes)} left`, progress: typeLimit ? Math.round((usedTypes / typeLimit) * 100) : usedTypes ? 100 : 0, icon: Layers, tone: "violet" },
+    { label: "Listings Left", value: remaining === null ? "Unlimited" : remaining, note: "Additional listings available", badge: isAtLimit ? "Limit reached" : "Available", progress: limit ? Math.round(((remaining || 0) / limit) * 100) : 100, icon: ListChecks, tone: "cyan" },
+  ];
+
+  const tableRows = [
+    ...filteredListings.map((listing) => ({ kind: "listing", listing })),
+    ...pendingRows.map((listing) => ({ kind: "pending", listing })),
+  ];
+
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
+      <PageShell>
         <div className="flex flex-col gap-4">
           {/* HEADER */}
-          <div data-tour="nomad-header" className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Listings
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Manage your co-working and co-living space listings across Nomads Listings.
-              </p>
-            </div>
-          </div>
+          <ModuleHeader
+            tourId="nomad-header"
+            icon={Layers}
+            title="Listings"
+            subtitle="Manage your co-working and co-living space listings across Nomads Listings."
+          />
 
           {/* VERIFY EXISTING LISTINGS - STATUS */}
           {claimStatus?.status === "pending" && (
@@ -475,46 +492,71 @@ export default function NomadListingsOverview() {
           )}
 
           {/* STAT CARDS */}
-          <div data-tour="nomad-summary" className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-1 shrink-0">
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Total Listings</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{totalListings}</p>
+          <MetricCardGrid tourId="nomad-summary" columns={5} cards={listingCards} />
+
+          <DataTable
+            tableTourId="nomad-table"
+            rows={tableRows}
+            rowKey={(row) => `${row.kind}-${row.listing.businessId || row.listing._id || row.listing.companyTitle}`}
+            loading={isPending}
+            emptyText={isError ? "Listings could not be loaded. Try refreshing this page." : listings.length === 0 ? "No listings yet. Add a listing or verify existing wono.co listings." : "No listings match the selected filters."}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search by name, type, city..."
+            searchTourId="nomad-search"
+            pageSize={15}
+            filters={
+              <div className="flex items-center gap-2">
+                <DatePickerField value={createdDateFilter} onChange={setCreatedDateFilter} ariaLabel="Listing creation date" placeholder="Created date" size="compact" className="w-[146px]" />
+                <div data-tour="nomad-status-filter" className="relative flex items-center">
+                  <select
+                    aria-label="Filter listings by status"
+                    value={statusFilter}
+                    onChange={(event) => setStatusFilter(event.target.value)}
+                    className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                  <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+                </div>
               </div>
-              <div className="p-2 rounded-2xl bg-slate-50 text-slate-600 shrink-0"><Layers size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Active</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{activeListings}</p>
+            }
+            toolbarActions={
+              <div className="flex items-center gap-2">
+                <button data-tour="nomad-add-listing" type="button" onClick={handleAddClick} aria-disabled={isAtLimit} title={isAtLimit ? limitMessage : "Add a new listing"} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50">
+                  <Plus size={13} /> Add Listing
+                </button>
+                {!isLinkedToExistingCompany && !claimStatus?.linked && (claimStatus?.status || !nonDeletedListings.length) ? (
+                  <button data-tour="nomad-claim-listings" type="button" onClick={() => setShowClaimModal(true)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:bg-blue-50">
+                    <Building2 size={13} /> Verify Existing
+                  </button>
+                ) : null}
+                <button data-tour="nomad-verify-business" type="button" data-readonly-write onClick={handleVerifyBusinessClick} disabled={!canVerifyBusiness} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">
+                  <MdVerified size={15} /> {verifiedListing ? "Manage Verification" : "Verify Business"}
+                </button>
               </div>
-              <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><CheckCircle2 size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-rose-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-rose-600 uppercase tracking-widest mb-1">Inactive</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{inactiveListings}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-rose-50 text-rose-600 shrink-0"><XCircle size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-violet-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-violet-600 uppercase tracking-widest mb-1">Product Types</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{typeLimit === null ? usedTypes : `${usedTypes}/${typeLimit}`}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-violet-50 text-violet-600 shrink-0"><Layers size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Listings Left</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{remaining === null ? "Unlimited" : remaining}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><ListChecks size={16} /></div>
-            </div>
-          </div>
+            }
+            columns={[
+              { key: "company", header: "Company", render: ({ listing }) => <div className="flex items-center gap-2.5"><div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-[9px] font-pmedium text-white">{getInitials(listing.companyName || claimStatus?.nomadsCompanyName)}</div><span className="inline-flex items-center gap-1 text-slate-900">{listing.companyName || claimStatus?.nomadsCompanyName || "—"}{listing.isVerified ? <MdVerified size={14} className="text-[#1d9bf0]" /> : null}</span></div> },
+              { key: "title", header: "Title", render: ({ listing }) => listing.companyTitle || "—" },
+              { key: "type", header: "Type", render: ({ listing }) => <span className="capitalize">{listing.companyType || "—"}</span> },
+              { key: "location", header: "Location", render: ({ listing }) => [listing.city, listing.state, listing.country].filter(Boolean).join(" · ") || "—" },
+              { key: "master", header: "Master Status", render: ({ kind, listing }) => kind === "pending" ? <span className={statusPillClass("Pending")}>Verification Pending</span> : <span className={statusPillClass(listing.isActive ? "Active" : "Inactive")}>{listing.isActive ? "Active" : "Inactive"}</span> },
+              { key: "visibility", header: "Visibility", render: ({ kind, listing }) => kind === "pending" ? <span className={statusPillClass("Pending")}>Verification Pending</span> : <span className={statusPillClass(listing.isPublic ? "Active" : "Inactive")}>{listing.isPublic ? "Public" : "Hidden"}</span> },
+            ]}
+            actions={({ kind, listing: item }) => kind === "pending" ? <Lock size={15} className="text-slate-300" /> : item.isDeleted ? (item.recoveryRequested ? <span className={statusPillClass("Pending")}>Recovery requested</span> : <button type="button" disabled={isRequestingRecovery} data-readonly-write onClick={() => requestRecovery({ businessId: item.businessId })} title="Request recovery" className="rounded-lg bg-blue-50 p-2 text-blue-700 hover:bg-blue-100 disabled:opacity-50"><RotateCcw size={14} /></button>) : <div className="flex items-center justify-center gap-1.5">
+              {item.isActive && item.isPublic && getLiveListingUrl(item) ? <a href={getLiveListingUrl(item)} target="_blank" rel="noopener noreferrer" title="Open live listing" className="rounded-lg bg-emerald-50 p-2 text-emerald-600 hover:bg-emerald-100"><ExternalLink size={14} /></a> : null}
+              <button type="button" onClick={() => handleView(item)} title="View listing" className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"><Eye size={14} /></button>
+              <button type="button" onClick={() => handleEdit(item)} title="Edit listing" className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-blue-100 hover:text-blue-700"><Edit3 size={14} /></button>
+              <button type="button" data-readonly-write disabled={!item.isActive || isTogglingVisibility} onClick={() => { if (!item.isPublic && isAtEnabledLimit) return toast.error(enabledLimitMessage, { position: "bottom-right" }); toggleVisibility({ businessId: item.businessId, isPublic: !item.isPublic }); }} title={item.isPublic ? "Hide listing" : "Publish listing"} className={`rounded-lg p-2 disabled:opacity-40 ${item.isPublic ? "bg-emerald-50 text-emerald-600" : "bg-slate-100 text-slate-400"}`}><Globe size={14} /></button>
+              <button type="button" disabled={isDeleting} data-readonly-write onClick={() => handleDeleteClick(item)} title="Delete listing" className="rounded-lg bg-slate-100 p-2 text-slate-500 hover:bg-rose-100 hover:text-rose-700 disabled:opacity-50"><Trash2 size={14} /></button>
+            </div>}
+          />
 
           {/* DATA PANEL */}
-          {isPending ? (
+          {renderLegacyTable && (isPending ? (
             <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden animate-pulse">
               <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 bg-slate-50/50">
                 <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3">
@@ -929,9 +971,9 @@ export default function NomadListingsOverview() {
                 </table>
               </div>
             </div>
-          )}
+          ))}
         </div>
-      </PageFrame>
+      </PageShell>
 
       {showClaimModal ? (
         <ExistingCompanyClaimModal onClose={() => setShowClaimModal(false)} />

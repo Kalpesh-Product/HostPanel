@@ -2,7 +2,8 @@
 import { useRef, useState } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { Country, State, City } from "country-state-city";
-import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import ModuleHeader from "../../../components/page/ModuleHeader";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import publicAxios from "axios";
@@ -11,7 +12,7 @@ import UploadMultipleFilesInput from "../../../components/UploadMultipleFilesInp
 import WebsiteFormField from "../../../components/WebsiteFormField";
 import WebsiteMultiSelectField from "../../../components/WebsiteMultiSelectField";
 import useAuth from "../../../hooks/useAuth";
-import { Loader2 } from "lucide-react";
+import { Loader2, PackagePlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import useNomadListingCapacity, {
   normalizeNomadListingType,
@@ -398,25 +399,21 @@ const NomadListing = () => {
   };
 
   return (
-    <div className="p-4">
-      <PageFrame>
+    <div>
+      <PageShell>
         {/* HEADER */}
-        <div data-tour="nomad-listing-header" className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5 mb-4">
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-              Add Product
-            </h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">
-              Create a new listing for your co-working or co-living space on Wono Nomads.
-            </p>
-          </div>
-        </div>
+        <ModuleHeader
+          tourId="nomad-listing-header"
+          icon={PackagePlus}
+          title="Add Product"
+          subtitle="Create a new listing for your co-working or co-living space on Wono Nomads."
+        />
         <form
           ref={formRef}
           data-tour="nomad-listing-form"
           encType="multipart/form-data"
           onSubmit={handleSubmit(onSubmit)}
-          className="md:grid grid-cols-2 gap-4"
+          className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm md:grid-cols-2"
         >
           <div className="mb-4 md:mb-0" data-tour="nomad-listing-identity">
             {/* Company Title */}
@@ -1126,7 +1123,7 @@ const NomadListing = () => {
             </button>
           </div>
         </form>
-      </PageFrame>
+      </PageShell>
     </div>
   );
 };

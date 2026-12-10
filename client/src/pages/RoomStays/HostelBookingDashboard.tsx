@@ -13,9 +13,11 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "../../components/page/PageShell";
+import HeroBanner from "../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import hostelBannerImage from "../../assets/hostel-banner.jpg";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../lib/workspaceLocalization";
@@ -97,67 +99,6 @@ function SectionCard({
       </div>
       <div className={bodyClassName}>{children}</div>
     </section>
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string | number;
-  sub: string;
-  tone?: "blue" | "green" | "amber" | "violet" | "rose" | "slate";
-}) {
-  const tones = {
-    blue: {
-      card: "hover:border-l-blue-600",
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-    },
-    green: {
-      card: "hover:border-l-emerald-500",
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    amber: {
-      card: "hover:border-l-amber-500",
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-    },
-    violet: {
-      card: "hover:border-l-violet-500",
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-    },
-    rose: {
-      card: "hover:border-l-rose-500",
-      icon: "border-l-rose-500 bg-rose-50 text-rose-700",
-    },
-    slate: {
-      card: "hover:border-l-slate-500",
-      icon: "border-l-slate-500 bg-slate-100 text-slate-700",
-    },
-  };
-  return (
-    <div
-      className={`flex min-h-[108px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${tones[tone].card}`}
-    >
-      <div
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[20px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[9px] text-slate-500">{sub}</p>
-      </div>
-    </div>
   );
 }
 
@@ -372,163 +313,72 @@ export function RoomStayBookingDashboard({
     tooltip: { y: { formatter: (value: number) => formatCurrency(value) } },
   };
 
-  return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <div
-          data-tour={stayTour(roomType, "dashboard-banner")}
-          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
-        >
-          {isFounderScope ? (
-            <div data-tour={stayTour(roomType, "dashboard-unit-scope")} className="absolute right-6 top-5 z-10">
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
-            </div>
-          ) : null}
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={bannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3B82F6]/25 to-[#60A5FA]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[76%]">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">{title}</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-md text-[11px] font-pmedium leading-5 text-slate-500">
-                {description}
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+  const metricCards: MetricCard[] = [
+    { label: `Active ${resourcePlural}`, value: activeRooms.length, note: `${resourcePlural} enabled for booking`, badge: activeRooms.length ? "Bookable" : "None active", progress: rooms.length ? Math.round((activeRooms.length / rooms.length) * 100) : 0, icon: Bed, tone: "blue" },
+    { label: `Total ${inventoryPlural}`, value: totalInventory, note: `Capacity across active ${resourcePlural}`, badge: `${occupiedInventory} occupied`, progress: totalInventory ? Math.round((occupiedInventory / totalInventory) * 100) : 0, icon: Bed, tone: "violet" },
+    { label: `Available ${inventoryPlural}`, value: availableInventory, note: "Ready for a new booking", badge: availableInventory ? "Open" : "Full", progress: totalInventory ? Math.round((availableInventory / totalInventory) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+    { label: "Upcoming", value: upcoming.length, note: "Booked future stays", badge: upcoming.length ? "Arriving" : "Clear", progress: bookings.length ? Math.round((upcoming.length / bookings.length) * 100) : 0, icon: CalendarClock, tone: "cyan" },
+    { label: "Checked in", value: checkedIn.length, note: `Current ${occupantPlural}`, badge: checkedIn.length ? "In house" : "None", progress: totalInventory ? Math.round((occupiedInventory / totalInventory) * 100) : 0, icon: LogIn, tone: "emerald" },
+    { label: "Check-outs today", value: checkOutsToday, note: "Expected departures today", badge: checkOutsToday ? "Due today" : "None due", progress: checkedIn.length ? Math.round((checkOutsToday / checkedIn.length) * 100) : 0, icon: LogOut, tone: "amber" },
+    { label: "Revenue", value: formatCurrency(analytics?.summary?.revenue || 0), note: "Collected across the last 30 days", badge: `${analytics?.summary?.bookings || 0} bookings`, progress: analytics?.summary?.bookings ? 100 : 0, icon: TrendingUp, tone: "emerald" },
+    { label: "Outstanding", value: formatCurrency(outstanding), note: "Balance across active stays", badge: outstanding ? "To collect" : "Settled", progress: outstanding ? 100 : 0, icon: Wallet, tone: "rose" },
+  ];
 
-        {loadError && !isLoading ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
-            <AlertTriangle size={16} />
-            {loadError}
+  return (
+    <PageShell>
+      <div className="relative">
+        {isFounderScope ? (
+          <div data-tour={stayTour(roomType, "dashboard-unit-scope")} className="absolute right-6 top-5 z-10">
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
           </div>
         ) : null}
+        <HeroBanner
+          tourId={stayTour(roomType, "dashboard-banner")}
+          image={bannerImage}
+          titlePrimary={title}
+          titleAccent="Dashboard"
+          description={description}
+          tags={tags}
+        />
+      </div>
 
-        {!isLoading ? (
+      {loadError && !isLoading ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <AlertTriangle size={16} />
+          {loadError}
+        </div>
+      ) : null}
+
+      {!isLoading ? (
           <>
-            <div
-              data-tour={stayTour(roomType, "dashboard-stats")}
-              className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-4"
-            >
-              <StatTile
-                icon={<Bed size={18} />}
-                label={`Active ${resourcePlural}`}
-                value={activeRooms.length}
-                sub={`${resourcePlural} available for booking`}
-              />
-              <StatTile
-                icon={<Bed size={18} />}
-                label={`Total ${inventoryPlural}`}
-                value={totalInventory}
-                sub={`Across active ${resourcePlural}`}
-                tone="violet"
-              />
-              <StatTile
-                icon={<CheckCircle2 size={18} />}
-                label={`Available ${inventoryPlural}`}
-                value={availableInventory}
-                sub="Ready for booking"
-                tone="green"
-              />
-              <StatTile
-                icon={<CalendarClock size={18} />}
-                label="Upcoming"
-                value={upcoming.length}
-                sub="Booked future stays"
-                tone="blue"
-              />
-              <StatTile
-                icon={<LogIn size={18} />}
-                label="Checked in"
-                value={checkedIn.length}
-                sub={`Current ${occupantPlural}`}
-                tone="green"
-              />
-              <StatTile
-                icon={<LogOut size={18} />}
-                label="Check-outs today"
-                value={checkOutsToday}
-                sub="Expected departures"
-                tone="amber"
-              />
-              <StatTile
-                icon={<TrendingUp size={18} />}
-                label="Revenue"
-                value={formatCurrency(analytics?.summary?.revenue || 0)}
-                sub="Last 30 days"
-                tone="green"
-              />
-              <StatTile
-                icon={<Wallet size={18} />}
-                label="Outstanding"
-                value={formatCurrency(outstanding)}
-                sub="Across active stays"
-                tone="rose"
-              />
-            </div>
+            <MetricCardGrid tourId={stayTour(roomType, "dashboard-stats")} columns={4} cards={metricCards} />
 
-            <div data-tour={stayTour(roomType, "dashboard-modules")} className="mb-6">
-              <p className="text-sm font-pmedium text-slate-900">
-                Manage {title.toLowerCase()}
-              </p>
-              <p className="mt-1 text-[10px] text-slate-500">
-                Open a module to work with its dedicated {title.toLowerCase()} view.
-              </p>
-              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {modules.map((module) => {
-                  const Icon = module.icon;
-                  return (
-                    <DashboardModuleCard
-                      key={module.id}
-                      icon={<Icon size={19} />}
-                      title={module.title}
-                      route={`${routeBase}/list?tab=${module.id}`}
-                      description={module.description}
-                      color={module.color}
-                      state={{ moduleTitle: module.title }}
-                    />
-                  );
-                })}
-              </div>
-            </div>
+            <ModuleGridSection
+              tourId={stayTour(roomType, "dashboard-modules")}
+              title={`Manage ${title.toLowerCase()}`}
+              description={`Open a module to work with its dedicated ${title.toLowerCase()} view.`}
+              items={modules.map((module) => {
+                const Icon = module.icon;
+                return {
+                  icon: <Icon size={19} />,
+                  title: module.title,
+                  route: `${routeBase}/list?tab=${module.id}`,
+                  description: module.description,
+                  color: module.color,
+                  meta:
+                    module.id === "availability"
+                      ? `${availableInventory} available`
+                      : module.id === "reservations"
+                        ? `${upcoming.length} upcoming`
+                        : module.id === "guests"
+                          ? `${checkedIn.length} checked in`
+                          : `${bookings.filter((booking) => booking.status === "Checked-out" || booking.status === "Cancelled").length} records`,
+                  state: { moduleTitle: module.title },
+                };
+              })}
+            />
 
-            <div className="mb-4 flex flex-col gap-4">
+            <div className="flex flex-col gap-4">
               <SectionCard
                 dataTour={stayTour(roomType, "dashboard-booking-trend")}
                 title="Booking trend"
@@ -577,7 +427,7 @@ export function RoomStayBookingDashboard({
               </SectionCard>
             </div>
 
-            <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <SectionCard
                 dataTour={stayTour(roomType, "dashboard-status")}
                 title="Booking status"
@@ -695,8 +545,7 @@ export function RoomStayBookingDashboard({
             Loading {title.toLowerCase()} dashboard...
           </div>
         )}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }
 

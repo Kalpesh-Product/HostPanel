@@ -29,6 +29,7 @@ import ExportReportModal, {
   type ExportParams,
 } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
+import DatePickerField from "@/components/ui/DatePickerField";
 import { isDateInExportPeriod } from "@/utils/export-period";
 import {
   canAccessAdminDashboard,
@@ -3458,29 +3459,31 @@ export function TasksPage() {
                           <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
                             Start Date
                           </label>
-                          <input
-                            type="date"
+                          <DatePickerField
                             readOnly
-                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-500 outline-none cursor-not-allowed"
                             value={assignmentStartDateInput}
+                            ariaLabel="Task start date"
+                            size="field"
+                            surface="muted"
                           />
                         </div>
                         <div className="flex flex-col gap-1">
                           <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
                             Due Date <span className="text-red-400">*</span>
                           </label>
-                          <input
+                          <DatePickerField
                             required
-                            type="date"
                             min={assignmentStartDateInput}
-                            className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer"
                             value={taskForm.dueDate}
-                            onChange={(e) =>
+                            onChange={(nextDate) =>
                               setTaskForm({
                                 ...taskForm,
-                                dueDate: e.target.value,
+                                dueDate: nextDate,
                               })
                             }
+                            ariaLabel="Task due date"
+                            placeholder="Select due date"
+                            size="field"
                           />
                         </div>
                       </div>
@@ -4171,17 +4174,18 @@ export function TasksPage() {
                         <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
                           Deadline <span className="text-red-400">*</span>
                         </label>
-                        <input
+                        <DatePickerField
                           required
-                          type="date"
-                          className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer"
                           value={editForm.dueDate}
-                          onChange={(e) =>
+                          onChange={(nextDate) =>
                             setEditForm({
                               ...editForm,
-                              dueDate: e.target.value,
+                              dueDate: nextDate,
                             })
                           }
+                          ariaLabel="Task deadline"
+                          placeholder="Select deadline"
+                          size="field"
                         />
                       </div>
 
