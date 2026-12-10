@@ -1530,18 +1530,19 @@ export function ExpensesBudgetPage() {
 
   const tableTools = (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-      {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
-      <ReportExportButton onClick={() => setShowExportModal(true)} />
+      {isFounder && <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} />}
+      <ReportExportButton data-tour="finance-export" onClick={() => setShowExportModal(true)} />
     </div>
   );
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={activeTab} className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* ── Header ── */}
           <ModuleHeader
+            tourId="finance-expenses-page-header"
             icon={activeTab === 'estimated' ? PieChart : activeTab === 'extra' ? TrendingUp : Receipt}
             title={isDedicatedRoute ? EXPENSES_BUDGET_SECTION_META[routeSection!].title : 'Expenses & Budget'}
             subtitle={isDedicatedRoute ? EXPENSES_BUDGET_SECTION_META[routeSection!].subtitle : 'Core Module | Budget planning & expense tracking'}
@@ -1570,7 +1571,7 @@ export function ExpensesBudgetPage() {
 
           {/* ── Pill Tabs (DESIGN.md: pill-style with blue active bg) — only when reached without a dedicated section route ── */}
           {!isDedicatedRoute && (
-            <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="finance-expenses-page-tabs" className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {[
                 { key: "estimated", label: "PROJECTED ANNUAL BUDGET" },
                 { key: "extra", label: "EXTRA BUDGET REQUESTS" },
@@ -1594,6 +1595,7 @@ export function ExpensesBudgetPage() {
 
           {/* ── Stat Cards ── */}
           <MetricCardGrid
+            tourId="finance-expenses-page-stats"
             columns={4}
             cards={statCards.map((card, idx) => ({
               label: card.label,
@@ -1607,6 +1609,9 @@ export function ExpensesBudgetPage() {
           {/* ── Projected annual budget ── */}
           {activeTab === 'estimated' && (
             <DataTable
+              tableTourId="finance-expenses-page-records"
+              searchTourId="finance-expenses-page-search"
+              toolbarTourId="finance-expense-filters"
               rows={visibleEstimatedBudgets}
               rowKey={(budget) => String(budget.id)}
               pageSize={15}
@@ -1648,6 +1653,7 @@ export function ExpensesBudgetPage() {
                 <button
                   type="button"
                   onClick={() => setShowHistoricalImport(true)}
+                  data-tour="finance-historical-import"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
                   title="Upload a historical (already closed) budget for records"
                 >
@@ -1754,6 +1760,9 @@ export function ExpensesBudgetPage() {
           {/* ── Extra budget requests ── */}
           {activeTab === 'extra' && (
             <DataTable
+              tableTourId="finance-expenses-page-records"
+              searchTourId="finance-expenses-page-search"
+              toolbarTourId="finance-expense-filters"
               rows={visibleExtraBudgets}
               rowKey={(extra) => String(extra.id)}
               pageSize={15}
@@ -1873,6 +1882,9 @@ export function ExpensesBudgetPage() {
           {/* ── Expense history & invoices ── */}
           {activeTab === 'ledger' && (
             <DataTable
+              tableTourId="finance-expenses-page-records"
+              searchTourId="finance-expenses-page-search"
+              toolbarTourId="finance-expense-filters"
               rows={visibleLedger}
               rowKey={(log) => String(log.id)}
               pageSize={15}

@@ -1264,7 +1264,7 @@ export function DepartmentFinancePageV2({
                 <UploadCloud size={16} className="text-blue-500" />
                 <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
               </button>
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
+              <ReportExportButton data-tour="finance-export" onClick={() => setShowExportModal(true)} />
             </div>
           </div>
 
@@ -1589,7 +1589,7 @@ export function DepartmentFinancePageV2({
             {activeTab === 'projected' && isDraftBudget && (
               <div className="p-4 sm:p-6 lg:p-8 space-y-6">
                 {/* Drafting banner */}
-                <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div data-tour="dept-finance-draft" className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div>
                     <span className="px-2.5 py-1 bg-blue-100 text-blue-700 rounded-lg text-[9px] font-pmedium uppercase tracking-widest mb-2 inline-block">Drafting Phase</span>
                     <h3 className="text-base font-pmedium text-slate-900 flex items-center gap-2"><Building2 size={16} className="text-[#2563EB]" /> Set Projected Annual Budget</h3>

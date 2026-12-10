@@ -717,14 +717,15 @@ export default function LandlordPayablesPage() {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={tab} className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           <ModuleHeader
+            tourId="finance-landlord-page-header"
             icon={CreditCard}
             title="Landlord Payables"
             subtitle="Core Module | Rent payable to property owners, with a lease register and an append-only payment ledger"
-            actions={<ReportExportButton onClick={handleExport} />}
+            actions={<ReportExportButton data-tour="finance-export" onClick={handleExport} />}
           />
 
           {error ? (
@@ -742,6 +743,7 @@ export default function LandlordPayablesPage() {
 
           {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
           <div
+            data-tour="finance-landlord-page-tabs"
             className={
               isDedicatedRoute
                 ? "hidden"
@@ -781,6 +783,7 @@ export default function LandlordPayablesPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-landlord-page-stats"
             columns={4}
             cards={statCards.map((card) => ({
               label: card.label,
@@ -796,6 +799,8 @@ export default function LandlordPayablesPage() {
           {/* ── Payables table ── */}
           {tab === "payables" ? (
             <DataTable
+              tableTourId="finance-landlord-page-records"
+              searchTourId="finance-landlord-page-search"
               rows={visiblePayables}
               rowKey={(record) => String(record.id || record.recordId)}
               pageSize={15}
@@ -921,6 +926,8 @@ export default function LandlordPayablesPage() {
           ) : (
             /* ── Landlords table ── */
             <DataTable
+              tableTourId="finance-landlord-page-records"
+              searchTourId="finance-landlord-page-search"
               rows={visibleLandlords}
               rowKey={(landlord) => String(landlord.id)}
               pageSize={15}

@@ -273,13 +273,14 @@ export default function AccountingWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-accounting-banner"
         title="Accounting"
         description="A reconciled view of revenue, expenses, departmental spend, payroll costs, ledger movement, and profit performance."
         tags={["Ledger", "Departments", "Profit & Loss", "Reconciliation"]}
         image={accountingBannerImage}
         rightSlot={
           isFounder ? (
-            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} variant="banner" />
           ) : undefined
         }
       />
@@ -288,6 +289,7 @@ export default function AccountingWorkspaceDashboard() {
       ) : (
         <div className="mb-6">
           <MetricCardGrid
+            tourId="finance-accounting-stats"
             columns={4}
             cards={[
               {
@@ -369,6 +371,7 @@ export default function AccountingWorkspaceDashboard() {
 
       <div className="mb-6">
         <ModuleGridSection
+          tourId="finance-accounting-modules"
           title="Accounting modules"
           description="Open the ledger, department reconciliation, or profit-and-loss workspace."
           items={[
@@ -404,6 +407,7 @@ export default function AccountingWorkspaceDashboard() {
         <>
           <div className="mb-4">
             <DashboardSection
+              dataTour="finance-accounting-trend"
               title="Monthly revenue and expenses"
               subtitle="Twelve-month accounting movement from posted finance records."
             >
@@ -424,6 +428,7 @@ export default function AccountingWorkspaceDashboard() {
           </div>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <DashboardSection
+              dataTour="finance-accounting-entry-mix"
               title="Entry mix"
               subtitle="Accounting ledger split between income and expense postings."
             >
@@ -451,6 +456,7 @@ export default function AccountingWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-accounting-departments"
               title="Department budget position"
               subtitle="Projected versus actual spend for the busiest department plans."
             >
@@ -511,6 +517,7 @@ export default function AccountingWorkspaceDashboard() {
           ) : null}
 
           <DashboardSection
+            dataTour="finance-accounting-recent"
             title="Recent ledger activity"
             subtitle="Latest posted income and expense entries across finance sources."
             bodyClassName="max-h-[430px] overflow-y-auto p-0"

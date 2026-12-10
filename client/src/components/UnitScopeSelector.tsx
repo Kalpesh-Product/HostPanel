@@ -37,6 +37,7 @@ export default function UnitScopeSelector({
   variant = "toolbar",
   allowAllUnits = true,
   className = "",
+  tourId,
 }: {
   value: UnitScope;
   onChange: (next: UnitScope) => void;
@@ -46,6 +47,7 @@ export default function UnitScopeSelector({
    * makes sense there, never a combined "All Units" view. */
   allowAllUnits?: boolean;
   className?: string;
+  tourId?: string;
 }) {
   const { units, activeUnitId, canSwitch } = useUnitScopeOptions();
   if (!canSwitch) return null;
@@ -66,7 +68,7 @@ export default function UnitScopeSelector({
     : "-mt-0.5 max-w-[140px] bg-transparent text-[12px] font-pmedium text-slate-700 outline-none";
 
   return (
-    <div className={`${badgeClass} ${className}`}>
+    <div data-tour={tourId} className={`${badgeClass} ${className}`}>
       <MapPinned size={15} className={iconClass} />
       <div>
         <p className={labelClass}></p>

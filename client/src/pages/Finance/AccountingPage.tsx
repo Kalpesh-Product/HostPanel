@@ -954,18 +954,19 @@ export default function AccountingPage(): React.ReactElement {
 
   const tableTools = (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-      {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
-      <ReportExportButton onClick={() => setShowExportModal(true)} />
+      {isFounder && <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} />}
+      <ReportExportButton data-tour="finance-export" onClick={() => setShowExportModal(true)} />
     </div>
   );
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={activeTab} className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* ═══ HEADER ═══ */}
           <ModuleHeader
+            tourId="finance-accounting-page-header"
             icon={activeTab === 'ledger' ? Receipt : activeTab === 'departments' ? Building2 : BarChart3}
             title={isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].title : 'Accounting'}
             subtitle={isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].subtitle : 'Core Module | Ledger, department budgets & P&L reports'}
@@ -981,7 +982,7 @@ export default function AccountingPage(): React.ReactElement {
 
           {/* ═══ PILL TABS (DESIGN.md: pill-style with blue active bg) — only when reached without a dedicated section route ═══ */}
           {!isDedicatedRoute && (
-            <div className="mb-3 flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm shrink-0 [&::-webkit-scrollbar]:hidden">
+            <div data-tour="finance-accounting-page-tabs" className="mb-3 flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm shrink-0 [&::-webkit-scrollbar]:hidden">
               {([
                 ['ledger', Receipt, 'Ledger'],
                 ['departments', Building2, 'Departments'],
@@ -1009,6 +1010,7 @@ export default function AccountingPage(): React.ReactElement {
 
           {/* ═══ STAT CARDS ═══ */}
           <MetricCardGrid
+            tourId="finance-accounting-page-stats"
             columns={4}
             cards={
               activeTab === 'ledger'
@@ -1037,6 +1039,8 @@ export default function AccountingPage(): React.ReactElement {
           {/* ═══ LEDGER TABLE ═══ */}
           {activeTab === 'ledger' && (
             <DataTable
+              tableTourId="finance-accounting-page-records"
+              searchTourId="finance-accounting-page-search"
               rows={filteredLedger}
               rowKey={(entry) => String(entry.id)}
               pageSize={15}
@@ -1143,6 +1147,8 @@ export default function AccountingPage(): React.ReactElement {
           {/* ═══ DEPARTMENT TABLE ═══ */}
           {activeTab === 'departments' && (
             <DataTable
+              tableTourId="finance-accounting-page-records"
+              searchTourId="finance-accounting-page-search"
               rows={filteredDepartmentRows}
               rowKey={(dept) => String(dept.id)}
               pageSize={15}
@@ -1251,7 +1257,7 @@ export default function AccountingPage(): React.ReactElement {
 
           {/* ═══ P&L PANEL ═══ */}
           {activeTab === 'pnl' && (
-            <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+            <div data-tour="finance-accounting-page-pnl" className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
               <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row xl:items-center xl:justify-end gap-3 bg-slate-50/50">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
                   <select className="rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>

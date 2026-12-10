@@ -435,6 +435,7 @@ export function FinanceMonthExpensesPage() {
           </button>
 
           <ModuleHeader
+            tourId="finance-month-page-header"
             icon={Receipt}
             title={`${month.label} Monthly Expenses`}
             subtitle={`${request.department} | Monthly expense detail${month.title ? ` — ${month.title}` : ''}`}
@@ -446,6 +447,7 @@ export function FinanceMonthExpensesPage() {
           />
 
           <MetricCardGrid
+            tourId="finance-month-page-stats"
             columns={3}
             cards={[
               { label: 'Projected', value: formatCurrency(month.projected), note: 'Planned for this month', icon: Calendar, tone: 'blue' as const },
@@ -455,6 +457,7 @@ export function FinanceMonthExpensesPage() {
           />
 
           <DataTable
+            tableTourId="finance-month-page-records"
             rows={decoratedExpenses}
             rowKey={(row) => row.__rowKey}
             pageSize={15}

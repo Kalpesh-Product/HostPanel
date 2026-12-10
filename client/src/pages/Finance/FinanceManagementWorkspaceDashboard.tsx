@@ -698,7 +698,7 @@ export default function FinanceManagementWorkspaceDashboard() {
           image={financeBannerImage}
           rightSlot={
             accessType === "founder" ? (
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} variant="banner" />
             ) : undefined
           }
         />

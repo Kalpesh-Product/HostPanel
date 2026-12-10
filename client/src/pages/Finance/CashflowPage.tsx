@@ -291,6 +291,7 @@ export default function CashflowPage() {
           exportRows,
         );
       }}
+      data-tour="finance-export"
       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
     >
       <Download size={14} /> Export
@@ -298,11 +299,12 @@ export default function CashflowPage() {
   );
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={tab} className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* ── Header ── */}
           <ModuleHeader
+            tourId="finance-cashflow-page-header"
             icon={isByUnit ? Building2 : tab === "calendar" ? CalendarDays : TrendingUp}
             title={pageTitle}
             subtitle={pageSubtitle}
@@ -328,6 +330,7 @@ export default function CashflowPage() {
 
           {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
           <div
+            data-tour="finance-cashflow-page-tabs"
             className={
               isDedicatedRoute
                 ? "hidden"
@@ -363,6 +366,7 @@ export default function CashflowPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-cashflow-page-stats"
             columns={isByUnit ? 3 : 4}
             cards={
               isByUnit
@@ -409,6 +413,7 @@ export default function CashflowPage() {
           {/* ── Cashflow by month ── */}
           {tab === "cashflow" && !isByUnit ? (
             <DataTable
+              tableTourId="finance-cashflow-page-records"
               rows={rows}
               rowKey={(row) => String(row.periodKey)}
               pageSize={12}
@@ -484,6 +489,7 @@ export default function CashflowPage() {
           {/* ── Cash out by property / unit ── */}
           {isByUnit ? (
             <DataTable
+              tableTourId="finance-cashflow-page-units"
               rows={byUnit}
               rowKey={(unit) => String(unit.label)}
               pageSize={15}
@@ -525,6 +531,8 @@ export default function CashflowPage() {
           {/* ── Payment calendar ── */}
           {tab === "calendar" ? (
             <DataTable
+              tableTourId="finance-cashflow-page-calendar"
+              searchTourId="finance-cashflow-page-search"
               rows={filteredEvents}
               rowKey={(event) => String(event.id)}
               pageSize={15}

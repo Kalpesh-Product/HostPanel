@@ -489,7 +489,7 @@ export function DepartmentMonthExpensesPage() {
               </div>
             </div>
             <div className="flex-1 overflow-x-auto">
-              <table className="w-full text-left min-w-[700px]">
+              <table data-tour="finance-department-month-records" className="w-full text-left min-w-[700px]">
                 <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                   <tr>
                     <th className="w-[50px] px-5 py-4 text-center">Sr No</th>

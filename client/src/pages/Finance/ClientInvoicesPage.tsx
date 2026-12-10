@@ -506,6 +506,7 @@ export default function ClientInvoicesPage() {
       <PageFrame>
         <div className="flex flex-col gap-4">
           <ModuleHeader
+            tourId="finance-invoices-page-header"
             icon={Receipt}
             title="Client Invoices"
             subtitle="Core Module | Numbered receivables with tax, ageing and a collections ledger that posts to the books"
@@ -550,6 +551,7 @@ export default function ClientInvoicesPage() {
                     invoices as unknown as Record<string, any>[],
                   );
                 }}
+                data-tour="finance-export"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
               >
                 <Download size={14} /> Export
@@ -573,6 +575,7 @@ export default function ClientInvoicesPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-invoices-page-stats"
             columns={4}
             cards={statCards.map((card) => ({
               label: card.label,
@@ -587,6 +590,8 @@ export default function ClientInvoicesPage() {
 
           {/* ── Invoice table ── */}
           <DataTable
+            tableTourId="finance-invoices-page-records"
+            searchTourId="finance-invoices-page-search"
             rows={visibleInvoices}
             rowKey={(invoice) => String(invoice.id)}
             pageSize={15}

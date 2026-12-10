@@ -1668,19 +1668,20 @@ export function BillingPaymentsPage() {
   const tableTools = (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
       {isFounder && (
-        <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+        <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
       )}
-      <ReportExportButton onClick={() => setShowExportModal(true)} />
+      <ReportExportButton data-tour="finance-export" onClick={() => setShowExportModal(true)} />
     </div>
   );
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={activeTab} className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* ── Header ── */}
           <ModuleHeader
+            tourId="finance-billing-page-header"
             icon={Receipt}
             title={isDedicatedRoute ? BILLING_SECTION_META[routeSection!].title : 'Billing & Payments'}
             subtitle={isDedicatedRoute ? BILLING_SECTION_META[routeSection!].subtitle : 'Core Module | Invoicing, payroll & payment management'}
@@ -1702,7 +1703,7 @@ export function BillingPaymentsPage() {
 
           {/* ── Pill Tabs (DESIGN.md: pill-style with blue active bg) — only when reached without a dedicated section route ── */}
           {!isDedicatedRoute && (
-            <div className="mb-3 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div data-tour="finance-billing-page-tabs" className="mb-3 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Billing and payment sections">
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
@@ -1730,6 +1731,7 @@ export function BillingPaymentsPage() {
 
           {/* ── Stat Cards ── */}
           <MetricCardGrid
+            tourId="finance-billing-page-stats"
             columns={4}
             cards={statCards
               .filter((card) => card.label)
@@ -1745,6 +1747,8 @@ export function BillingPaymentsPage() {
           {/* ── Tenant deposits ── */}
           {activeTab === 'tenant' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleTenantBills}
               rowKey={(bill) => String(bill.id)}
               pageSize={15}
@@ -1834,6 +1838,8 @@ export function BillingPaymentsPage() {
           {/* ── Tenant rent ── */}
           {activeTab === 'rent' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleRentRecords}
               rowKey={(rent) => String(rent.recordId || rent.id)}
               pageSize={15}
@@ -1934,6 +1940,8 @@ export function BillingPaymentsPage() {
           {/* ── Virtual office rent ── */}
           {activeTab === 'virtualOffice' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleVoRecords}
               rowKey={(vo) => String(vo.id)}
               pageSize={15}
@@ -2046,6 +2054,8 @@ export function BillingPaymentsPage() {
           {/* ── Workation / alternate revenue ── */}
           {(activeTab === 'workation' || activeTab === 'alternateRevenue') && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleRevenueRecords}
               rowKey={(entry) => String(entry.id)}
               pageSize={15}
@@ -2168,6 +2178,8 @@ export function BillingPaymentsPage() {
           {/* ── Bookings ── */}
           {activeTab === 'bookings' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleBookings}
               rowKey={(booking) => String(booking.id)}
               pageSize={15}
@@ -2251,6 +2263,8 @@ export function BillingPaymentsPage() {
           {/* ── Payroll ── */}
           {activeTab === 'payroll' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={filteredPayrollEmployees}
               rowKey={(emp) => String(emp.id)}
               pageSize={15}
@@ -2339,6 +2353,8 @@ export function BillingPaymentsPage() {
           {/* ── Extra credits ── */}
           {activeTab === 'extraCredits' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleExtraCredits}
               rowKey={(cr) => String(cr._id || cr.id)}
               pageSize={15}
@@ -2418,6 +2434,8 @@ export function BillingPaymentsPage() {
           {/* ── Transaction history ── */}
           {activeTab === 'history' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={transactionHistory}
               rowKey={(tx) => String(tx.id)}
               pageSize={15}

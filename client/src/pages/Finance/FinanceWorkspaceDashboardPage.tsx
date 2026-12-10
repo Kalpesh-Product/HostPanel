@@ -213,16 +213,21 @@ function Panel({
   subtitle,
   action,
   bodyClassName = "p-5",
+  dataTour,
   children,
 }: {
   title: string;
   subtitle?: string;
   action?: ReactNode;
   bodyClassName?: string;
+  dataTour?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section
+      data-tour={dataTour}
+      className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
@@ -543,7 +548,10 @@ export default function FinanceWorkspaceDashboardPage() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <div
+          data-tour="finance-dept-banner"
+          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
+        >
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={financeBannerImage}
@@ -613,7 +621,10 @@ export default function FinanceWorkspaceDashboardPage() {
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            data-tour="finance-dept-stats"
+            className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          >
             <Stat
               icon={<PiggyBank size={20} />}
               label="Projected budget"
@@ -677,17 +688,21 @@ export default function FinanceWorkspaceDashboardPage() {
         )}
         {!loading ? (
           <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <TeamLiveStatusCard
-              department="finance"
-              viewAllRoute="/common-modules/attendance"
-            />
-            <DepartmentVisitorsCard
-              department="finance"
-              title="Finance Visitors"
-            />
+            <div data-tour="finance-dept-team">
+              <TeamLiveStatusCard
+                department="finance"
+                viewAllRoute="/common-modules/attendance"
+              />
+            </div>
+            <div data-tour="finance-dept-visitors">
+              <DepartmentVisitorsCard
+                department="finance"
+                title="Finance Visitors"
+              />
+            </div>
           </section>
         ) : null}
-        <div className="mb-6">
+        <div data-tour="finance-dept-modules" className="mb-6">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
               <p className="text-sm font-pmedium text-slate-900">
@@ -727,6 +742,7 @@ export default function FinanceWorkspaceDashboardPage() {
           <>
             <div className="mb-4">
               <Panel
+                dataTour="finance-dept-budget"
                 title="Workspace Budget: Projected vs Actual Spent"
                 subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plans across all departments.`}
                 action={
@@ -762,6 +778,7 @@ export default function FinanceWorkspaceDashboardPage() {
             </div>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <Panel
+                dataTour="finance-dept-revenue-trend"
                 title="Revenue Collection Trend"
                 subtitle="Finance ledger and confirmed revenue posted during the last 12 months."
               >
@@ -776,6 +793,7 @@ export default function FinanceWorkspaceDashboardPage() {
                 />
               </Panel>
               <Panel
+                dataTour="finance-dept-revenue-sources"
                 title="Revenue Sources"
                 subtitle="Collected finance entries grouped by source."
               >
@@ -798,6 +816,7 @@ export default function FinanceWorkspaceDashboardPage() {
             </div>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <Panel
+                dataTour="finance-dept-rent-status"
                 title="Rent Collection Status"
                 subtitle="Tenant and virtual-office rent records by payment state."
               >
@@ -818,6 +837,7 @@ export default function FinanceWorkspaceDashboardPage() {
                 )}
               </Panel>
               <Panel
+                dataTour="finance-dept-payroll-status"
                 title="Payroll Status"
                 subtitle="Current payroll cycle grouped by processing state."
               >
@@ -840,6 +860,7 @@ export default function FinanceWorkspaceDashboardPage() {
             </div>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <Panel
+                dataTour="finance-dept-recent-revenue"
                 title="Recent Revenue Entries"
                 subtitle="Latest ledger and manual revenue activity."
                 bodyClassName=""
@@ -878,6 +899,7 @@ export default function FinanceWorkspaceDashboardPage() {
                 />
               </Panel>
               <Panel
+                dataTour="finance-dept-receivables"
                 title="Outstanding Receivables"
                 subtitle="Latest tenant and virtual-office rent cycles."
                 bodyClassName=""
@@ -919,6 +941,7 @@ export default function FinanceWorkspaceDashboardPage() {
             </div>
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <Panel
+                dataTour="finance-dept-payroll-cycle"
                 title="Current Payroll Cycle"
                 subtitle="Employee net payable and payment processing state."
                 bodyClassName=""
@@ -967,6 +990,7 @@ export default function FinanceWorkspaceDashboardPage() {
                 />
               </Panel>
               <Panel
+                dataTour="finance-dept-control"
                 title="Finance Control Snapshot"
                 subtitle="Immediate operational checks for the finance team."
               >

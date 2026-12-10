@@ -313,12 +313,14 @@ export default function FinanceInsightsWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-insights-banner"
         title="Finance Insights"
         description="Cash-basis operating result month by month, cost mix, and the money already committed forward — the answer before the table."
         tags={["P&L Trend", "Forecast", "Cost Mix", "3-Year View"]}
         image={insightsBannerImage}
         rightSlot={
           <UnitScopeSelector
+            tourId="finance-unit-scope"
             value={unitScope}
             onChange={setUnitScope}
             variant="banner"
@@ -330,6 +332,7 @@ export default function FinanceInsightsWorkspaceDashboard() {
       ) : (
         <div className="mb-6">
           <MetricCardGrid
+            tourId="finance-insights-stats"
             columns={4}
             cards={[
               {
@@ -441,6 +444,7 @@ export default function FinanceInsightsWorkspaceDashboard() {
 
       <div className="mb-6">
         <ModuleGridSection
+          tourId="finance-insights-modules"
           title="Finance Insights modules"
           description="Each analysis below is also a direct entry point."
           items={[
@@ -508,6 +512,7 @@ export default function FinanceInsightsWorkspaceDashboard() {
         <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-insights-trend"
               title="Revenue, cost and net result"
               subtitle={trendSubtitle}
             >
@@ -540,6 +545,7 @@ export default function FinanceInsightsWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-insights-mix"
               title="Where the money goes"
               subtitle="Cost mix over the same window, split by the ledger it came from."
             >
@@ -562,6 +568,7 @@ export default function FinanceInsightsWorkspaceDashboard() {
           </div>
           <div className="mb-4">
             <DashboardSection
+              dataTour="finance-insights-utility"
               title="Utility billing by month"
               subtitle={`Computed from sub-meter reading deltas across ${numeric(data.utilitySummary.meterCount)} meters — units used × tariff plus the fixed charge, never a typed total.`}
             >
@@ -585,6 +592,7 @@ export default function FinanceInsightsWorkspaceDashboard() {
             </DashboardSection>
           </div>
           <DashboardSection
+            dataTour="finance-insights-table"
             title="Monthly operating result"
             subtitle="Latest ten months. Statutory deposits sit in cashflow but are excluded here — they are liabilities, not expenses."
             bodyClassName="max-h-[420px] overflow-y-auto p-0"

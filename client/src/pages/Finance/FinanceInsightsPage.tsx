@@ -897,6 +897,7 @@ export default function FinanceInsightsPage() {
           }
           exportRowsAsCsv(`finance-departments-${stamp}`, columns, deptRows as Record<string, any>[]);
         }}
+        data-tour="finance-export"
         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
       >
         <Download size={14} /> Export
@@ -919,6 +920,7 @@ export default function FinanceInsightsPage() {
         <div className="flex flex-col gap-4">
           {/* ── Header ── */}
           <ModuleHeader
+            tourId="finance-insights-page-header"
             icon={CalendarClock}
             title="Finance Insights"
             subtitle="Core Module | Operating result and committed money ahead."
@@ -980,6 +982,7 @@ export default function FinanceInsightsPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-insights-page-stats"
             columns={4}
             cards={statCards.map((card) => ({
               label: card.label,
@@ -1001,6 +1004,7 @@ export default function FinanceInsightsPage() {
           {/* ── Trend table ── */}
           {tab === "trend" ? (
             <DataTable
+              tableTourId="finance-insights-page-records"
               rows={trendRows}
               rowKey={(row) => String(row.periodKey)}
               pageSize={12}
@@ -1063,6 +1067,7 @@ export default function FinanceInsightsPage() {
           {tab === "forecast" ? (
             <>
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={projectionRows}
                 rowKey={(row) => String(row.periodKey)}
                 pageSize={12}
@@ -1107,6 +1112,7 @@ export default function FinanceInsightsPage() {
           {tab === "departments" ? (
             <>
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={filteredDeptRows}
                 rowKey={(row) => String(row.planId || row.department)}
                 pageSize={15}
@@ -1161,6 +1167,7 @@ export default function FinanceInsightsPage() {
           {tab === "snapshot" ? (
             <>
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={snapshotRows}
                 rowKey={(row) => String(row.fiscalYear)}
                 pageSize={12}
@@ -1231,6 +1238,7 @@ export default function FinanceInsightsPage() {
           {tab === "space" ? (
             <>
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={filteredBuildings}
                 rowKey={(row: any) => String(row.name)}
                 pageSize={15}
@@ -1320,6 +1328,7 @@ export default function FinanceInsightsPage() {
               ) : null}
 
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={filteredSpaces.slice(0, 100)}
                 rowKey={(row: any) => String(row.id || row.name)}
                 pageSize={15}
@@ -1375,6 +1384,7 @@ export default function FinanceInsightsPage() {
             <>
               {/* ── Utility sub-meter billing ── */}
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={filteredMeters}
                 rowKey={(meter: any) => String(meter.id)}
                 pageSize={15}

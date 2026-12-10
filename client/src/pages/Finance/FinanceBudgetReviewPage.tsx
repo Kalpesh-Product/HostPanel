@@ -341,6 +341,7 @@ export function FinanceBudgetReviewPage() {
             <ArrowLeft size={13} /> Back
           </button>
           <ModuleHeader
+            tourId="finance-review-page-header"
             icon={PieChart}
             title={`${request.department} Annual Budget Review`}
             subtitle={`${reviewer === 'owner' ? 'Founder approval desk' : 'Finance Manager approval desk'} | ${request.department}`}
@@ -355,6 +356,7 @@ export function FinanceBudgetReviewPage() {
           />
 
           <MetricCardGrid
+            tourId="finance-review-page-stats"
             columns={4}
             cards={[
               { label: 'Department', value: request.department, note: 'Budget owner', icon: Building2, tone: 'blue' as const },
@@ -427,6 +429,7 @@ export function FinanceBudgetReviewPage() {
           )}
 
           <DataTable
+            tableTourId="finance-review-page-records"
             rows={filteredMonths}
             rowKey={(month: any) => String(month.key)}
             pageSize={15}

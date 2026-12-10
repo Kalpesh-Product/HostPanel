@@ -609,14 +609,15 @@ export default function StatutoryCompliancePage() {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={tab} className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           <ModuleHeader
+            tourId="finance-statutory-page-header"
             icon={ShieldCheck}
             title="Compliance"
             subtitle="Manage statutory filings, compliance documents, agreements, and audit activity."
-            actions={tab !== "documents" ? <ReportExportButton onClick={handleExport} /> : undefined}
+            actions={tab !== "documents" ? <ReportExportButton data-tour="finance-export" onClick={handleExport} /> : undefined}
           />
 
           {error ? (
@@ -634,6 +635,7 @@ export default function StatutoryCompliancePage() {
 
           {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
           <div
+            data-tour="finance-statutory-page-tabs"
             className={
               isDedicatedRoute
                 ? "hidden"
@@ -672,6 +674,7 @@ export default function StatutoryCompliancePage() {
           {/* ── Stats ── */}
           <div className={tab === "documents" ? "hidden" : ""}>
             <MetricCardGrid
+              tourId="finance-statutory-page-stats"
               columns={4}
               cards={(tab === "statutory"
               ? statCards
@@ -777,6 +780,7 @@ export default function StatutoryCompliancePage() {
                 <p className="text-[10px] text-slate-400">Uploaded from tenant onboarding — read-only here</p>
               </div>
               <DataTable
+                tableTourId="finance-statutory-page-agreements"
                 rows={vault.tenants}
                 rowKey={(row: any) => String(row.companyId || row.companyName)}
                 pageSize={15}
@@ -868,6 +872,7 @@ export default function StatutoryCompliancePage() {
                 <p className="text-[10px] text-slate-400">Executed lease copies from Landlord Payables</p>
               </div>
               <DataTable
+                tableTourId="finance-statutory-page-leases"
                 rows={vault.landlords}
                 rowKey={(row: any) => String(row.id || row.name)}
                 pageSize={15}
@@ -945,6 +950,8 @@ export default function StatutoryCompliancePage() {
           {/* ── Statutory table ── */}
           {tab === "statutory" ? (
             <DataTable
+              tableTourId="finance-statutory-page-records"
+              searchTourId="finance-statutory-page-search"
               rows={visibleObligations}
               rowKey={(entry) => String(entry.id)}
               pageSize={15}
@@ -1096,11 +1103,17 @@ export default function StatutoryCompliancePage() {
           ) : null}
 
           {/* ── Compliance documents (registrations + director KYC) ── */}
-          {tab === "documents" ? <ComplianceDocumentsPanel /> : null}
+          {tab === "documents" ? (
+            <div data-tour="finance-statutory-page-documents">
+              <ComplianceDocumentsPanel />
+            </div>
+          ) : null}
 
           {/* ── SOP table ── */}
           {tab === "sops" ? (
             <DataTable
+              tableTourId="finance-statutory-page-sops"
+              searchTourId="finance-statutory-page-search"
               rows={sops}
               rowKey={(doc) => String(doc.id)}
               pageSize={15}
@@ -1210,6 +1223,8 @@ export default function StatutoryCompliancePage() {
           {/* ── Audit trail ── */}
           {tab === "activity" ? (
             <DataTable
+              tableTourId="finance-statutory-page-activity"
+              searchTourId="finance-statutory-page-search"
               rows={auditEvents}
               rowKey={(event) => String(event.id)}
               pageSize={15}

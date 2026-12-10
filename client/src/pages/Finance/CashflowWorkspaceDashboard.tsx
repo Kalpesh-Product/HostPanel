@@ -262,12 +262,14 @@ export default function CashflowWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-cashflow-banner"
         title="Cashflow & Calendar"
         description="Money in against money out for the closed months, what is still owed in either direction, and every open due date for the next six weeks."
         tags={["Cash In / Out", "Burn", "Open Dues", "Payment Calendar"]}
         image={cashflowBannerImage}
         rightSlot={
           <UnitScopeSelector
+            tourId="finance-unit-scope"
             value={unitScope}
             onChange={setUnitScope}
             variant="banner"
@@ -279,6 +281,7 @@ export default function CashflowWorkspaceDashboard() {
       ) : (
         <div className="mb-6">
           <MetricCardGrid
+            tourId="finance-cashflow-stats"
             columns={4}
             cards={[
               {
@@ -388,6 +391,7 @@ export default function CashflowWorkspaceDashboard() {
 
       <div className="mb-6">
         <ModuleGridSection
+          tourId="finance-cashflow-modules"
           title="Cashflow & Calendar modules"
           description="The movement ledger, the operational due calendar and the cash-out breakdown."
           items={[
@@ -423,6 +427,7 @@ export default function CashflowWorkspaceDashboard() {
         <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-cashflow-trend"
               title="Cash in versus cash out"
               subtitle="Twelve closed months of recognised money, not promises."
             >
@@ -448,6 +453,7 @@ export default function CashflowWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-cashflow-mix"
               title="What the money leaves for"
               subtitle="Outflow mix over the same twelve months."
             >
@@ -469,6 +475,7 @@ export default function CashflowWorkspaceDashboard() {
             </DashboardSection>
           </div>
           <DashboardSection
+            dataTour="finance-cashflow-calendar"
             title="Next 45 days of due dates"
             subtitle="Open tenant rent in, and landlord rent, statutory filings and vendor bills out — soonest first."
             bodyClassName="max-h-[430px] overflow-y-auto p-0"

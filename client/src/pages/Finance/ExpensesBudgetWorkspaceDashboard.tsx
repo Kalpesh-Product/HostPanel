@@ -177,6 +177,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-expenses-banner"
         title="Expenses & Budget"
         description="Projected budgets, approval queues, actual spending, invoice readiness, and department utilisation in one working view."
         tags={[
@@ -188,7 +189,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
         image={financeBannerImage}
         rightSlot={
           isFounder ? (
-            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} variant="banner" />
           ) : undefined
         }
       />
@@ -197,6 +198,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
       ) : (
         <div className="mb-6">
           <MetricCardGrid
+            tourId="finance-expenses-stats"
             columns={4}
             cards={[
               {
@@ -287,6 +289,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
 
       <div className="mb-6">
         <ModuleGridSection
+          tourId="finance-expenses-modules"
           title="Expenses & Budget modules"
           description="Open each finance working area directly from this dashboard."
           items={[
@@ -322,6 +325,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
         <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-expenses-budget-control"
               title="Department budget control"
               subtitle="Projected versus actual spending for every department plan."
             >
@@ -350,6 +354,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-expenses-decisions"
               title="Request decisions"
               subtitle="Annual and extra-budget requests grouped by finance outcome."
             >
@@ -411,6 +416,7 @@ export default function ExpensesBudgetWorkspaceDashboard() {
           ) : null}
 
           <DashboardSection
+            dataTour="finance-expenses-utilisation"
             title="Department utilisation"
             subtitle="Budget position, utilisation, and expense-entry volume by department."
             bodyClassName="max-h-[420px] overflow-y-auto p-0"

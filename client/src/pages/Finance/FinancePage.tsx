@@ -499,7 +499,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+              <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} />
               {errorMessage && (
                 <div className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-xs font-semibold border border-red-200">
                   {errorMessage}

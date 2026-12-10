@@ -286,10 +286,11 @@ export default function VendorsPage() {
       <PageFrame>
         <div className="flex flex-col gap-4">
           <ModuleHeader
+            tourId="finance-vendors-page-header"
             icon={Users}
             title="Vendors & Payables"
             subtitle="Core Module | Vendor master with tax and bank details, and a per-vendor bill ledger"
-            actions={<ReportExportButton onClick={handleExport} />}
+            actions={<ReportExportButton data-tour="finance-export" onClick={handleExport} />}
           />
 
           {error ? (
@@ -307,6 +308,7 @@ export default function VendorsPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-vendors-page-stats"
             columns={4}
             cards={[
               {
@@ -359,6 +361,8 @@ export default function VendorsPage() {
 
           {/* ── Vendor table ── */}
           <DataTable
+            tableTourId="finance-vendors-page-master"
+            searchTourId="finance-vendors-page-search"
             rows={vendors}
             rowKey={(vendor) => String(vendor.id)}
             pageSize={15}
@@ -473,6 +477,7 @@ export default function VendorsPage() {
                 </p>
               </div>
               <DataTable
+                tableTourId="finance-vendors-page-unregistered"
                 compact
                 paginate={false}
                 rows={unregistered}
@@ -675,6 +680,7 @@ export default function VendorsPage() {
         >
           <div className="overflow-hidden rounded-xl border border-slate-100">
             <DataTable
+              tableTourId="finance-vendors-page-ledger"
               compact
               paginate={false}
               rows={ledger?.bills || []}
