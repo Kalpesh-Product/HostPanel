@@ -22,9 +22,12 @@ import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/Ins
 import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
+import UnitScopeSelector, { type UnitOption, type UnitScope } from "../../components/UnitScopeSelector";
 import financeBannerImage from "../../assets/finance-dashboard-banner.webp";
 import { DEFAULT_FISCAL_YEAR } from "../../features/finance/utils/fiscalYear";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
+import useAuth from "../../hooks/useAuth";
+import { getStoredUser } from "../../lib/auth-session";
 import {
   getFinanceIncomeLedger,
   getFinanceRevenueEntries,
@@ -37,6 +40,8 @@ import {
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
 import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
+import { mergeFinanceSnapshotsAcrossUnits } from "./FinanceModuleDashboardShared";
 
 type Row = Record<string, any>;
 type DashboardData = {
@@ -328,6 +333,15 @@ function Table({
 
 export default function FinanceWorkspaceDashboardPage() {
   const access = useDashboardAccess();
+  const { auth } = useAuth();
+  const user = useMemo(() => (getStoredUser() ?? auth?.user) as {
+    workspaceMembership?: { role?: string };
+    role?: string;
+    primaryWorkspace?: string;
+    accessibleWorkspaces?: UnitOption[];
+  } | null, [auth?.user]);
+  const isFounder = isFounderFinanceRole(user?.workspaceMembership?.role || user?.role || "");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const [data, setData] = useState<DashboardData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -337,16 +351,18 @@ export default function FinanceWorkspaceDashboardPage() {
     let cancelled = false;
     setLoading(true);
     setError("");
-    Promise.allSettled([
-      getFinanceSnapshot(DEFAULT_FISCAL_YEAR),
-      getTenantBillingSnapshot({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getTenantRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getVirtualOfficeRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getFinanceIncomeLedger({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getFinanceRevenueEntries({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getPayrollSnapshot(),
-    ]).then((results) => {
-      if (cancelled) return;
+    const loadUnit = async (workspaceId?: string) => {
+      const unitParams = workspaceId ? { workspaceId } : undefined;
+      const params = { fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParams };
+      const results = await Promise.allSettled([
+        getFinanceSnapshot(DEFAULT_FISCAL_YEAR, workspaceId),
+        getTenantBillingSnapshot(params),
+        getTenantRentRecords(params),
+        getVirtualOfficeRentRecords(params),
+        getFinanceIncomeLedger(params),
+        getFinanceRevenueEntries(params),
+        getPayrollSnapshot(unitParams),
+      ]);
       const get = (index: number) =>
         results[index].status === "fulfilled"
           ? (results[index] as PromiseFulfilledResult<any>).value || {}
@@ -354,7 +370,7 @@ export default function FinanceWorkspaceDashboardPage() {
       const rent = get(2);
       const virtualRent = get(3);
       const payroll = get(6);
-      setData({
+      const data: DashboardData = {
         snapshot: get(0),
         billing: list(get(1)?.records || get(1)?.billing || get(1)),
         rents: [
@@ -364,9 +380,37 @@ export default function FinanceWorkspaceDashboardPage() {
         income: list(get(4)?.entries || get(4)?.records || get(4)),
         revenue: list(get(5)?.entries || get(5)?.records || get(5)),
         payroll: list(payroll?.currentCycle?.employees || payroll?.employees),
-      });
+      };
+      return { data, failed: results.some((result) => result.status === "rejected") };
+    };
+
+    const units = user?.accessibleWorkspaces ?? [];
+    const selectedUnit = isFounder ? units.find((unit) => unit.id === unitScope) : undefined;
+    const combinedUnits = isFounder && unitScope === "all" && units.length > 1 ? units : [];
+    const requests = combinedUnits.length
+      ? combinedUnits.map((unit) => loadUnit(unit.id))
+      : [loadUnit(selectedUnit?.id)];
+
+    Promise.all(requests).then((results) => {
+      if (cancelled) return;
+      if (combinedUnits.length) {
+        setData({
+          snapshot: mergeFinanceSnapshotsAcrossUnits(combinedUnits.map((unit, index) => ({
+            unitId: unit.id,
+            unitName: unit.workspaceName,
+            snapshot: results[index].data.snapshot,
+          }))),
+          billing: results.flatMap(({ data }) => data.billing),
+          rents: results.flatMap(({ data }) => data.rents),
+          income: results.flatMap(({ data }) => data.income),
+          revenue: results.flatMap(({ data }) => data.revenue),
+          payroll: results.flatMap(({ data }) => data.payroll),
+        });
+      } else {
+        setData(results[0].data);
+      }
       setError(
-        results.some((result) => result.status === "rejected")
+        results.some(({ failed }) => failed)
           ? "Some budget, billing, revenue, or payroll data could not be refreshed."
           : "",
       );
@@ -375,7 +419,7 @@ export default function FinanceWorkspaceDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [refresh]);
+  }, [isFounder, refresh, unitScope, user]);
 
   const modules = useMemo(() => {
     if (access.isLoading) return [...MODULES];
@@ -603,6 +647,19 @@ export default function FinanceWorkspaceDashboardPage() {
                 )}
               </div>
             </div>
+            {isFounder && (
+              <div className="absolute right-3 top-3 sm:right-5 sm:top-5">
+                <UnitScopeSelector
+                  tourId="finance-unit-scope"
+                  value={unitScope}
+                  onChange={(scope) => {
+                    setLoading(true);
+                    setUnitScope(scope);
+                  }}
+                  variant="banner"
+                />
+              </div>
+            )}
           </div>
         </div>
         {error ? (

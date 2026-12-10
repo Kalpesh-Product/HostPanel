@@ -120,6 +120,7 @@ const CUSTOM_PAGE_TOURS: CustomTourRoute[] = [
     description: "The Finance dashboard brings budgets, collections, payroll, accounting and approvals into one working view. This tour walks the totals, the finance modules, the budget and revenue charts, and each ledger below.",
     introSelector: '[data-tour="finance-dept-banner"]',
     steps: [
+      financeUnitScopeStep,
       { selector: '[data-tour="finance-dept-stats"]', title: "Finance totals", description: "Eight live cards summarize projected budget, actual spend, budget remaining, revenue collected, receivables pending, deposits received, payroll payable, and the approval queue. Every value follows the selected financial year and updates as finance records are added or paid." },
       { selector: '[data-tour="finance-dept-team"]', title: "Team Live Status", description: "Shows who in Finance is currently clocked in and working, so you can see the department's live coverage at a glance." },
       { selector: '[data-tour="finance-dept-visitors"]', title: "Finance Visitors", description: "Summarizes today's foot traffic for the Finance department — the visitors currently in or expected at the department." },
