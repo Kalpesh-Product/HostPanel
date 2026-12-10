@@ -1842,6 +1842,7 @@ export default function HRPayrollPage({
                         type="button"
                         onClick={() => handleToggleStatutorySetting(!statutoryEnabled)}
                         disabled={isSavingStatutorySetting}
+                        data-readonly-write
                         title={statutoryEnabled
                           ? "PF/ESI/TDS are deducted automatically. Click to disable until your company is EPFO/ESIC-registered."
                           : "PF/ESI/TDS are currently disabled for this workspace. Click to enable."}
@@ -1929,6 +1930,7 @@ export default function HRPayrollPage({
                       <button
                         onClick={handleRetryPayslipEmails}
                         disabled={isRetryingEmails}
+                        data-readonly-write
                         title="Re-send any payslip email that hasn't been delivered yet"
                         className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-[#0F172A] shadow-lg shadow-slate-950/20 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                       >
@@ -2024,6 +2026,7 @@ export default function HRPayrollPage({
                                   {payrollStatus === "Pending" && emp.profileId && (
                                     <button
                                       onClick={() => handleToggleExclude(emp.profileId as string, !emp.isExcluded)}
+                                      data-readonly-write
                                       title={emp.isExcluded ? "Re-include in this cycle" : "Exclude from this cycle"}
                                       className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${emp.isExcluded ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600"}`}
                                     >

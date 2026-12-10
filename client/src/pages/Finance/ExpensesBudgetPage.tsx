@@ -1981,7 +1981,7 @@ export function ExpensesBudgetPage() {
                     <button
                       type="button"
                       onClick={() => handleMarkPaidForExpense(log)}
-                      disabled={isUpdatingExpense}
+                      disabled={isReadOnly || isUpdatingExpense}
                       className="p-2 bg-white border border-emerald-200 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all shadow-sm disabled:opacity-50"
                       title="Mark Paid"
                     >
@@ -2448,7 +2448,7 @@ export function ExpensesBudgetPage() {
                 <button
                   type="button"
                   onClick={() => handleMarkPaidForExpense(viewingExpense)}
-                  disabled={isUpdatingExpense}
+                  disabled={isReadOnly || isUpdatingExpense}
                   className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-xs font-pmedium text-white shadow-sm hover:bg-emerald-700 transition-all disabled:opacity-50"
                 >
                   <CheckCircle2 size={14} />

@@ -769,6 +769,7 @@ export function DepartmentMonthExpensesPage() {
               {canManagePayments && viewingExpense.expense.paymentStatus !== 'Paid' && (
                 <button
                   onClick={() => handleMarkPaid(viewingExpense.month, viewingExpense.expense)}
+                  data-readonly-write
                   className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 transition-all flex items-center gap-1.5"
                 >
                   <CheckCircle2 size={14} /> Mark as Paid

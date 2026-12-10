@@ -1403,7 +1403,7 @@ function OwnerOrderDialog({
             </button>
           )}
           {liveOrder.status === "Served" && (
-            <button onClick={markPaid} disabled={busy} className={SAVE_BUTTON}>
+            <button onClick={markPaid} disabled={busy} data-readonly-write className={SAVE_BUTTON}>
               {busy && <Loader2 size={13} className="animate-spin" />} Discount &amp; settle bill
             </button>
           )}

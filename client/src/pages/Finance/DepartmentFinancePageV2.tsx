@@ -2247,7 +2247,9 @@ export function DepartmentFinancePageV2({
               {canManagePayments && viewingExpense.expense.paymentStatus !== 'Paid' && (
                 <button
                   onClick={() => handleMarkPaid(viewingExpense.month, viewingExpense.expense)}
-                  className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 transition-all flex items-center gap-1.5"
+                  disabled={isReadOnly}
+                  title={readOnlyTooltip}
+                  className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 transition-all flex items-center gap-1.5 disabled:opacity-60"
                 >
                   <CheckCircle2 size={14} /> Mark as Paid
                 </button>

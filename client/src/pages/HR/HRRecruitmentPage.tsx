@@ -299,9 +299,9 @@ function CandidateDetailModal({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
-              title="Send Email"
+              title={isReadOnly ? readOnlyTooltip : "Send Email"}
               onClick={() => onSendEmail(candidate)}
-              disabled={busyId === candidate.id}
+              disabled={isReadOnly || busyId === candidate.id}
               className="w-8 h-8 bg-white border border-slate-200 rounded-xl flex items-center justify-center text-slate-400 shadow-sm hover:text-[#2563EB] hover:bg-blue-50 transition-colors disabled:opacity-60"
             >
               {busyId === candidate.id ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} />}
@@ -404,7 +404,8 @@ function CandidateDetailModal({
               </button>
               <button
                 onClick={() => candidate.id && onAccept(candidate.id)}
-                disabled={busyId === candidate.id}
+                disabled={isReadOnly || busyId === candidate.id}
+                title={readOnlyTooltip}
                 className="flex-1 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[12px] shadow-sm hover:bg-blue-700 transition-all flex items-center justify-center gap-1.5 disabled:opacity-60"
               >
                 <CheckCircle2 size={14} /> Accept for Screening
@@ -1021,6 +1022,7 @@ export default function HRRecruitmentPage({
 } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
 
   const [activeTab, setActiveTab] = useState(modulePage || "jobs");
   const [showExportModal, setShowExportModal] = useState(false);
@@ -1890,8 +1892,8 @@ export default function HRRecruitmentPage({
                               <button
                                 type="button"
                                 onClick={() => handleToggleJobStatus(job)}
-                                disabled={togglingActiveJobCode === job.jobCode}
-                                title={job.isActive ? "Deactivate" : "Activate"}
+                                disabled={isReadOnly || togglingActiveJobCode === job.jobCode}
+                                title={isReadOnly ? readOnlyTooltip : (job.isActive ? "Deactivate" : "Activate")}
                                 className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                                   job.isActive
                                     ? "bg-emerald-100 text-emerald-600 hover:bg-rose-100 hover:text-rose-600"
@@ -1909,8 +1911,8 @@ export default function HRRecruitmentPage({
                               <button
                                 type="button"
                                 onClick={() => handleToggleWebsitePost(job)}
-                                disabled={togglingWebsiteJobCode === job.jobCode}
-                                title={job.isPostedOnWebsite ? "Remove from website" : "Post to website"}
+                                disabled={isReadOnly || togglingWebsiteJobCode === job.jobCode}
+                                title={isReadOnly ? readOnlyTooltip : (job.isPostedOnWebsite ? "Remove from website" : "Post to website")}
                                 className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                                   job.isPostedOnWebsite
                                     ? "bg-blue-100 text-blue-600 hover:bg-rose-100 hover:text-rose-600"

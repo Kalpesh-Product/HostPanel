@@ -2145,8 +2145,8 @@ export function BillingPaymentsPage() {
                     <button
                       type="button"
                       onClick={() => void handleConfirmRevenue(entry)}
-                      disabled={isProcessingAction}
-                      title="Recognize this revenue as received"
+                      disabled={isReadOnly || isProcessingAction}
+                      title={isReadOnly ? readOnlyTooltip : "Recognize this revenue as received"}
                       className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm disabled:opacity-60"
                     >
                       <CheckCircle2 size={14} />
@@ -2586,7 +2586,7 @@ export function BillingPaymentsPage() {
             </div>
             <div className="px-6 sm:px-8 py-4 bg-white border-t border-slate-100 flex justify-end gap-2 shrink-0">
               <button type="button" onClick={() => setShowAddRevenue(false)} disabled={isSubmittingRevenue} className="px-5 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-xl font-pmedium text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all">Cancel</button>
-              <button type="button" onClick={() => void handleAddRevenueSubmit()} disabled={isSubmittingRevenue} className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-widest shadow-sm hover:bg-primary/95 transition-all disabled:opacity-60 flex items-center gap-1.5">
+              <button type="button" onClick={() => void handleAddRevenueSubmit()} disabled={isReadOnly || isSubmittingRevenue} title={readOnlyTooltip} className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-widest shadow-sm hover:bg-primary/95 transition-all disabled:opacity-60 flex items-center gap-1.5">
                 <CheckCircle2 size={12} /> {isSubmittingRevenue ? 'Saving...' : 'Save Revenue'}
               </button>
             </div>
@@ -2702,7 +2702,7 @@ export function BillingPaymentsPage() {
               {showReverseRevenue ? (
                 <>
                   <button type="button" onClick={() => { setShowReverseRevenue(false); setReverseReason(''); }} className="px-4 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-xl font-pmedium text-[10px] uppercase tracking-widest">Cancel</button>
-                  <button type="button" disabled={!reverseReason.trim() || isProcessingAction} onClick={() => void handleReverseRevenue(viewingRevenue)} className="px-5 py-2.5 bg-rose-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-widest shadow-sm hover:bg-rose-700 transition-all disabled:opacity-60 flex items-center gap-1.5">
+                  <button type="button" disabled={isReadOnly || !reverseReason.trim() || isProcessingAction} title={readOnlyTooltip} onClick={() => void handleReverseRevenue(viewingRevenue)} className="px-5 py-2.5 bg-rose-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-widest shadow-sm hover:bg-rose-700 transition-all disabled:opacity-60 flex items-center gap-1.5">
                     <XCircle size={12} /> Reverse Entry
                   </button>
                 </>
@@ -2785,7 +2785,8 @@ export function BillingPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => handleMarkTenantPaid(viewingTenantBill)}
-                  disabled={isProcessingAction}
+                  disabled={isReadOnly || isProcessingAction}
+                  title={readOnlyTooltip}
                   className="px-5 py-2.5 bg-green-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-green-700 transition-all disabled:opacity-60 flex items-center gap-1.5"
                 >
                   <CheckCircle2 size={12} /> {isProcessingAction ? 'Processing...' : 'Mark Paid'}
@@ -2795,7 +2796,8 @@ export function BillingPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => handleGenerateTenantInvoice(viewingTenantBill)}
-                  disabled={isProcessingAction}
+                  disabled={isReadOnly || isProcessingAction}
+                  title={readOnlyTooltip}
                   className="px-5 py-2.5 bg-blue-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 transition-all disabled:opacity-60 flex items-center gap-1.5"
                 >
                   <FileText size={12} /> {isProcessingAction ? 'Processing...' : 'Generate Invoice'}
@@ -2805,7 +2807,8 @@ export function BillingPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => handleSendTenantInvoice(viewingTenantBill)}
-                  disabled={isProcessingAction}
+                  disabled={isReadOnly || isProcessingAction}
+                  title={readOnlyTooltip}
                   className="px-5 py-2.5 bg-indigo-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-indigo-700 transition-all disabled:opacity-60 flex items-center gap-1.5"
                 >
                   <Send size={12} /> {isProcessingAction ? 'Processing...' : 'Send Invoice'}
@@ -2824,7 +2827,8 @@ export function BillingPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => handleResetTenantInvoice(viewingTenantBill)}
-                  disabled={isProcessingAction}
+                  disabled={isReadOnly || isProcessingAction}
+                  title={readOnlyTooltip}
                   className="px-5 py-2.5 bg-white border border-red-200 text-red-600 rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-red-50 transition-all disabled:opacity-60 flex items-center gap-1.5"
                 >
                   <XCircle size={12} /> Reset
@@ -2938,7 +2942,8 @@ export function BillingPaymentsPage() {
                                 <button
                                   type="button"
                                   onClick={() => void handleVerifyRentPayment(viewingRent, payment.id, rentReceiptFiles[payment.id])}
-                                  disabled={isProcessingAction}
+                                  disabled={isReadOnly || isProcessingAction}
+                                  title={readOnlyTooltip}
                                   className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-[9px] font-pmedium uppercase tracking-wider shadow-sm hover:bg-emerald-700 transition-all disabled:opacity-60 inline-flex items-center gap-1"
                                 >
                                   <CheckCircle2 size={10} /> Verify &amp; Save
@@ -3008,7 +3013,7 @@ export function BillingPaymentsPage() {
                     </div>
                     <div className="flex justify-end gap-2">
                       <button type="button" onClick={() => { setShowRentOfflineForm(false); setRentOfflineAmount(''); setRentOfflineRef(''); setRentOfflineReceiptFile(null); }} className="px-4 py-2 bg-white text-slate-600 border border-slate-200 rounded-xl font-pmedium text-[10px] uppercase tracking-widest">Cancel</button>
-                      <button type="button" disabled={isProcessingAction} onClick={() => void handleVerifyRentPayment(viewingRent, undefined, rentOfflineReceiptFile)} className="px-4 py-2 bg-blue-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-widest disabled:opacity-60 flex items-center gap-1.5">
+                      <button type="button" disabled={isReadOnly || isProcessingAction} title={readOnlyTooltip} onClick={() => void handleVerifyRentPayment(viewingRent, undefined, rentOfflineReceiptFile)} className="px-4 py-2 bg-blue-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-widest disabled:opacity-60 flex items-center gap-1.5">
                         <CheckCircle2 size={12} /> Record Payment
                       </button>
                     </div>
@@ -3034,7 +3039,7 @@ export function BillingPaymentsPage() {
                     />
                     <div className="flex justify-end gap-2">
                       <button type="button" onClick={() => { setShowRentReturn(false); setRentReturnNote(''); setRentReturnPaymentId(''); }} className="px-4 py-2 bg-white text-slate-600 border border-slate-200 rounded-xl font-pmedium text-[10px] uppercase tracking-widest">Cancel</button>
-                      <button type="button" disabled={isProcessingAction || !rentReturnNote.trim()} onClick={() => void handleReturnRentProof(viewingRent)} className="px-4 py-2 bg-rose-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-widest disabled:opacity-60 flex items-center gap-1.5">
+                      <button type="button" disabled={isReadOnly || isProcessingAction || !rentReturnNote.trim()} title={readOnlyTooltip} onClick={() => void handleReturnRentProof(viewingRent)} className="px-4 py-2 bg-rose-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-widest disabled:opacity-60 flex items-center gap-1.5">
                         <XCircle size={12} /> Return Proof
                       </button>
                     </div>
@@ -3223,7 +3228,8 @@ export function BillingPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => void handleMarkVoPaid(viewingVo)}
-                  disabled={isProcessingAction}
+                  disabled={isReadOnly || isProcessingAction}
+                  title={readOnlyTooltip}
                   className="px-5 py-2.5 bg-emerald-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-emerald-700 transition-all disabled:opacity-60 flex items-center gap-1.5"
                 >
                   <CheckCircle2 size={12} /> {isProcessingAction
@@ -3305,7 +3311,8 @@ export function BillingPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => handleGenerateBookingInvoice(viewingBooking)}
-                  disabled={isProcessingAction}
+                  disabled={isReadOnly || isProcessingAction}
+                  title={readOnlyTooltip}
                   className="px-5 py-2.5 bg-blue-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 transition-all disabled:opacity-60 flex items-center gap-1.5"
                 >
                   <FileText size={12} /> {isProcessingAction ? 'Processing...' : 'Generate Invoice'}
@@ -3315,7 +3322,8 @@ export function BillingPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => handleSendBookingInvoice(viewingBooking)}
-                  disabled={isProcessingAction}
+                  disabled={isReadOnly || isProcessingAction}
+                  title={readOnlyTooltip}
                   className="px-5 py-2.5 bg-indigo-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-indigo-700 transition-all disabled:opacity-60 flex items-center gap-1.5"
                 >
                   <Send size={12} /> {isProcessingAction ? 'Processing...' : 'Send Invoice'}
@@ -3334,7 +3342,8 @@ export function BillingPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => handleResetBookingInvoice(viewingBooking)}
-                  disabled={isProcessingAction}
+                  disabled={isReadOnly || isProcessingAction}
+                  title={readOnlyTooltip}
                   className="px-5 py-2.5 bg-white border border-red-200 text-red-600 rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-red-50 transition-all disabled:opacity-60 flex items-center gap-1.5"
                 >
                   <XCircle size={12} /> Reset
@@ -3398,7 +3407,8 @@ export function BillingPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => handleMarkPayrollPaid(viewingEmployee)}
-                  disabled={isProcessingAction}
+                  disabled={isReadOnly || isProcessingAction}
+                  title={readOnlyTooltip}
                   className="px-5 py-2.5 bg-green-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-green-700 transition-all disabled:opacity-60 flex items-center gap-1.5"
                 >
                   <CheckCircle2 size={12} /> {isProcessingAction ? 'Processing...' : 'Mark Paid'}

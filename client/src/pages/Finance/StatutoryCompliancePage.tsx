@@ -1407,6 +1407,7 @@ export default function StatutoryCompliancePage() {
                 type="button"
                 onClick={() => void submitPayment()}
                 disabled={isSaving}
+                data-readonly-write
                 className="rounded-xl bg-emerald-600 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white disabled:opacity-60"
               >
                 {isSaving ? "Saving…" : "Mark paid"}

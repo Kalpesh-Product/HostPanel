@@ -4995,7 +4995,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                         <LogOut size={15} strokeWidth={2.5} />
                       </button>
                     ) : isApproved ? (
-                      <button title="Check in visitor" onClick={() => handleAllowEntry(vis)} className="rounded-lg bg-emerald-100 p-1.5 text-emerald-700 transition-all hover:bg-emerald-200">
+                      <button title={isReadOnlySession ? 'Read-only staff view - changes are disabled' : 'Check in visitor'} onClick={() => handleAllowEntry(vis)} disabled={isReadOnlySession} className="rounded-lg bg-emerald-100 p-1.5 text-emerald-700 transition-all hover:bg-emerald-200 disabled:opacity-50 disabled:cursor-not-allowed">
                         <CheckCircle2 size={15} strokeWidth={2.5} />
                       </button>
                     ) : isCheckedOut ? null : (
