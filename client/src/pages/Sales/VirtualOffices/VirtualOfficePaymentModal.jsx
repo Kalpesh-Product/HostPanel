@@ -168,7 +168,7 @@ export default function VirtualOfficePaymentModal({ open, record = null, records
           <button onClick={onClose} disabled={saving} type="button" className="rounded-xl px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 transition hover:bg-slate-100">
             Cancel
           </button>
-          <button onClick={handleRecordPayment} disabled={saving || !activeRecord} type="button" className="flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50">
+          <button onClick={handleRecordPayment} disabled={saving || !activeRecord} type="button" data-readonly-write className="flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
             {saving ? "Saving..." : "Record Payment"}
           </button>

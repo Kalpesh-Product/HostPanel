@@ -3184,6 +3184,7 @@ export function TicketsPage() {
                     <button
                       onClick={() => handleAcceptTicket()}
                       disabled={isSaving}
+                      data-readonly-write
                       className="px-6 py-3.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-pmedium text-[11px] uppercase tracking-wider transition-colors shadow-sm w-full sm:w-auto flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {isSaving ? <><Loader2 size={15} className="animate-spin" /> Accepting...</> : 'Accept Ticket'}
@@ -3195,7 +3196,7 @@ export function TicketsPage() {
                       <h4 className="font-pmedium text-amber-900 text-[14px]">Acknowledge Ticket</h4>
                       <p className="text-[11px] text-amber-700 font-pmedium mt-0.5">Accepting this will move it to "In Progress". You can assign it afterwards.</p>
                     </div>
-                    <button onClick={() => handleAcceptTicket()} disabled={isSaving} className="px-5 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-pmedium text-[11px] tracking-wider transition-colors shadow-sm w-full sm:w-auto uppercase disabled:opacity-60 disabled:cursor-not-allowed">
+                    <button onClick={() => handleAcceptTicket()} disabled={isSaving} data-readonly-write className="px-5 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-pmedium text-[11px] tracking-wider transition-colors shadow-sm w-full sm:w-auto uppercase disabled:opacity-60 disabled:cursor-not-allowed">
                       ACCEPT TICKET
                     </button>
                   </div>
@@ -3230,6 +3231,7 @@ export function TicketsPage() {
                     <button
                       onClick={() => handleAssignTicket(ticketQueueAssigneeUserId || currentUserId)}
                       disabled={isSaving}
+                      data-readonly-write
                       className="w-full py-3 sm:py-3.5 rounded-xl font-pmedium text-[11px] sm:text-[12px] uppercase tracking-wider transition-all flex justify-center items-center gap-2 shadow-sm bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {isSaving ? 'ASSIGNING...' : 'Assign Ticket'}
@@ -3244,7 +3246,7 @@ export function TicketsPage() {
                       <h3 className="text-[11px] font-pmedium text-slate-800 uppercase tracking-wider">Update Progress</h3>
                       <p className="text-[12px] text-slate-500 font-pmedium mt-0.5">Is the issue completely fixed?</p>
                     </div>
-                    <button onClick={() => handleUpdateStatus('Resolved')} className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-pmedium text-[11px] uppercase tracking-wider transition-all flex items-center justify-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white shadow-sm">
+                    <button onClick={() => handleUpdateStatus('Resolved')} data-readonly-write className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-pmedium text-[11px] uppercase tracking-wider transition-all flex items-center justify-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white shadow-sm">
                       <CheckCircle2 size={16} strokeWidth={2.5} /> Resolve Issue
                     </button>
                   </div>
@@ -3288,7 +3290,7 @@ export function TicketsPage() {
                       <h4 className="font-pmedium text-slate-900 text-[14px]">Close Ticket</h4>
                       <p className="text-[11px] text-slate-600 font-pmedium mt-0.5">Confirm the fix worked and close this ticket for good.</p>
                     </div>
-                    <button onClick={() => handleUpdateStatus('Closed')} className="px-5 py-3 bg-slate-900 border border-slate-900 text-white hover:bg-black rounded-xl font-pmedium text-[11px] uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-2 w-full sm:w-auto">
+                    <button onClick={() => handleUpdateStatus('Closed')} data-readonly-write className="px-5 py-3 bg-slate-900 border border-slate-900 text-white hover:bg-black rounded-xl font-pmedium text-[11px] uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-2 w-full sm:w-auto">
                       <CheckSquare size={14} strokeWidth={2.5} /> Close Ticket
                     </button>
                   </div>

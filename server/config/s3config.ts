@@ -40,6 +40,47 @@ export async function uploadFileToS3(route, file) {
   }
 }
 
+// Keeps the client filename ("Fire NOC 2026.pdf") while dropping characters S3
+// keys should not carry.
+export function toSafeS3FileName(name, fallback = "document") {
+  const base = String(name || "")
+    .replace(/[^A-Za-z0-9._-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(-120);
+  return base || fallback;
+}
+
+// Private objects are read through the authenticated API.
+export async function uploadPrivateFileToS3(key, file) {
+  try {
+    const command = new PutObjectCommand({
+      Bucket: process.env.PROJECT_S3_BUCKET_NAME,
+      Key: key,
+      Body: file.buffer,
+      ContentType: file.mimetype || "application/octet-stream",
+    });
+    await s3Client.send(command);
+    return {
+      key,
+      name: String(file.originalname || "").slice(0, 200),
+      mimeType: file.mimetype || "application/octet-stream",
+      size: Number(file.size || file.buffer?.length || 0),
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`S3 upload failed: ${message}`);
+  }
+}
+
+export async function deleteFileFromS3ByKey(key) {
+  if (!key) return { success: true };
+  await s3Client.send(
+    new DeleteObjectCommand({ Bucket: process.env.PROJECT_S3_BUCKET_NAME, Key: key }),
+  );
+  return { success: true };
+}
+
 export async function deleteFileFromS3ByUrl(fileUrl) {
   const urlObj = new URL(fileUrl);
   const key = decodeURIComponent(urlObj.pathname.slice(1));
@@ -64,7 +105,10 @@ export async function deleteFileFromS3ByUrl(fileUrl) {
 export async function getFileFromS3ByUrl(fileUrl) {
   const urlObj = new URL(fileUrl);
   const key = decodeURIComponent(urlObj.pathname.slice(1));
+  return getFileFromS3ByKey(key);
+}
 
+export async function getFileFromS3ByKey(key) {
   const command = new GetObjectCommand({
     Bucket: process.env.PROJECT_S3_BUCKET_NAME,
     Key: key,

@@ -676,7 +676,7 @@ export async function createLandlordRentForWorkspace(input: {
     taxLabel: body.taxLabel !== undefined ? safeString(body.taxLabel).slice(0, 40) : safeString(landlord.taxLabel),
     taxPercent,
     taxAmount,
-    totalAmount: round2(amount + taxAmount),
+    totalAmount: round2(amount - taxAmount),
     paidAmount: 0,
     status: "Due",
     notes: safeString(body.notes).slice(0, 500),
@@ -744,7 +744,7 @@ export async function generateLandlordRentForMonth(input: {
             taxLabel: safeString(landlord.taxLabel),
             taxPercent,
             taxAmount,
-            totalAmount: round2(amount + taxAmount),
+            totalAmount: round2(amount - taxAmount),
             paidAmount: 0,
             status: "Due",
             createdByUserId: userId,
@@ -813,7 +813,7 @@ export async function updateLandlordRentForWorkspace(input: {
   const taxPercent = updates.taxPercent ?? safeNumber(rent.taxPercent);
   const taxAmount = round2((amount * taxPercent) / 100);
   updates.taxAmount = taxAmount;
-  updates.totalAmount = round2(amount + taxAmount);
+  updates.totalAmount = round2(amount - taxAmount);
 
   // Settled money can never be edited below what was already paid out — that
   // would leave the ledger with a negative balance and hide an overpayment.

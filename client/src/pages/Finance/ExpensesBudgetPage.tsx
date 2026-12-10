@@ -41,6 +41,9 @@ import { mergeFinanceSnapshotsAcrossUnits } from './FinanceModuleDashboardShared
 import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
+import DataTable from '@/components/page/DataTable';
+import MetricCardGrid from '@/components/page/MetricCardGrid';
+import ModuleHeader from '@/components/page/ModuleHeader';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
 import ReportExportButton from '@/components/ReportExportButton';
 import { isDateInExportPeriod, isMonthInExportPeriod } from '@/utils/export-period';
@@ -1525,49 +1528,25 @@ export function ExpensesBudgetPage() {
 
   if (!hasLoadedFinanceSnapshot && isLoadingFinance) return <TablePageSkeleton rows={6} columns={6} />;
 
+  const tableTools = (
+    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
+      <ReportExportButton onClick={() => setShowExportModal(true)} />
+    </div>
+  );
+
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* ── Header ── */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {isDedicatedRoute ? EXPENSES_BUDGET_SECTION_META[routeSection!].title : 'Expenses & Budget'}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {isDedicatedRoute ? EXPENSES_BUDGET_SECTION_META[routeSection!].subtitle : 'Core Module | Budget planning & expense tracking'}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-              {isFounder && (
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
-              )}
-              <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
-                <Calendar size={18} className="text-[#2563EB]" />
-                <select
-                  value={selectedFY}
-                  onChange={(e) => setSelectedFY(e.target.value)}
-                  className="bg-transparent font-pmedium text-[#0F172A] outline-none cursor-pointer border-none text-xs"
-                >
-                  {fiscalYearOptions.map((year: string) => (
-                    <option key={year} value={year}>{year}{year === DEFAULT_FISCAL_YEAR ? ' (Default)' : ''}</option>
-                  ))}
-                </select>
-              </div>
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-                              <button
-                                type="button"
-                                onClick={() => setShowHistoricalImport(true)}
-                                className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                                title="Upload a historical (already closed) budget for records"
-                              >
-                                <History size={16} className="text-blue-500" />
-                                <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-blue-500 text-white px-1.5 py-0.5 rounded">HISTORICAL</span>
-                              </button>
-            </div>
-          </div>
+          <ModuleHeader
+            icon={activeTab === 'estimated' ? PieChart : activeTab === 'extra' ? TrendingUp : Receipt}
+            title={isDedicatedRoute ? EXPENSES_BUDGET_SECTION_META[routeSection!].title : 'Expenses & Budget'}
+            subtitle={isDedicatedRoute ? EXPENSES_BUDGET_SECTION_META[routeSection!].subtitle : 'Core Module | Budget planning & expense tracking'}
+            actions={tableTools}
+          />
 
           {errorMessage && (
             <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-pmedium text-rose-700 flex items-center justify-between gap-4">
@@ -1613,352 +1592,425 @@ export function ExpensesBudgetPage() {
             </div>
           )}
 
-          {/* ── Stat Cards (DESIGN.md: border-l-4 accent per card, tab-aware) ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {statCards.map((card, idx) => {
-              const Icon = card.icon;
-              const borderColors = ['', 'border-l-4 border-l-amber-500', 'border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500'];
-              const iconClasses = ['bg-slate-50 text-slate-600', 'bg-amber-50 text-amber-600', 'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600'];
-              const labelColors = ['text-slate-400', 'text-amber-600', 'text-blue-600', 'text-emerald-600'];
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${labelColors[idx] || 'text-slate-400'} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className={`text-[15px] font-pmedium ${card.isCurrency ? 'text-blue-600' : 'text-slate-900'}`}>{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {/* ── Stat Cards ── */}
+          <MetricCardGrid
+            columns={4}
+            cards={statCards.map((card, idx) => ({
+              label: card.label,
+              value: card.value,
+              note: card.isCurrency ? 'Amount in this fiscal year' : 'Count in this view',
+              icon: card.icon,
+              tone: (['blue', 'amber', 'violet', 'emerald'] as const)[idx % 4],
+            }))}
+          />
 
-          {/* ── Data Panel ── */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            {/* Data panel header row */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row xl:items-center gap-3 bg-slate-50/50">
-              <div className="flex flex-1 items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {activeStatusFilterOptions.map((pill) => (
-                  <button
-                    key={pill.key}
-                    type="button"
-                    onClick={() => setStatusFilter(pill.key)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === pill.key
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
+          {/* ── Projected annual budget ── */}
+          {activeTab === 'estimated' && (
+            <DataTable
+              rows={visibleEstimatedBudgets}
+              rowKey={(budget) => String(budget.id)}
+              pageSize={15}
+              emptyText="No projected budget requests found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search department or details"
+              filters={
+                <>
+                  <select
+                    className="w-full sm:w-36 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer"
+                    value={deptFilter}
+                    onChange={(e) => setDeptFilter(e.target.value)}
                   >
-                    {pill.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto shrink-0">
-                <select
-                  className="w-full sm:w-36 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer"
-                  value={deptFilter}
-                  onChange={(e) => setDeptFilter(e.target.value)}
+                    <option>All</option>
+                    {departments.map((d: string) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {activeStatusFilterOptions.map((pill) => (
+                      <option key={pill.key} value={pill.key}>{pill.label}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              toolbarActions={
+                <button
+                  type="button"
+                  onClick={() => setShowHistoricalImport(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
+                  title="Upload a historical (already closed) budget for records"
                 >
-                  <option>All</option>
-                  {departments.map((d: string) => <option key={d} value={d}>{d}</option>)}
-                </select>
-                <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-none">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                  <input
-                    type="text"
-                    placeholder="Search..."
-                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-pmedium outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Content */}
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left min-w-[960px]">
-
-                {activeTab === 'estimated' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Date & ID</th>
-                        <th className="px-6 py-5">Dept</th>
-                        <th className="px-6 py-5">Amount</th>
-                        <th className="px-6 py-5 hidden sm:table-cell">Usage</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleEstimatedBudgets.map((budget) => {
-                        const usagePercent = budget.status === 'Active' && budget.approved > 0
-                          ? Math.min(((budget.used || 0) / budget.approved) * 100, 100)
-                          : 0;
-                        return (
-                          <tr key={budget.id} className="hover:bg-blue-50/30 transition-all">
-                            <td className="px-6 py-5 space-y-0.5">
-                              {/* <p className="text-[9px] sm:text-[10px] font-pmedium text-blue-600 uppercase">{budget.id}</p> */}
-                              <p className="text-[10px] sm:text-xs font-pmedium text-slate-500">{budget.date}</p>
-                            </td>
-                            <td className="px-6 py-5">
-                              <p className="font-pmedium text-slate-900 text-xs sm:text-sm flex items-center gap-1 sm:gap-2"><Building2 size={12} className="sm:w-3.5 sm:h-3.5 text-slate-400" /> {budget.department}</p>
-                            </td>
-                            <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">
-                              {budget.status === 'Active' ? formatCurrency(budget.approved) : formatCurrency(budget.requested)}
-                            </td>
-                            <td className="px-6 py-5 hidden sm:table-cell">
-                              {budget.status === 'Active' ? (
-                                <>
-                                  <div className="w-full bg-slate-100 rounded-full h-1.5 sm:h-2 overflow-hidden">
-                                    <div className={`h-full rounded-full ${usagePercent > 85 ? 'bg-red-500' : 'bg-green-500'}`} style={{ width: `${usagePercent}%` }}></div>
-                                  </div>
-                                  <p className="text-[9px] font-pmedium text-slate-500 mt-1">{formatCurrency(budget.used || 0)} used</p>
-                                </>
-                              ) : (
-                                <span className="text-[9px] font-pmedium text-slate-400 uppercase">Pending</span>
-                              )}
-                            </td>
-                            <td className="px-6 py-5 text-center">
-                              <div className="flex flex-col items-center gap-1">
-                                {hasApprovalProgress(budget.approvalFlow)
-                                  ? <ApprovalFlowBadges flow={budget.approvalFlow} />
-                                  : getStatusBadge(budget.status)}
-                                {budget.isHistorical && (
-                                  <span className="inline-flex px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[8px] font-pmedium uppercase tracking-wider">Historical</span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-6 py-5">
-                              <div className="flex items-center justify-center gap-1.5">
-                                <button
-                                  onClick={() => { setTemporaryFounderOverride(false); navigate(`/department-accesses/finance-department/expenses-budget/review/annual/${encodeURIComponent(budget.id)}`, { state: { request: budget, fiscalYear: selectedFY } }); }}
-                                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                                  title="View Request"
-                                >
-                                  <Eye size={14} />
-                                </button>
-                                {isActionableForFinance(budget.approvalFlow, budget.status) && (
-                                  <>
-                                    <button
-                                      onClick={() => { setTemporaryFounderOverride(false); setRejectReason(''); setRejectingRequest({ ...budget, modalType: 'estimated', decisionAction: 'Discuss' }); }}
-                                      disabled={isReadOnly} className="p-2 bg-white border border-blue-200 text-blue-600 hover:bg-blue-50 rounded-lg transition-all shadow-sm"
-                                      title="Discuss"
-                                    >
-                                      <MessageSquare size={14} />
-                                    </button>
-                                    <button
-                                      onClick={() => { setTemporaryFounderOverride(false); setRejectReason(''); setRejectingRequest({ ...budget, modalType: 'estimated' }); }}
-                                      disabled={isReadOnly} className="p-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-all shadow-sm"
-                                      title="Reject"
-                                    >
-                                      <XCircle size={14} />
-                                    </button>
-                                    <button
-                                      onClick={() => { setTemporaryFounderOverride(false); setShowApproveConfirm({ ...budget, modalType: 'estimated' }); }}
-                                      disabled={isReadOnly} className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm"
-                                      title="Approve"
-                                    >
-                                      <CheckCircle2 size={14} />
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {visibleEstimatedBudgets.length === 0 && (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-16 text-center text-slate-400 font-pmedium">
-                            No projected budget requests found.
-                          </td>
-                        </tr>
+                  <History size={14} /> Historical
+                </button>
+              }
+              columns={[
+                {
+                  key: 'date',
+                  header: 'Date & ID',
+                  render: (budget) => (
+                    <p className="font-pmedium text-slate-500">{budget.date}</p>
+                  ),
+                },
+                {
+                  key: 'dept',
+                  header: 'Dept',
+                  render: (budget) => (
+                    <p className="flex items-center gap-2 font-pmedium text-slate-900">
+                      <Building2 size={12} className="text-slate-400" /> {budget.department}
+                    </p>
+                  ),
+                },
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'font-pmedium text-slate-900',
+                  render: (budget) =>
+                    budget.status === 'Active' ? formatCurrency(budget.approved) : formatCurrency(budget.requested),
+                },
+                {
+                  key: 'usage',
+                  header: 'Usage',
+                  render: (budget) => {
+                    const usagePercent = budget.status === 'Active' && budget.approved > 0
+                      ? Math.min(((budget.used || 0) / budget.approved) * 100, 100)
+                      : 0;
+                    return budget.status === 'Active' ? (
+                      <div className="min-w-[120px]">
+                        <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                          <div className={`h-full rounded-full ${usagePercent > 85 ? 'bg-red-500' : 'bg-green-500'}`} style={{ width: `${usagePercent}%` }}></div>
+                        </div>
+                        <p className="text-[9px] font-pmedium text-slate-500 mt-1">{formatCurrency(budget.used || 0)} used</p>
+                      </div>
+                    ) : (
+                      <span className="text-[9px] font-pmedium text-slate-400 uppercase">Pending</span>
+                    );
+                  },
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (budget) => (
+                    <div className="flex flex-col items-start gap-1">
+                      {hasApprovalProgress(budget.approvalFlow)
+                        ? <ApprovalFlowBadges flow={budget.approvalFlow} />
+                        : getStatusBadge(budget.status)}
+                      {budget.isHistorical && (
+                        <span className="inline-flex px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[8px] font-pmedium uppercase tracking-wider">Historical</span>
                       )}
-                    </tbody>
-                  </>
-                )}
+                    </div>
+                  ),
+                },
+              ]}
+              actions={(budget) => (
+                <>
+                  <button
+                    onClick={() => { setTemporaryFounderOverride(false); navigate(`/department-accesses/finance-department/expenses-budget/review/annual/${encodeURIComponent(budget.id)}`, { state: { request: budget, fiscalYear: selectedFY } }); }}
+                    className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                    title="View Request"
+                  >
+                    <Eye size={14} />
+                  </button>
+                  {isActionableForFinance(budget.approvalFlow, budget.status) && (
+                    <>
+                      <button
+                        onClick={() => { setTemporaryFounderOverride(false); setRejectReason(''); setRejectingRequest({ ...budget, modalType: 'estimated', decisionAction: 'Discuss' }); }}
+                        disabled={isReadOnly} className="p-2 bg-white border border-blue-200 text-blue-600 hover:bg-blue-50 rounded-lg transition-all shadow-sm"
+                        title="Discuss"
+                      >
+                        <MessageSquare size={14} />
+                      </button>
+                      <button
+                        onClick={() => { setTemporaryFounderOverride(false); setRejectReason(''); setRejectingRequest({ ...budget, modalType: 'estimated' }); }}
+                        disabled={isReadOnly} className="p-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-all shadow-sm"
+                        title="Reject"
+                      >
+                        <XCircle size={14} />
+                      </button>
+                      <button
+                        onClick={() => { setTemporaryFounderOverride(false); setShowApproveConfirm({ ...budget, modalType: 'estimated' }); }}
+                        disabled={isReadOnly} className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm"
+                        title="Approve"
+                      >
+                        <CheckCircle2 size={14} />
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            />
+          )}
 
-                {activeTab === 'extra' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Date & ID</th>
-                        <th className="px-6 py-5">Dept</th>
-                        <th className="px-6 py-5">Amount</th>
-                        <th className="px-6 py-5 hidden md:table-cell">Reason</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleExtraBudgets.map((extra) => (
-                        <tr key={extra.id} className="hover:bg-slate-50 transition-all">
-                          <td className="px-6 py-5 space-y-0.5">
-                            {/* <p className="text-[9px] sm:text-[10px] font-pmedium text-amber-600 uppercase">{extra.id}</p> */}
-                            <p className="text-[10px] sm:text-xs font-pmedium text-slate-500">{extra.date}</p>
-                          </td>
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-900 text-xs sm:text-sm flex items-center gap-1 sm:gap-2"><Building2 size={12} className="sm:w-3.5 sm:h-3.5 text-slate-400" /> {extra.department}</p>
-                            <p className="mt-1 text-[10px] font-pmedium text-slate-500">{extra.title}</p>
-                          </td>
-                          <td className="px-6 py-5 font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(extra.requested)}</td>
-                          <td className="px-6 py-5 hidden md:table-cell">
-                            <p className="text-xs font-pmedium text-slate-600 truncate max-w-[200px]">{extra.details}</p>
-                          </td>
-                          <td className="px-6 py-5 text-center">
-                            {hasApprovalProgress(extra.approvalFlow)
-                              ? <ApprovalFlowBadges flow={extra.approvalFlow} />
-                              : getStatusBadge(extra.status)}
-                          </td>
-                          <td className="px-6 py-5">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button
-                                onClick={() => { setTemporaryFounderOverride(false); setViewingExtra(extra); }}
-                                className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                                title="View Request"
-                              >
-                                <Eye size={14} />
-                              </button>
-                              {isActionableForFinance(extra.approvalFlow, extra.status) && (
-                                <>
-                                  <button
-                                    onClick={() => { setTemporaryFounderOverride(false); setRejectReason(''); setRejectingRequest({ ...extra, modalType: 'extra', decisionAction: 'Discuss' }); }}
-                                    disabled={isReadOnly} className="p-2 bg-white border border-blue-200 text-blue-600 hover:bg-blue-50 rounded-lg transition-all shadow-sm"
-                                    title="Discuss"
-                                  >
-                                    <MessageSquare size={14} />
-                                  </button>
-                                  <button
-                                    onClick={() => { setTemporaryFounderOverride(false); setRejectReason(''); setRejectingRequest({ ...extra, modalType: 'extra' }); }}
-                                    disabled={isReadOnly} className="p-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-all shadow-sm"
-                                    title="Reject"
-                                  >
-                                    <XCircle size={14} />
-                                  </button>
-                                  <button
-                                    onClick={() => { setTemporaryFounderOverride(false); setShowApproveConfirm({ ...extra, modalType: 'extra' }); }}
-                                    disabled={isReadOnly} className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm"
-                                    title="Approve"
-                                  >
-                                    <CheckCircle2 size={14} />
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {visibleExtraBudgets.length === 0 && (
-                        <tr>
-                            <td colSpan={6} className="px-6 py-16 text-center text-slate-400 font-pmedium">
-                              No extra budget requests found.
-                            </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
+          {/* ── Extra budget requests ── */}
+          {activeTab === 'extra' && (
+            <DataTable
+              rows={visibleExtraBudgets}
+              rowKey={(extra) => String(extra.id)}
+              pageSize={15}
+              emptyText="No extra budget requests found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search department, title or details"
+              filters={
+                <>
+                  <select
+                    className="w-full sm:w-36 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer"
+                    value={deptFilter}
+                    onChange={(e) => setDeptFilter(e.target.value)}
+                  >
+                    <option>All</option>
+                    {departments.map((d: string) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {activeStatusFilterOptions.map((pill) => (
+                      <option key={pill.key} value={pill.key}>{pill.label}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'date',
+                  header: 'Date & ID',
+                  render: (extra) => <p className="font-pmedium text-slate-500">{extra.date}</p>,
+                },
+                {
+                  key: 'dept',
+                  header: 'Dept',
+                  render: (extra) => (
+                    <div>
+                      <p className="flex items-center gap-2 font-pmedium text-slate-900">
+                        <Building2 size={12} className="text-slate-400" /> {extra.department}
+                      </p>
+                      <p className="mt-1 text-[10px] font-pmedium text-slate-500">{extra.title}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'font-pmedium text-slate-900',
+                  render: (extra) => formatCurrency(extra.requested),
+                },
+                {
+                  key: 'reason',
+                  header: 'Reason',
+                  render: (extra) => (
+                    <p className="text-slate-600 truncate max-w-[200px]">{extra.details}</p>
+                  ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (extra) =>
+                    hasApprovalProgress(extra.approvalFlow)
+                      ? <ApprovalFlowBadges flow={extra.approvalFlow} />
+                      : getStatusBadge(extra.status),
+                },
+              ]}
+              actions={(extra) => (
+                <>
+                  <button
+                    onClick={() => { setTemporaryFounderOverride(false); setViewingExtra(extra); }}
+                    className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                    title="View Request"
+                  >
+                    <Eye size={14} />
+                  </button>
+                  {isActionableForFinance(extra.approvalFlow, extra.status) && (
+                    <>
+                      <button
+                        onClick={() => { setTemporaryFounderOverride(false); setRejectReason(''); setRejectingRequest({ ...extra, modalType: 'extra', decisionAction: 'Discuss' }); }}
+                        disabled={isReadOnly} className="p-2 bg-white border border-blue-200 text-blue-600 hover:bg-blue-50 rounded-lg transition-all shadow-sm"
+                        title="Discuss"
+                      >
+                        <MessageSquare size={14} />
+                      </button>
+                      <button
+                        onClick={() => { setTemporaryFounderOverride(false); setRejectReason(''); setRejectingRequest({ ...extra, modalType: 'extra' }); }}
+                        disabled={isReadOnly} className="p-2 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-all shadow-sm"
+                        title="Reject"
+                      >
+                        <XCircle size={14} />
+                      </button>
+                      <button
+                        onClick={() => { setTemporaryFounderOverride(false); setShowApproveConfirm({ ...extra, modalType: 'extra' }); }}
+                        disabled={isReadOnly} className="p-2 bg-green-600 border border-green-600 text-white hover:bg-green-700 rounded-lg transition-all shadow-sm"
+                        title="Approve"
+                      >
+                        <CheckCircle2 size={14} />
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            />
+          )}
 
-                {activeTab === 'ledger' && (
-                  <>
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-6 py-5">Date</th>
-                        <th className="px-6 py-5">Month</th>
-                        <th className="px-6 py-5">Department</th>
-                        <th className="px-6 py-5">Vendor</th>
-                        <th className="px-6 py-5 hidden md:table-cell">Item</th>
-                        <th className="px-6 py-5">Amount</th>
-                        <th className="px-6 py-5 text-center">Status</th>
-                        <th className="px-6 py-5 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleLedger.map((log) => (
-                        <tr key={log.id} className="hover:bg-slate-50 transition-all">
-                          <td className="px-6 py-5">
-                            <p className="text-[10px] sm:text-xs font-pmedium text-slate-900 flex items-center gap-1">
-                              <CheckCircle2 size={10} className="sm:w-3 sm:h-3 text-green-500 shrink-0" />
-                              <span className="leading-snug">{log.paidDate || '—'}</span>
-                            </p>
-                          </td>
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-700 text-xs sm:text-sm flex items-center gap-1"><Calendar size={10} className="sm:w-3 sm:h-3 text-slate-400" /> {log.monthTitle || log.month || '—'}</p>
-                          </td>
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-900 text-xs sm:text-sm flex items-center gap-1"><Building2 size={10} className="sm:w-3 sm:h-3 text-slate-400" /> {log.department}</p>
-                          </td>
-                          <td className="px-6 py-5">
-                            <p className="font-pmedium text-slate-700 text-xs sm:text-sm flex items-center gap-1"><UserPlus size={10} className="sm:w-3 sm:h-3 text-slate-400" /> {log.vendor}</p>
-                          </td>
-                          <td className="px-6 py-5 hidden md:table-cell">
-                            <p className="font-pmedium text-slate-800 text-xs truncate max-w-[150px]">{log.item}</p>
-                          </td>
-                          <td className="px-6 py-5 font-pmedium text-red-600 text-xs sm:text-sm">-{formatCurrency(log.amount)}</td>
-                          <td className="px-6 py-5 text-center">
-                            {getStatusBadge(formatFinancePaymentStatus(log.paymentStatus || log.status, 'Planned'))}
-                          </td>
-                          <td className="px-6 py-5">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setViewingExpense(log)}
-                                className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                                title="View Details"
-                              >
-                                <Eye size={14} />
-                              </button>
-                              {canMarkExpenseAsPaid(log) && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleMarkPaidForExpense(log)}
-                                  disabled={isUpdatingExpense}
-                                  className="p-2 bg-white border border-emerald-200 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all shadow-sm disabled:opacity-50"
-                                  title="Mark Paid"
-                                >
-                                  <CheckCircle2 size={14} />
-                                </button>
-                              )}
-                              {log.invoiceUrl ? (
-                                <button
-                                  type="button"
-                                  onClick={() => window.open(log.invoiceUrl, '_blank', 'noopener,noreferrer')}
-                                  className="p-2 bg-white border border-indigo-200 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all shadow-sm"
-                                  title="View Invoice"
-                                >
-                                  <FileText size={14} />
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled
-                                  className="p-2 bg-white border border-slate-200 text-slate-300 rounded-lg shadow-sm cursor-not-allowed"
-                                  title="No invoice uploaded"
-                                >
-                                  <FileText size={14} />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {visibleLedger.length === 0 && (
-                        <tr>
-                          <td colSpan={8} className="px-6 py-16 text-center text-slate-400 font-pmedium">
-                            No expense history found.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </>
-                )}
-
-              </table>
-            </div>
-          </div>
+          {/* ── Expense history & invoices ── */}
+          {activeTab === 'ledger' && (
+            <DataTable
+              rows={visibleLedger}
+              rowKey={(log) => String(log.id)}
+              pageSize={15}
+              emptyText="No expense history found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search department, vendor, item or invoice"
+              filters={
+                <>
+                  <select
+                    className="w-full sm:w-36 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer"
+                    value={deptFilter}
+                    onChange={(e) => setDeptFilter(e.target.value)}
+                  >
+                    <option>All</option>
+                    {departments.map((d: string) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                  <select
+                    value={selectedFY}
+                    onChange={(e) => setSelectedFY(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {fiscalYearOptions.map((year: string) => (
+                      <option key={year} value={year}>{year}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    {activeStatusFilterOptions.map((pill) => (
+                      <option key={pill.key} value={pill.key}>{pill.label}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'date',
+                  header: 'Date',
+                  render: (log) => (
+                    <p className="flex items-center gap-1 font-pmedium text-slate-900">
+                      <CheckCircle2 size={10} className="text-green-500 shrink-0" />
+                      <span className="leading-snug">{log.paidDate || '—'}</span>
+                    </p>
+                  ),
+                },
+                {
+                  key: 'month',
+                  header: 'Month',
+                  render: (log) => (
+                    <p className="flex items-center gap-1 font-pmedium text-slate-700">
+                      <Calendar size={10} className="text-slate-400" /> {log.monthTitle || log.month || '—'}
+                    </p>
+                  ),
+                },
+                {
+                  key: 'department',
+                  header: 'Department',
+                  render: (log) => (
+                    <p className="flex items-center gap-1 font-pmedium text-slate-900">
+                      <Building2 size={10} className="text-slate-400" /> {log.department}
+                    </p>
+                  ),
+                },
+                {
+                  key: 'vendor',
+                  header: 'Vendor',
+                  render: (log) => (
+                    <p className="flex items-center gap-1 font-pmedium text-slate-700">
+                      <UserPlus size={10} className="text-slate-400" /> {log.vendor}
+                    </p>
+                  ),
+                },
+                {
+                  key: 'item',
+                  header: 'Item',
+                  render: (log) => (
+                    <p className="font-pmedium text-slate-800 truncate max-w-[150px]">{log.item}</p>
+                  ),
+                },
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'font-pmedium text-red-600',
+                  render: (log) => `-${formatCurrency(log.amount)}`,
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (log) => getStatusBadge(formatFinancePaymentStatus(log.paymentStatus || log.status, 'Planned')),
+                },
+              ]}
+              actions={(log) => (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setViewingExpense(log)}
+                    className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
+                    title="View Details"
+                  >
+                    <Eye size={14} />
+                  </button>
+                  {canMarkExpenseAsPaid(log) && (
+                    <button
+                      type="button"
+                      onClick={() => handleMarkPaidForExpense(log)}
+                      disabled={isReadOnly || isUpdatingExpense}
+                      className="p-2 bg-white border border-emerald-200 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all shadow-sm disabled:opacity-50"
+                      title="Mark Paid"
+                    >
+                      <CheckCircle2 size={14} />
+                    </button>
+                  )}
+                  {log.invoiceUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => window.open(log.invoiceUrl, '_blank', 'noopener,noreferrer')}
+                      className="p-2 bg-white border border-indigo-200 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all shadow-sm"
+                      title="View Invoice"
+                    >
+                      <FileText size={14} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="p-2 bg-white border border-slate-200 text-slate-300 rounded-lg shadow-sm cursor-not-allowed"
+                      title="No invoice uploaded"
+                    >
+                      <FileText size={14} />
+                    </button>
+                  )}
+                </>
+              )}
+            />
+          )}
         </div>
       </PageFrame>
 
@@ -2396,7 +2448,7 @@ export function ExpensesBudgetPage() {
                 <button
                   type="button"
                   onClick={() => handleMarkPaidForExpense(viewingExpense)}
-                  disabled={isUpdatingExpense}
+                  disabled={isReadOnly || isUpdatingExpense}
                   className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-xs font-pmedium text-white shadow-sm hover:bg-emerald-700 transition-all disabled:opacity-50"
                 >
                   <CheckCircle2 size={14} />

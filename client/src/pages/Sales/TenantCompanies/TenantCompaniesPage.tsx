@@ -4047,6 +4047,7 @@ export default function TenantCompaniesPage() {
                               <button
                                 onClick={() => handleMarkTenantInactive(tenant)}
                                 disabled={markingInactiveId === (tenant.recordId || tenant.id)}
+                                data-readonly-write
                                 className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 rounded-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 title="Mark Inactive"
                               >
@@ -4245,6 +4246,7 @@ export default function TenantCompaniesPage() {
                                     <button
                                       type="button"
                                       onClick={() => handleCreditRequestAction(request, 'APPROVED_AWAITING_PAYMENT')}
+                                      data-readonly-write
                                       className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-green-700 transition-all hover:bg-green-100"
                                     >
                                       Approve
@@ -4252,6 +4254,7 @@ export default function TenantCompaniesPage() {
                                     <button
                                       type="button"
                                       onClick={() => handleCreditRequestAction(request, 'REJECTED')}
+                                      data-readonly-write
                                       className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-rose-700 transition-all hover:bg-rose-100"
                                     >
                                       Reject
@@ -4262,6 +4265,7 @@ export default function TenantCompaniesPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleCreditRequestAction(request, 'PAYMENT_CONFIRMED')}
+                                    data-readonly-write
                                     className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 transition-all hover:bg-blue-100"
                                   >
                                     Verify payment
@@ -4271,6 +4275,7 @@ export default function TenantCompaniesPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleCreditRequestAction(request, 'COMPLETED')}
+                                    data-readonly-write
                                     className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-emerald-700 transition-all hover:bg-emerald-100"
                                   >
                                     Add credits
@@ -4365,6 +4370,7 @@ export default function TenantCompaniesPage() {
                   <button
                     onClick={handleDeactivateTenant}
                     disabled={isDeactivating}
+                    data-readonly-write
                     className="px-4 py-2 rounded-xl text-[12px] font-pmedium bg-rose-600 text-white hover:bg-rose-700 transition-all disabled:opacity-50 flex items-center gap-1.5"
                   >
                     {isDeactivating && <Loader2 size={13} className="animate-spin" />} Deactivate &amp; Release Space
@@ -5447,13 +5453,13 @@ export default function TenantCompaniesPage() {
                                   <div className="flex flex-wrap justify-start gap-1.5 lg:justify-end">
                                     <button onClick={() => setSelectedEmployee(employee)} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700">View Profile</button>
                                     {employee.status === 'Active' && !isManager && (
-                                      <button onClick={() => handleAssignManager(employee.id)} className="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-[9px] font-pmedium uppercase tracking-wider text-blue-700 transition-colors hover:bg-blue-100">Set Manager</button>
+                                      <button onClick={() => handleAssignManager(employee.id)} data-readonly-write className="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-[9px] font-pmedium uppercase tracking-wider text-blue-700 transition-colors hover:bg-blue-100">Set Manager</button>
                                     )}
                                     {employee.status === 'Active' && isManager && (
                                       <span className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-[9px] font-pmedium uppercase tracking-wider text-blue-700">Current Manager</span>
                                     )}
                                     {employee.status === 'Active' && (
-                                      <button onClick={() => handleDeactivateEmployee(employee.id)} className="rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-[9px] font-pmedium uppercase tracking-wider text-red-600 transition-colors hover:bg-red-100 hover:text-red-700">Deactivate</button>
+                                      <button onClick={() => handleDeactivateEmployee(employee.id)} data-readonly-write className="rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-[9px] font-pmedium uppercase tracking-wider text-red-600 transition-colors hover:bg-red-100 hover:text-red-700">Deactivate</button>
                                     )}
                                   </div>
                                 </div>
@@ -5705,9 +5711,10 @@ export default function TenantCompaniesPage() {
                       <button onClick={() => { setEditingEmployee(selectedEmployee); setEmployeeEditForm({ name: selectedEmployee?.name || '', phone: selectedEmployee?.phone || '', designation: selectedEmployee?.designation || '', role: selectedEmployee?.role || 'Employee' }); }} className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-blue-600 transition-all hover:bg-blue-100">Edit</button>
                       <button onClick={() => { if (selectedEmployee?.status === 'Active') handleDeactivateEmployee(selectedEmployee.id); }}
                         disabled={selectedEmployee?.status !== 'Active'}
+                        data-readonly-write
                         className="rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-red-600 transition-all hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
                       >Deactivate</button>
-                      <button onClick={() => handleDeleteEmployee(selectedEmployee.id)} className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-amber-700 transition-all hover:bg-amber-100">Delete</button>
+                      <button onClick={() => handleDeleteEmployee(selectedEmployee.id)} data-readonly-write className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-amber-700 transition-all hover:bg-amber-100">Delete</button>
                       <button onClick={() => { setSelectedEmployee(null); setEditingEmployee(null); }} className="rounded-xl bg-slate-900 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-white transition-all hover:bg-slate-800">Close</button>
                     </div>
                   </div>

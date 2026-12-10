@@ -36,6 +36,9 @@ import { getStoredUser } from '@/lib/auth-session';
 import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
 import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { mergeFinanceSnapshotsAcrossUnits } from './FinanceModuleDashboardShared';
+import DataTable from '@/components/page/DataTable';
+import MetricCardGrid from '@/components/page/MetricCardGrid';
+import ModuleHeader from '@/components/page/ModuleHeader';
 
 const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FISCAL_YEAR_OPTIONS = getFiscalYearOptions();
@@ -949,40 +952,25 @@ export default function AccountingPage(): React.ReactElement {
 
   if (isLoading) return <TablePageSkeleton rows={6} columns={6} />;
 
+  const tableTools = (
+    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+      {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
+      <ReportExportButton onClick={() => setShowExportModal(true)} />
+    </div>
+  );
+
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* ═══ HEADER ═══ */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].title : 'Accounting'}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].subtitle : 'Core Module | Ledger, department budgets & P&L reports'}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-              {isFounder && (
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
-              )}
-              <div className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/50 px-4 py-2.5 text-[#2563EB] shadow-sm">
-                <Calendar size={14} className="text-[#2563EB]" />
-                <select
-                  value={selectedFiscalYear}
-                  onChange={(e) => setSelectedFiscalYear(e.target.value)}
-                  className="cursor-pointer bg-transparent text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] outline-none"
-                >
-                  {FISCAL_YEAR_OPTIONS.map((fy: string) => (
-                    <option key={fy} value={fy}>{fy}</option>
-                  ))}
-                </select>
-              </div>
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
-          </div>
+          <ModuleHeader
+            icon={activeTab === 'ledger' ? Receipt : activeTab === 'departments' ? Building2 : BarChart3}
+            title={isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].title : 'Accounting'}
+            subtitle={isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].subtitle : 'Core Module | Ledger, department budgets & P&L reports'}
+            actions={tableTools}
+          />
 
           {/* ═══ ERROR BANNER ═══ */}
           {loadError && (
@@ -1019,127 +1007,252 @@ export default function AccountingPage(): React.ReactElement {
             </div>
           )}
 
-          {(activeTab === 'ledger' || activeTab === 'departments') && (
-            <div className="mb-3 flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm shrink-0 [&::-webkit-scrollbar]:hidden">
-              {(activeTab === 'ledger' ? ledgerSubTabs : departmentSubTabs).map((tab) => {
-                const isActive = activeTab === 'ledger' ? activeLedgerSubTab === tab.key : activeDepartmentSubTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => {
-                      if (activeTab === 'ledger') {
-                        setActiveLedgerSubTab(tab.key);
-                      } else {
-                        setActiveDepartmentSubTab(tab.key);
-                      }
-                    }}
-                    className={`relative z-10 flex min-w-[150px] flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all whitespace-nowrap ${isActive ? 'text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
-                  >
-                    {isActive && (
-                      <motion.div layoutId={`accounting-${activeTab}-subtabs`} className="absolute inset-0 z-[-1] rounded-full bg-[#2563EB] shadow-sm" />
-                    )}
-                    <span>{tab.label}</span>
-                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>{tab.count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* ═══ STAT CARDS (DESIGN.md: border-l-4 accent per card, tab-aware) ═══ */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {(activeTab === 'ledger'
-              ? [
-                  { key: 'revenue', label: 'Revenue', value: money(totalRevenue), isCurrency: true, icon: ArrowUpRight },
-                  { key: 'expenses', label: 'Expenses', value: money(totalExpenses), isCurrency: true, icon: ArrowDownRight },
-                  { key: 'netProfit', label: 'Net Profit', value: money(netProfitVal), isCurrency: true, icon: TrendingUp },
-                  { key: 'transactions', label: 'Transactions', value: String(displayLedger.length), icon: Receipt },
-                ]
-              : activeTab === 'departments'
+          {/* ═══ STAT CARDS ═══ */}
+          <MetricCardGrid
+            columns={4}
+            cards={
+              activeTab === 'ledger'
                 ? [
-                    { key: 'totalAssigned', label: 'Total Assigned', value: money(departmentRows.reduce((s, d) => s + Number(d.assigned || 0), 0)), isCurrency: true, icon: Building2 },
-                    { key: 'totalUsed', label: 'Total Used', value: money(departmentExpenses), isCurrency: true, icon: ArrowDownRight },
-                    { key: 'departments', label: 'Departments', value: String(departmentRows.length), icon: Building2 },
-                    { key: 'avgUsage', label: 'Avg Usage', value: departmentRows.length > 0 ? `${Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length)}%` : '0%', icon: TrendingUp },
+                    { label: 'Revenue', value: money(totalRevenue), note: 'Income recorded in this period', badge: 'In', icon: ArrowUpRight, tone: 'emerald' as const },
+                    { label: 'Expenses', value: money(totalExpenses), note: 'Spend recorded in this period', badge: 'Out', icon: ArrowDownRight, tone: 'rose' as const },
+                    { label: 'Net Profit', value: money(netProfitVal), note: 'Revenue minus expenses', badge: netProfitVal >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: netProfitVal >= 0 ? ('emerald' as const) : ('rose' as const) },
+                    { label: 'Transactions', value: String(displayLedger.length), note: 'Ledger entries in view', badge: 'Entries', icon: Receipt, tone: 'blue' as const },
                   ]
-                : [
-                    { key: 'pnlRevenue', label: 'Revenue', value: money(pnlData.revenueTotal), isCurrency: true, icon: ArrowUpRight },
-                    { key: 'grossProfit', label: 'Gross Profit', value: money(pnlData.grossProfit), isCurrency: true, icon: TrendingUp },
-                    { key: 'pnlNetProfit', label: 'Net Profit', value: money(pnlData.netProfit), isCurrency: true, icon: TrendingUp },
-                    { key: 'margin', label: 'Margin', value: `${pnlData.margin}%`, icon: BarChart3 },
-                  ]).map((card, idx) => {
-              const Icon = card.icon;
-              const borderColors = ['', 'border-l-4 border-l-amber-500', 'border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500'];
-              const iconClasses = ['bg-slate-50 text-slate-600', 'bg-amber-50 text-amber-600', 'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600'];
-              const labelColors = ['text-slate-400', 'text-amber-600', 'text-blue-600', 'text-emerald-600'];
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${labelColors[idx] || 'text-slate-400'} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className={`text-[15px] font-pmedium ${card.isCurrency ? 'text-blue-600' : 'text-slate-900'}`}>{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                : activeTab === 'departments'
+                  ? [
+                      { label: 'Total Assigned', value: money(departmentRows.reduce((s, d) => s + Number(d.assigned || 0), 0)), note: 'Approved allocation', badge: 'Budget', icon: Building2, tone: 'blue' as const },
+                      { label: 'Total Used', value: money(departmentExpenses), note: 'Spend against allocation', badge: 'Used', icon: ArrowDownRight, tone: 'amber' as const },
+                      { label: 'Departments', value: String(departmentRows.length), note: 'Departments with a budget', badge: 'Count', icon: Building2, tone: 'violet' as const },
+                      { label: 'Avg Usage', value: departmentRows.length > 0 ? `${Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length)}%` : '0%', note: 'Average budget used', badge: 'Usage', icon: TrendingUp, tone: 'emerald' as const, progress: departmentRows.length > 0 ? Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length) : 0 },
+                    ]
+                  : [
+                      { label: 'Revenue', value: money(pnlData.revenueTotal), note: 'Total income this period', badge: 'In', icon: ArrowUpRight, tone: 'emerald' as const },
+                      { label: 'Gross Profit', value: money(pnlData.grossProfit), note: 'Revenue minus COGS', badge: 'Gross', icon: TrendingUp, tone: 'blue' as const },
+                      { label: 'Net Profit', value: money(pnlData.netProfit), note: 'After OPEX', badge: pnlData.netProfit >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: pnlData.netProfit >= 0 ? ('emerald' as const) : ('rose' as const) },
+                      { label: 'Margin', value: `${pnlData.margin}%`, note: 'Net profit over revenue', badge: 'Margin', icon: BarChart3, tone: 'violet' as const, progress: Number(pnlData.margin) || 0 },
+                    ]
+            }
+          />
 
-          {/* ═══ DATA PANEL ═══ */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            {/* ── Panel Header ── */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row xl:items-center xl:justify-end gap-3 bg-slate-50/50">
-              {activeTab === 'ledger' && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                  <select className="w-auto min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
+          {/* ═══ LEDGER TABLE ═══ */}
+          {activeTab === 'ledger' && (
+            <DataTable
+              rows={filteredLedger}
+              rowKey={(entry) => String(entry.id)}
+              pageSize={15}
+              emptyText="No ledger entries found."
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search entity, ref, department..."
+              filters={
+                <>
+                  <select className="min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
                     {MONTH_OPTIONS.map((m) => (<option key={m.value} value={String(m.value)}>{m.label}</option>))}
                   </select>
-                  <select className="w-auto min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
+                  <select className="min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
                     {YEAR_OPTIONS.map((y) => (<option key={y} value={String(y)}>{y}</option>))}
                   </select>
-                  <div className="relative w-full sm:w-64 shrink-0">
-                    <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Search entity, ref, department..."
-                      className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-                </div>
+                  <select
+                    value={selectedFiscalYear}
+                    onChange={(e) => setSelectedFiscalYear(e.target.value)}
+                    className="min-w-[110px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  >
+                    {FISCAL_YEAR_OPTIONS.map((fy: string) => (
+                      <option key={fy} value={fy}>{fy}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={activeLedgerSubTab}
+                    onChange={(e) => setActiveLedgerSubTab(e.target.value)}
+                    className="min-w-[150px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  >
+                    {ledgerSubTabs.map((subTab) => (
+                      <option key={subTab.key} value={subTab.key}>{subTab.label} ({subTab.count})</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'date',
+                  header: 'Date & ID',
+                  render: (entry) => (
+                    <p className="flex items-center gap-1 font-pmedium text-slate-900">
+                      <Calendar size={10} /> {entry.date}
+                    </p>
+                  ),
+                },
+                {
+                  key: 'type',
+                  header: 'Type',
+                  render: (entry) => (
+                    <span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[8px] font-pmedium uppercase tracking-wider ${entry.type === 'Income' ? 'border-green-200 bg-green-50 text-green-700' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                      {entry.type === 'Income' ? <ArrowUpRight size={8} /> : <ArrowDownRight size={8} />}
+                      {entry.type}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'source',
+                  header: 'Source',
+                  render: (entry) => (
+                    <div>
+                      <p className="font-pmedium text-slate-800">{entry.source}</p>
+                      <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-500">Ref: {entry.ref}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'entity',
+                  header: 'Entity',
+                  render: (entry) => (
+                    <div>
+                      <p className="font-pmedium text-slate-900">{entry.entity}</p>
+                      {entry.status ? <p className="mt-0.5 text-[9px] font-pmedium text-blue-600">{entry.status}</p> : null}
+                    </div>
+                  ),
+                },
+                { key: 'dept', header: 'Department', render: (entry) => entry.dept },
+                ...(unitScope !== 'current'
+                  ? [{ key: 'unit', header: 'Unit', render: (entry: any) => entry.unitName || '—' }]
+                  : []),
+                {
+                  key: 'amount',
+                  header: 'Amount',
+                  className: 'text-right font-pmedium',
+                  render: (entry) => (
+                    <span className={entry.type === 'Income' ? 'text-green-600' : 'text-red-600'}>
+                      {entry.type === 'Income' ? '+' : '-'}{money(entry.amount)}
+                    </span>
+                  ),
+                },
+              ]}
+              actions={(entry) => (
+                <button
+                  type="button"
+                  onClick={() => setViewingLedgerEntry(entry)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+                  title="View Entry"
+                >
+                  <Eye size={14} />
+                </button>
               )}
+            />
+          )}
 
-
-              {activeTab === 'departments' && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                  <div className="relative">
-                    <Filter className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#2563EB]" />
-                    <select
-                      className="w-full min-w-[170px] rounded-lg border border-blue-100 bg-blue-50/50 py-2.5 pl-9 pr-4 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
-                      value={selectedDepartmentFilter}
-                      onChange={(e) => setSelectedDepartmentFilter(e.target.value)}
-                    >
-                      <option value="all">All Departments</option>
-                      {departmentOptions.map((name) => (<option key={name} value={name}>{name}</option>))}
-                    </select>
-                  </div>
-                  <div className="relative w-full sm:w-64 shrink-0">
-                    <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Search department..."
-                      className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                      value={departmentSearchQuery}
-                      onChange={(e) => setDepartmentSearchQuery(e.target.value)}
-                    />
-                  </div>
-                </div>
+          {/* ═══ DEPARTMENT TABLE ═══ */}
+          {activeTab === 'departments' && (
+            <DataTable
+              rows={filteredDepartmentRows}
+              rowKey={(dept) => String(dept.id)}
+              pageSize={15}
+              emptyText="No departments found."
+              searchValue={departmentSearchQuery}
+              onSearchChange={setDepartmentSearchQuery}
+              searchPlaceholder="Search department..."
+              filters={
+                <>
+                  <select
+                    className="min-w-[170px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                    value={selectedDepartmentFilter}
+                    onChange={(e) => setSelectedDepartmentFilter(e.target.value)}
+                  >
+                    <option value="all">All Departments</option>
+                    {departmentOptions.map((name) => (<option key={name} value={name}>{name}</option>))}
+                  </select>
+                  <select
+                    value={selectedFiscalYear}
+                    onChange={(e) => setSelectedFiscalYear(e.target.value)}
+                    className="min-w-[110px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  >
+                    {FISCAL_YEAR_OPTIONS.map((fy: string) => (
+                      <option key={fy} value={fy}>{fy}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={activeDepartmentSubTab}
+                    onChange={(e) => setActiveDepartmentSubTab(e.target.value)}
+                    className="min-w-[150px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  >
+                    {departmentSubTabs.map((subTab) => (
+                      <option key={subTab.key} value={subTab.key}>{subTab.label} ({subTab.count})</option>
+                    ))}
+                  </select>
+                </>
+              }
+              columns={[
+                {
+                  key: 'department',
+                  header: 'Department',
+                  render: (dept) => (
+                    <div>
+                      <p className="flex items-center gap-2 font-pmedium text-slate-900">
+                        <Building2 size={14} className="text-blue-600" />
+                        {dept.name}
+                      </p>
+                      <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-400">{dept.id}</p>
+                    </div>
+                  ),
+                },
+                ...(unitScope !== 'current'
+                  ? [{ key: 'unit', header: 'Unit', render: (dept: any) => dept.unitName || '—' }]
+                  : []),
+                { key: 'assigned', header: 'Assigned', className: 'font-pmedium text-slate-900', render: (dept) => money(dept.assigned) },
+                { key: 'used', header: 'Used', className: 'font-pmedium text-slate-900', render: (dept) => money(dept.used) },
+                {
+                  key: 'extra',
+                  header: 'Extra',
+                  render: (dept) =>
+                    dept.extra > 0 ? (
+                      <span className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-pmedium text-amber-700">{money(dept.extra)}</span>
+                    ) : (
+                      <span className="font-pmedium text-slate-400">--</span>
+                    ),
+                },
+                {
+                  key: 'usage',
+                  header: 'Usage',
+                  render: (dept) => {
+                    const danger = dept.usage >= 90 || dept.remaining < 0;
+                    return (
+                      <div className="min-w-[110px]">
+                        <div className="mb-1.5 flex justify-between text-[9px] font-pmedium uppercase tracking-widest">
+                          <span className="text-gray-500">Used</span>
+                          <span className={danger ? 'text-red-600' : 'text-green-600'}>{Math.round(dept.usage)}%</span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                          <div className={`h-full rounded-full ${danger ? 'bg-red-500' : 'bg-blue-500'}`} style={{ width: `${dept.usage}%` }} />
+                        </div>
+                      </div>
+                    );
+                  },
+                },
+                {
+                  key: 'remaining',
+                  header: 'Remaining',
+                  className: 'text-right font-pmedium',
+                  render: (dept) => (
+                    <span className={dept.remaining < 0 ? 'text-red-600' : 'text-slate-900'}>{money(dept.remaining)}</span>
+                  ),
+                },
+              ]}
+              actions={(dept) => (
+                <button
+                  type="button"
+                  onClick={() => setViewingDepartmentRow(dept)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+                  title="View Department"
+                >
+                  <Eye size={14} />
+                </button>
               )}
+            />
+          )}
 
-              {activeTab === 'pnl' && (
+          {/* ═══ P&L PANEL ═══ */}
+          {activeTab === 'pnl' && (
+            <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+              <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row xl:items-center xl:justify-end gap-3 bg-slate-50/50">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
                   <select className="rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
                     {MONTH_OPTIONS.map((m) => (<option key={m.value} value={String(m.value)}>{m.label}</option>))}
@@ -1148,146 +1261,8 @@ export default function AccountingPage(): React.ReactElement {
                     {YEAR_OPTIONS.map((y) => (<option key={y} value={String(y)}>{y}</option>))}
                   </select>
                 </div>
-              )}
-            </div>
-
-            {/* ── Tab Content ── */}
-            <div className="flex-1 overflow-x-auto">
-              {activeTab === 'ledger' && (
-                <table className="w-full min-w-[900px] text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Date & ID</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Type</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Source</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Entity</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Department</th>
-                      {unitScope !== 'current' && <th className="px-4 py-4 sm:px-6 sm:py-5">Unit</th>}
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-right">Amount</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredLedger.map((entry) => (
-                      <tr key={entry.id} className="transition-colors hover:bg-slate-50/50 group">
-                        <td className="space-y-0.5 px-4 py-4 sm:px-6 sm:py-5">
-                          <p className="flex items-center gap-1 text-xs font-pmedium text-slate-900">
-                            <Calendar size={10} /> {entry.date}
-                          </p>
-                        </td>
-                        <td className="px-4 py-4 sm:px-6 sm:py-5">
-                          <span className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[8px] font-pmedium uppercase tracking-wider ${entry.type === 'Income' ? 'border-green-200 bg-green-50 text-green-700' : 'border-red-200 bg-red-50 text-red-700'}`}>
-                            {entry.type === 'Income' ? <ArrowUpRight size={8} /> : <ArrowDownRight size={8} />}
-                            {entry.type}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4 sm:px-6 sm:py-5">
-                          <p className="text-xs font-pmedium text-slate-800">{entry.source}</p>
-                          <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-500">Ref: {entry.ref}</p>
-                        </td>
-                        <td className="px-4 py-4 sm:px-6 sm:py-5">
-                          <p className="text-xs font-pmedium text-slate-900">{entry.entity}</p>
-                          {entry.status ? <p className="mt-0.5 text-[9px] font-pmedium text-blue-600">{entry.status}</p> : null}
-                        </td>
-                        <td className="px-4 py-4 sm:px-6 sm:py-5">
-                          <p className="text-xs font-pmedium text-slate-700">{entry.dept}</p>
-                        </td>
-                        {unitScope !== 'current' && (
-                          <td className="px-4 py-4 text-xs text-slate-600 sm:px-6 sm:py-5">{entry.unitName || '—'}</td>
-                        )}
-                        <td className={`px-4 py-4 text-right text-sm font-pmedium sm:px-6 sm:py-5 ${entry.type === 'Income' ? 'text-green-600' : 'text-red-600'}`}>
-                          {entry.type === 'Income' ? '+' : '-'}{money(entry.amount)}
-                        </td>
-                        <td className="px-4 py-4 text-center sm:px-6 sm:py-5">
-                          <button
-                            type="button"
-                            onClick={() => setViewingLedgerEntry(entry)}
-                            className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
-                            title="View Entry"
-                          >
-                            <Eye size={14} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {filteredLedger.length === 0 && (
-                      <tr>
-                        <td colSpan={unitScope !== 'current' ? 8 : 7} className="py-16 text-center text-xs font-pmedium text-slate-400">No ledger entries found.</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              )}
-
-              {activeTab === 'departments' && (
-                <table className="w-full min-w-[800px] text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Department</th>
-                      {unitScope !== 'current' && <th className="px-4 py-4 sm:px-6 sm:py-5">Unit</th>}
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Assigned</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Used</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5">Extra</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-center">Usage</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-right">Remaining</th>
-                      <th className="px-4 py-4 sm:px-6 sm:py-5 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredDepartmentRows.map((dept) => {
-                      const danger = dept.usage >= 90 || dept.remaining < 0;
-                      return (
-                        <tr key={dept.id} className="transition-colors hover:bg-slate-50/50 group">
-                          <td className="px-4 py-4 sm:px-6 sm:py-5">
-                            <p className="flex items-center gap-2 text-xs font-pmedium text-slate-900 sm:text-sm">
-                              <Building2 size={14} className="text-blue-600" />
-                              {dept.name}
-                            </p>
-                            <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-400">{dept.id}</p>
-                          </td>
-                          {unitScope !== 'current' && (
-                            <td className="px-4 py-4 text-xs text-slate-600 sm:px-6 sm:py-5">{dept.unitName || '—'}</td>
-                          )}
-                          <td className="px-4 py-4 sm:px-6 sm:py-5 text-xs font-pmedium text-slate-900 sm:text-sm">{money(dept.assigned)}</td>
-                          <td className="px-4 py-4 sm:px-6 sm:py-5 text-xs font-pmedium text-slate-900 sm:text-sm">{money(dept.used)}</td>
-                          <td className="px-4 py-4 sm:px-6 sm:py-5 text-center">
-                            {dept.extra > 0
-                              ? <span className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-pmedium text-amber-700">{money(dept.extra)}</span>
-                              : <span className="text-xs font-pmedium text-slate-400">--</span>}
-                          </td>
-                          <td className="px-4 py-4 sm:px-6 sm:py-5">
-                            <div className="mb-1.5 flex justify-between text-[9px] font-pmedium uppercase tracking-widest">
-                              <span className="text-gray-500">Used</span>
-                              <span className={danger ? 'text-red-600' : 'text-green-600'}>{Math.round(dept.usage)}%</span>
-                            </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
-                              <div className={`h-full rounded-full ${danger ? 'bg-red-500' : 'bg-blue-500'}`} style={{ width: `${dept.usage}%` }} />
-                            </div>
-                          </td>
-                          <td className="px-4 py-4 text-right text-xs font-pmedium sm:px-6 sm:py-5 sm:text-sm">
-                            <span className={dept.remaining < 0 ? 'text-red-600' : 'text-slate-900'}>{money(dept.remaining)}</span>
-                          </td>
-                          <td className="px-4 py-4 text-center sm:px-6 sm:py-5">
-                            <button
-                              type="button"
-                              onClick={() => setViewingDepartmentRow(dept)}
-                              className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
-                              title="View Department"
-                            >
-                              <Eye size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {filteredDepartmentRows.length === 0 && (
-                      <tr>
-                        <td colSpan={unitScope !== 'current' ? 8 : 7} className="py-16 text-center text-xs font-pmedium text-slate-400">No departments found.</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              )}
+              </div>
+              <div className="flex-1 overflow-x-auto">
 
 
 
@@ -1325,6 +1300,7 @@ export default function AccountingPage(): React.ReactElement {
               )}
             </div>
           </div>
+          )}
 
         </div>
       </PageFrame>

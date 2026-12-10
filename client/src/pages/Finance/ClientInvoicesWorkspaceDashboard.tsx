@@ -9,27 +9,38 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import invoicesBannerImage from "@/assets/sales-dashboard-banner.png";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
+  financeUnitReads,
   formatDashboardDate,
   numeric,
   prettyLabel,
   rows,
+  sumFinanceSummaries,
+  tagFinanceRows,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import { getClientInvoices } from "@/services/financeOps";
 
 type InvoiceDashboardData = {
@@ -38,6 +49,39 @@ type InvoiceDashboardData = {
 };
 
 const EMPTY: InvoiceDashboardData = { invoices: [], summary: {} };
+
+async function fetchInvoiceDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: InvoiceDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([getClientInvoices(scoped)]);
+  const result = results[0];
+  const payload: FinanceRow =
+    result.status === "fulfilled"
+      ? (result as PromiseFulfilledResult<any>).value || {}
+      : {};
+  return {
+    unitName: read.unitName,
+    failed: result.status === "rejected",
+    data: {
+      invoices: rows(payload.invoices),
+      summary: payload.summary || {},
+    },
+  };
+}
+
+function mergeInvoiceDashboards(
+  perUnit: Array<{ unitName?: string; data: InvoiceDashboardData }>,
+): InvoiceDashboardData {
+  return {
+    invoices: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.invoices, unit.unitName),
+    ),
+    summary: sumFinanceSummaries(perUnit.map((unit) => unit.data.summary)),
+  };
+}
 
 /**
  * Client Invoices (receivables) workspace dashboard.
@@ -51,6 +95,12 @@ export default function ClientInvoicesWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -61,28 +111,35 @@ export default function ClientInvoicesWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([getClientInvoices()]).then((results) => {
-      if (cancelled) return;
-      const result = results[0];
-      const payload: FinanceRow =
-        result.status === "fulfilled"
-          ? (result as PromiseFulfilledResult<any>).value || {}
-          : {};
-      setData({
-        invoices: rows(payload.invoices),
-        summary: payload.summary || {},
-      });
-      if (result.status === "rejected") {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchInvoiceDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeInvoiceDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "The invoice register could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
           "The invoice register could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -170,100 +227,128 @@ export default function ClientInvoicesWorkspaceDashboard() {
         description="Numbered receivables with tax, ageing and a collections ledger that posts to the books as cash actually arrives."
         tags={["Receivables", "Ageing", "Collections", "GST Invoices"]}
         image={invoicesBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<FileText size={20} />}
-            label="Total Invoices"
-            value={numeric(data.summary.total)}
-            sub={`${statusSplit.draft} still in draft`}
-            tone="blue"
-          />
-          <DashboardStatTile
-            icon={<Receipt size={20} />}
-            label="Total Billed"
-            value={money(numeric(data.summary.totalInvoiced))}
-            sub="Issued invoices, excluding cancelled"
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Collected"
-            value={money(numeric(data.summary.collected))}
-            sub="Posted to the income ledger"
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<Wallet size={20} />}
-            label="Outstanding AR"
-            value={money(numeric(data.summary.outstanding))}
-            sub={`${openInvoices.length} invoices still open`}
-            tone={numeric(data.summary.outstanding) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Overdue Invoices"
-            value={numeric(data.summary.overdueCount)}
-            sub={money(numeric(data.summary.overdueAmount))}
-            tone={numeric(data.summary.overdueCount) ? "rose" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Clock size={20} />}
-            label="Draft Invoices"
-            value={statusSplit.draft}
-            sub="Prepared but not issued to the customer"
-            tone={statusSplit.draft ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<TrendingUp size={20} />}
-            label="Partially Collected"
-            value={statusSplit.partiallyPaid}
-            sub="Part payments awaiting the balance"
-            tone={statusSplit.partiallyPaid ? "cyan" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Users size={20} />}
-            label="Customers Billed"
-            value={byClient.length}
-            sub="Distinct customers on this register view"
-            tone="slate"
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Total Invoices",
+                value: numeric(data.summary.total),
+                note: `${statusSplit.draft} still in draft`,
+                badge: "Register",
+                icon: FileText,
+                tone: "blue",
+                progress: 100,
+              },
+              {
+                label: "Total Billed",
+                value: money(numeric(data.summary.totalInvoiced)),
+                note: "Issued invoices, excluding cancelled",
+                badge: "Billed",
+                icon: Receipt,
+                tone: "violet",
+                progress: financeShare(
+                  numeric(data.summary.collected),
+                  numeric(data.summary.totalInvoiced),
+                ),
+              },
+              {
+                label: "Collected",
+                value: money(numeric(data.summary.collected)),
+                note: "Posted to the income ledger",
+                badge: `${financeShare(
+                  numeric(data.summary.collected),
+                  numeric(data.summary.totalInvoiced),
+                )}% in`,
+                icon: CheckCircle2,
+                tone: "emerald",
+                progress: financeShare(
+                  numeric(data.summary.collected),
+                  numeric(data.summary.totalInvoiced),
+                ),
+              },
+              {
+                label: "Outstanding AR",
+                value: money(numeric(data.summary.outstanding)),
+                note: `${openInvoices.length} invoices still open`,
+                badge: numeric(data.summary.outstanding) ? "Open" : "Clear",
+                icon: Wallet,
+                tone: numeric(data.summary.outstanding) ? "amber" : "emerald",
+                progress: financeShare(
+                  numeric(data.summary.outstanding),
+                  numeric(data.summary.totalInvoiced),
+                ),
+              },
+              {
+                label: "Overdue Invoices",
+                value: numeric(data.summary.overdueCount),
+                note: money(numeric(data.summary.overdueAmount)),
+                badge: numeric(data.summary.overdueCount) ? "Past due" : "None",
+                icon: AlertTriangle,
+                tone: numeric(data.summary.overdueCount) ? "rose" : "emerald",
+                progress: financeShare(
+                  numeric(data.summary.overdueCount),
+                  numeric(data.summary.total),
+                ),
+              },
+              {
+                label: "Draft Invoices",
+                value: statusSplit.draft,
+                note: "Prepared but not issued to the customer",
+                badge: statusSplit.draft ? "Draft" : "None",
+                icon: Clock,
+                tone: statusSplit.draft ? "amber" : "emerald",
+                progress: financeShare(statusSplit.draft, numeric(data.summary.total)),
+              },
+              {
+                label: "Partially Collected",
+                value: statusSplit.partiallyPaid,
+                note: "Part payments awaiting the balance",
+                badge: statusSplit.partiallyPaid ? "Partial" : "None",
+                icon: TrendingUp,
+                tone: statusSplit.partiallyPaid ? "cyan" : "emerald",
+                progress: financeShare(statusSplit.partiallyPaid, numeric(data.summary.total)),
+              },
+              {
+                label: "Customers Billed",
+                value: byClient.length,
+                note: "Distinct customers on this register view",
+                badge: "Clients",
+                icon: Users,
+                tone: "slate",
+                progress: financeShare(byClient.length, numeric(data.summary.total)),
+              },
+            ]}
           />
         </div>
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Client Invoices modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          The register opens filtered to what the card is about.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DashboardModuleCard
-            icon={<Receipt size={19} />}
-            title="Invoice Register"
-            route="/department-accesses/finance-department/client-invoices/register"
-            description="Create, issue and collect numbered invoices with tax"
-            color="#2563EB"
-          />
-          <DashboardModuleCard
-            icon={<AlertTriangle size={19} />}
-            title="Overdue Follow-ups"
-            route="/department-accesses/finance-department/client-invoices/overdue"
-            description="Invoices past their due date, ready for a chase"
-            color="#EF4444"
-          />
-          <DashboardModuleCard
-            icon={<Clock size={19} />}
-            title="Draft Invoices"
-            route="/department-accesses/finance-department/client-invoices/drafts"
-            description="Finish and issue invoices that are still drafts"
-            color="#F59E0B"
-          />
-        </div>
+        <ModuleGridSection
+          title="Client Invoices modules"
+          description="One register for drafts, issued invoices, overdue follow-ups and payments."
+          items={[
+            {
+              icon: <Receipt size={19} />,
+              title: "Invoice Register",
+              route: "/department-accesses/finance-department/client-invoices/register",
+              description: "Create, issue and collect numbered invoices, and filter by status",
+              color: "#2563EB",
+              meta: "Register",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (

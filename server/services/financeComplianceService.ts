@@ -5,6 +5,11 @@ import FinanceComplianceDocument from "../models/FinanceComplianceDocument.js";
 import { assertFinancePaymentActor, getActorName } from "./incomeLedgerService.js";
 import { recordFinanceAudit } from "./financeAuditService.js";
 import {
+  getFileFromS3ByKey,
+  toSafeS3FileName,
+  uploadPrivateFileToS3,
+} from "../config/s3config.js";
+import {
   formatDateLabel,
   httpError,
   isPeriodKey,
@@ -458,6 +463,16 @@ function formatComplianceDocument(doc: any, now: Date) {
     status,
     isActive: doc?.isActive !== false,
     documentUrl: safeString(doc?.documentUrl),
+    attachment: doc?.attachment?.key
+      ? {
+          name: safeString(doc.attachment.name, "Document"),
+          mimeType: safeString(doc.attachment.mimeType, "application/octet-stream"),
+          size: safeNumber(doc.attachment.size),
+          uploadedAt: doc.attachment.uploadedAt || null,
+          uploadedByName: safeString(doc.attachment.uploadedByName),
+        }
+      : null,
+    hasAttachment: Boolean(doc?.attachment?.key),
     responsiblePerson: safeString(doc?.responsiblePerson),
     notes: safeString(doc?.notes),
     updatedByName: safeString(doc?.updatedByName),
@@ -487,7 +502,7 @@ export async function listComplianceDocuments(workspaceId: any, userId: any, que
       active: formatted.filter((doc) => doc.isActive).length,
       expired: formatted.filter((doc) => doc.status === "Expired").length,
       expiringSoon: formatted.filter((doc) => doc.status === "Expiring soon").length,
-      missingDocumentLink: formatted.filter((doc) => !doc.documentUrl).length,
+      missingDocumentLink: formatted.filter((doc) => !doc.documentUrl && !doc.hasAttachment).length,
       byType: COMPLIANCE_DOCUMENT_TYPES.map((option) => ({
         type: option,
         count: formatted.filter((doc) => doc.documentType === option).length,
@@ -644,6 +659,91 @@ export async function archiveComplianceDocument(input: {
   });
 
   return { document: formatComplianceDocument(updated, new Date()) };
+}
+
+// ── Uploaded copy of a compliance document ─────────────────────────────────
+
+/**
+ * Stores the scanned licence/certificate as a private S3 object and keeps only
+ * the key plus file metadata on the row. A failed upload leaves the register
+ * record (and any existing link) untouched.
+ */
+export async function attachComplianceDocumentFile(input: {
+  workspaceId: any;
+  userId: any;
+  documentId: any;
+  file: any;
+}) {
+  const { workspaceId, userId, documentId, file } = input;
+  await assertFinancePaymentActor(workspaceId, userId);
+  if (!mongoose.isValidObjectId(String(documentId || ""))) {
+    throw httpError("Document not found in this workspace.", 404);
+  }
+  if (!file?.buffer) throw httpError("Attach a file to upload.", 400);
+  const existing: any = await FinanceComplianceDocument.findOne({ _id: documentId, workspaceId }).lean();
+  if (!existing) throw httpError("Document not found in this workspace.", 404);
+
+  const actorName = await getActorName(userId);
+  const safeName = toSafeS3FileName(file.originalname);
+  const key = `finance/compliance-documents/${String(workspaceId)}/${String(documentId)}/${Date.now()}-${safeName}`;
+  const uploaded = await uploadPrivateFileToS3(key, file);
+
+  // The superseded scan is left in the bucket: an inspection may ask for it.
+
+  const updated: any = await FinanceComplianceDocument.findOneAndUpdate(
+    { _id: documentId, workspaceId },
+    {
+      $set: {
+        attachment: {
+          key: uploaded.key,
+          name: uploaded.name || safeName,
+          mimeType: uploaded.mimeType,
+          size: uploaded.size,
+          uploadedAt: new Date(),
+          uploadedByUserId: userId,
+          uploadedByName: actorName,
+        },
+        updatedByUserId: userId,
+        updatedByName: actorName,
+      },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw httpError("Document not found in this workspace.", 404);
+
+  await recordFinanceAudit({
+    workspaceId,
+    userId,
+    actorName,
+    action: "compliance-document.file-uploaded",
+    entityType: "compliance-document",
+    entityId: String(documentId),
+    entityLabel: `${safeString(updated?.documentType)} — ${safeString(updated?.name)}`,
+    note: `Uploaded ${uploaded.name || safeName} (${uploaded.size} bytes).`,
+  });
+
+  return { document: formatComplianceDocument(updated, new Date()) };
+}
+
+/** Read the attachment after checking the finance actor and workspace. */
+export async function readComplianceDocumentFile(input: {
+  workspaceId: any;
+  userId: any;
+  documentId: any;
+}) {
+  const { workspaceId, userId, documentId } = input;
+  await assertFinancePaymentActor(workspaceId, userId);
+  if (!mongoose.isValidObjectId(String(documentId || ""))) {
+    throw httpError("Document not found in this workspace.", 404);
+  }
+  const doc: any = await FinanceComplianceDocument.findOne({ _id: documentId, workspaceId }).lean();
+  if (!doc) throw httpError("Document not found in this workspace.", 404);
+  if (!doc?.attachment?.key) throw httpError("No copy has been uploaded for this document yet.", 404);
+
+  return {
+    ...await getFileFromS3ByKey(doc.attachment.key),
+    name: safeString(doc.attachment.name, "Document"),
+  };
 }
 
 // ── SOP / policy register ───────────────────────────────────────────────────

@@ -785,7 +785,7 @@ function OrderDialog({
               <textarea className={FIELD} disabled={readOnly} rows={2} placeholder="Allergies, seating, special requests" value={notes} onChange={(event) => setNotes(event.target.value)} />
             </div>
             {order && !readOnly && (
-              <button type="button" onClick={handleSaveDetails} disabled={busy} className={SECONDARY_BUTTON}>
+              <button type="button" onClick={handleSaveDetails} disabled={busy} data-readonly-write className={SECONDARY_BUTTON}>
                 Save details
               </button>
             )}
@@ -822,6 +822,7 @@ function OrderDialog({
                                     type="button"
                                     onClick={() => handleVoidItem(round.roundNumber, line)}
                                     disabled={busy}
+                                    data-readonly-write
                                     aria-label={`Void ${line.name}`}
                                     title="Void quantity"
                                     className="rounded border border-slate-200 p-1 text-rose-600 hover:border-rose-200 hover:bg-rose-50"
@@ -882,12 +883,12 @@ function OrderDialog({
             {order && !readOnly && (
               <div className="mt-auto flex justify-center flex-wrap gap-2">
                 {!["Served", "Paid"].includes(order.status) && (
-                  <button type="button" onClick={() => handleStatus("Served")} disabled={busy} className={PRIMARY_BUTTON}>
+                  <button type="button" onClick={() => handleStatus("Served")} disabled={busy} data-readonly-write className={PRIMARY_BUTTON}>
                     Mark as served
                   </button>
                 )}
                 {!["Served", "Paid"].includes(order.status) && (
-                  <button type="button" onClick={handleVoid} disabled={busy} className="inline-flex items-center rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 hover:bg-rose-50">Void order</button>
+                  <button type="button" onClick={handleVoid} disabled={busy} data-readonly-write className="inline-flex items-center rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 hover:bg-rose-50">Void order</button>
                 )}
               </div>
             )}
@@ -1018,7 +1019,7 @@ function OrderDialog({
 
             <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-6 py-4">
               <button type="button" onClick={() => setShowOrderReview(false)} className={SECONDARY_BUTTON}>Back to menu</button>
-              <button type="button" onClick={handleAddItems} disabled={busy || draftLines.length === 0} className={PRIMARY_BUTTON}>
+              <button type="button" onClick={handleAddItems} disabled={busy || draftLines.length === 0} data-readonly-write className={PRIMARY_BUTTON}>
                 {busy && <Loader2 size={13} className="animate-spin" />}
                 {order ? "Send next round" : "Send round 1"}
               </button>
@@ -1096,7 +1097,7 @@ function OrderDialog({
                 <div className="mt-auto rounded-2xl border border-blue-100 bg-white p-4 shadow-sm">
                   <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Collect from customer</p>
                   <p className="mt-1 text-[24px] font-pmedium text-slate-950">{formatCurrency(previewTotal)}</p>
-                  <button type="button" onClick={handlePaidAndDone} disabled={busy} className={`${PRIMARY_BUTTON} mt-4 w-full`}>
+                  <button type="button" onClick={handlePaidAndDone} disabled={busy} data-readonly-write className={`${PRIMARY_BUTTON} mt-4 w-full`}>
                     {busy && <Loader2 size={13} className="animate-spin" />} Confirm payment &amp; print bill
                   </button>
                 </div>

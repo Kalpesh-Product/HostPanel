@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -15,6 +15,10 @@ import {
   Wallet,
 } from "lucide-react";
 import PageFrame from "@/components/Pages/PageFrame";
+import DataTable from "@/components/page/DataTable";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import { financeShare } from "./FinanceModuleDashboardShared";
 import { TablePageSkeleton } from "@/components/ui/Skeleton";
 import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -94,6 +98,7 @@ export default function CashflowPage() {
   const [to, setTo] = useState(addDaysInput(45));
   const [events, setEvents] = useState<any[]>([]);
   const [calendarSummary, setCalendarSummary] = useState<any>({});
+  const [eventSearch, setEventSearch] = useState("");
 
   const loadCashflow = useCallback(async () => {
     setIsLoading(true);
@@ -133,42 +138,60 @@ export default function CashflowPage() {
     void load();
   }, [load]);
 
+  const filteredEvents = useMemo(() => {
+    const term = eventSearch.trim().toLowerCase();
+    if (!term) return events;
+    return events.filter((event) =>
+      [event.title, event.party, event.category, event.status, event.periodLabel, event.dateLabel]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(term)),
+    );
+  }, [events, eventSearch]);
+
   const cashCards = [
     {
-      key: "in",
       label: `Cash In (${months}m)`,
       value: money(Number(summary.totalIn || 0)),
-      sub: `${money(Number(summary.avgMonthlyIn || 0))} / month`,
+      note: `${money(Number(summary.avgMonthlyIn || 0))} / month`,
+      badge: "In",
       icon: TrendingUp,
-      accent: "border-l-emerald-500",
-      iconClass: "bg-emerald-50 text-emerald-600",
+      tone: "emerald" as const,
+      progress: financeShare(
+        Number(summary.totalIn || 0),
+        Number(summary.totalIn || 0) + Number(summary.totalOut || 0),
+      ),
     },
     {
-      key: "out",
       label: `Cash Out (${months}m)`,
       value: money(Number(summary.totalOut || 0)),
-      sub: `${money(Number(summary.avgMonthlyOut || 0))} / month burn`,
+      note: `${money(Number(summary.avgMonthlyOut || 0))} / month burn`,
+      badge: "Out",
       icon: TrendingDown,
-      accent: "border-l-rose-500",
-      iconClass: "bg-rose-50 text-rose-600",
+      tone: "rose" as const,
+      progress: financeShare(
+        Number(summary.totalOut || 0),
+        Number(summary.totalIn || 0) + Number(summary.totalOut || 0),
+      ),
     },
     {
-      key: "net",
       label: "Net Movement",
       value: money(Number(summary.net || 0)),
-      sub: summary.isCashPositive ? "Cash positive in this window" : "Cash negative in this window",
+      note: summary.isCashPositive ? "Cash positive in this window" : "Cash negative in this window",
+      badge: summary.isCashPositive ? "Positive" : "Negative",
       icon: Wallet,
-      accent: summary.isCashPositive ? "border-l-emerald-500" : "border-l-rose-500",
-      iconClass: summary.isCashPositive ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600",
+      tone: summary.isCashPositive ? ("emerald" as const) : ("rose" as const),
+      progress: financeShare(
+        Math.abs(Number(summary.net || 0)),
+        Number(summary.totalIn || 0) + Number(summary.totalOut || 0),
+      ),
     },
     {
-      key: "current",
       label: "This Month Net",
       value: money(Number(summary.currentNet || 0)),
-      sub: `${money(Number(summary.currentInflow || 0))} in · ${money(Number(summary.currentOutflow || 0))} out`,
+      note: `${money(Number(summary.currentInflow || 0))} in · ${money(Number(summary.currentOutflow || 0))} out`,
+      badge: "This month",
       icon: Clock,
-      accent: "border-l-blue-500",
-      iconClass: "bg-blue-50 text-blue-600",
+      tone: "blue" as const,
     },
   ];
 
@@ -176,31 +199,28 @@ export default function CashflowPage() {
   const unitPaymentCount = byUnit.reduce((sum, unit) => sum + Number(unit.count || 0), 0);
   const unitCards = [
     {
-      key: "paid",
       label: `Total cash out (${months}m)`,
       value: money(unitTotalPaid),
-      sub: "Landlord rent actually paid",
+      note: "Landlord rent actually paid",
+      badge: "Paid",
       icon: TrendingDown,
-      accent: "border-l-rose-500",
-      iconClass: "bg-rose-50 text-rose-600",
+      tone: "rose" as const,
     },
     {
-      key: "units",
       label: "Properties / units",
       value: String(byUnit.length),
-      sub: "Units with a payment in this window",
+      note: "Units with a payment in this window",
+      badge: "Units",
       icon: Building2,
-      accent: "border-l-blue-500",
-      iconClass: "bg-blue-50 text-blue-600",
+      tone: "blue" as const,
     },
     {
-      key: "payments",
       label: "Payments",
       value: String(unitPaymentCount),
-      sub: "Individual rent disbursements",
+      note: "Individual rent disbursements",
+      badge: "Count",
       icon: Wallet,
-      accent: "border-l-amber-500",
-      iconClass: "bg-amber-50 text-amber-600",
+      tone: "amber" as const,
     },
   ];
 
@@ -225,109 +245,73 @@ export default function CashflowPage() {
         : "Core Module | Money in vs money out, month by month"
       : "Core Module | Money in vs money out each month, and every open due date on one timeline";
 
+  const exportButton = (
+    <button
+      type="button"
+      onClick={() => {
+        const columns: ExportColumn[] = isByUnit
+          ? [
+              { header: "Unit / property", key: "label", width: 1.6 },
+              { header: "Payments", key: "count", width: 1 },
+              { header: "Paid", key: "amount", width: 1 },
+            ]
+          : [
+              { header: "Month", key: "periodLabel", width: 1.2 },
+              { header: "Inflow", key: "inflow", width: 1 },
+              { header: "Outflow", key: "outflow", width: 1 },
+              { header: "Net", key: "net", width: 1 },
+              { header: "Landlord rent", key: "landlordRent", width: 1 },
+              { header: "Payroll", key: "payroll", width: 1 },
+              { header: "Expenses", key: "expenses", width: 1 },
+              { header: "Statutory", key: "statutory", width: 1 },
+            ];
+        const exportRows = isByUnit
+          ? byUnit.map((unit) => ({
+              label: unit.label,
+              count: unit.count,
+              amount: unit.amount,
+            }))
+          : rows.map((row) => ({
+              periodLabel: row.periodLabel,
+              inflow: row.inflow,
+              outflow: row.outflow,
+              net: row.net,
+              landlordRent: row.breakdown?.landlordRent ?? 0,
+              payroll: row.breakdown?.payroll ?? 0,
+              expenses: row.breakdown?.expenses ?? 0,
+              statutory: row.breakdown?.statutory ?? 0,
+            }));
+        if (!exportRows.length) {
+          toast.error("Nothing to export yet.");
+          return;
+        }
+        exportRowsAsCsv(
+          `${isByUnit ? "cash-out-by-unit" : "cashflow"}-${new Date().toISOString().slice(0, 10)}`,
+          columns,
+          exportRows,
+        );
+      }}
+      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
+    >
+      <Download size={14} /> Export
+    </button>
+  );
+
   return (
     <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* ── Header ── */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {pageTitle}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">{pageSubtitle}</p>
-            </div>
+          <ModuleHeader
+            icon={isByUnit ? Building2 : tab === "calendar" ? CalendarDays : TrendingUp}
+            title={pageTitle}
+            subtitle={pageSubtitle}
+            actions={
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              {tab === "cashflow" || isByUnit ? (
-                <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
-                  <CalendarDays size={18} className="text-[#2563EB]" />
-                  <select
-                    value={months}
-                    onChange={(event) => setMonths(Number(event.target.value))}
-                    className="bg-transparent font-pmedium text-[#0F172A] outline-none cursor-pointer border-none text-xs"
-                  >
-                    <option value={3}>Last 3 months</option>
-                    <option value={6}>Last 6 months</option>
-                    <option value={12}>Last 12 months</option>
-                  </select>
-                </div>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2 bg-white border border-slate-200 px-3 py-2.5 rounded-xl shadow-sm">
-                    <input
-                      type="date"
-                      value={from}
-                      onChange={(event) => setFrom(event.target.value)}
-                      className="bg-transparent text-[11px] font-pmedium outline-none"
-                    />
-                    <span className="text-slate-400">→</span>
-                    <input
-                      type="date"
-                      value={to}
-                      onChange={(event) => setTo(event.target.value)}
-                      className="bg-transparent text-[11px] font-pmedium outline-none"
-                    />
-                  </div>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  const columns: ExportColumn[] = isByUnit
-                    ? [
-                        { header: "Unit / property", key: "label", width: 1.6 },
-                        { header: "Payments", key: "count", width: 1 },
-                        { header: "Paid", key: "amount", width: 1 },
-                      ]
-                    : [
-                        { header: "Month", key: "periodLabel", width: 1.2 },
-                        { header: "Inflow", key: "inflow", width: 1 },
-                        { header: "Outflow", key: "outflow", width: 1 },
-                        { header: "Net", key: "net", width: 1 },
-                        { header: "Landlord rent", key: "landlordRent", width: 1 },
-                        { header: "Payroll", key: "payroll", width: 1 },
-                        { header: "Expenses", key: "expenses", width: 1 },
-                        { header: "Statutory", key: "statutory", width: 1 },
-                      ];
-                  const exportRows = isByUnit
-                    ? byUnit.map((unit) => ({
-                        label: unit.label,
-                        count: unit.count,
-                        amount: unit.amount,
-                      }))
-                    : rows.map((row) => ({
-                        periodLabel: row.periodLabel,
-                        inflow: row.inflow,
-                        outflow: row.outflow,
-                        net: row.net,
-                        landlordRent: row.breakdown?.landlordRent ?? 0,
-                        payroll: row.breakdown?.payroll ?? 0,
-                        expenses: row.breakdown?.expenses ?? 0,
-                        statutory: row.breakdown?.statutory ?? 0,
-                      }));
-                  if (!exportRows.length) {
-                    toast.error("Nothing to export yet.");
-                    return;
-                  }
-                  exportRowsAsCsv(
-                    `${isByUnit ? "cash-out-by-unit" : "cashflow"}-${new Date().toISOString().slice(0, 10)}`,
-                    columns,
-                    exportRows,
-                  );
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
-              >
-                <Download size={14} /> Export
-              </button>
-              <button
-                type="button"
-                onClick={() => void load()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
-              >
-                <RefreshCw size={14} /> Refresh
-              </button>
+              {exportButton}
             </div>
-          </div>
+            }
+          />
 
           {error ? (
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-pmedium text-rose-700">
@@ -378,218 +362,248 @@ export default function CashflowPage() {
           </div>
 
           {/* ── Stats ── */}
-          <div
-            className={`grid gap-3 shrink-0 ${
-              isByUnit ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 md:grid-cols-4"
-            }`}
-          >
-            {(isByUnit
-              ? unitCards
-              : tab === "cashflow"
-              ? cashCards
-              : [
-                  {
-                    key: "inDue",
-                    label: "Incoming Due",
-                    value: money(Number(calendarSummary.inflowDue || 0)),
-                    sub: "Tenant rent in this window",
-                    icon: ArrowDownRight,
-                    accent: "border-l-emerald-500",
-                    iconClass: "bg-emerald-50 text-emerald-600",
-                  },
-                  {
-                    key: "outDue",
-                    label: "Outgoing Due",
-                    value: money(Number(calendarSummary.outflowDue || 0)),
-                    sub: "Rent, statutory, vendor bills",
-                    icon: ArrowUpRight,
-                    accent: "border-l-rose-500",
-                    iconClass: "bg-rose-50 text-rose-600",
-                  },
-                  {
-                    key: "netDue",
-                    label: "Net Due",
-                    value: money(Number(calendarSummary.net || 0)),
-                    sub: "Incoming minus outgoing",
-                    icon: Wallet,
-                    accent: "border-l-blue-500",
-                    iconClass: "bg-blue-50 text-blue-600",
-                  },
-                  {
-                    key: "overdue",
-                    label: "Overdue",
-                    value: money(Number(calendarSummary.overdueAmount || 0)),
-                    sub: `${calendarSummary.overdueCount ?? 0} items past due`,
-                    icon: AlertTriangle,
-                    accent: "border-l-amber-500",
-                    iconClass: "bg-amber-50 text-amber-600",
-                  },
-                ]
-            ).map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.key}
-                  className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 ${card.accent}`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{card.label}</p>
-                    <p className="mt-1 truncate text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                    <p className="mt-0.5 truncate text-[10px] text-slate-400">{card.sub}</p>
-                  </div>
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${card.iconClass}`}>
-                    <Icon size={18} />
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid
+            columns={isByUnit ? 3 : 4}
+            cards={
+              isByUnit
+                ? unitCards
+                : tab === "cashflow"
+                  ? cashCards
+                  : [
+                      {
+                        label: "Incoming Due",
+                        value: money(Number(calendarSummary.inflowDue || 0)),
+                        note: "Tenant rent in this window",
+                        badge: "In",
+                        icon: ArrowDownRight,
+                        tone: "emerald" as const,
+                      },
+                      {
+                        label: "Outgoing Due",
+                        value: money(Number(calendarSummary.outflowDue || 0)),
+                        note: "Rent, statutory, vendor bills",
+                        badge: "Out",
+                        icon: ArrowUpRight,
+                        tone: "rose" as const,
+                      },
+                      {
+                        label: "Net Due",
+                        value: money(Number(calendarSummary.net || 0)),
+                        note: "Incoming minus outgoing",
+                        badge: Number(calendarSummary.net || 0) >= 0 ? "Positive" : "Negative",
+                        icon: Wallet,
+                        tone: "blue" as const,
+                      },
+                      {
+                        label: "Overdue",
+                        value: money(Number(calendarSummary.overdueAmount || 0)),
+                        note: `${calendarSummary.overdueCount ?? 0} items past due`,
+                        badge: Number(calendarSummary.overdueCount || 0) ? "Late" : "Clear",
+                        icon: AlertTriangle,
+                        tone: "amber" as const,
+                      },
+                    ]
+            }
+          />
 
           {/* ── Cashflow by month ── */}
           {tab === "cashflow" && !isByUnit ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[900px] border-collapse text-left">
-                    <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                      <tr>
-                        <th className="px-5 py-3">Month</th>
-                        <th className="px-3 py-3 text-right">In</th>
-                        <th className="px-3 py-3 text-right">Out</th>
-                        <th className="px-3 py-3 text-right">Net</th>
-                        <th className="px-3 py-3 text-right">Landlord rent</th>
-                        <th className="px-3 py-3 text-right">Payroll</th>
-                        <th className="px-3 py-3 text-right">Vendor bills</th>
-                        <th className="px-5 py-3 text-right">Statutory</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {rows.map((row) => (
-                        <tr key={row.periodKey} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                          <td className="px-5 py-3 font-pmedium text-slate-900">{row.periodLabel}</td>
-                          <td className="px-3 py-3 text-right text-emerald-700">{money(row.inflow)}</td>
-                          <td className="px-3 py-3 text-right text-rose-600">{money(row.outflow)}</td>
-                          <td
-                            className={`px-3 py-3 text-right font-pmedium ${
-                              row.net >= 0 ? "text-emerald-700" : "text-rose-600"
-                            }`}
-                          >
-                            {money(row.net)}
-                          </td>
-                          <td className="px-3 py-3 text-right">{money(row.breakdown?.landlordRent || 0)}</td>
-                          <td className="px-3 py-3 text-right">{money(row.breakdown?.payroll || 0)}</td>
-                          <td className="px-3 py-3 text-right">{money(row.breakdown?.expenses || 0)}</td>
-                          <td className="px-5 py-3 text-right">{money(row.breakdown?.statutory || 0)}</td>
-                        </tr>
-                      ))}
-                      {!rows.length ? (
-                        <tr>
-                          <td colSpan={8} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                            No movement in this window yet. Cashflow fills in as rent, payroll, statutory deposits and expenses are recorded.
-                          </td>
-                        </tr>
-                      ) : null}
-                    </tbody>
-                  </table>
-                </div>
-            </div>
+            <DataTable
+              rows={rows}
+              rowKey={(row) => String(row.periodKey)}
+              pageSize={12}
+              emptyText="No movement in this window yet. Cashflow fills in as rent, payroll, statutory deposits and expenses are recorded."
+              filters={
+                <select
+                  value={months}
+                  onChange={(event) => setMonths(Number(event.target.value))}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                >
+                  <option value={3}>Last 3 months</option>
+                  <option value={6}>Last 6 months</option>
+                  <option value={12}>Last 12 months</option>
+                </select>
+              }
+              columns={[
+                {
+                  key: "month",
+                  header: "Month",
+                  className: "font-pmedium text-slate-900",
+                  render: (row) => row.periodLabel,
+                },
+                {
+                  key: "in",
+                  header: "In",
+                  className: "text-right text-emerald-700",
+                  render: (row) => money(row.inflow),
+                },
+                {
+                  key: "out",
+                  header: "Out",
+                  className: "text-right text-rose-600",
+                  render: (row) => money(row.outflow),
+                },
+                {
+                  key: "net",
+                  header: "Net",
+                  className: "text-right font-pmedium",
+                  render: (row) => (
+                    <span className={row.net >= 0 ? "text-emerald-700" : "text-rose-600"}>
+                      {money(row.net)}
+                    </span>
+                  ),
+                },
+                {
+                  key: "landlordRent",
+                  header: "Landlord rent",
+                  className: "text-right",
+                  render: (row) => money(row.breakdown?.landlordRent || 0),
+                },
+                {
+                  key: "payroll",
+                  header: "Payroll",
+                  className: "text-right",
+                  render: (row) => money(row.breakdown?.payroll || 0),
+                },
+                {
+                  key: "vendorBills",
+                  header: "Vendor bills",
+                  className: "text-right",
+                  render: (row) => money(row.breakdown?.expenses || 0),
+                },
+                {
+                  key: "statutory",
+                  header: "Statutory",
+                  className: "text-right",
+                  render: (row) => money(row.breakdown?.statutory || 0),
+                },
+              ]}
+            />
           ) : null}
 
           {/* ── Cash out by property / unit ── */}
           {isByUnit ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] border-collapse text-left">
-                  <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Unit / property</th>
-                      <th className="px-3 py-3 text-right">Payments</th>
-                      <th className="px-5 py-3 text-right">Paid</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {byUnit.map((unit) => (
-                      <tr key={unit.label} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                        <td className="px-5 py-3 font-pmedium text-slate-900">{unit.label}</td>
-                        <td className="px-3 py-3 text-right">{unit.count}</td>
-                        <td className="px-5 py-3 text-right font-pmedium text-slate-900">{money(unit.amount)}</td>
-                      </tr>
-                    ))}
-                    {!byUnit.length ? (
-                      <tr>
-                        <td colSpan={3} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                          No landlord rent paid in this window. Record a payment in Landlord Payables to populate this.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                  {byUnit.length ? (
-                    <tfoot className="border-t border-slate-200 bg-slate-50/70 text-[11px]">
-                      <tr>
-                        <td className="px-5 py-3 font-pmedium uppercase tracking-wider text-slate-500">Total</td>
-                        <td className="px-3 py-3 text-right font-pmedium text-slate-900">{unitPaymentCount}</td>
-                        <td className="px-5 py-3 text-right font-pmedium text-slate-900">{money(unitTotalPaid)}</td>
-                      </tr>
-                    </tfoot>
-                  ) : null}
-                </table>
-              </div>
-            </div>
+            <DataTable
+              rows={byUnit}
+              rowKey={(unit) => String(unit.label)}
+              pageSize={15}
+              emptyText="No landlord rent paid in this window. Record a payment in Landlord Payables to populate this."
+              filters={
+                <select
+                  value={months}
+                  onChange={(event) => setMonths(Number(event.target.value))}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                >
+                  <option value={3}>Last 3 months</option>
+                  <option value={6}>Last 6 months</option>
+                  <option value={12}>Last 12 months</option>
+                </select>
+              }
+              columns={[
+                {
+                  key: "unit",
+                  header: "Unit / property",
+                  className: "font-pmedium text-slate-900",
+                  render: (unit) => unit.label,
+                },
+                {
+                  key: "payments",
+                  header: "Payments",
+                  className: "text-right",
+                  render: (unit) => unit.count,
+                },
+                {
+                  key: "paid",
+                  header: "Paid",
+                  className: "text-right font-pmedium text-slate-900",
+                  render: (unit) => money(unit.amount),
+                },
+              ]}
+            />
           ) : null}
 
           {/* ── Payment calendar ── */}
           {tab === "calendar" ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-left">
-                  <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Due date</th>
-                      <th className="px-3 py-3">Direction</th>
-                      <th className="px-3 py-3">Category</th>
-                      <th className="px-3 py-3">Party</th>
-                      <th className="px-3 py-3">Period</th>
-                      <th className="px-3 py-3 text-right">Amount</th>
-                      <th className="px-5 py-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {events.map((event) => (
-                      <tr
-                        key={event.id}
-                        className={`text-[11px] hover:bg-slate-50/60 ${event.overdue ? "bg-rose-50/40" : ""}`}
-                      >
-                        <td className="px-5 py-3 whitespace-nowrap">
-                          <p className="font-pmedium text-slate-900">{event.dateLabel}</p>
-                          {event.overdue ? (
-                            <p className="text-[9px] uppercase tracking-wider text-rose-600">Overdue</p>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-3">
-                          <DirectionPill direction={event.direction} />
-                        </td>
-                        <td className="px-3 py-3">{event.category}</td>
-                        <td className="px-3 py-3">
-                          <p className="truncate font-pmedium text-slate-900">{event.title}</p>
-                          {event.party ? (
-                            <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">{event.party}</p>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-3">{event.periodLabel || "—"}</td>
-                        <td className="px-3 py-3 text-right font-pmedium text-slate-900">{money(event.amount)}</td>
-                        <td className="px-5 py-3">{event.status}</td>
-                      </tr>
-                    ))}
-                    {!events.length ? (
-                      <tr>
-                        <td colSpan={7} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                          Nothing due in this window. Widen the dates, or raise this month&apos;s rent in Landlord Payables.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <DataTable
+              rows={filteredEvents}
+              rowKey={(event) => String(event.id)}
+              pageSize={15}
+              emptyText="Nothing due in this window. Widen the dates, or raise this month's rent in Landlord Payables."
+              searchValue={eventSearch}
+              onSearchChange={setEventSearch}
+              searchPlaceholder="Search party, category, reference..."
+              filters={
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+                  <input
+                    type="date"
+                    value={from}
+                    onChange={(event) => setFrom(event.target.value)}
+                    className="bg-transparent text-[11px] font-pmedium outline-none"
+                  />
+                  <span className="text-slate-400">→</span>
+                  <input
+                    type="date"
+                    value={to}
+                    onChange={(event) => setTo(event.target.value)}
+                    className="bg-transparent text-[11px] font-pmedium outline-none"
+                  />
+                </div>
+              }
+              columns={[
+                {
+                  key: "due",
+                  header: "Due date",
+                  render: (event) => (
+                    <div>
+                      <p className="font-pmedium text-slate-900">{event.dateLabel}</p>
+                      {event.overdue ? (
+                        <p className="text-[9px] uppercase tracking-wider text-rose-600">Overdue</p>
+                      ) : null}
+                    </div>
+                  ),
+                },
+                {
+                  key: "direction",
+                  header: "Direction",
+                  render: (event) => <DirectionPill direction={event.direction} />,
+                },
+                {
+                  key: "category",
+                  header: "Category",
+                  render: (event) => event.category,
+                },
+                {
+                  key: "party",
+                  header: "Party",
+                  render: (event) => (
+                    <div>
+                      <p className="truncate font-pmedium text-slate-900">{event.title}</p>
+                      {event.party ? (
+                        <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
+                          {event.party}
+                        </p>
+                      ) : null}
+                    </div>
+                  ),
+                },
+                {
+                  key: "period",
+                  header: "Period",
+                  render: (event) => event.periodLabel || "—",
+                },
+                {
+                  key: "amount",
+                  header: "Amount",
+                  className: "text-right font-pmedium text-slate-900",
+                  render: (event) => money(event.amount),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (event) => event.status,
+                },
+              ]}
+            />
           ) : null}
         </div>
       </PageFrame>

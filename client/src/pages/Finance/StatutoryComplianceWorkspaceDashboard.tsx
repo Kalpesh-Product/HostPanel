@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  BookOpen,
   CalendarClock,
   CheckCircle2,
   FileSignature,
@@ -10,38 +9,46 @@ import {
   Receipt,
   ShieldCheck,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import complianceBannerImage from "@/assets/reports-management-banner.jpg";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
+  financeUnitReads,
   formatDashboardDate,
   numeric,
   rows,
+  sumFinanceSummaries,
+  tagFinanceRows,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import {
   getFinanceAgreementVault,
   getFinanceAuditTrail,
-  getFinanceSops,
   getStatutoryObligations,
 } from "@/services/financeOps";
 
 type ComplianceDashboardData = {
   obligations: FinanceRow[];
   statutorySummary: FinanceRow;
-  sops: FinanceRow[];
-  sopSummary: FinanceRow;
   vault: FinanceRow;
   vaultSummary: FinanceRow;
   auditEvents: FinanceRow[];
@@ -51,8 +58,6 @@ type ComplianceDashboardData = {
 const EMPTY: ComplianceDashboardData = {
   obligations: [],
   statutorySummary: {},
-  sops: [],
-  sopSummary: {},
   vault: {},
   vaultSummary: {},
   auditEvents: [],
@@ -69,18 +74,72 @@ const OBLIGATION_TYPES = [
   "Other",
 ];
 
-/**
- * Statutory & Compliance workspace dashboard.
- *
- * Fetches the four compliance registers this module owns (statutory filings,
- * SOP register, agreement vault, audit trail) and nothing else, so the core
- * finance dashboards keep their own smaller data contract.
- */
+async function fetchComplianceDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: ComplianceDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([
+    getStatutoryObligations(scoped),
+    getFinanceAgreementVault(scoped),
+    getFinanceAuditTrail({ limit: 200, ...scoped }),
+  ]);
+  const payload = (index: number): FinanceRow =>
+    results[index].status === "fulfilled"
+      ? ((results[index] as PromiseFulfilledResult<any>).value || {})
+      : {};
+  const statutoryPayload = payload(0);
+  const vaultPayload = payload(1);
+  const auditPayload = payload(2);
+  return {
+    unitName: read.unitName,
+    failed: results.some((result) => result.status === "rejected"),
+    data: {
+      obligations: rows(statutoryPayload.obligations),
+      statutorySummary: statutoryPayload.summary || {},
+      vault: vaultPayload,
+      vaultSummary: vaultPayload.summary || {},
+      auditEvents: rows(auditPayload.events),
+      auditSummary: auditPayload.summary || {},
+    },
+  };
+}
+
+function mergeComplianceDashboards(
+  perUnit: Array<{ unitName?: string; data: ComplianceDashboardData }>,
+): ComplianceDashboardData {
+  return {
+    obligations: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.obligations, unit.unitName),
+    ),
+    statutorySummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.statutorySummary),
+    ),
+    vault: {},
+    vaultSummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.vaultSummary),
+    ),
+    auditEvents: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.auditEvents, unit.unitName),
+    ),
+    auditSummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.auditSummary),
+    ),
+  };
+}
+
 export default function StatutoryComplianceWorkspaceDashboard() {
   const [data, setData] = useState<ComplianceDashboardData>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -91,42 +150,35 @@ export default function StatutoryComplianceWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getStatutoryObligations(),
-      getFinanceSops(),
-      getFinanceAgreementVault(),
-      getFinanceAuditTrail({ limit: 200 }),
-    ]).then((results) => {
-      if (cancelled) return;
-      const payload = (index: number): FinanceRow =>
-        results[index].status === "fulfilled"
-          ? ((results[index] as PromiseFulfilledResult<any>).value || {})
-          : {};
-      const statutoryPayload = payload(0);
-      const sopPayload = payload(1);
-      const vaultPayload = payload(2);
-      const auditPayload = payload(3);
-      setData({
-        obligations: rows(statutoryPayload.obligations),
-        statutorySummary: statutoryPayload.summary || {},
-        sops: rows(sopPayload.sops),
-        sopSummary: sopPayload.summary || {},
-        vault: vaultPayload,
-        vaultSummary: vaultPayload.summary || {},
-        auditEvents: rows(auditPayload.events),
-        auditSummary: auditPayload.summary || {},
-      });
-      if (results.some((result) => result.status === "rejected")) {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchComplianceDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeComplianceDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "Some compliance records could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
-          "Some compliance records could not be refreshed. Available values are shown below.",
+          "Compliance records could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -208,134 +260,160 @@ export default function StatutoryComplianceWorkspaceDashboard() {
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
         title="Statutory & Compliance"
-        description="Filings, the finance SOP register, signed agreements, and the audit trail that proves every money movement had an owner."
+        description="Track statutory filings, signed agreements, and audit activity."
         tags={[
           "Statutory Filings",
-          "SOP Register",
           "Agreement Vault",
           "Audit Trail",
         ]}
         image={complianceBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<Receipt size={20} />}
-            label="Pending Filings"
-            value={numeric(data.statutorySummary.pendingCount)}
-            sub={money(numeric(data.statutorySummary.pendingAmount))}
-            tone={numeric(data.statutorySummary.pendingCount) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Overdue Filings"
-            value={numeric(data.statutorySummary.overdueCount)}
-            sub={money(numeric(data.statutorySummary.overdueAmount))}
-            tone={numeric(data.statutorySummary.overdueCount) ? "rose" : "green"}
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Paid Statutory YTD"
-            value={money(numeric(data.statutorySummary.paidThisYear))}
-            sub="Filed and paid this financial year"
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<BookOpen size={20} />}
-            label="Active SOPs & Policies"
-            value={numeric(data.sopSummary.active)}
-            sub={`${numeric(data.sopSummary.reviewOverdue)} past review date`}
-            tone={numeric(data.sopSummary.reviewOverdue) ? "amber" : "violet"}
-          />
-          <DashboardStatTile
-            icon={<FileSignature size={20} />}
-            label="Agreement Vault"
-            value={vaultCount}
-            sub={`${numeric(data.vaultSummary.landlordsMissingDocuments)} without a filed copy`}
-            tone="cyan"
-          />
-          <DashboardStatTile
-            icon={<History size={20} />}
-            label="Audit Events"
-            value={numeric(data.auditSummary.total)}
-            sub={`${numeric(data.auditSummary.todayCount)} logged today`}
-            tone="slate"
-          />
-          <DashboardStatTile
-            icon={<ShieldCheck size={20} />}
-            label="Payments Without Reference"
-            value={numeric(data.statutorySummary.missingReferenceCount)}
-            sub="Paid filings missing a challan number"
-            tone={
-              numeric(data.statutorySummary.missingReferenceCount)
-                ? "rose"
-                : "green"
-            }
-          />
-          <DashboardStatTile
-            icon={<CalendarClock size={20} />}
-            label="Leases Expiring"
-            value={
-              numeric(data.vaultSummary.tenantsExpiringIn90) +
-              numeric(data.vaultSummary.landlordsExpiringIn90)
-            }
-            sub="Tenant and landlord agreements in 90 days"
-            tone={
-              numeric(data.vaultSummary.tenantsExpiringIn90) +
-                numeric(data.vaultSummary.landlordsExpiringIn90)
-                ? "amber"
-                : "green"
-            }
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Pending Filings",
+                value: numeric(data.statutorySummary.pendingCount),
+                note: money(numeric(data.statutorySummary.pendingAmount)),
+                badge: numeric(data.statutorySummary.pendingCount) ? "Pending" : "Clear",
+                icon: Receipt,
+                tone: numeric(data.statutorySummary.pendingCount) ? "amber" : "emerald",
+                progress: financeShare(
+                  numeric(data.statutorySummary.pendingCount),
+                  numeric(data.statutorySummary.pendingCount) +
+                    numeric(data.statutorySummary.overdueCount),
+                ),
+              },
+              {
+                label: "Overdue Filings",
+                value: numeric(data.statutorySummary.overdueCount),
+                note: money(numeric(data.statutorySummary.overdueAmount)),
+                badge: numeric(data.statutorySummary.overdueCount) ? "Past due" : "None",
+                icon: AlertTriangle,
+                tone: numeric(data.statutorySummary.overdueCount) ? "rose" : "emerald",
+                progress: financeShare(
+                  numeric(data.statutorySummary.overdueCount),
+                  numeric(data.statutorySummary.pendingCount) +
+                    numeric(data.statutorySummary.overdueCount),
+                ),
+              },
+              {
+                label: "Paid Statutory YTD",
+                value: money(numeric(data.statutorySummary.paidThisYear)),
+                note: "Filed and paid this financial year",
+                badge: numeric(data.statutorySummary.paidThisYear) ? "Settled" : "None",
+                icon: CheckCircle2,
+                tone: "emerald",
+                progress: numeric(data.statutorySummary.paidThisYear) ? 100 : 0,
+              },
+              {
+                label: "Agreement Vault",
+                value: vaultCount,
+                note: `${numeric(data.vaultSummary.landlordsMissingDocuments)} without a filed copy`,
+                badge: vaultCount ? "Filed" : "Empty",
+                icon: FileSignature,
+                tone: "cyan",
+                progress: vaultCount ? 100 : 0,
+              },
+              {
+                label: "Audit Events",
+                value: numeric(data.auditSummary.total),
+                note: `${numeric(data.auditSummary.todayCount)} logged today`,
+                badge: "Trail",
+                icon: History,
+                tone: "slate",
+                progress: financeShare(
+                  numeric(data.auditSummary.todayCount),
+                  numeric(data.auditSummary.total),
+                ),
+              },
+              {
+                label: "Payments Without Reference",
+                value: numeric(data.statutorySummary.missingReferenceCount),
+                note: "Paid filings missing a challan number",
+                badge: numeric(data.statutorySummary.missingReferenceCount) ? "No ref" : "None",
+                icon: ShieldCheck,
+                tone: numeric(data.statutorySummary.missingReferenceCount) ? "rose" : "emerald",
+                progress: numeric(data.statutorySummary.missingReferenceCount) ? 100 : 0,
+              },
+              {
+                label: "Leases Expiring",
+                value:
+                  numeric(data.vaultSummary.tenantsExpiringIn90) +
+                  numeric(data.vaultSummary.landlordsExpiringIn90),
+                note: "Tenant and landlord agreements in 90 days",
+                badge:
+                  numeric(data.vaultSummary.tenantsExpiringIn90) +
+                  numeric(data.vaultSummary.landlordsExpiringIn90)
+                    ? "Expiring"
+                    : "None",
+                icon: CalendarClock,
+                tone:
+                  numeric(data.vaultSummary.tenantsExpiringIn90) +
+                    numeric(data.vaultSummary.landlordsExpiringIn90)
+                    ? "amber"
+                    : "emerald",
+                progress: financeShare(
+                  numeric(data.vaultSummary.tenantsExpiringIn90) +
+                    numeric(data.vaultSummary.landlordsExpiringIn90),
+                  vaultCount,
+                ),
+              },
+            ]}
           />
         </div>
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Statutory & Compliance modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          Every register behind this module is one click away.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DashboardModuleCard
-            icon={<Receipt size={19} />}
-            title="Statutory Filings"
-            route="/department-accesses/finance-department/statutory-payments/statutory"
-            description="GST, TDS, PF, ESI and PT obligations with challan references"
-            color="#2563EB"
-          />
-          <DashboardModuleCard
-            icon={<BookOpen size={19} />}
-            title="Finance SOPs & Policies"
-            route="/department-accesses/finance-department/statutory-payments/sops"
-            description="Versioned processes with an owner and a review date"
-            color="#7C3AED"
-          />
-          <DashboardModuleCard
-            icon={<FileText size={19} />}
-            title="Compliance Documents"
-            route="/department-accesses/finance-department/statutory-payments/documents"
-            description="Registration certificates, PAN, GST and TDS records"
-            color="#0D9488"
-          />
-          <DashboardModuleCard
-            icon={<FileSignature size={19} />}
-            title="Agreement Vault"
-            route="/department-accesses/finance-department/statutory-payments/agreements"
-            description="Tenant leases and landlord agreements with signed copies"
-            color="#F59E0B"
-          />
-          <DashboardModuleCard
-            icon={<History size={19} />}
-            title="Audit Activity Trail"
-            route="/department-accesses/finance-department/statutory-payments/activity"
-            description="Who recorded, paid, voided or cancelled a finance record"
-            color="#475569"
-          />
-        </div>
+        <ModuleGridSection
+          title="Statutory & Compliance modules"
+          description="Every register behind this module is one click away."
+          items={[
+            {
+              icon: <Receipt size={19} />,
+              title: "Statutory Filings",
+              route: "/department-accesses/finance-department/statutory-payments/statutory",
+              description: "GST, TDS, PF, ESI and PT obligations with challan references",
+              color: "#2563EB",
+              meta: "Filings",
+            },
+            {
+              icon: <FileText size={19} />,
+              title: "Compliance Documents",
+              route: "/department-accesses/finance-department/statutory-payments/documents",
+              description: "Registration certificates, PAN, GST and TDS records",
+              color: "#0D9488",
+              meta: "Documents",
+            },
+            {
+              icon: <FileSignature size={19} />,
+              title: "Agreement Vault",
+              route: "/department-accesses/finance-department/statutory-payments/agreements",
+              description: "Tenant leases and landlord agreements with signed copies",
+              color: "#F59E0B",
+              meta: "Vault",
+            },
+            {
+              icon: <History size={19} />,
+              title: "Audit Activity Trail",
+              route: "/department-accesses/finance-department/statutory-payments/activity",
+              description: "Who recorded, paid, voided or cancelled a finance record",
+              color: "#475569",
+              meta: "Audit",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (

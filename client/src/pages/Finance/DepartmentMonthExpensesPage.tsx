@@ -11,6 +11,7 @@ import {
   Loader2,
   Printer,
   Receipt,
+  Search,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -162,6 +163,7 @@ export function DepartmentMonthExpensesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [expenseSearch, setExpenseSearch] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -414,6 +416,18 @@ export function DepartmentMonthExpensesPage() {
   });
   const monthProjectedTotal = approvedMonthExpenses.reduce((sum, expense) => sum + Number(expense.projectedAmount || 0), 0);
   const monthActualTotal = approvedMonthExpenses.reduce((sum, expense) => sum + Number(expense.actualSpent || 0), 0);
+  const expenseTerm = expenseSearch.trim().toLowerCase();
+  const visibleMonthExpenses = expenseTerm
+    ? approvedMonthExpenses.filter((expense) =>
+        [
+          expense.title,
+          formatFinancePaymentStatus(expense.paymentStatus, 'Unpaid'),
+          String((expense as any)?.vendorName || ''),
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(expenseTerm)),
+      )
+    : approvedMonthExpenses;
 
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
@@ -459,10 +473,20 @@ export function DepartmentMonthExpensesPage() {
 
           {/* Expense table */}
           <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 bg-slate-50/50">
+            <div className="flex flex-col gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4 lg:p-5">
               <h4 className="text-[10px] sm:text-xs font-pmedium text-slate-900 uppercase tracking-widest flex items-center gap-2">
                 <Receipt size={13} className="text-[#2563EB]" /> Expense Line Items
               </h4>
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                <input
+                  type="search"
+                  value={expenseSearch}
+                  onChange={(event) => setExpenseSearch(event.target.value)}
+                  placeholder="Search expense or status..."
+                  className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none placeholder:text-slate-400 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                />
+              </div>
             </div>
             <div className="flex-1 overflow-x-auto">
               <table className="w-full text-left min-w-[700px]">
@@ -477,7 +501,7 @@ export function DepartmentMonthExpensesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100/60">
-                  {approvedMonthExpenses.map((expense, eIdx) => (
+                  {visibleMonthExpenses.map((expense, eIdx) => (
                     <tr key={expense.id || eIdx} className="hover:bg-slate-50/50 transition-colors group">
                       <td className="px-5 py-4 text-center">
                         <p className="text-xs font-pmedium text-slate-400">{eIdx + 1}</p>
@@ -499,9 +523,13 @@ export function DepartmentMonthExpensesPage() {
                       </td>
                     </tr>
                   ))}
-                  {approvedMonthExpenses.length === 0 && (
+                  {visibleMonthExpenses.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="text-center py-16 text-slate-400 font-pmedium text-xs">No expenses listed for this month.</td>
+                      <td colSpan={6} className="text-center py-16 text-slate-400 font-pmedium text-xs">
+                        {approvedMonthExpenses.length === 0
+                          ? 'No expenses listed for this month.'
+                          : 'No expenses match your search.'}
+                      </td>
                     </tr>
                   )}
                 </tbody>
@@ -741,6 +769,7 @@ export function DepartmentMonthExpensesPage() {
               {canManagePayments && viewingExpense.expense.paymentStatus !== 'Paid' && (
                 <button
                   onClick={() => handleMarkPaid(viewingExpense.month, viewingExpense.expense)}
+                  data-readonly-write
                   className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 transition-all flex items-center gap-1.5"
                 >
                   <CheckCircle2 size={14} /> Mark as Paid

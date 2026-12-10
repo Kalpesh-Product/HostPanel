@@ -19,7 +19,13 @@ import {
   X,
 } from "lucide-react";
 import PageFrame from "@/components/Pages/PageFrame";
+import DataTable from "@/components/page/DataTable";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import ReportExportButton from "@/components/ReportExportButton";
 import { TablePageSkeleton } from "@/components/ui/Skeleton";
+import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
+import { financeShare } from "./FinanceModuleDashboardShared";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import {
@@ -598,15 +604,17 @@ export default function LandlordPayablesPage() {
     });
   };
 
+  const commitment = Number(landlordSummary.monthlyCommitment || 0);
   const statCards = [
     {
       key: "commitment",
       label: "Monthly Commitment",
-      value: money(Number(landlordSummary.monthlyCommitment || 0)),
+      value: money(commitment),
       sub: `${landlordSummary.active ?? 0} active landlords`,
       icon: Wallet,
-      accent: "border-l-blue-500",
-      iconClass: "bg-blue-50 text-blue-600",
+      tone: "blue" as const,
+      badge: "Monthly",
+      progress: financeShare(Number(paySummary.paidAmount || 0), commitment),
     },
     {
       key: "outstanding",
@@ -614,8 +622,9 @@ export default function LandlordPayablesPage() {
       value: money(Number(paySummary.outstanding || 0)),
       sub: period === "All" ? "All recorded months" : periodLabel(period),
       icon: Clock,
-      accent: "border-l-amber-500",
-      iconClass: "bg-amber-50 text-amber-600",
+      tone: "amber" as const,
+      badge: Number(paySummary.outstanding || 0) ? "Open" : "Clear",
+      progress: financeShare(Number(paySummary.outstanding || 0), commitment),
     },
     {
       key: "paid",
@@ -623,8 +632,9 @@ export default function LandlordPayablesPage() {
       value: money(Number(paySummary.paidAmount || 0)),
       sub: `${paySummary.paidCount ?? 0} settled months`,
       icon: CheckCircle2,
-      accent: "border-l-emerald-500",
-      iconClass: "bg-emerald-50 text-emerald-600",
+      tone: "emerald" as const,
+      badge: `${paySummary.paidCount ?? 0} months`,
+      progress: financeShare(Number(paySummary.paidAmount || 0), commitment),
     },
     {
       key: "overdue",
@@ -632,10 +642,75 @@ export default function LandlordPayablesPage() {
       value: money(Number(paySummary.overdueAmount || 0)),
       sub: `${paySummary.overdueCount ?? 0} past due date`,
       icon: AlertTriangle,
-      accent: "border-l-rose-500",
-      iconClass: "bg-rose-50 text-rose-600",
+      tone: "rose" as const,
+      badge: Number(paySummary.overdueAmount || 0) ? "Past due" : "None",
+      progress: financeShare(Number(paySummary.overdueAmount || 0), commitment),
     },
   ];
+
+  const handleExport = () => {
+    if (tab === "payables") {
+      if (!visiblePayables.length) {
+        toast.error("Nothing to export yet.");
+        return;
+      }
+      const columns: ExportColumn[] = [
+        { header: "Landlord", key: "landlordName", width: 1.4 },
+        { header: "Property", key: "propertyName", width: 1.4 },
+        { header: "Unit", key: "unitLabel", width: 1 },
+        { header: "Period", key: "periodLabel", width: 1 },
+        { header: "Due date", key: "dueDateLabel", width: 1 },
+        { header: "Amount", key: "totalAmount", width: 1 },
+        { header: "Paid", key: "paidAmount", width: 1 },
+        { header: "Balance", key: "balance", width: 1 },
+        { header: "Status", key: "status", width: 1 },
+      ];
+      exportRowsAsCsv(
+        `landlord-payables-${new Date().toISOString().slice(0, 10)}`,
+        columns,
+        visiblePayables.map((record: any) => ({
+          landlordName: record.landlordName,
+          propertyName: record.propertyName || "",
+          unitLabel: record.unitLabel || "",
+          periodLabel: record.periodLabel,
+          dueDateLabel: record.dueDateLabel || "",
+          totalAmount: record.totalAmount,
+          paidAmount: record.paidAmount,
+          balance: record.balance,
+          status: record.status,
+        })),
+      );
+      return;
+    }
+    if (!visibleLandlords.length) {
+      toast.error("Nothing to export yet.");
+      return;
+    }
+    const columns: ExportColumn[] = [
+      { header: "Landlord", key: "name", width: 1.4 },
+      { header: "Contact", key: "contactPerson", width: 1.2 },
+      { header: "Property", key: "propertyName", width: 1.4 },
+      { header: "Unit", key: "unitLabel", width: 1 },
+      { header: "Rent / month", key: "monthlyRent", width: 1 },
+      { header: "Due day", key: "paymentDueDay", width: 1 },
+      { header: "Deposit held", key: "securityDepositHeld", width: 1 },
+      { header: "Status", key: "status", width: 1 },
+    ];
+    exportRowsAsCsv(
+      `landlords-${new Date().toISOString().slice(0, 10)}`,
+      columns,
+      visibleLandlords.map((landlord: any) => ({
+        name: landlord.name,
+        contactPerson: landlord.contactPerson || landlord.phone || "",
+        propertyName: landlord.propertyName || "",
+        unitLabel: landlord.unitLabel || "",
+        monthlyRent: landlord.monthlyRent,
+        paymentDueDay: landlord.paymentDueDay,
+        securityDepositHeld: landlord.securityDepositHeld,
+        status: landlord.status,
+      })),
+    );
+  };
 
   if (isLoading && !payables.length && !landlords.length) {
     return <TablePageSkeleton rows={6} columns={6} />;
@@ -645,57 +720,12 @@ export default function LandlordPayablesPage() {
     <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
-          {/* ── Header ── */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Landlord Payables
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Core Module | Rent payable to property owners, with a lease register and an append-only payment ledger
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
-                <Calendar size={18} className="text-[#2563EB]" />
-                <select
-                  value={period}
-                  onChange={(event) => setPeriod(event.target.value)}
-                  className="bg-transparent font-pmedium text-[#0F172A] outline-none cursor-pointer border-none text-xs"
-                >
-                  <option value="All">All months</option>
-                  {periodOptions.map((key) => (
-                    <option key={key} value={key}>
-                      {periodLabel(key)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button
-                type="button"
-                onClick={() => void load()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
-              >
-                <RefreshCw size={14} /> Refresh
-              </button>
-              <button
-                type="button"
-                onClick={generateMonth}
-                disabled={isSaving}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-blue-700 shadow-sm transition hover:bg-blue-100 disabled:opacity-60"
-                title="Raise this month's rent for every active landlord (safe to click twice)"
-              >
-                <Sparkles size={14} /> Raise month
-              </button>
-              <button
-                type="button"
-                onClick={tab === "landlords" ? () => openLandlord() : openRentForm}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
-              >
-                <Plus size={14} /> {tab === "landlords" ? "Add landlord" : "Add payable"}
-              </button>
-            </div>
-          </div>
+          <ModuleHeader
+            icon={CreditCard}
+            title="Landlord Payables"
+            subtitle="Core Module | Rent payable to property owners, with a lease register and an append-only payment ledger"
+            actions={<ReportExportButton onClick={handleExport} />}
+          />
 
           {error ? (
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-pmedium text-rose-700">
@@ -750,245 +780,280 @@ export default function LandlordPayablesPage() {
           </div>
 
           {/* ── Stats ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-            {statCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.key}
-                  className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 ${card.accent}`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{card.label}</p>
-                    <p className="mt-1 truncate text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                    <p className="mt-0.5 truncate text-[10px] text-slate-400">{card.sub}</p>
-                  </div>
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${card.iconClass}`}>
-                    <Icon size={18} />
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* ── Filters ── */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:max-w-sm">
-              <Search size={15} className="text-slate-400" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={tab === "landlords" ? "Search name, property, agreement no." : "Search landlord, property, unit, reference"}
-                className="w-full bg-transparent text-[12px] font-pmedium text-slate-900 outline-none placeholder:text-slate-400"
-              />
-            </div>
-            <select
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-            >
-              {tab === "payables" ? (
-                <>
-                  <option value="All">All statuses</option>
-                  <option value="Due">Due</option>
-                  <option value="Partial">Partially paid</option>
-                  <option value="Paid">Paid</option>
-                  <option value="Overdue">Overdue</option>
-                </>
-              ) : (
-                <>
-                  <option value="All">All statuses</option>
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
-                  <option value="Archived">Archived</option>
-                </>
-              )}
-            </select>
-          </div>
+          <MetricCardGrid
+            columns={4}
+            cards={statCards.map((card) => ({
+              label: card.label,
+              value: card.value,
+              note: card.sub,
+              badge: card.badge,
+              progress: card.progress,
+              icon: card.icon,
+              tone: card.tone,
+            }))}
+          />
 
           {/* ── Payables table ── */}
           {tab === "payables" ? (
-            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-left">
-                  <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Landlord</th>
-                      <th className="px-3 py-3">Property / Unit</th>
-                      <th className="px-3 py-3">Period</th>
-                      <th className="px-3 py-3">Due date</th>
-                      <th className="px-3 py-3 text-right">Amount</th>
-                      <th className="px-3 py-3 text-right">Paid</th>
-                      <th className="px-3 py-3 text-right">Balance</th>
-                      <th className="px-3 py-3">Status</th>
-                      <th className="px-5 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {visiblePayables.map((record) => (
-                      <tr key={record.id || record.recordId} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                        <td className="px-5 py-3">
-                          <p className="truncate font-pmedium text-slate-900">{record.landlordName}</p>
-                          <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">{record.id}</p>
-                        </td>
-                        <td className="px-3 py-3">
-                          <p className="truncate">{record.propertyName || "—"}</p>
-                          <p className="truncate text-[9px] text-slate-400">{record.unitLabel || ""}</p>
-                        </td>
-                        <td className="px-3 py-3">{record.periodLabel}</td>
-                        <td className="px-3 py-3">{record.dueDateLabel || "—"}</td>
-                        <td className="px-3 py-3 text-right font-pmedium text-slate-900">{money(record.totalAmount)}</td>
-                        <td className="px-3 py-3 text-right">{money(record.paidAmount)}</td>
-                        <td className="px-3 py-3 text-right font-pmedium text-slate-900">{money(record.balance)}</td>
-                        <td className="px-3 py-3">
-                          <StatusPill record={record} />
-                        </td>
-                        <td className="px-5 py-3">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setDetail(record)}
-                              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                              title="View ledger"
-                            >
-                              <Search size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openEditRent(record)}
-                              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                              title="Edit amount or due date"
-                            >
-                              <Pencil size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openPayment(record)}
-                              disabled={record.status === "Paid"}
-                              className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
-                              title="Record payment"
-                            >
-                              <Wallet size={13} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
+            <DataTable
+              rows={visiblePayables}
+              rowKey={(record) => String(record.id || record.recordId)}
+              pageSize={15}
+              emptyText="No rent payables for this selection. Add landlords with a monthly rent, then use Raise month to create the payable for every active landlord at once."
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search landlord, property, unit, reference"
+              filters={
+                <>
+                  <select
+                    value={period}
+                    onChange={(event) => setPeriod(event.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    <option value="All">All months</option>
+                    {periodOptions.map((key) => (
+                      <option key={key} value={key}>
+                        {periodLabel(key)}
+                      </option>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-              {!visiblePayables.length ? (
-                <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-                  <CreditCard className="text-slate-300" size={26} />
-                  <p className="text-[12px] font-pmedium text-slate-500">No rent payables for this selection.</p>
-                  <p className="max-w-md text-[10px] text-slate-400">
-                    Add landlords with a monthly rent, then use <span className="font-pmedium">Raise month</span> to create the
-                    payable for every active landlord at once. Re-running it never double-charges a month.
-                  </p>
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            /* ── Landlords table ── */
-            <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[980px] border-collapse text-left">
-                  <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Landlord</th>
-                      <th className="px-3 py-3">Property / Unit</th>
-                      <th className="px-3 py-3">Agreement</th>
-                      <th className="px-3 py-3 text-right">Rent / month</th>
-                      <th className="px-3 py-3">Due day</th>
-                      <th className="px-3 py-3 text-right">Deposit held</th>
-                      <th className="px-3 py-3">Status</th>
-                      <th className="px-5 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {visibleLandlords.map((landlord) => (
-                      <tr key={landlord.id} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                        <td className="px-5 py-3">
-                          <p className="truncate font-pmedium text-slate-900">{landlord.name}</p>
-                          <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
-                            {landlord.contactPerson || landlord.phone || "No contact recorded"}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3">
-                          <p className="truncate">{landlord.propertyName || "—"}</p>
-                          <p className="truncate text-[9px] text-slate-400">{landlord.unitLabel || ""}</p>
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="flex flex-col gap-1">
-                            <AgreementPill landlord={landlord} />
-                            <span className="text-[9px] text-slate-400">
-                              {landlord.agreementEndDateLabel ? `ends ${landlord.agreementEndDateLabel}` : "no end date"}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 text-right font-pmedium text-slate-900">{money(landlord.monthlyRent)}</td>
-                        <td className="px-3 py-3">{landlord.paymentDueDay}</td>
-                        <td className="px-3 py-3 text-right">{money(landlord.securityDepositHeld)}</td>
-                        <td className="px-3 py-3">
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider ${
-                              landlord.status === "Active"
-                                ? "bg-emerald-100 text-emerald-700"
-                                : landlord.status === "Archived"
-                                  ? "bg-slate-100 text-slate-500"
-                                  : "bg-amber-100 text-amber-700"
-                            }`}
-                          >
-                            {landlord.status}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openLandlord(landlord)}
-                              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                              title="Edit landlord"
-                            >
-                              <Pencil size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void toggleArchive(landlord)}
-                              className={`rounded-lg border p-2 transition ${
-                                landlord.status === "Archived"
-                                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                  : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                              }`}
-                              title={landlord.status === "Archived" ? "Reactivate" : "Archive"}
-                            >
-                              {landlord.status === "Archived" ? <RefreshCw size={13} /> : <Trash2 size={13} />}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!visibleLandlords.length ? (
-                <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-                  <Building2 className="text-slate-300" size={26} />
-                  <p className="text-[12px] font-pmedium text-slate-500">No landlords recorded yet.</p>
-                  <p className="max-w-md text-[10px] text-slate-400">
-                    Add the owners you lease space from — rent, due day, deposit held and the agreement window. That master
-                    drives the month generation and the lease-expiry warnings here.
-                  </p>
+                  </select>
+                  <select
+                    value={status}
+                    onChange={(event) => setStatus(event.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    <option value="All">All statuses</option>
+                    <option value="Due">Due</option>
+                    <option value="Partial">Partially paid</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Overdue">Overdue</option>
+                  </select>
+                </>
+              }
+              toolbarActions={
+                <>
                   <button
                     type="button"
-                    onClick={() => openLandlord()}
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm"
+                    onClick={generateMonth}
+                    disabled={isSaving}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-blue-700 shadow-sm transition hover:bg-blue-100 disabled:opacity-60"
+                    title="Raise this month's rent for every active landlord (safe to click twice)"
                   >
-                    <Plus size={14} /> Add landlord
+                    <Sparkles size={14} /> Raise month
                   </button>
-                </div>
-              ) : null}
-            </div>
+                  <button
+                    type="button"
+                    onClick={openRentForm}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
+                  >
+                    <Plus size={14} /> Add payable
+                  </button>
+                </>
+              }
+              columns={[
+                {
+                  key: "landlord",
+                  header: "Landlord",
+                  render: (record) => (
+                    <div>
+                      <p className="truncate font-pmedium text-slate-900">{record.landlordName}</p>
+                      <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">{record.id}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: "property",
+                  header: "Property / Unit",
+                  render: (record) => (
+                    <div>
+                      <p className="truncate">{record.propertyName || "—"}</p>
+                      <p className="truncate text-[9px] text-slate-400">{record.unitLabel || ""}</p>
+                    </div>
+                  ),
+                },
+                { key: "period", header: "Period", render: (record) => record.periodLabel },
+                { key: "due", header: "Due date", render: (record) => record.dueDateLabel || "—" },
+                {
+                  key: "amount",
+                  header: "Amount",
+                  className: "text-right font-pmedium text-slate-900",
+                  render: (record) => money(record.totalAmount),
+                },
+                { key: "paid", header: "Paid", className: "text-right", render: (record) => money(record.paidAmount) },
+                {
+                  key: "balance",
+                  header: "Balance",
+                  className: "text-right font-pmedium text-slate-900",
+                  render: (record) => money(record.balance),
+                },
+                { key: "status", header: "Status", render: (record) => <StatusPill record={record} /> },
+              ]}
+              actions={(record) => (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setDetail(record)}
+                    className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                    title="View ledger"
+                  >
+                    <Search size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditRent(record)}
+                    className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                    title="Edit amount or due date"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPayment(record)}
+                    disabled={record.status === "Paid"}
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    title="Record payment"
+                  >
+                    <Wallet size={13} />
+                  </button>
+                </>
+              )}
+            />
+          ) : (
+            /* ── Landlords table ── */
+            <DataTable
+              rows={visibleLandlords}
+              rowKey={(landlord) => String(landlord.id)}
+              pageSize={15}
+              emptyText="No landlords recorded yet. Add the owners you lease space from — rent, due day, deposit held and the agreement window."
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search name, property, agreement no."
+              filters={
+                <>
+                  <select
+                    value={period}
+                    onChange={(event) => setPeriod(event.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    <option value="All">All months</option>
+                    {periodOptions.map((key) => (
+                      <option key={key} value={key}>
+                        {periodLabel(key)}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={status}
+                    onChange={(event) => setStatus(event.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                  >
+                    <option value="All">All statuses</option>
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                    <option value="Archived">Archived</option>
+                  </select>
+                </>
+              }
+              toolbarActions={
+                <button
+                  type="button"
+                  onClick={() => openLandlord()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
+                >
+                  <Plus size={14} /> Add landlord
+                </button>
+              }
+              columns={[
+                {
+                  key: "landlord",
+                  header: "Landlord",
+                  render: (landlord) => (
+                    <div>
+                      <p className="truncate font-pmedium text-slate-900">{landlord.name}</p>
+                      <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
+                        {landlord.contactPerson || landlord.phone || "No contact recorded"}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  key: "property",
+                  header: "Property / Unit",
+                  render: (landlord) => (
+                    <div>
+                      <p className="truncate">{landlord.propertyName || "—"}</p>
+                      <p className="truncate text-[9px] text-slate-400">{landlord.unitLabel || ""}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: "agreement",
+                  header: "Agreement",
+                  render: (landlord) => (
+                    <div className="flex flex-col gap-1">
+                      <AgreementPill landlord={landlord} />
+                      <span className="text-[9px] text-slate-400">
+                        {landlord.agreementEndDateLabel ? `ends ${landlord.agreementEndDateLabel}` : "no end date"}
+                      </span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "rent",
+                  header: "Rent / month",
+                  className: "text-right font-pmedium text-slate-900",
+                  render: (landlord) => money(landlord.monthlyRent),
+                },
+                { key: "dueDay", header: "Due day", render: (landlord) => landlord.paymentDueDay },
+                {
+                  key: "deposit",
+                  header: "Deposit held",
+                  className: "text-right",
+                  render: (landlord) => money(landlord.securityDepositHeld),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (landlord) => (
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider ${
+                        landlord.status === "Active"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : landlord.status === "Archived"
+                            ? "bg-slate-100 text-slate-500"
+                            : "bg-amber-100 text-amber-700"
+                      }`}
+                    >
+                      {landlord.status}
+                    </span>
+                  ),
+                },
+              ]}
+              actions={(landlord) => (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openLandlord(landlord)}
+                    className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                    title="Edit landlord"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void toggleArchive(landlord)}
+                    className={`rounded-lg border p-2 transition ${
+                      landlord.status === "Archived"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                    }`}
+                    title={landlord.status === "Archived" ? "Reactivate" : "Archive"}
+                  >
+                    {landlord.status === "Archived" ? <RefreshCw size={13} /> : <Trash2 size={13} />}
+                  </button>
+                </>
+              )}
+            />
           )}
         </div>
       </PageFrame>

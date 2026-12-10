@@ -3765,6 +3765,7 @@ export function TasksPage() {
                         <button
                           onClick={() => handleAcceptTask()}
                           disabled={isSaving}
+                          data-readonly-write
                           className="w-full mb-4 py-3 sm:py-3.5 rounded-xl font-pmedium text-[11px] sm:text-[12px] uppercase tracking-wider transition-all flex justify-center items-center gap-2 shadow-sm bg-[#2563EB] text-white hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           {isSaving ? "ACCEPTING..." : "Accept Task"}
@@ -3812,6 +3813,7 @@ export function TasksPage() {
                           <button
                             onClick={handleAssignQueueTask}
                             disabled={isSaving || !hrQueueAssigneeUserId}
+                            data-readonly-write
                             className="w-full py-3 sm:py-3.5 rounded-xl font-pmedium text-[11px] sm:text-[12px] uppercase tracking-wider transition-all flex justify-center items-center gap-2 shadow-sm bg-[#2563EB] text-white hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             {isSaving ? "ASSIGNING..." : "Assign Task"}
@@ -3897,6 +3899,7 @@ export function TasksPage() {
                           ) : null}
                           <button
                             onClick={handleMarkCompleted}
+                            data-readonly-write
                             disabled={
                               isSaving ||
                               (getWorkflowKindForType(

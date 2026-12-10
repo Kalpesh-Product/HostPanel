@@ -12,27 +12,39 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import cashflowBannerImage from "@/assets/module-banners/accounting-finance-banner.png";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
+  financeUnitReads,
   formatDashboardDate,
+  mergeFinanceMonths,
   numeric,
   prettyLabel,
   rows,
+  sumFinanceSummaries,
+  tagFinanceRows,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import { getFinanceCashflow, getFinancePaymentCalendar } from "@/services/financeOps";
 
 type CashflowDashboardData = {
@@ -59,6 +71,60 @@ const addDaysInput = (days: number) => {
   return date.toISOString().slice(0, 10);
 };
 
+async function fetchCashflowDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: CashflowDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([
+    getFinanceCashflow({ months: 12, ...scoped }),
+    getFinancePaymentCalendar({ from: todayInput(), to: addDaysInput(45), ...scoped }),
+  ]);
+  const payload = (index: number): FinanceRow =>
+    results[index].status === "fulfilled"
+      ? ((results[index] as PromiseFulfilledResult<any>).value || {})
+      : {};
+  const cashflowPayload = payload(0);
+  const calendarPayload = payload(1);
+  return {
+    unitName: read.unitName,
+    failed: results.some((result) => result.status === "rejected"),
+    data: {
+      months: rows(cashflowPayload.rows),
+      summary: cashflowPayload.summary || {},
+      byUnit: rows(cashflowPayload.byUnit),
+      events: rows(calendarPayload.events),
+      calendarSummary: calendarPayload.summary || {},
+    },
+  };
+}
+
+function mergeCashflowDashboards(
+  perUnit: Array<{ unitName?: string; data: CashflowDashboardData }>,
+): CashflowDashboardData {
+  const single = perUnit.length === 1 ? perUnit[0].data : null;
+  const summary = sumFinanceSummaries(perUnit.map((unit) => unit.data.summary));
+  return {
+    months:
+      single?.months ??
+      mergeFinanceMonths(perUnit.flatMap((unit) => unit.data.months)),
+    summary: {
+      ...summary,
+      isCashPositive: numeric(summary.net) >= 0,
+    },
+    byUnit: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.byUnit, unit.unitName),
+    ),
+    events: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.events, unit.unitName),
+    ),
+    calendarSummary: sumFinanceSummaries(
+      perUnit.map((unit) => unit.data.calendarSummary),
+    ),
+  };
+}
+
 /**
  * Cashflow & Payment Calendar workspace dashboard.
  *
@@ -73,6 +139,12 @@ export default function CashflowWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -83,35 +155,35 @@ export default function CashflowWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getFinanceCashflow({ months: 12 }),
-      getFinancePaymentCalendar({ from: todayInput(), to: addDaysInput(45) }),
-    ]).then((results) => {
-      if (cancelled) return;
-      const payload = (index: number): FinanceRow =>
-        results[index].status === "fulfilled"
-          ? ((results[index] as PromiseFulfilledResult<any>).value || {})
-          : {};
-      const cashflowPayload = payload(0);
-      const calendarPayload = payload(1);
-      setData({
-        months: rows(cashflowPayload.rows),
-        summary: cashflowPayload.summary || {},
-        byUnit: rows(cashflowPayload.byUnit),
-        events: rows(calendarPayload.events),
-        calendarSummary: calendarPayload.summary || {},
-      });
-      if (results.some((result) => result.status === "rejected")) {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchCashflowDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeCashflowDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "Some cashflow records could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
-          "Some cashflow records could not be refreshed. Available values are shown below.",
+          "Cashflow records could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -194,104 +266,157 @@ export default function CashflowWorkspaceDashboard() {
         description="Money in against money out for the closed months, what is still owed in either direction, and every open due date for the next six weeks."
         tags={["Cash In / Out", "Burn", "Open Dues", "Payment Calendar"]}
         image={cashflowBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<TrendingUp size={20} />}
-            label="Cash In (12m)"
-            value={money(numeric(data.summary.totalIn))}
-            sub={`${money(numeric(data.summary.avgMonthlyIn))} a month`}
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<TrendingDown size={20} />}
-            label="Cash Out (12m)"
-            value={money(numeric(data.summary.totalOut))}
-            sub={`${money(numeric(data.summary.avgMonthlyOut))} monthly burn`}
-            tone="rose"
-          />
-          <DashboardStatTile
-            icon={<Wallet size={20} />}
-            label="Net Movement"
-            value={money(numeric(data.summary.net))}
-            sub={
-              data.summary.isCashPositive
-                ? "Cash positive in this window"
-                : "Cash negative in this window"
-            }
-            tone={data.summary.isCashPositive ? "green" : "rose"}
-          />
-          <DashboardStatTile
-            icon={<Clock size={20} />}
-            label="This Month Net"
-            value={money(numeric(data.summary.currentNet))}
-            sub={`${money(numeric(data.summary.currentInflow))} in · ${money(numeric(data.summary.currentOutflow))} out`}
-            tone={numeric(data.summary.currentNet) >= 0 ? "blue" : "rose"}
-          />
-          <DashboardStatTile
-            icon={<ArrowDownRight size={20} />}
-            label="Receivables Outstanding"
-            value={money(numeric(data.summary.receivablesOutstanding))}
-            sub="Tenant rent still unpaid"
-            tone={numeric(data.summary.receivablesOutstanding) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Landmark size={20} />}
-            label="Landlord Outstanding"
-            value={money(numeric(data.summary.landlordOutstanding))}
-            sub="Rent owed to property owners"
-            tone={numeric(data.summary.landlordOutstanding) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<CalendarClock size={20} />}
-            label="Due Out (45 days)"
-            value={money(numeric(data.calendarSummary.outflowDue))}
-            sub={`${money(numeric(data.calendarSummary.inflowDue))} due in`}
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Overdue Items"
-            value={money(numeric(data.calendarSummary.overdueAmount))}
-            sub={`${numeric(data.calendarSummary.overdueCount)} due dates already passed`}
-            tone={numeric(data.calendarSummary.overdueAmount) ? "rose" : "green"}
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Cash In (12m)",
+                value: money(numeric(data.summary.totalIn)),
+                note: `${money(numeric(data.summary.avgMonthlyIn))} a month`,
+                badge: "Inflow",
+                icon: TrendingUp,
+                tone: "emerald",
+                progress: financeShare(
+                  numeric(data.summary.totalIn),
+                  numeric(data.summary.totalIn) + numeric(data.summary.totalOut),
+                ),
+              },
+              {
+                label: "Cash Out (12m)",
+                value: money(numeric(data.summary.totalOut)),
+                note: `${money(numeric(data.summary.avgMonthlyOut))} monthly burn`,
+                badge: "Outflow",
+                icon: TrendingDown,
+                tone: "rose",
+                progress: financeShare(
+                  numeric(data.summary.totalOut),
+                  numeric(data.summary.totalIn) + numeric(data.summary.totalOut),
+                ),
+              },
+              {
+                label: "Net Movement",
+                value: money(numeric(data.summary.net)),
+                note: data.summary.isCashPositive
+                  ? "Cash positive in this window"
+                  : "Cash negative in this window",
+                badge: data.summary.isCashPositive ? "Positive" : "Negative",
+                icon: Wallet,
+                tone: data.summary.isCashPositive ? "emerald" : "rose",
+                progress: financeShare(
+                  Math.abs(numeric(data.summary.net)),
+                  Math.abs(numeric(data.summary.totalIn)) +
+                    Math.abs(numeric(data.summary.totalOut)),
+                ),
+              },
+              {
+                label: "This Month Net",
+                value: money(numeric(data.summary.currentNet)),
+                note: `${money(numeric(data.summary.currentInflow))} in · ${money(numeric(data.summary.currentOutflow))} out`,
+                badge: numeric(data.summary.currentNet) >= 0 ? "Positive" : "Negative",
+                icon: Clock,
+                tone: numeric(data.summary.currentNet) >= 0 ? "blue" : "rose",
+                progress: financeShare(
+                  Math.abs(numeric(data.summary.currentNet)),
+                  numeric(data.summary.currentInflow) + numeric(data.summary.currentOutflow),
+                ),
+              },
+              {
+                label: "Receivables Outstanding",
+                value: money(numeric(data.summary.receivablesOutstanding)),
+                note: "Tenant rent still unpaid",
+                badge: numeric(data.summary.receivablesOutstanding) ? "Due" : "Clear",
+                icon: ArrowDownRight,
+                tone: numeric(data.summary.receivablesOutstanding) ? "amber" : "emerald",
+                progress: financeShare(
+                  numeric(data.summary.receivablesOutstanding),
+                  numeric(data.summary.totalIn),
+                ),
+              },
+              {
+                label: "Landlord Outstanding",
+                value: money(numeric(data.summary.landlordOutstanding)),
+                note: "Rent owed to property owners",
+                badge: numeric(data.summary.landlordOutstanding) ? "Due" : "Clear",
+                icon: Landmark,
+                tone: numeric(data.summary.landlordOutstanding) ? "amber" : "emerald",
+                progress: financeShare(
+                  numeric(data.summary.landlordOutstanding),
+                  numeric(data.summary.totalOut),
+                ),
+              },
+              {
+                label: "Due Out (45 days)",
+                value: money(numeric(data.calendarSummary.outflowDue)),
+                note: `${money(numeric(data.calendarSummary.inflowDue))} due in`,
+                badge: "45 days",
+                icon: CalendarClock,
+                tone: "violet",
+                progress: financeShare(
+                  numeric(data.calendarSummary.outflowDue),
+                  numeric(data.calendarSummary.outflowDue) +
+                    numeric(data.calendarSummary.inflowDue),
+                ),
+              },
+              {
+                label: "Overdue Items",
+                value: money(numeric(data.calendarSummary.overdueAmount)),
+                note: `${numeric(data.calendarSummary.overdueCount)} due dates already passed`,
+                badge: numeric(data.calendarSummary.overdueAmount) ? "Past due" : "None",
+                icon: AlertTriangle,
+                tone: numeric(data.calendarSummary.overdueAmount) ? "rose" : "emerald",
+                progress: financeShare(
+                  numeric(data.calendarSummary.overdueAmount),
+                  numeric(data.calendarSummary.outflowDue),
+                ),
+              },
+            ]}
           />
         </div>
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Cashflow & Calendar modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          The movement ledger, the operational due calendar and the cash-out breakdown.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DashboardModuleCard
-            icon={<TrendingUp size={19} />}
-            title="Cashflow Ledger"
-            route="/department-accesses/finance-department/cashflow/ledger"
-            description="Month-by-month in and out, split by the ledger it came from"
-            color="#10B981"
-          />
-          <DashboardModuleCard
-            icon={<CalendarDays size={19} />}
-            title="Payment Calendar"
-            route="/department-accesses/finance-department/cashflow/calendar"
-            description="Every open due date in and out, with the overdue ones flagged"
-            color="#F59E0B"
-          />
-          <DashboardModuleCard
-            icon={<Building2 size={19} />}
-            title="Cash Out by Property / Unit"
-            route="/department-accesses/finance-department/cashflow/by-unit"
-            description="Landlord rent actually paid, grouped by the unit on the agreement"
-            color="#2563EB"
-          />
-        </div>
+        <ModuleGridSection
+          title="Cashflow & Calendar modules"
+          description="The movement ledger, the operational due calendar and the cash-out breakdown."
+          items={[
+            {
+              icon: <TrendingUp size={19} />,
+              title: "Cashflow Ledger",
+              route: "/department-accesses/finance-department/cashflow/ledger",
+              description: "Month-by-month in and out, split by the ledger it came from",
+              color: "#10B981",
+              meta: "Ledger",
+            },
+            {
+              icon: <CalendarDays size={19} />,
+              title: "Payment Calendar",
+              route: "/department-accesses/finance-department/cashflow/calendar",
+              description: "Every open due date in and out, with the overdue ones flagged",
+              color: "#F59E0B",
+              meta: "Calendar",
+            },
+            {
+              icon: <Building2 size={19} />,
+              title: "Cash Out by Property / Unit",
+              route: "/department-accesses/finance-department/cashflow/by-unit",
+              description: "Landlord rent actually paid, grouped by the unit on the agreement",
+              color: "#2563EB",
+              meta: "By unit",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (

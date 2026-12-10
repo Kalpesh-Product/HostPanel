@@ -5,11 +5,13 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
+  Link2,
   Pencil,
   Plus,
   RefreshCw,
   ShieldCheck,
   ShieldAlert,
+  Upload,
   X,
 } from "lucide-react";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
@@ -17,8 +19,10 @@ import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import {
   archiveComplianceDocument,
   createComplianceDocument,
+  getComplianceDocumentFile,
   getComplianceDocuments,
   updateComplianceDocument,
+  uploadComplianceDocumentFile,
 } from "@/services/financeOps";
 
 /**
@@ -48,6 +52,16 @@ const inputClass =
 
 const errorMessage = (error: any, fallback: string) =>
   error?.response?.data?.message || error?.message || fallback;
+
+const FILE_ACCEPT =
+  "application/pdf,image/jpeg,image/png,image/webp,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+const formatBytes = (value: unknown) => {
+  const bytes = Number(value || 0);
+  if (!bytes) return "";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
 const toIsoDate = (value: string) => {
   if (!value) return null;
@@ -79,6 +93,8 @@ export default function ComplianceDocumentsPanel() {
   const [documents, setDocuments] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>({});
   const [form, setForm] = useState<any>(null);
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [openingId, setOpeningId] = useState("");
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -144,6 +160,7 @@ export default function ComplianceDocumentsPanel() {
   );
 
   const openCreate = () => {
+    setDocumentFile(null);
     setForm({
       documentType: "GST Registration",
       name: "",
@@ -152,12 +169,14 @@ export default function ComplianceDocumentsPanel() {
       issueDate: "",
       expiryDate: "",
       documentUrl: "",
+      attachment: null,
       responsiblePerson: "",
       notes: "",
     });
   };
 
   const openEdit = (document: any) => {
+    setDocumentFile(null);
     setForm({
       id: document.id,
       documentType: document.documentType,
@@ -167,9 +186,44 @@ export default function ComplianceDocumentsPanel() {
       issueDate: document.issueDate ? String(document.issueDate).slice(0, 10) : "",
       expiryDate: document.expiryDate ? String(document.expiryDate).slice(0, 10) : "",
       documentUrl: document.documentUrl,
+      attachment: document.attachment || null,
       responsiblePerson: document.responsiblePerson,
       notes: document.notes,
     });
+  };
+
+  const openDocument = async (document: any) => {
+    if (document.hasAttachment) {
+      const preview = window.open("about:blank", "_blank");
+      if (!preview) {
+        toast.error("Allow pop-ups to open the uploaded copy.");
+        return;
+      }
+      preview.opener = null;
+      setOpeningId(document.id);
+      try {
+        const file = await getComplianceDocumentFile(document.id);
+        if (preview.closed) return;
+        const url = URL.createObjectURL(file);
+        if (["application/pdf", "image/jpeg", "image/png", "image/webp", "text/csv"].includes(file.type)) {
+          preview.location.replace(url);
+        } else {
+          preview.close();
+          const link = window.document.createElement("a");
+          link.href = url;
+          link.download = document.attachment?.name || "compliance-document";
+          link.click();
+        }
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } catch (error: any) {
+        preview.close();
+        toast.error(errorMessage(error, "Could not open the uploaded copy."));
+      } finally {
+        setOpeningId("");
+      }
+      return;
+    }
+    if (document.documentUrl) window.open(document.documentUrl, "_blank", "noopener,noreferrer");
   };
 
   const submit = async () => {
@@ -192,12 +246,31 @@ export default function ComplianceDocumentsPanel() {
         notes: form.notes,
       };
       if (form.id) {
-        await updateComplianceDocument(form.id, payload);
+        const saved: any = await updateComplianceDocument(form.id, payload);
+        // The file uploads after the record is saved, so a failed upload can
+        // never leave a row pointing at a key that does not exist.
+        if (documentFile) {
+          try {
+            await uploadComplianceDocumentFile(form.id, documentFile);
+          } catch (uploadError: any) {
+            toast.error(errorMessage(uploadError, "Document saved, but the file did not upload. Open it again to retry."));
+          }
+        }
+        void saved;
         toast.success("Compliance document updated.");
       } else {
-        await createComplianceDocument(payload);
+        const created: any = await createComplianceDocument(payload);
+        const newId = created?.document?.id;
+        if (documentFile && newId) {
+          try {
+            await uploadComplianceDocumentFile(String(newId), documentFile);
+          } catch (uploadError: any) {
+            toast.error(errorMessage(uploadError, "Document saved, but the file did not upload. Open it again to retry."));
+          }
+        }
         toast.success("Compliance document registered.");
       }
+      setDocumentFile(null);
       setForm(null);
       await load();
     } catch (saveError: any) {
@@ -316,6 +389,7 @@ export default function ComplianceDocumentsPanel() {
                       {document.documentType}
                       {document.responsiblePerson ? ` · ${document.responsiblePerson}` : ""}
                       {!document.isActive ? " · archived" : ""}
+                      {document.hasAttachment ? " · copy uploaded" : ""}
                     </p>
                   </td>
                   <td className="px-3 py-3">{document.number || "—"}</td>
@@ -338,20 +412,29 @@ export default function ComplianceDocumentsPanel() {
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex items-center justify-end gap-1.5">
-                      {document.documentUrl ? (
-                        <a
-                          href={document.documentUrl}
-                          target="_blank"
-                          rel="noreferrer"
+                      {document.hasAttachment ? (
+                        <button
+                          type="button"
+                          onClick={() => void openDocument(document)}
+                          disabled={openingId === document.id}
+                          className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-50"
+                          title="Open the uploaded copy (link expires in 5 minutes)"
+                        >
+                          <FileText size={13} />
+                        </button>
+                      ) : document.documentUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => void openDocument(document)}
                           className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                          title="Open document"
+                          title="Open the saved link"
                         >
                           <ExternalLink size={13} />
-                        </a>
+                        </button>
                       ) : (
                         <span
                           className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-600"
-                          title="No copy linked — attach the URL so an inspection can be answered"
+                          title="No copy attached — upload the paper so an inspection can be answered"
                         >
                           <ShieldAlert size={13} />
                         </span>
@@ -497,16 +580,75 @@ export default function ComplianceDocumentsPanel() {
                   />
                   <p className="text-[9px] text-slate-400">Leave blank for documents that never expire.</p>
                 </div>
-                <div className="space-y-1 sm:col-span-2">
+                <div className="space-y-2 sm:col-span-2">
                   <label className="block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                    Document link
+                    Document copy
                   </label>
-                  <input
-                    value={form.documentUrl}
-                    onChange={(event) => setForm({ ...form, documentUrl: event.target.value })}
-                    className={inputClass}
-                    placeholder="https://…"
-                  />
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600">
+                          <Upload size={14} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-pmedium text-slate-800">Upload document</p>
+                          <p className="text-[10px] text-slate-500">PDF, Word, Excel or an image. Up to 20 MB.</p>
+                        </div>
+                      </div>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#2563EB] px-3 py-2 text-[10px] font-pmedium uppercase tracking-wider text-white shadow-sm transition hover:bg-blue-700">
+                        {documentFile ? "Change file" : form.attachment ? "Replace file" : "Choose file"}
+                        <input
+                          type="file"
+                          accept={FILE_ACCEPT}
+                          className="hidden"
+                          onChange={(event) => setDocumentFile(event.target.files?.[0] ?? null)}
+                        />
+                      </label>
+                    </div>
+                    {documentFile ? (
+                      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-700">
+                        <FileText size={12} />
+                        <span className="truncate">{documentFile.name}</span>
+                        {formatBytes(documentFile.size) ? (
+                          <span className="text-emerald-600/80">{formatBytes(documentFile.size)}</span>
+                        ) : null}
+                        <span className="text-slate-400">uploads when you save</span>
+                      </p>
+                    ) : form.attachment ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                        <FileText size={12} />
+                        <span className="truncate">{form.attachment.name}</span>
+                        {formatBytes(form.attachment.size) ? (
+                          <span className="text-slate-400">{formatBytes(form.attachment.size)}</span>
+                        ) : null}
+                        {form.id ? (
+                          <button
+                            type="button"
+                            onClick={() => void openDocument({ id: form.id, hasAttachment: true, attachment: form.attachment })}
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[9px] font-pmedium uppercase tracking-wider text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                          >
+                            Open
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-[10px] text-slate-400">No copy uploaded yet.</p>
+                    )}
+                  </div>
+                  <div className="rounded-xl border border-dashed border-slate-200 px-3 py-2">
+                    <label className="flex items-center gap-1.5 text-[9px] font-pmedium uppercase tracking-widest text-slate-400">
+                      <Link2 size={11} /> Or add a link instead
+                    </label>
+                    <input
+                      value={form.documentUrl}
+                      onChange={(event) => setForm({ ...form, documentUrl: event.target.value })}
+                      className={`${inputClass} mt-1`}
+                      placeholder="https://…"
+                    />
+                    <p className="mt-1 text-[9px] text-slate-400">
+                      Existing links are kept. You can save a link and an uploaded copy together.
+                    </p>
+                  </div>
                 </div>
                 <div className="space-y-1">
                   <label className="block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">

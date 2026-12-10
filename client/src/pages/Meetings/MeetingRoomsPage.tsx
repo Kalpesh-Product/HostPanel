@@ -6,6 +6,7 @@ import {
   AlertTriangle, Briefcase, UserCheck, CreditCard, DollarSign, Phone, Mail, FileText, BarChart3, UserPlus, Globe, Tag, ArrowRight, Download, User,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import useReadOnlySession from '@/hooks/useReadOnlySession';
 import { createReport } from '@/services/reports';
 import { downloadReportFile } from '@/utils/report-download';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
@@ -821,8 +822,10 @@ function ClientDetailsTab({
   hideSearch = false,
   onClientCreated,
 }: ClientDetailsTabProps) {
+  const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const [isConfirming, setIsConfirming] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isNewClientMode = clientMode === 'new' || hideSearch;
 
   // Debounced search fires 300ms after the user stops typing if = 2 chars
   const handleSearchChange = useCallback(
@@ -1129,7 +1132,8 @@ function ClientDetailsTab({
       {!selectedClient && (
         <button
           type="button"
-          disabled={isConfirming}
+          disabled={isConfirming || (isReadOnly && isNewClientMode)}
+          title={isReadOnly && isNewClientMode ? readOnlyTooltip : undefined}
           onClick={handleConfirmClient}
           className="w-full px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
         >
@@ -1178,6 +1182,7 @@ function ExternalBookingDialog({
   managerName,
   onSuccess,
 }: ExternalBookingDialogProps) {
+  const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const businessHours = useBusinessHours();
   const workspacePreferences = useWorkspacePreferences();
   const paymentMethods = workspacePreferences.billing.paymentMethods;
@@ -2499,7 +2504,8 @@ function ExternalBookingDialog({
                 </button>
                 <button
                   type="button"
-                  disabled={isSaving}
+                  disabled={isReadOnly || isSaving}
+                  title={readOnlyTooltip}
                   onClick={handleDialogSubmit}
                   className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                 >
@@ -2515,6 +2521,7 @@ function ExternalBookingDialog({
 }
 
 export function MeetingRoomsPage() {
+  const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const businessHours = useBusinessHours();
   const workspacePreferences = useWorkspacePreferences();
@@ -4807,7 +4814,7 @@ export function MeetingRoomsPage() {
       return (
         <>
           <button onClick={() => setViewingBooking(inviteLinkedBooking)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
-          {invite.status === 'pending' && canRespond && !isReadOnlyUnitScope ? (
+          {invite.status === 'pending' && canRespond && !isReadOnlyUnitScope && !isReadOnly ? (
             <>
               <button onClick={() => handleInviteResponse(invite, 'accepted')} className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg transition-all" title="Accept"><CheckCircle2 size={15} strokeWidth={2.5} /></button>
               <button onClick={() => handleInviteResponse(invite, 'rejected')} className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-all" title="Reject"><XCircle size={15} strokeWidth={2.5} /></button>
@@ -5952,7 +5959,8 @@ export function MeetingRoomsPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={isSavingBooking}
+                    disabled={isReadOnly || isSavingBooking}
+                    title={readOnlyTooltip}
                     onClick={handleCreateBooking}
                     className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                   >
@@ -6305,7 +6313,8 @@ export function MeetingRoomsPage() {
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={isAddingBookingInvites || viewInviteeIds.length === 0}
+                                    disabled={isReadOnly || isAddingBookingInvites || viewInviteeIds.length === 0}
+                                    title={readOnlyTooltip}
                                     onClick={handleAddBookingInvites}
                                     className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                   >
@@ -6459,7 +6468,7 @@ export function MeetingRoomsPage() {
 
               <div className="p-6 md:p-8 bg-slate-50/50 border-t border-slate-100/60 flex gap-3 sticky bottom-0">
                 <button disabled={isSavingBooking} onClick={closeExtendDialog} className="flex-1 py-3.5 bg-white border border-slate-200 rounded-xl font-bold text-[13px] text-slate-600 hover:text-[#0F172A] transition-all shadow-sm disabled:opacity-50">Cancel</button>
-                <button disabled={!extendBookingPreview?.available || isSavingBooking} onClick={handleExtendBooking} className="flex-1 py-3.5 bg-amber-500 text-white rounded-xl font-pmedium text-[13px] uppercase tracking-wider shadow-lg shadow-amber-200 disabled:bg-slate-200 disabled:shadow-none hover:bg-amber-600 transition-all active:scale-[0.98]">{isSavingBooking ? 'Saving...' : 'Extend Booking'}</button>
+                <button disabled={isReadOnly || !extendBookingPreview?.available || isSavingBooking} title={readOnlyTooltip} onClick={handleExtendBooking} className="flex-1 py-3.5 bg-amber-500 text-white rounded-xl font-pmedium text-[13px] uppercase tracking-wider shadow-lg shadow-amber-200 disabled:bg-slate-200 disabled:shadow-none hover:bg-amber-600 transition-all active:scale-[0.98]">{isSavingBooking ? 'Saving...' : 'Extend Booking'}</button>
               </div>
             </motion.div>
           </div>
@@ -6515,7 +6524,7 @@ export function MeetingRoomsPage() {
               </div>
               <div className="p-6 md:p-8 bg-slate-50/50 border-t border-slate-100/60 flex gap-3">
                 <button disabled={isSavingBooking} onClick={closeRejectInviteDialog} className="flex-1 py-3.5 bg-white border border-slate-200 rounded-xl font-pmedium text-[13px] text-slate-600 hover:text-[#0F172A] hover:bg-slate-50 transition-all shadow-sm disabled:opacity-50">Keep It</button>
-                <button disabled={!inviteRejectReason.trim() || isSavingBooking} onClick={handleRejectInviteSubmit} className="flex-1 py-3.5 bg-red-600 text-white rounded-xl font-pmedium text-[13px] shadow-lg shadow-red-500/30 disabled:bg-slate-200 disabled:shadow-none hover:bg-red-700 transition-all active:scale-[0.98]">{isSavingBooking ? 'Saving...' : 'Reject Invite'}</button>
+                <button disabled={isReadOnly || !inviteRejectReason.trim() || isSavingBooking} title={readOnlyTooltip} onClick={handleRejectInviteSubmit} className="flex-1 py-3.5 bg-red-600 text-white rounded-xl font-pmedium text-[13px] shadow-lg shadow-red-500/30 disabled:bg-slate-200 disabled:shadow-none hover:bg-red-700 transition-all active:scale-[0.98]">{isSavingBooking ? 'Saving...' : 'Reject Invite'}</button>
               </div>
             </motion.div>
           </div>
@@ -6589,7 +6598,7 @@ export function MeetingRoomsPage() {
               </div>
               <div className="p-6 md:p-8 bg-slate-50/50 border-t border-slate-100/60 flex gap-3">
                 <button type="button" disabled={isSavingBooking} onClick={() => setShowCancelDialog(false)} className="flex-1 px-6 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl font-pmedium text-[10px] uppercase tracking-wider hover:bg-slate-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed">Keep It</button>
-                <button type="button" disabled={!cancelReason.trim() || isSavingBooking} onClick={handleCancelBooking} className="flex-1 px-6 py-2.5 bg-red-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-red-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed">{isSavingBooking ? 'Saving...' : 'Cancel Meeting'}</button>
+                <button type="button" disabled={isReadOnly || !cancelReason.trim() || isSavingBooking} title={readOnlyTooltip} onClick={handleCancelBooking} className="flex-1 px-6 py-2.5 bg-red-600 text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-red-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed">{isSavingBooking ? 'Saving...' : 'Cancel Meeting'}</button>
               </div>
             </motion.div>
           </div>
@@ -7008,7 +7017,7 @@ export function MeetingRoomsPage() {
               </div>
               <div className="p-4 bg-slate-50/50 border-t border-slate-100 flex gap-3">
                 <button type="button" disabled={isSavingBooking} onClick={() => setShowRescheduleConfirm(false)} className="flex-1 px-6 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl font-pmedium text-[10px] uppercase tracking-wider hover:bg-slate-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed">Go Back</button>
-                <button type="button" disabled={isSavingBooking} onClick={handleRescheduleBooking} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed">{isSavingBooking ? 'Saving...' : 'Yes, Reschedule'}</button>
+                <button type="button" disabled={isReadOnly || isSavingBooking} title={readOnlyTooltip} onClick={handleRescheduleBooking} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed">{isSavingBooking ? 'Saving...' : 'Yes, Reschedule'}</button>
               </div>
             </motion.div>
           </div>
@@ -7417,7 +7426,7 @@ export function MeetingRoomsPage() {
               </div>
 
               <div className="p-4 sm:p-6 md:p-8 bg-slate-50/50 border-t border-slate-100/60 shrink-0">
-                <button type="button" disabled={isSavingExternalBooking || !externalBookingForm.name || !externalBookingForm.phone || !externalBookingForm.roomName || !externalBookingForm.date || !externalBookingForm.startTime || !externalBookingForm.endTime || !selectedExternalPaymentMethod || (selectedExternalPaymentMethod.requiresReference && !externalBookingForm.transactionId.trim()) || (selectedExternalPaymentMethod.requiresProof && !externalBookingForm.paymentProofFile)} onClick={(e: any) => handleSubmitExternalBooking(e)} className="w-full py-3.5 sm:py-4 bg-[#2563EB] text-[#ffffff] rounded-xl font-pmedium text-[12px] sm:text-[13px] uppercase tracking-wider shadow-lg shadow-[#2563EB]/30 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none hover:bg-blue-600 transition-all active:scale-[0.98]">
+                <button type="button" disabled={isReadOnly || isSavingExternalBooking || !externalBookingForm.name || !externalBookingForm.phone || !externalBookingForm.roomName || !externalBookingForm.date || !externalBookingForm.startTime || !externalBookingForm.endTime || !selectedExternalPaymentMethod || (selectedExternalPaymentMethod.requiresReference && !externalBookingForm.transactionId.trim()) || (selectedExternalPaymentMethod.requiresProof && !externalBookingForm.paymentProofFile)} title={readOnlyTooltip} onClick={(e: any) => handleSubmitExternalBooking(e)} className="w-full py-3.5 sm:py-4 bg-[#2563EB] text-[#ffffff] rounded-xl font-pmedium text-[12px] sm:text-[13px] uppercase tracking-wider shadow-lg shadow-[#2563EB]/30 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none hover:bg-blue-600 transition-all active:scale-[0.98]">
                   {isSavingExternalBooking ? 'Confirming...' : 'Collect Payment & Confirm'}
                 </button>
               </div>
@@ -7891,7 +7900,7 @@ export function MeetingRoomsPage() {
                   <button type="button" onClick={() => { setShowInternalBookingDialog(false); setInternalBookingError(''); setInternalFieldErrors({}); }} className="flex-1 px-6 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl font-pmedium text-[10px] uppercase tracking-wider hover:bg-slate-50 transition-all">
                     Cancel
                   </button>
-                  <button type="button" disabled={isSavingInternalBooking} onClick={(e: any) => handleSubmitInternalBooking(e)} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                  <button type="button" disabled={isReadOnly || isSavingInternalBooking} title={readOnlyTooltip} onClick={(e: any) => handleSubmitInternalBooking(e)} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
                     {isSavingInternalBooking ? 'Booking...' : 'Confirm Internal Booking'}
                   </button>
                 </div>
@@ -8262,7 +8271,7 @@ export function MeetingRoomsPage() {
                   <button type="button" onClick={() => { setShowTenantBookingDialog(false); setTenantBookingError(''); setTenantFieldErrors({}); }} className="flex-1 px-6 py-2.5 bg-white border border-slate-200 text-slate-600 rounded-xl font-pmedium text-[10px] uppercase tracking-wider hover:bg-slate-50 transition-all">
                     Cancel
                   </button>
-                  <button type="button" disabled={isSavingTenantBooking} onClick={(e: any) => handleSubmitTenantBooking(e)} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                  <button type="button" disabled={isReadOnly || isSavingTenantBooking} title={readOnlyTooltip} onClick={(e: any) => handleSubmitTenantBooking(e)} className="flex-1 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
                     {isSavingTenantBooking ? 'Booking...' : 'Confirm Tenant Booking'}
                   </button>
                 </div>

@@ -9,26 +9,37 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/components/graphs/DonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import vendorsBannerImage from "@/assets/assets-management-banner.jpg";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
+  financeUnitReads,
   numeric,
   prettyLabel,
   rows,
+  sumFinanceSummaries,
+  tagFinanceRows,
   type FinanceRow,
+  type FinanceUnitRead,
 } from "./FinanceModuleDashboardShared";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import { getFinanceVendorLedger } from "@/services/financeOps";
 
 type VendorDashboardData = {
@@ -43,6 +54,45 @@ const EMPTY: VendorDashboardData = {
   summary: {},
 };
 
+async function fetchVendorDashboard(read: FinanceUnitRead): Promise<{
+  unitName?: string;
+  data: VendorDashboardData;
+  failed: boolean;
+}> {
+  const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+  const results = await Promise.allSettled([
+    getFinanceVendorLedger({ includeArchived: "true", ...scoped }),
+  ]);
+  const result = results[0];
+  const payload: FinanceRow =
+    result.status === "fulfilled"
+      ? (result as PromiseFulfilledResult<any>).value || {}
+      : {};
+  return {
+    unitName: read.unitName,
+    failed: result.status === "rejected",
+    data: {
+      vendors: rows(payload.vendors),
+      unregistered: rows(payload.unregisteredVendors),
+      summary: payload.summary || {},
+    },
+  };
+}
+
+function mergeVendorDashboards(
+  perUnit: Array<{ unitName?: string; data: VendorDashboardData }>,
+): VendorDashboardData {
+  return {
+    vendors: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.vendors, unit.unitName),
+    ),
+    unregistered: perUnit.flatMap((unit) =>
+      tagFinanceRows(unit.data.unregistered, unit.unitName),
+    ),
+    summary: sumFinanceSummaries(perUnit.map((unit) => unit.data.summary)),
+  };
+}
+
 /**
  * Vendors & Payables workspace dashboard.
  *
@@ -54,6 +104,12 @@ export default function VendorsWorkspaceDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role ||
+      (getStoredUser() as any)?.role,
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -64,31 +120,35 @@ export default function VendorsWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getFinanceVendorLedger({ includeArchived: "true" }),
-    ]).then((results) => {
-      if (cancelled) return;
-      const result = results[0];
-      const payload: FinanceRow =
-        result.status === "fulfilled"
-          ? (result as PromiseFulfilledResult<any>).value || {}
-          : {};
-      setData({
-        vendors: rows(payload.vendors),
-        unregistered: rows(payload.unregisteredVendors),
-        summary: payload.summary || {},
-      });
-      if (result.status === "rejected") {
+    const reads = financeUnitReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all(reads.map((read) => fetchVendorDashboard(read)))
+      .then((perUnit) => {
+        if (cancelled) return;
+        setData(mergeVendorDashboards(perUnit));
+        if (perUnit.some((unit) => unit.failed)) {
+          setLoadError(
+            "The vendor ledger could not be refreshed. Available values are shown below.",
+          );
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData(EMPTY);
         setLoadError(
           "The vendor ledger could not be refreshed. Available values are shown below.",
         );
-      }
-      setIsLoading(false);
-    });
+        setIsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
@@ -172,89 +232,119 @@ export default function VendorsWorkspaceDashboard() {
         description="Who the workspace buys from, what has been billed, what is settled, and which bills are still waiting for a payment."
         tags={["Vendor Master", "Bills Ledger", "Outstanding Dues", "Tax & Bank"]}
         image={vendorsBannerImage}
+        rightSlot={
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<Users size={20} />}
-            label="Active Vendors"
-            value={numeric(data.summary.active)}
-            sub={`${numeric(data.summary.total)} in the master`}
-            tone="blue"
-          />
-          <DashboardStatTile
-            icon={<Receipt size={20} />}
-            label="Total Billed"
-            value={money(numeric(data.summary.totalBilled))}
-            sub="Every recorded vendor bill"
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Total Paid"
-            value={money(totalPaid)}
-            sub="Settled against those bills"
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<Wallet size={20} />}
-            label="Outstanding"
-            value={money(numeric(data.summary.totalOutstanding))}
-            sub={`${numeric(data.summary.vendorsWithDues)} vendors with dues`}
-            tone={numeric(data.summary.totalOutstanding) ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Layers size={20} />}
-            label="Archived Vendors"
-            value={archivedVendors}
-            sub="Kept for history, hidden from pickers"
-            tone="slate"
-          />
-          <DashboardStatTile
-            icon={<AlertTriangle size={20} />}
-            label="Not in Master"
-            value={numeric(data.summary.unregisteredCount)}
-            sub="Bill payees without a vendor record"
-            tone={numeric(data.summary.unregisteredCount) ? "rose" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Building2 size={20} />}
-            label="Vendors With Dues"
-            value={vendorsWithDues.length}
-            sub="At least one bill still open"
-            tone={vendorsWithDues.length ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<FileText size={20} />}
-            label="Bills Recorded"
-            value={data.vendors.reduce(
-              (sum, vendor) => sum + numeric(vendor.billCount),
-              0,
-            )}
-            sub="Across the whole vendor ledger"
-            tone="cyan"
+        <div className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Active Vendors",
+                value: numeric(data.summary.active),
+                note: `${numeric(data.summary.total)} in the master`,
+                badge: `${financeShare(numeric(data.summary.active), numeric(data.summary.total))}% active`,
+                icon: Users,
+                tone: "blue",
+                progress: financeShare(numeric(data.summary.active), numeric(data.summary.total)),
+              },
+              {
+                label: "Total Billed",
+                value: money(numeric(data.summary.totalBilled)),
+                note: "Every recorded vendor bill",
+                badge: "Billed",
+                icon: Receipt,
+                tone: "violet",
+                progress: financeShare(totalPaid, numeric(data.summary.totalBilled)),
+              },
+              {
+                label: "Total Paid",
+                value: money(totalPaid),
+                note: "Settled against those bills",
+                badge: `${financeShare(totalPaid, numeric(data.summary.totalBilled))}% paid`,
+                icon: CheckCircle2,
+                tone: "emerald",
+                progress: financeShare(totalPaid, numeric(data.summary.totalBilled)),
+              },
+              {
+                label: "Outstanding",
+                value: money(numeric(data.summary.totalOutstanding)),
+                note: `${numeric(data.summary.vendorsWithDues)} vendors with dues`,
+                badge: numeric(data.summary.totalOutstanding) ? "Open" : "Clear",
+                icon: Wallet,
+                tone: numeric(data.summary.totalOutstanding) ? "amber" : "emerald",
+                progress: financeShare(numeric(data.summary.totalOutstanding), numeric(data.summary.totalBilled)),
+              },
+              {
+                label: "Archived Vendors",
+                value: archivedVendors,
+                note: "Kept for history, hidden from pickers",
+                badge: "Archived",
+                icon: Layers,
+                tone: "slate",
+                progress: financeShare(archivedVendors, numeric(data.summary.total)),
+              },
+              {
+                label: "Not in Master",
+                value: numeric(data.summary.unregisteredCount),
+                note: "Bill payees without a vendor record",
+                badge: numeric(data.summary.unregisteredCount) ? "Unlinked" : "None",
+                icon: AlertTriangle,
+                tone: numeric(data.summary.unregisteredCount) ? "rose" : "emerald",
+                progress: financeShare(numeric(data.summary.unregisteredCount), numeric(data.summary.total)),
+              },
+              {
+                label: "Vendors With Dues",
+                value: vendorsWithDues.length,
+                note: "At least one bill still open",
+                badge: vendorsWithDues.length ? "Due" : "Clear",
+                icon: Building2,
+                tone: vendorsWithDues.length ? "amber" : "emerald",
+                progress: financeShare(vendorsWithDues.length, numeric(data.summary.total)),
+              },
+              {
+                label: "Bills Recorded",
+                value: data.vendors.reduce(
+                  (sum, vendor) => sum + numeric(vendor.billCount),
+                  0,
+                ),
+                note: "Across the whole vendor ledger",
+                badge: "Ledger",
+                icon: FileText,
+                tone: "cyan",
+                progress: financeShare(
+                  vendorsWithDues.length,
+                  numeric(data.summary.total),
+                ),
+              },
+            ]}
           />
         </div>
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Vendors & Payables modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          The vendor master and every bill behind it live in one register.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <DashboardModuleCard
-            icon={<Users size={19} />}
-            title="Vendor Master & Bills Ledger"
-            route="/department-accesses/finance-department/vendors/register"
-            description="Tax, bank and contact details with every bill raised against the vendor"
-            color="#2563EB"
-          />
-        </div>
+        <ModuleGridSection
+          title="Vendors & Payables modules"
+          description="The vendor master and every bill behind it live in one register."
+          items={[
+            {
+              icon: <Users size={19} />,
+              title: "Vendor Master & Bills Ledger",
+              route: "/department-accesses/finance-department/vendors/register",
+              description: "Tax, bank and contact details with every bill raised against the vendor",
+              color: "#2563EB",
+              meta: "Vendors",
+            },
+          ]}
+        />
       </div>
 
       {!isLoading ? (
