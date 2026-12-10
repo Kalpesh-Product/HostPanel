@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -178,14 +178,10 @@ function Modal({
   );
 }
 
-// A workspace dashboard card routes straight into a pre-filtered view of this
-// register, so the section segment decides the initial status filter.
-const INVOICE_SECTION_STATUS: Record<string, string> = {
-  register: "All",
-  overdue: "Overdue",
-  drafts: "Draft",
-  collections: "Issued",
-};
+// The register is the one entry point for receivables. The status filter covers
+// every state, and `?status=` lets an old Draft or Overdue link open the right
+// view (those routes redirect here).
+const INVOICE_STATUSES = ["All", "Draft", "Issued", "Partially Paid", "Paid", "Overdue", "Cancelled"];
 
 export default function ClientInvoicesPage() {
   const preferences = useWorkspacePreferences();
@@ -196,14 +192,23 @@ export default function ClientInvoicesPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const { section: routeSection } = useParams<{ section?: string }>();
-  const [status, setStatus] = useState(
-    INVOICE_SECTION_STATUS[routeSection || ""] || "All",
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusFromQuery = searchParams.get("status") || "";
+  const initialStatus = INVOICE_STATUSES.includes(statusFromQuery) ? statusFromQuery : "All";
+  const [status, setStatus] = useState(initialStatus);
   useEffect(() => {
-    setStatus(INVOICE_SECTION_STATUS[routeSection || ""] || "All");
-  }, [routeSection]);
+    setStatus(initialStatus);
+  }, [initialStatus]);
   const [period, setPeriod] = useState("All");
+
+  const changeStatus = (next: string) => {
+    setStatus(next);
+    // Keep the URL in step, so a refresh or a shared link opens the same view.
+    const params = new URLSearchParams(searchParams);
+    if (next === "All") params.delete("status");
+    else params.set("status", next);
+    setSearchParams(params, { replace: true });
+  };
 
   const [invoices, setInvoices] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>({});
@@ -592,16 +597,15 @@ export default function ClientInvoicesPage() {
             filters={
               <select
                 value={status}
-                onChange={(event) => setStatus(event.target.value)}
+                onChange={(event) => changeStatus(event.target.value)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
+                aria-label="Filter invoices by status"
               >
-                <option value="All">All statuses</option>
-                <option value="Draft">Draft</option>
-                <option value="Issued">Issued</option>
-                <option value="Partially Paid">Partially paid</option>
-                <option value="Paid">Paid</option>
-                <option value="Overdue">Overdue</option>
-                <option value="Cancelled">Cancelled</option>
+                {INVOICE_STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {option === "All" ? "All statuses" : option}
+                  </option>
+                ))}
               </select>
             }
             toolbarActions={

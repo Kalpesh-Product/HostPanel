@@ -14,6 +14,8 @@ import {
   createComplianceDocument,
   updateComplianceDocument,
   archiveComplianceDocument,
+  attachComplianceDocumentFile,
+  readComplianceDocumentFile,
 } from "../services/financeComplianceService.js";
 import { listFinanceAgreementVault } from "../services/financePortfolioService.js";
 
@@ -321,6 +323,61 @@ export async function updateComplianceDocumentHandler(req: Request, res: Respons
       message: "Compliance document updated.",
       data: result,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function uploadComplianceDocumentFile(req: Request, res: Response, next: NextFunction) {
+  try {
+    const scope = requireScope(req, res);
+    if (!scope) return;
+
+    const documentId = String(req.params.documentId || "").trim();
+    if (!documentId) return res.status(400).json({ message: "documentId is required" });
+    const file = (req as any).file;
+    if (!file) return res.status(400).json({ message: "Attach the document file (field name: file)." });
+
+    const result = await attachComplianceDocumentFile({
+      workspaceId: scope.workspaceId,
+      userId: scope.userId,
+      documentId,
+      file,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Document copy uploaded.",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getComplianceDocumentFile(req: Request, res: Response, next: NextFunction) {
+  try {
+    const scope = requireScope(req, res);
+    if (!scope) return;
+
+    const documentId = String(req.params.documentId || "").trim();
+    if (!documentId) return res.status(400).json({ message: "documentId is required" });
+
+    const file = await readComplianceDocumentFile({
+      workspaceId: scope.workspaceId,
+      userId: scope.userId,
+      documentId,
+    });
+
+    res.attachment(file.name);
+    if (req.query.download !== "true") {
+      res.set("Content-Disposition", res.get("Content-Disposition")!.replace(/^attachment/, "inline"));
+    }
+    return res
+      .set("Content-Type", file.contentType)
+      .set("Cache-Control", "private, no-store")
+      .set("X-Content-Type-Options", "nosniff")
+      .send(file.data);
   } catch (error) {
     next(error);
   }

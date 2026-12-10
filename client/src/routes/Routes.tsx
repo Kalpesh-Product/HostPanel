@@ -2266,6 +2266,26 @@ export const routes = createBrowserRouter([
                 element: <ClientInvoicesWorkspaceDashboard />,
               },
               {
+                // The old Draft and Overdue entry cards are gone. A saved link
+                // lands on the register with that status filter selected.
+                path: "department-accesses/finance-department/client-invoices/overdue",
+                element: (
+                  <Navigate
+                    replace
+                    to="/department-accesses/finance-department/client-invoices/register?status=Overdue"
+                  />
+                ),
+              },
+              {
+                path: "department-accesses/finance-department/client-invoices/drafts",
+                element: (
+                  <Navigate
+                    replace
+                    to="/department-accesses/finance-department/client-invoices/register?status=Draft"
+                  />
+                ),
+              },
+              {
                 path: "department-accesses/finance-department/client-invoices/:section",
                 element: <ClientInvoicesPage />,
               },

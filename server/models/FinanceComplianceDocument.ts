@@ -10,9 +10,25 @@ import mongoose, { Schema } from "mongoose";
 // statutory inspection or a lender's due diligence asks for.
 //
 // Deliberately a REGISTER: it records the document's identity, number, issuer,
-// validity and where the canonical copy lives. It does not become an HR or a
-// file-storage system. Expiry is DERIVED from expiryDate, never stored, so a
-// nightly job cannot leave a renewed licence marked expired.
+// validity and where the canonical copy lives. Expiry is DERIVED from expiryDate,
+// never stored, so a nightly job cannot leave a renewed licence marked expired.
+//
+// The scanned copy can now be uploaded here. The bucket object is private; the
+// row keeps only the S3 key and file metadata, and the API hands out a
+// short-lived signed link after a finance permission check.
+
+const attachmentSchema = new Schema(
+  {
+    key: { type: String, required: true, trim: true, maxlength: 1024 },
+    name: { type: String, default: "", trim: true, maxlength: 200 },
+    mimeType: { type: String, default: "application/octet-stream", trim: true, maxlength: 160 },
+    size: { type: Number, default: 0 },
+    uploadedAt: { type: Date, default: null },
+    uploadedByUserId: { type: Schema.Types.ObjectId, ref: "HostUser", default: null },
+    uploadedByName: { type: String, default: "", trim: true, maxlength: 160 },
+  },
+  { _id: false },
+);
 
 const complianceDocumentSchema = new Schema(
   {
@@ -35,6 +51,9 @@ const complianceDocumentSchema = new Schema(
 
     // Where the authoritative copy lives (Drive / document portal / scanned file).
     documentUrl: { type: String, default: "", trim: true, maxlength: 2048 },
+
+    // Uploaded copy of the paper itself (private S3 object + metadata).
+    attachment: { type: attachmentSchema, default: null },
     responsiblePerson: { type: String, default: "", trim: true, maxlength: 160 },
     notes: { type: String, default: "", trim: true, maxlength: 600 },
 

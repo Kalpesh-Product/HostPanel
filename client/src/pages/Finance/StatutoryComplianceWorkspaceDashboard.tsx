@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  BookOpen,
   CalendarClock,
   CheckCircle2,
   FileSignature,
@@ -44,15 +43,12 @@ import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import {
   getFinanceAgreementVault,
   getFinanceAuditTrail,
-  getFinanceSops,
   getStatutoryObligations,
 } from "@/services/financeOps";
 
 type ComplianceDashboardData = {
   obligations: FinanceRow[];
   statutorySummary: FinanceRow;
-  sops: FinanceRow[];
-  sopSummary: FinanceRow;
   vault: FinanceRow;
   vaultSummary: FinanceRow;
   auditEvents: FinanceRow[];
@@ -62,8 +58,6 @@ type ComplianceDashboardData = {
 const EMPTY: ComplianceDashboardData = {
   obligations: [],
   statutorySummary: {},
-  sops: [],
-  sopSummary: {},
   vault: {},
   vaultSummary: {},
   auditEvents: [],
@@ -88,7 +82,6 @@ async function fetchComplianceDashboard(read: FinanceUnitRead): Promise<{
   const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
   const results = await Promise.allSettled([
     getStatutoryObligations(scoped),
-    getFinanceSops(scoped),
     getFinanceAgreementVault(scoped),
     getFinanceAuditTrail({ limit: 200, ...scoped }),
   ]);
@@ -97,17 +90,14 @@ async function fetchComplianceDashboard(read: FinanceUnitRead): Promise<{
       ? ((results[index] as PromiseFulfilledResult<any>).value || {})
       : {};
   const statutoryPayload = payload(0);
-  const sopPayload = payload(1);
-  const vaultPayload = payload(2);
-  const auditPayload = payload(3);
+  const vaultPayload = payload(1);
+  const auditPayload = payload(2);
   return {
     unitName: read.unitName,
     failed: results.some((result) => result.status === "rejected"),
     data: {
       obligations: rows(statutoryPayload.obligations),
       statutorySummary: statutoryPayload.summary || {},
-      sops: rows(sopPayload.sops),
-      sopSummary: sopPayload.summary || {},
       vault: vaultPayload,
       vaultSummary: vaultPayload.summary || {},
       auditEvents: rows(auditPayload.events),
@@ -126,8 +116,6 @@ function mergeComplianceDashboards(
     statutorySummary: sumFinanceSummaries(
       perUnit.map((unit) => unit.data.statutorySummary),
     ),
-    sops: perUnit.flatMap((unit) => tagFinanceRows(unit.data.sops, unit.unitName)),
-    sopSummary: sumFinanceSummaries(perUnit.map((unit) => unit.data.sopSummary)),
     vault: {},
     vaultSummary: sumFinanceSummaries(
       perUnit.map((unit) => unit.data.vaultSummary),
@@ -141,13 +129,6 @@ function mergeComplianceDashboards(
   };
 }
 
-/**
- * Statutory & Compliance workspace dashboard.
- *
- * Fetches the four compliance registers this module owns (statutory filings,
- * SOP register, agreement vault, audit trail) and nothing else, so the core
- * finance dashboards keep their own smaller data contract.
- */
 export default function StatutoryComplianceWorkspaceDashboard() {
   const [data, setData] = useState<ComplianceDashboardData>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
@@ -279,10 +260,9 @@ export default function StatutoryComplianceWorkspaceDashboard() {
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
         title="Statutory & Compliance"
-        description="Filings, the finance SOP register, signed agreements, and the audit trail that proves every money movement had an owner."
+        description="Track statutory filings, signed agreements, and audit activity."
         tags={[
           "Statutory Filings",
-          "SOP Register",
           "Agreement Vault",
           "Audit Trail",
         ]}
@@ -336,18 +316,6 @@ export default function StatutoryComplianceWorkspaceDashboard() {
                 icon: CheckCircle2,
                 tone: "emerald",
                 progress: numeric(data.statutorySummary.paidThisYear) ? 100 : 0,
-              },
-              {
-                label: "Active SOPs & Policies",
-                value: numeric(data.sopSummary.active),
-                note: `${numeric(data.sopSummary.reviewOverdue)} past review date`,
-                badge: numeric(data.sopSummary.active) ? "In force" : "None",
-                icon: BookOpen,
-                tone: numeric(data.sopSummary.reviewOverdue) ? "amber" : "violet",
-                progress: financeShare(
-                  numeric(data.sopSummary.active),
-                  numeric(data.sopSummary.active) + numeric(data.sopSummary.reviewOverdue),
-                ),
               },
               {
                 label: "Agreement Vault",
@@ -419,14 +387,6 @@ export default function StatutoryComplianceWorkspaceDashboard() {
               description: "GST, TDS, PF, ESI and PT obligations with challan references",
               color: "#2563EB",
               meta: "Filings",
-            },
-            {
-              icon: <BookOpen size={19} />,
-              title: "Finance SOPs & Policies",
-              route: "/department-accesses/finance-department/statutory-payments/sops",
-              description: "Versioned processes with an owner and a review date",
-              color: "#7C3AED",
-              meta: "Policies",
             },
             {
               icon: <FileText size={19} />,

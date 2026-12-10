@@ -158,6 +158,23 @@ export const archiveComplianceDocument = async (documentId: string, archived = t
   return unwrap(response);
 };
 
+// Attachments stay private in S3 and are opened through the finance API.
+export const uploadComplianceDocumentFile = async (documentId: string, file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await axiosPrivate.post(`/api/finance/compliance-documents/${documentId}/attachment`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return unwrap(response);
+};
+
+export const getComplianceDocumentFile = async (documentId: string) => {
+  const response = await axiosPrivate.get<Blob>(`/api/finance/compliance-documents/${documentId}/attachment`, {
+    responseType: 'blob',
+  });
+  return response.data;
+};
+
 export const uploadLandlordAgreement = async (landlordId: string, file: File) => {
   const formData = new FormData();
   formData.append('agreement', file);

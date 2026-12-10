@@ -1,12 +1,14 @@
 // @ts-nocheck
 import express from "express";
-import upload from "../config/multerConfig.js";
+import upload, { uploadDocuments } from "../config/multerConfig.js";
 import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 import {
   getComplianceDocuments,
   createComplianceDocumentHandler,
   updateComplianceDocumentHandler,
   archiveComplianceDocumentHandler,
+  uploadComplianceDocumentFile,
+  getComplianceDocumentFile,
   getAgreementVault,
 } from "../controllers/financeComplianceController.js";
 import { uploadLandlordAgreement } from "../controllers/landlordController.js";
@@ -242,6 +244,10 @@ router.get("/compliance-documents", getComplianceDocuments);
 router.post("/compliance-documents", createComplianceDocumentHandler);
 router.patch("/compliance-documents/:documentId", updateComplianceDocumentHandler);
 router.patch("/compliance-documents/:documentId/archive", archiveComplianceDocumentHandler);
+// The scanned paper itself, kept in a private bucket. The read route answers
+// through the authenticated finance API.
+router.post("/compliance-documents/:documentId/attachment", uploadDocuments.single("file"), uploadComplianceDocumentFile);
+router.get("/compliance-documents/:documentId/attachment", getComplianceDocumentFile);
 
 // Landlord agreement copy — the executed lease, stored so finance never has to
 // ask operations for a PDF before releasing a payment.

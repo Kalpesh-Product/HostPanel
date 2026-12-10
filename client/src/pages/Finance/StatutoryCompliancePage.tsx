@@ -615,7 +615,7 @@ export default function StatutoryCompliancePage() {
           <ModuleHeader
             icon={ShieldCheck}
             title="Compliance"
-            subtitle="Core Module | Statutory filing register, finance SOPs and the audit trail of every money movement"
+            subtitle="Manage statutory filings, compliance documents, agreements, and audit activity."
             actions={tab !== "documents" ? <ReportExportButton onClick={handleExport} /> : undefined}
           />
 
@@ -643,7 +643,6 @@ export default function StatutoryCompliancePage() {
             <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Compliance sections">
               {[
                 { key: "statutory" as Tab, label: "Statutory Payments", icon: Receipt },
-                { key: "sops" as Tab, label: "SOPs & Policies", icon: BookOpen },
                 { key: "documents" as Tab, label: "Documents", icon: FileText },
                 { key: "agreements" as Tab, label: "Agreements", icon: FileSignature },
                 { key: "activity" as Tab, label: "Audit Trail", icon: History },

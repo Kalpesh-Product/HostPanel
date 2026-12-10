@@ -337,31 +337,15 @@ export default function ClientInvoicesWorkspaceDashboard() {
       <div className="mb-6">
         <ModuleGridSection
           title="Client Invoices modules"
-          description="The register opens filtered to what the card is about."
+          description="One register for drafts, issued invoices, overdue follow-ups and payments."
           items={[
             {
               icon: <Receipt size={19} />,
               title: "Invoice Register",
               route: "/department-accesses/finance-department/client-invoices/register",
-              description: "Create, issue and collect numbered invoices with tax",
+              description: "Create, issue and collect numbered invoices, and filter by status",
               color: "#2563EB",
               meta: "Register",
-            },
-            {
-              icon: <AlertTriangle size={19} />,
-              title: "Overdue Follow-ups",
-              route: "/department-accesses/finance-department/client-invoices/overdue",
-              description: "Invoices past their due date, ready for a chase",
-              color: "#EF4444",
-              meta: "Overdue",
-            },
-            {
-              icon: <Clock size={19} />,
-              title: "Draft Invoices",
-              route: "/department-accesses/finance-department/client-invoices/drafts",
-              description: "Finish and issue invoices that are still drafts",
-              color: "#F59E0B",
-              meta: "Drafts",
             },
           ]}
         />
