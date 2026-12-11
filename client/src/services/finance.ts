@@ -274,56 +274,57 @@ export const sendPayrollPayslip = async (payslipId: string) => {
 // from the session, never from these params, so the UI cannot reach another
 // workspace's landlord ledger.
 
-export const getFinanceLandlords = async (params?: Record<string, any>) => {
-  const response = await axiosPrivate.get("/api/finance/landlords", { params });
+export const getFinanceLandlords = async (params?: Record<string, any>, workspaceId?: string) => {
+  const response = await axiosPrivate.get("/api/finance/landlords", { params: { ...params, workspaceId: workspaceId ?? params?.workspaceId } });
   return unwrap(response);
 };
 
-export const createFinanceLandlord = async (payload: Record<string, any>) => {
-  const response = await axiosPrivate.post("/api/finance/landlords", payload);
+export const createFinanceLandlord = async (payload: Record<string, any>, workspaceId?: string) => {
+  const response = await axiosPrivate.post("/api/finance/landlords", payload, { params: { workspaceId } });
   return unwrap(response);
 };
 
-export const updateFinanceLandlord = async (landlordId: string, payload: Record<string, any>) => {
-  const response = await axiosPrivate.patch(`/api/finance/landlords/${landlordId}`, payload);
+export const updateFinanceLandlord = async (landlordId: string, payload: Record<string, any>, workspaceId?: string) => {
+  const response = await axiosPrivate.patch(`/api/finance/landlords/${landlordId}`, payload, { params: { workspaceId } });
   return unwrap(response);
 };
 
 /** Soft archive — payables already raised keep resolving this landlord's name. */
-export const archiveFinanceLandlord = async (landlordId: string, archived = true) => {
-  const response = await axiosPrivate.patch(`/api/finance/landlords/${landlordId}/archive`, { archived });
+export const archiveFinanceLandlord = async (landlordId: string, archived = true, workspaceId?: string) => {
+  const response = await axiosPrivate.patch(`/api/finance/landlords/${landlordId}/archive`, { archived }, { params: { workspaceId } });
   return unwrap(response);
 };
 
-export const getLandlordRentRecords = async (params?: Record<string, any>) => {
-  const response = await axiosPrivate.get("/api/finance/landlord-rent", { params });
+export const getLandlordRentRecords = async (params?: Record<string, any>, workspaceId?: string) => {
+  const response = await axiosPrivate.get("/api/finance/landlord-rent", { params: { ...params, workspaceId: workspaceId ?? params?.workspaceId } });
   return unwrap(response);
 };
 
-export const createLandlordRentRecord = async (payload: Record<string, any>) => {
-  const response = await axiosPrivate.post("/api/finance/landlord-rent", payload);
+export const createLandlordRentRecord = async (payload: Record<string, any>, workspaceId?: string) => {
+  const response = await axiosPrivate.post("/api/finance/landlord-rent", payload, { params: { workspaceId } });
   return unwrap(response);
 };
 
 /** Idempotent: re-running for a month never double-charges a landlord. */
-export const generateLandlordRentMonth = async (periodKey: string) => {
-  const response = await axiosPrivate.post("/api/finance/landlord-rent/generate", { periodKey });
+export const generateLandlordRentMonth = async (periodKey: string, workspaceId?: string) => {
+  const response = await axiosPrivate.post("/api/finance/landlord-rent/generate", { periodKey }, { params: { workspaceId } });
   return unwrap(response);
 };
 
-export const updateLandlordRentRecord = async (rentId: string, payload: Record<string, any>) => {
-  const response = await axiosPrivate.patch(`/api/finance/landlord-rent/${rentId}`, payload);
+export const updateLandlordRentRecord = async (rentId: string, payload: Record<string, any>, workspaceId?: string) => {
+  const response = await axiosPrivate.patch(`/api/finance/landlord-rent/${rentId}`, payload, { params: { workspaceId } });
   return unwrap(response);
 };
 
-export const recordLandlordRentPayment = async (rentId: string, payload: Record<string, any>) => {
-  const response = await axiosPrivate.patch(`/api/finance/landlord-rent/${rentId}/payment`, payload);
+export const recordLandlordRentPayment = async (rentId: string, payload: Record<string, any>, workspaceId?: string) => {
+  const response = await axiosPrivate.patch(`/api/finance/landlord-rent/${rentId}/payment`, payload, { params: { workspaceId } });
   return unwrap(response);
 };
 
 /** Append-only reversal: the payment stays in the ledger as voided. */
-export const voidLandlordRentPayment = async (rentId: string, paymentId: string, reason: string) => {
+export const voidLandlordRentPayment = async (rentId: string, paymentId: string, reason: string, workspaceId?: string) => {
   const response = await axiosPrivate.delete(`/api/finance/landlord-rent/${rentId}/payment/${paymentId}`, {
+    params: { workspaceId },
     data: { reason },
   });
   return unwrap(response);

@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -138,6 +139,10 @@ const EMPTY_VENDOR = {
 };
 
 export default function VendorsPage() {
+  return <FinanceWorkingPageScope>{(scope) => <VendorsPageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function VendorsPageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -163,7 +168,7 @@ export default function VendorsPage() {
       const data: any = await getFinanceVendorLedger({
         includeArchived: includeArchived ? "true" : "false",
         ...(search.trim() ? { search: search.trim() } : {}),
-      });
+      }, workspaceId);
       setVendors(Array.isArray(data?.vendors) ? data.vendors : []);
       setUnregistered(Array.isArray(data?.unregisteredVendors) ? data.unregisteredVendors : []);
       setSummary(data?.summary || {});
@@ -172,7 +177,7 @@ export default function VendorsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [includeArchived, search]);
+  }, [includeArchived, search, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -205,7 +210,7 @@ export default function VendorsPage() {
         upiId: editForm.upiId,
         website: editForm.website,
         notes: editForm.notes,
-      });
+      }, workspaceId);
       toast.success("Vendor master updated. Past bills are unchanged.");
       setEditForm(null);
       await load();
@@ -218,7 +223,7 @@ export default function VendorsPage() {
 
   const openLedger = async (vendor: any) => {
     try {
-      const data: any = await getFinanceVendorDetail(vendor.id);
+      const data: any = await getFinanceVendorDetail(vendor.id, workspaceId);
       setLedger(data);
     } catch (ledgerError: any) {
       toast.error(errorMessage(ledgerError, "Could not open this vendor ledger."));
@@ -229,7 +234,7 @@ export default function VendorsPage() {
     if (!archiveTarget) return;
     setIsSaving(true);
     try {
-      await archiveFinanceVendor(archiveTarget.id, archiveTarget.isActive);
+      await archiveFinanceVendor(archiveTarget.id, archiveTarget.isActive, workspaceId);
       toast.success(archiveTarget.isActive ? "Vendor archived." : "Vendor reactivated.");
       setArchiveTarget(null);
       await load();
@@ -290,7 +295,12 @@ export default function VendorsPage() {
             icon={Users}
             title="Vendors & Payables"
             subtitle="Core Module | Vendor master with tax and bank details, and a per-vendor bill ledger"
-            actions={<ReportExportButton data-tour="finance-export" onClick={handleExport} />}
+            actions={
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                {unitSelector}
+                <ReportExportButton data-tour="finance-export" onClick={handleExport} />
+              </div>
+            }
           />
 
           {error ? (

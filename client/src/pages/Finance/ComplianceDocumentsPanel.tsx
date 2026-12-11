@@ -78,7 +78,7 @@ const statusTone = (status: string) =>
         ? "bg-emerald-100 text-emerald-700"
         : "bg-slate-100 text-slate-600";
 
-export default function ComplianceDocumentsPanel() {
+export default function ComplianceDocumentsPanel({ workspaceId }: { workspaceId?: string }) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -103,7 +103,7 @@ export default function ComplianceDocumentsPanel() {
       const data: any = await getComplianceDocuments({
         documentType: typeFilter,
         includeArchived: includeArchived ? "true" : "false",
-      });
+      }, workspaceId);
       setDocuments(Array.isArray(data?.documents) ? data.documents : []);
       setSummary(data?.summary || {});
     } catch (loadError: any) {
@@ -111,7 +111,7 @@ export default function ComplianceDocumentsPanel() {
     } finally {
       setIsLoading(false);
     }
-  }, [typeFilter, includeArchived]);
+  }, [typeFilter, includeArchived, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -202,7 +202,7 @@ export default function ComplianceDocumentsPanel() {
       preview.opener = null;
       setOpeningId(document.id);
       try {
-        const file = await getComplianceDocumentFile(document.id);
+        const file = await getComplianceDocumentFile(document.id, workspaceId);
         if (preview.closed) return;
         const url = URL.createObjectURL(file);
         if (["application/pdf", "image/jpeg", "image/png", "image/webp", "text/csv"].includes(file.type)) {
@@ -246,12 +246,12 @@ export default function ComplianceDocumentsPanel() {
         notes: form.notes,
       };
       if (form.id) {
-        const saved: any = await updateComplianceDocument(form.id, payload);
+        const saved: any = await updateComplianceDocument(form.id, payload, workspaceId);
         // The file uploads after the record is saved, so a failed upload can
         // never leave a row pointing at a key that does not exist.
         if (documentFile) {
           try {
-            await uploadComplianceDocumentFile(form.id, documentFile);
+            await uploadComplianceDocumentFile(form.id, documentFile, workspaceId);
           } catch (uploadError: any) {
             toast.error(errorMessage(uploadError, "Document saved, but the file did not upload. Open it again to retry."));
           }
@@ -259,11 +259,11 @@ export default function ComplianceDocumentsPanel() {
         void saved;
         toast.success("Compliance document updated.");
       } else {
-        const created: any = await createComplianceDocument(payload);
+        const created: any = await createComplianceDocument(payload, workspaceId);
         const newId = created?.document?.id;
         if (documentFile && newId) {
           try {
-            await uploadComplianceDocumentFile(String(newId), documentFile);
+            await uploadComplianceDocumentFile(String(newId), documentFile, workspaceId);
           } catch (uploadError: any) {
             toast.error(errorMessage(uploadError, "Document saved, but the file did not upload. Open it again to retry."));
           }
@@ -282,7 +282,7 @@ export default function ComplianceDocumentsPanel() {
 
   const toggleArchive = async (document: any) => {
     try {
-      await archiveComplianceDocument(document.id, document.isActive);
+      await archiveComplianceDocument(document.id, document.isActive, workspaceId);
       toast.success(document.isActive ? "Document archived." : "Document reactivated.");
       await load();
     } catch (archiveError: any) {

@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { Request, Response, NextFunction } from "express";
+import { resolveFinanceWorkspaceId } from "../utils/workspaceScope.js";
 import {
   listStatutoryObligations,
   createStatutoryObligation,
@@ -19,20 +20,14 @@ import {
 } from "../services/financeComplianceService.js";
 import { listFinanceAgreementVault } from "../services/financePortfolioService.js";
 
-function getWorkspaceId(req: Request) {
-  return (req as any)?.workspaceMembership?.workspace
-    ? (req as any).workspaceMembership.workspace
-    : null;
-}
-
 function getUserId(req: Request) {
   const user = (req as any).user;
   if (!user) return null;
   return user.id || user._id || user;
 }
 
-function requireScope(req: Request, res: Response): { workspaceId: any; userId: any } | null {
-  const workspaceId = getWorkspaceId(req);
+async function requireScope(req: Request, res: Response): Promise<{ workspaceId: any; userId: any } | null> {
+  const workspaceId = await resolveFinanceWorkspaceId(req);
   const userId = getUserId(req);
   if (!workspaceId) {
     res.status(401).json({ message: "Unauthorized: workspace not resolved." });
@@ -49,7 +44,7 @@ function requireScope(req: Request, res: Response): { workspaceId: any; userId: 
 
 export async function getAgreementVault(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const data = await listFinanceAgreementVault(scope.workspaceId, scope.userId);
@@ -63,7 +58,7 @@ export async function getAgreementVault(req: Request, res: Response, next: NextF
 
 export async function getStatutoryObligations(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await listStatutoryObligations(scope.workspaceId, scope.userId, req.query || {});
@@ -80,7 +75,7 @@ export async function getStatutoryObligations(req: Request, res: Response, next:
 
 export async function createStatutory(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await createStatutoryObligation({
@@ -101,7 +96,7 @@ export async function createStatutory(req: Request, res: Response, next: NextFun
 
 export async function updateStatutory(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const obligationId = String(req.params.obligationId || "").trim();
@@ -126,7 +121,7 @@ export async function updateStatutory(req: Request, res: Response, next: NextFun
 
 export async function payStatutory(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const obligationId = String(req.params.obligationId || "").trim();
@@ -151,7 +146,7 @@ export async function payStatutory(req: Request, res: Response, next: NextFuncti
 
 export async function cancelStatutory(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const obligationId = String(req.params.obligationId || "").trim();
@@ -178,7 +173,7 @@ export async function cancelStatutory(req: Request, res: Response, next: NextFun
 
 export async function getFinanceSops(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await listFinanceSops(scope.workspaceId, scope.userId, req.query || {});
@@ -195,7 +190,7 @@ export async function getFinanceSops(req: Request, res: Response, next: NextFunc
 
 export async function createSop(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await createFinanceSop({
@@ -216,7 +211,7 @@ export async function createSop(req: Request, res: Response, next: NextFunction)
 
 export async function updateSop(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const sopId = String(req.params.sopId || "").trim();
@@ -241,7 +236,7 @@ export async function updateSop(req: Request, res: Response, next: NextFunction)
 
 export async function archiveSop(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const sopId = String(req.params.sopId || "").trim();
@@ -268,7 +263,7 @@ export async function archiveSop(req: Request, res: Response, next: NextFunction
 
 export async function getComplianceDocuments(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await listComplianceDocuments(scope.workspaceId, scope.userId, {
@@ -284,7 +279,7 @@ export async function getComplianceDocuments(req: Request, res: Response, next: 
 
 export async function createComplianceDocumentHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await createComplianceDocument({
@@ -305,7 +300,7 @@ export async function createComplianceDocumentHandler(req: Request, res: Respons
 
 export async function updateComplianceDocumentHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const documentId = String(req.params.documentId || "").trim();
@@ -330,7 +325,7 @@ export async function updateComplianceDocumentHandler(req: Request, res: Respons
 
 export async function uploadComplianceDocumentFile(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const documentId = String(req.params.documentId || "").trim();
@@ -357,7 +352,7 @@ export async function uploadComplianceDocumentFile(req: Request, res: Response, 
 
 export async function getComplianceDocumentFile(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const documentId = String(req.params.documentId || "").trim();
@@ -385,7 +380,7 @@ export async function getComplianceDocumentFile(req: Request, res: Response, nex
 
 export async function archiveComplianceDocumentHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const documentId = String(req.params.documentId || "").trim();

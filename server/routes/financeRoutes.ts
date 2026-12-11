@@ -164,7 +164,7 @@ router.patch("/virtual-office-rent/:recordId/mark-paid", upload.single("receipt"
 
 // Landlord rent PAYABLES — the mirror of tenant rent: what the workspace owes
 // the owners of the spaces it operates. Reads and writes are finance-privileged
-// only (segregation of duties) and always scoped to the caller's workspace.
+// only (segregation of duties) and scoped to the active or authorized unit.
 router.get("/landlords", getLandlords);
 router.post("/landlords", createLandlord);
 router.patch("/landlords/:landlordId", updateLandlord);

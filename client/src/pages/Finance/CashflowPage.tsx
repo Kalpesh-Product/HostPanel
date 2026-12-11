@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -67,6 +68,10 @@ function DirectionPill({ direction }: { direction: string }) {
 }
 
 export default function CashflowPage() {
+  return <FinanceWorkingPageScope>{(scope) => <CashflowPageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function CashflowPageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -104,7 +109,7 @@ export default function CashflowPage() {
     setIsLoading(true);
     setError("");
     try {
-      const data: any = await getFinanceCashflow({ months });
+      const data: any = await getFinanceCashflow({ months }, workspaceId);
       setRows(Array.isArray(data?.rows) ? data.rows : []);
       setSummary(data?.summary || {});
       setByUnit(Array.isArray(data?.byUnit) ? data.byUnit : []);
@@ -113,13 +118,13 @@ export default function CashflowPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [months]);
+  }, [months, workspaceId]);
 
   const loadCalendar = useCallback(async () => {
     setIsLoading(true);
     setError("");
     try {
-      const data: any = await getFinancePaymentCalendar({ from, to });
+      const data: any = await getFinancePaymentCalendar({ from, to }, workspaceId);
       setEvents(Array.isArray(data?.events) ? data.events : []);
       setCalendarSummary(data?.summary || {});
     } catch (loadError: any) {
@@ -127,7 +132,7 @@ export default function CashflowPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [from, to]);
+  }, [from, to, workspaceId]);
 
   const load = useCallback(async () => {
     if (isByUnit || tab === "cashflow") await loadCashflow();
@@ -310,6 +315,7 @@ export default function CashflowPage() {
             subtitle={pageSubtitle}
             actions={
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              {unitSelector}
               {exportButton}
             </div>
             }

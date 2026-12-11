@@ -45,7 +45,8 @@ import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions, getFiscalYearStartMonth } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
 import DataTable from '@/components/page/DataTable';
-import MetricCardGrid from '@/components/page/MetricCardGrid';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import { financeShare } from './FinanceModuleDashboardShared';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
 import ReportExportButton from '@/components/ReportExportButton';
@@ -1092,7 +1093,7 @@ export function BillingPaymentsPage() {
     [tenantBills, bookingRecords, payablePayrollEmployees, extraCreditRequests, incomeEntries],
   );
 
-  const statCards = useMemo(() => {
+  const statCards = useMemo<MetricCard[]>(() => {
     switch (activeTab) {
       case 'tenant': {
         const total = tenantBills.length;
@@ -1100,10 +1101,10 @@ export function BillingPaymentsPage() {
         const paid = tenantBills.filter((b) => b.securityDepositPaidStatus === 'Paid').length;
         const invoiced = tenantBills.filter((b) => b.invoiceNumber).length;
         return [
-          { key: 'total', label: 'Total Deposits', value: String(total), icon: Building2 },
-          { key: 'pending', label: 'Pending', value: String(pendingDeposits), icon: Clock },
-          { key: 'paid', label: 'Paid', value: String(paid), icon: CheckCircle2 },
-          { key: 'invoiced', label: 'Invoiced', value: String(invoiced), icon: FileText },
+          { label: 'Total Deposits', value: String(total), icon: Building2, note: 'Tenant deposit records', badge: 'Deposits', tone: 'blue' },
+          { label: 'Pending', value: String(pendingDeposits), icon: Clock, note: 'Deposits awaiting payment', badge: 'Pending', tone: 'amber', progress: financeShare(pendingDeposits, total) },
+          { label: 'Paid', value: String(paid), icon: CheckCircle2, note: 'Deposits marked as paid', badge: 'Paid', tone: 'emerald', progress: financeShare(paid, total) },
+          { label: 'Invoiced', value: String(invoiced), icon: FileText, note: 'Deposits with an invoice number', badge: 'Invoiced', tone: 'violet', progress: financeShare(invoiced, total) },
         ];
       }
       case 'bookings': {
@@ -1112,10 +1113,10 @@ export function BillingPaymentsPage() {
         const invoiced = bookingRecords.filter((b) => b.invoiceNumber).length;
         const completed = bookingRecords.filter((b) => b.paymentStatus === 'Paid' || b.paymentStatus === 'Completed').length;
         return [
-          { key: 'total', label: 'Total Bookings', value: String(total), icon: Calendar },
-          { key: 'pending', label: 'Pending Payment', value: String(pending), icon: Clock },
-          { key: 'invoiced', label: 'Invoiced', value: String(invoiced), icon: FileText },
-          { key: 'completed', label: 'Completed', value: String(completed), icon: CheckCircle2 },
+          { label: 'Total Bookings', value: String(total), icon: Calendar, note: 'Meeting room bookings', badge: 'Bookings', tone: 'blue' },
+          { label: 'Pending Payment', value: String(pending), icon: Clock, note: 'Bookings awaiting payment', badge: 'Pending', tone: 'amber', progress: financeShare(pending, total) },
+          { label: 'Invoiced', value: String(invoiced), icon: FileText, note: 'Bookings with an invoice number', badge: 'Invoiced', tone: 'violet', progress: financeShare(invoiced, total) },
+          { label: 'Completed', value: String(completed), icon: CheckCircle2, note: 'Paid or completed bookings', badge: 'Settled', tone: 'emerald', progress: financeShare(completed, total) },
         ];
       }
       case 'payroll': {
@@ -1124,10 +1125,10 @@ export function BillingPaymentsPage() {
         const paid = payablePayrollEmployees.filter((e) => (e.payment?.status || e.financials?.paymentStatus) === 'Paid').length;
         const pendingPay = payablePayrollEmployees.filter((e) => (e.payment?.status || e.financials?.paymentStatus || 'Pending') !== 'Paid').length;
         return [
-          { key: 'total', label: 'Total Employees', value: String(total), icon: Users },
-          { key: 'netPayable', label: 'Net Payable', value: formatCurrency(netPayable), isCurrency: true, icon: Banknote },
-          { key: 'paid', label: 'Paid', value: String(paid), icon: CheckCircle2 },
-          { key: 'pending', label: 'Pending', value: String(pendingPay), icon: Clock },
+          { label: 'Total Employees', value: String(total), icon: Users, note: 'Employees in the payroll cycle', badge: 'Payroll', tone: 'blue' },
+          { label: 'Net Payable', value: formatCurrency(netPayable), icon: Banknote, note: 'Net salary for this cycle', badge: 'Payable', tone: 'violet' },
+          { label: 'Paid', value: String(paid), icon: CheckCircle2, note: 'Employees whose pay was processed', badge: 'Paid', tone: 'emerald', progress: financeShare(paid, total) },
+          { label: 'Pending', value: String(pendingPay), icon: Clock, note: 'Employees awaiting pay', badge: 'Pending', tone: 'amber', progress: financeShare(pendingPay, total) },
         ];
       }
       case 'extraCredits': {
@@ -1136,38 +1137,42 @@ export function BillingPaymentsPage() {
         const completed = extraCreditRequests.filter((cr) => cr.status === 'COMPLETED').length;
         const rejected = extraCreditRequests.filter((cr) => cr.status === 'REJECTED').length;
         return [
-          { key: 'total', label: 'Total Requests', value: String(total), icon: CreditCard },
-          { key: 'pending', label: 'Pending', value: String(pendingExtra), icon: Clock },
-          { key: 'completed', label: 'Completed', value: String(completed), icon: CheckCircle2 },
-          { key: 'rejected', label: 'Rejected', value: String(rejected), icon: XCircle },
+          { label: 'Total Requests', value: String(total), icon: CreditCard, note: 'Tenant credit top-up requests', badge: 'Requests', tone: 'blue' },
+          { label: 'Pending', value: String(pendingExtra), icon: Clock, note: 'Requests awaiting action', badge: 'Pending', tone: 'amber', progress: financeShare(pendingExtra, total) },
+          { label: 'Completed', value: String(completed), icon: CheckCircle2, note: 'Requests completed', badge: 'Complete', tone: 'emerald', progress: financeShare(completed, total) },
+          { label: 'Rejected', value: String(rejected), icon: XCircle, note: 'Requests declined', badge: 'Rejected', tone: 'rose', progress: financeShare(rejected, total) },
         ];
       }
       case 'history': {
         const total = transactionHistory.length;
         const totalAmount = transactionHistory.reduce((s, t) => s + t.amount, 0);
         return [
-          { key: 'total', label: 'All Transactions', value: String(total), icon: Clock },
-          { key: 'totalAmount', label: 'Total Volume', value: formatCurrency(totalAmount), isCurrency: true, icon: Banknote },
-          { key: 'empty', label: '', value: '', icon: PieChart },
-          { key: 'empty2', label: '', value: '', icon: PieChart },
+          { label: 'All Transactions', value: String(total), icon: Clock, note: 'Recorded billing and payment activity', badge: 'Entries', tone: 'blue' },
+          { label: 'Total Volume', value: formatCurrency(totalAmount), icon: Banknote, note: 'Value of recorded transactions', badge: 'Volume', tone: 'violet' },
         ];
       }
       case 'rent': {
         const outstanding = rentRecords.filter((r) => r.status !== 'Paid');
+        const rentDueCount = rentRecords.filter((r) => r.status === 'Due').length;
+        const rentProofCount = rentRecords.filter((r) => r.status === 'Proof Submitted').length;
+        const rentPaidCount = rentRecords.filter((r) => r.status === 'Paid').length;
         return [
-          { key: 'rentOutstanding', label: 'Outstanding', value: formatCurrency(outstanding.reduce((sum, r) => sum + (r.remaining ?? r.amount ?? 0), 0)), isCurrency: true, icon: ReceiptIndianRupee },
-          { key: 'rentDue', label: 'Due', value: String(rentRecords.filter((r) => r.status === 'Due').length), icon: Clock },
-          { key: 'rentProof', label: 'Proof Submitted', value: String(rentRecords.filter((r) => r.status === 'Proof Submitted').length), icon: FileText },
-          { key: 'rentPaid', label: 'Paid', value: String(rentRecords.filter((r) => r.status === 'Paid').length), icon: CheckCircle2 },
+          { label: 'Outstanding', value: formatCurrency(outstanding.reduce((sum, r) => sum + (r.remaining ?? r.amount ?? 0), 0)), icon: ReceiptIndianRupee, note: 'Unpaid tenant rent balance', badge: 'Open', tone: 'amber', progress: financeShare(outstanding.length, rentRecords.length) },
+          { label: 'Due', value: String(rentDueCount), icon: Clock, note: 'Rent cycles awaiting payment', badge: 'Due', tone: 'amber', progress: financeShare(rentDueCount, rentRecords.length) },
+          { label: 'Proof Submitted', value: String(rentProofCount), icon: FileText, note: 'Rent cycles with proof to verify', badge: 'Verify', tone: 'violet', progress: financeShare(rentProofCount, rentRecords.length) },
+          { label: 'Paid', value: String(rentPaidCount), icon: CheckCircle2, note: 'Rent cycles marked as paid', badge: 'Paid', tone: 'emerald', progress: financeShare(rentPaidCount, rentRecords.length) },
         ];
       }
       case 'virtualOffice': {
         const outstanding = voRecords.reduce((sum, v) => sum + (v.currentPeriod && v.currentPeriod.status !== 'Paid' ? (v.currentPeriod.dueAmount || 0) : 0), 0);
+        const voDueCount = voRecords.filter((v) => v.currentPeriod?.status === 'Due').length;
+        const voPartialCount = voRecords.filter((v) => v.currentPeriod?.status === 'Partially Paid').length;
+        const voPaidCount = voRecords.filter((v) => v.currentPeriod?.status === 'Paid').length;
         return [
-          { key: 'voOutstanding', label: 'Outstanding', value: formatCurrency(outstanding), isCurrency: true, icon: Building2 },
-          { key: 'voDue', label: 'Due', value: String(voRecords.filter((v) => v.currentPeriod?.status === 'Due').length), icon: Clock },
-          { key: 'voPartial', label: 'Partially Paid', value: String(voRecords.filter((v) => v.currentPeriod?.status === 'Partially Paid').length), icon: FileText },
-          { key: 'voPaid', label: 'Paid', value: String(voRecords.filter((v) => v.currentPeriod?.status === 'Paid').length), icon: CheckCircle2 },
+          { label: 'Outstanding', value: formatCurrency(outstanding), icon: Building2, note: 'Open balance for current billing cycles', badge: 'Open', tone: 'amber' },
+          { label: 'Due', value: String(voDueCount), icon: Clock, note: 'Current cycles awaiting payment', badge: 'Due', tone: 'amber', progress: financeShare(voDueCount, voRecords.length) },
+          { label: 'Partially Paid', value: String(voPartialCount), icon: FileText, note: 'Current cycles with a part payment', badge: 'Partial', tone: 'violet', progress: financeShare(voPartialCount, voRecords.length) },
+          { label: 'Paid', value: String(voPaidCount), icon: CheckCircle2, note: 'Current cycles marked as paid', badge: 'Paid', tone: 'emerald', progress: financeShare(voPaidCount, voRecords.length) },
         ];
       }
       case 'workation':
@@ -1178,10 +1183,10 @@ export function BillingPaymentsPage() {
         const pending = rows.filter((r) => r.status === 'Pending');
         const tabIcon = activeTab === 'workation' ? Briefcase : Coins;
         return [
-          { key: 'revReceivedAmount', label: 'Received', value: formatCurrency(received.reduce((s, r) => s + (r.amount || 0), 0)), isCurrency: true, icon: tabIcon },
-          { key: 'revPendingAmount', label: 'Pending', value: formatCurrency(pending.reduce((s, r) => s + (r.amount || 0), 0)), isCurrency: true, icon: Clock },
-          { key: 'revReceivedCount', label: 'Received #', value: String(received.length), icon: CheckCircle2 },
-          { key: 'revPendingCount', label: 'Pending #', value: String(pending.length), icon: FileText },
+          { label: 'Received', value: formatCurrency(received.reduce((s, r) => s + (r.amount || 0), 0)), icon: tabIcon, note: 'Value of recognized revenue', badge: 'Received', tone: 'emerald' },
+          { label: 'Pending', value: formatCurrency(pending.reduce((s, r) => s + (r.amount || 0), 0)), icon: Clock, note: 'Revenue awaiting collection', badge: 'Pending', tone: 'amber' },
+          { label: 'Received #', value: String(received.length), icon: CheckCircle2, note: 'Entries marked as received', badge: 'Entries', tone: 'emerald', progress: financeShare(received.length, rows.length) },
+          { label: 'Pending #', value: String(pending.length), icon: FileText, note: 'Entries awaiting collection', badge: 'Entries', tone: 'amber', progress: financeShare(pending.length, rows.length) },
         ];
       }
       default:
@@ -1733,15 +1738,7 @@ export function BillingPaymentsPage() {
           <MetricCardGrid
             tourId="finance-billing-page-stats"
             columns={4}
-            cards={statCards
-              .filter((card) => card.label)
-              .map((card, idx) => ({
-                label: card.label,
-                value: card.value,
-                note: card.isCurrency ? 'Amount in this fiscal year' : 'Count in this view',
-                icon: card.icon,
-                tone: (['blue', 'amber', 'violet', 'emerald'] as const)[idx % 4],
-              }))}
+            cards={statCards}
           />
 
           {/* ── Tenant deposits ── */}

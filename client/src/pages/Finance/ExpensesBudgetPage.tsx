@@ -42,7 +42,8 @@ import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
 import DataTable from '@/components/page/DataTable';
-import MetricCardGrid from '@/components/page/MetricCardGrid';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import { financeShare } from './FinanceModuleDashboardShared';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
 import ReportExportButton from '@/components/ReportExportButton';
@@ -1224,7 +1225,7 @@ export function ExpensesBudgetPage() {
     return (deptFilter === 'All' || entry.department === deptFilter) && matchesStatus && haystack.includes(searchQuery.trim().toLowerCase());
   });
 
-  const statCards = useMemo(() => {
+  const statCards = useMemo<MetricCard[]>(() => {
     switch (activeTab) {
       case 'estimated': {
         const approvedAnnualBudget = estimatedBudgets
@@ -1236,10 +1237,10 @@ export function ExpensesBudgetPage() {
         const totalAvailableBudget = approvedAnnualBudget + approvedExtraBudget;
         const pendingApprovals = estimatedBudgets.filter(b => b.status === 'Pending Review').length;
         return [
-          { key: 'annual-approved', label: 'Approved Annual Budget', value: formatCurrency(approvedAnnualBudget), isCurrency: true, icon: PieChart },
-          { key: 'extra-approved', label: 'Approved Extra Budget', value: formatCurrency(approvedExtraBudget), isCurrency: true, icon: TrendingUp },
-          { key: 'available', label: 'Total Available Budget', value: formatCurrency(totalAvailableBudget), isCurrency: true, icon: Wallet },
-          { key: 'pending', label: 'Pending Approvals', value: String(pendingApprovals), icon: AlertCircle },
+          { key: 'annual-approved', label: 'Approved Annual Budget', value: formatCurrency(approvedAnnualBudget), icon: PieChart, note: 'Approved annual plans', badge: 'Annual', tone: 'blue', progress: financeShare(approvedAnnualBudget, totalAvailableBudget) },
+          { key: 'extra-approved', label: 'Approved Extra Budget', value: formatCurrency(approvedExtraBudget), icon: TrendingUp, note: 'Approved additional funding', badge: 'Extra', tone: 'amber', progress: financeShare(approvedExtraBudget, totalAvailableBudget) },
+          { label: 'Total Available Budget', value: formatCurrency(totalAvailableBudget), icon: Wallet, note: 'Annual and extra funding', badge: 'Combined', tone: 'violet' },
+          { label: 'Pending Approvals', value: String(pendingApprovals), icon: AlertCircle, note: 'Annual requests awaiting review', badge: pendingApprovals ? 'In review' : 'Clear', tone: pendingApprovals ? 'amber' : 'emerald', progress: financeShare(pendingApprovals, estimatedBudgets.length) },
         ];
       }
       case 'extra': {
@@ -1248,10 +1249,10 @@ export function ExpensesBudgetPage() {
         const pendingExtra = extraBudgets.filter(b => b.status === 'Pending Review').length;
         const rejectedExtra = extraBudgets.filter(b => b.status === 'Rejected').length;
         return [
-          { key: 'total', label: 'Total Requests', value: String(totalExtra), icon: AlertCircle },
-          { key: 'approved', label: 'Approved', value: String(approvedExtra), icon: CheckCircle2 },
-          { key: 'pending', label: 'Pending', value: String(pendingExtra), icon: Clock },
-          { key: 'rejected', label: 'Rejected', value: String(rejectedExtra), icon: XCircle },
+          { label: 'Total Requests', value: String(totalExtra), icon: AlertCircle, note: 'Additional funding requests', badge: 'Requests', tone: 'blue' },
+          { label: 'Approved', value: String(approvedExtra), icon: CheckCircle2, note: 'Requests approved for funding', badge: 'Approved', tone: 'emerald', progress: financeShare(approvedExtra, totalExtra) },
+          { label: 'Pending', value: String(pendingExtra), icon: Clock, note: 'Requests awaiting a decision', badge: 'In review', tone: 'amber', progress: financeShare(pendingExtra, totalExtra) },
+          { label: 'Rejected', value: String(rejectedExtra), icon: XCircle, note: 'Requests declined', badge: 'Rejected', tone: 'rose', progress: financeShare(rejectedExtra, totalExtra) },
         ];
       }
       case 'ledger': {
@@ -1260,10 +1261,10 @@ export function ExpensesBudgetPage() {
         const pendingInvoices = ledger.filter((entry) => !entry.invoice).length;
         const paidEntries = ledger.filter((entry) => isPaidLikeStatus(entry.status)).length;
         return [
-          { key: 'entries', label: 'Total Entries', value: String(totalEntries), icon: Receipt },
-          { key: 'spend', label: 'Total Spend', value: formatCurrency(totalSpend), isCurrency: true, icon: TrendingDown },
-          { key: 'pendingInv', label: 'Invoice Pending', value: String(pendingInvoices), icon: FileWarning },
-          { key: 'paid', label: 'Paid', value: String(paidEntries), icon: CheckCircle2 },
+          { label: 'Total Entries', value: String(totalEntries), icon: Receipt, note: 'Expenses in this fiscal year', badge: 'Entries', tone: 'blue' },
+          { label: 'Total Spend', value: formatCurrency(totalSpend), icon: TrendingDown, note: 'Recorded expense value', badge: 'Spend', tone: 'violet' },
+          { label: 'Invoice Pending', value: String(pendingInvoices), icon: FileWarning, note: 'Entries without an invoice', badge: 'Missing', tone: 'amber', progress: financeShare(pendingInvoices, totalEntries) },
+          { label: 'Paid', value: String(paidEntries), icon: CheckCircle2, note: 'Entries marked as paid', badge: 'Paid', tone: 'emerald', progress: financeShare(paidEntries, totalEntries) },
         ];
       }
       default:
@@ -1597,13 +1598,7 @@ export function ExpensesBudgetPage() {
           <MetricCardGrid
             tourId="finance-expenses-page-stats"
             columns={4}
-            cards={statCards.map((card, idx) => ({
-              label: card.label,
-              value: card.value,
-              note: card.isCurrency ? 'Amount in this fiscal year' : 'Count in this view',
-              icon: card.icon,
-              tone: (['blue', 'amber', 'violet', 'emerald'] as const)[idx % 4],
-            }))}
+            cards={statCards}
           />
 
           {/* ── Projected annual budget ── */}

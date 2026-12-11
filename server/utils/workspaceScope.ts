@@ -43,6 +43,26 @@ export const resolveRequestedWorkspaceId = async (req) => {
         : activeWorkspaceId;
 };
 
+/** Finance records and exports must stay in the explicitly requested unit. */
+export const resolveFinanceWorkspaceId = async (req) => {
+    const activeWorkspaceId = req.workspaceMembership?.workspace;
+    const requestedWorkspaceId = req.query?.workspaceId ?? req.body?.workspaceId;
+
+    if (!activeWorkspaceId || requestedWorkspaceId == null || String(requestedWorkspaceId) === String(activeWorkspaceId)) {
+        return activeWorkspaceId;
+    }
+
+    if (
+        typeof requestedWorkspaceId === "string" &&
+        isFounderRole(req.workspaceMembership?.role) &&
+        (await getAccessibleWorkspaceIds(getCurrentUserId(req))).includes(requestedWorkspaceId)
+    ) {
+        return requestedWorkspaceId;
+    }
+
+    throw Object.assign(new Error("You do not have access to the requested finance unit."), { statusCode: 403 });
+};
+
 /**
  * Every workspace this caller is allowed to act within right now: just their
  * own active unit for everyone, or every unit they belong to for a

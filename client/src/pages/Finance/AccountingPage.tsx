@@ -38,6 +38,7 @@ import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { mergeFinanceSnapshotsAcrossUnits } from './FinanceModuleDashboardShared';
 import DataTable from '@/components/page/DataTable';
 import MetricCardGrid from '@/components/page/MetricCardGrid';
+import { financeShare } from './FinanceModuleDashboardShared';
 import ModuleHeader from '@/components/page/ModuleHeader';
 
 const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -809,6 +810,10 @@ export default function AccountingPage(): React.ReactElement {
   const totalExpenses = useMemo(() => displayLedger.filter((e) => e.type === 'Expense').reduce((s, e) => s + Number(e.amount || 0), 0), [displayLedger]);
   const payrollExpenses = useMemo(() => displayLedger.filter((e) => text(e.source).includes('payroll')).reduce((s, e) => s + Number(e.amount || 0), 0), [displayLedger]);
   const departmentExpenses = useMemo(() => departmentRows.reduce((s, d) => s + Number(d.used || 0), 0), [departmentRows]);
+  const departmentAssigned = departmentRows.reduce((sum, department) => sum + Number(department.assigned || 0), 0);
+  const averageDepartmentUsage = departmentRows.length
+    ? Math.round(departmentRows.reduce((sum, department) => sum + department.usage, 0) / departmentRows.length)
+    : 0;
   const pendingPayments = useMemo(() => displayLedger.filter((e) => e.type === 'Expense' && !text(e.status).includes('paid')).reduce((s, e) => s + Number(e.amount || 0), 0), [displayLedger]);
   const netProfitVal = totalRevenue - totalExpenses;
 
@@ -1016,20 +1021,20 @@ export default function AccountingPage(): React.ReactElement {
               activeTab === 'ledger'
                 ? [
                     { label: 'Revenue', value: money(totalRevenue), note: 'Income recorded in this period', badge: 'In', icon: ArrowUpRight, tone: 'emerald' as const },
-                    { label: 'Expenses', value: money(totalExpenses), note: 'Spend recorded in this period', badge: 'Out', icon: ArrowDownRight, tone: 'rose' as const },
-                    { label: 'Net Profit', value: money(netProfitVal), note: 'Revenue minus expenses', badge: netProfitVal >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: netProfitVal >= 0 ? ('emerald' as const) : ('rose' as const) },
+                    { label: 'Expenses', value: money(totalExpenses), note: 'Spend as a share of revenue', badge: 'Out', icon: ArrowDownRight, tone: 'rose' as const, progress: financeShare(totalExpenses, totalRevenue) },
+                    { label: 'Net Profit', value: money(netProfitVal), note: 'Revenue minus expenses', badge: netProfitVal >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: netProfitVal >= 0 ? ('emerald' as const) : ('rose' as const), progress: financeShare(netProfitVal, totalRevenue) },
                     { label: 'Transactions', value: String(displayLedger.length), note: 'Ledger entries in view', badge: 'Entries', icon: Receipt, tone: 'blue' as const },
                   ]
                 : activeTab === 'departments'
                   ? [
-                      { label: 'Total Assigned', value: money(departmentRows.reduce((s, d) => s + Number(d.assigned || 0), 0)), note: 'Approved allocation', badge: 'Budget', icon: Building2, tone: 'blue' as const },
-                      { label: 'Total Used', value: money(departmentExpenses), note: 'Spend against allocation', badge: 'Used', icon: ArrowDownRight, tone: 'amber' as const },
+                      { label: 'Total Assigned', value: money(departmentAssigned), note: 'Approved allocation', badge: 'Budget', icon: Building2, tone: 'blue' as const },
+                      { label: 'Total Used', value: money(departmentExpenses), note: 'Spend against allocation', badge: 'Used', icon: ArrowDownRight, tone: 'amber' as const, progress: financeShare(departmentExpenses, departmentAssigned) },
                       { label: 'Departments', value: String(departmentRows.length), note: 'Departments with a budget', badge: 'Count', icon: Building2, tone: 'violet' as const },
-                      { label: 'Avg Usage', value: departmentRows.length > 0 ? `${Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length)}%` : '0%', note: 'Average budget used', badge: 'Usage', icon: TrendingUp, tone: 'emerald' as const, progress: departmentRows.length > 0 ? Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length) : 0 },
+                      { label: 'Avg Usage', value: `${averageDepartmentUsage}%`, note: 'Average budget used', badge: 'Usage', icon: TrendingUp, tone: 'emerald' as const, progress: averageDepartmentUsage },
                     ]
                   : [
                       { label: 'Revenue', value: money(pnlData.revenueTotal), note: 'Total income this period', badge: 'In', icon: ArrowUpRight, tone: 'emerald' as const },
-                      { label: 'Gross Profit', value: money(pnlData.grossProfit), note: 'Revenue minus COGS', badge: 'Gross', icon: TrendingUp, tone: 'blue' as const },
+                      { label: 'Gross Profit', value: money(pnlData.grossProfit), note: 'Revenue minus COGS', badge: 'Gross', icon: TrendingUp, tone: 'blue' as const, progress: financeShare(pnlData.grossProfit, pnlData.revenueTotal) },
                       { label: 'Net Profit', value: money(pnlData.netProfit), note: 'After OPEX', badge: pnlData.netProfit >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: pnlData.netProfit >= 0 ? ('emerald' as const) : ('rose' as const) },
                       { label: 'Margin', value: `${pnlData.margin}%`, note: 'Net profit over revenue', badge: 'Margin', icon: BarChart3, tone: 'violet' as const, progress: Number(pnlData.margin) || 0 },
                     ]

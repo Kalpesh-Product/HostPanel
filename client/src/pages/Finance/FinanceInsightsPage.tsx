@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import {
@@ -155,6 +156,10 @@ function Modal({
 }
 
 export default function FinanceInsightsPage() {
+  return <FinanceWorkingPageScope>{(scope) => <FinanceInsightsPageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function FinanceInsightsPageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -224,7 +229,7 @@ export default function FinanceInsightsPage() {
       setIsLoading(true);
       setError("");
       try {
-        const data: any = await getFinanceDepartmentProjection();
+        const data: any = await getFinanceDepartmentProjection(undefined, workspaceId);
         if (cancelled) return;
         setDeptRows(Array.isArray(data?.departments) ? data.departments : []);
         setDeptSummary(data?.summary || {});
@@ -237,7 +242,7 @@ export default function FinanceInsightsPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab]);
+  }, [tab, workspaceId]);
 
   // 3-year fiscal snapshot — reads the income ledger and cost ledgers, so it is
   // loaded separately from the monthly trend.
@@ -248,7 +253,7 @@ export default function FinanceInsightsPage() {
       setIsLoading(true);
       setError("");
       try {
-        const data: any = await getFinanceMultiYearSnapshot({ years: 3 });
+        const data: any = await getFinanceMultiYearSnapshot({ years: 3 }, workspaceId);
         if (cancelled) return;
         setSnapshotRows(Array.isArray(data?.rows) ? data.rows : []);
         setSnapshotOccupancy(data?.occupancy || {});
@@ -262,7 +267,7 @@ export default function FinanceInsightsPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab, reloadToken]);
+  }, [tab, reloadToken, workspaceId]);
 
   // Space metrics + utility register share one load because the utilities block
   // sits under the per-sq-ft tables.
@@ -274,8 +279,8 @@ export default function FinanceInsightsPage() {
       setError("");
       try {
         const [space, utilities]: any[] = await Promise.all([
-          getFinanceSqftMetrics(),
-          getUtilityMeters(utilityFy ? { fyStartYear: utilityFy } : undefined),
+          getFinanceSqftMetrics(workspaceId),
+          getUtilityMeters(utilityFy ? { fyStartYear: utilityFy } : undefined, workspaceId),
         ]);
         if (cancelled) return;
         setSpaceData(space || {});
@@ -289,7 +294,7 @@ export default function FinanceInsightsPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab, utilityFy, reloadToken]);
+  }, [tab, utilityFy, reloadToken, workspaceId]);
 
   const submitMeter = async () => {
     if (!meterForm) return;
@@ -304,7 +309,7 @@ export default function FinanceInsightsPage() {
         ratePerUnit: Number(meterForm.ratePerUnit || 0),
         fixedCharge: Number(meterForm.fixedCharge || 0),
         openingReading: Number(meterForm.openingReading || 0),
-      });
+      }, workspaceId);
       toast.success("Meter added to the register.");
       setMeterForm(null);
       setReloadToken((token) => token + 1);
@@ -326,7 +331,7 @@ export default function FinanceInsightsPage() {
         fixedCharge: readingForm.fixedCharge === "" ? undefined : Number(readingForm.fixedCharge),
         readingDate: readingForm.readingDate || undefined,
         note: readingForm.note,
-      });
+      }, workspaceId);
       toast.success("Reading recorded; bill computed from meter movement.");
       setReadingForm(null);
       setReloadToken((token) => token + 1);
@@ -339,7 +344,7 @@ export default function FinanceInsightsPage() {
 
   const archiveMeter = async (meter: any) => {
     try {
-      await archiveUtilityMeter(meter.id, true);
+      await archiveUtilityMeter(meter.id, true, workspaceId);
       toast.success("Meter archived; historic readings retained.");
       setReloadToken((token) => token + 1);
     } catch (saveError: any) {
@@ -361,11 +366,11 @@ export default function FinanceInsightsPage() {
     setError("");
     try {
       if (tab === "trend") {
-        const data: any = await getFinancePnlTrend({ months });
+        const data: any = await getFinancePnlTrend({ months }, workspaceId);
         setTrendRows(Array.isArray(data?.months) ? data.months : []);
         setTrendSummary(data?.summary || {});
       } else {
-        const data: any = await getFinanceCashflowProjection({ months: 3 });
+        const data: any = await getFinanceCashflowProjection({ months: 3 }, workspaceId);
         setProjectionRows(Array.isArray(data?.months) ? data.months : []);
         setProjectionSummary(data?.summary || {});
       }
@@ -374,7 +379,7 @@ export default function FinanceInsightsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [tab, months]);
+  }, [tab, months, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -924,7 +929,7 @@ export default function FinanceInsightsPage() {
             icon={CalendarClock}
             title="Finance Insights"
             subtitle="Core Module | Operating result and committed money ahead."
-            actions={tableTools}
+            actions={<div className="flex flex-wrap items-center gap-2 sm:gap-3">{unitSelector}{tableTools}</div>}
           />
 
           {error ? (

@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -194,6 +195,10 @@ function StatusPill({ status }: { status: string }) {
 }
 
 export default function StatutoryCompliancePage() {
+  return <FinanceWorkingPageScope>{(scope) => <StatutoryCompliancePageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -251,24 +256,24 @@ export default function StatutoryCompliancePage() {
         const data: any = await getStatutoryObligations({
           status,
           obligationType: typeFilter,
-        });
+        }, workspaceId);
         setObligations(Array.isArray(data?.obligations) ? data.obligations : []);
         setStatutorySummary(data?.summary || {});
       } else if (tab === "sops") {
-        const data: any = await getFinanceSops({ category: categoryFilter });
+        const data: any = await getFinanceSops({ category: categoryFilter }, workspaceId);
         setSops(Array.isArray(data?.sops) ? data.sops : []);
         setSopSummary(data?.summary || {});
       } else if (tab === "documents") {
         // The documents panel owns its own fetch (type filter + archived toggle).
       } else if (tab === "agreements") {
-        const data: any = await getFinanceAgreementVault();
+        const data: any = await getFinanceAgreementVault(undefined, workspaceId);
         setVault({
           tenants: Array.isArray(data?.tenants) ? data.tenants : [],
           landlords: Array.isArray(data?.landlords) ? data.landlords : [],
         });
         setVaultSummary(data?.summary || {});
       } else {
-        const data: any = await getFinanceAuditTrail({ entityType: auditEntity, limit: 200 });
+        const data: any = await getFinanceAuditTrail({ entityType: auditEntity, limit: 200 }, workspaceId);
         setAuditEvents(Array.isArray(data?.events) ? data.events : []);
       }
     } catch (loadError: any) {
@@ -276,7 +281,7 @@ export default function StatutoryCompliancePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [tab, status, typeFilter, categoryFilter, auditEntity]);
+  }, [tab, status, typeFilter, categoryFilter, auditEntity, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -368,10 +373,10 @@ export default function StatutoryCompliancePage() {
         notes: obligationForm.notes,
       };
       if (obligationForm.id) {
-        await updateStatutoryObligation(obligationForm.id, payload);
+        await updateStatutoryObligation(obligationForm.id, payload, workspaceId);
         toast.success("Filing updated.");
       } else {
-        await createStatutoryObligation(payload);
+        await createStatutoryObligation(payload, workspaceId);
         toast.success("Filing added to the compliance register.");
       }
       setObligationForm(null);
@@ -391,7 +396,7 @@ export default function StatutoryCompliancePage() {
         paidAmount: payForm.paidAmount ? Number(payForm.paidAmount) : undefined,
         paidOn: toIsoDate(payForm.paidOn),
         referenceNumber: payForm.referenceNumber,
-      });
+      }, workspaceId);
       toast.success("Payment recorded against the filing.");
       setPayFor(null);
       await load();
@@ -410,7 +415,7 @@ export default function StatutoryCompliancePage() {
     }
     setIsSaving(true);
     try {
-      await cancelStatutoryObligation(cancelFor.id, cancelReason.trim());
+      await cancelStatutoryObligation(cancelFor.id, cancelReason.trim(), workspaceId);
       toast.success("Filing cancelled; the record stays in history.");
       setCancelFor(null);
       setCancelReason("");
@@ -440,10 +445,10 @@ export default function StatutoryCompliancePage() {
         notes: sopForm.notes,
       };
       if (sopForm.id) {
-        await updateFinanceSop(sopForm.id, payload);
+        await updateFinanceSop(sopForm.id, payload, workspaceId);
         toast.success("Document register entry updated.");
       } else {
-        await createFinanceSop(payload);
+        await createFinanceSop(payload, workspaceId);
         toast.success("Document added to the register.");
       }
       setSopForm(null);
@@ -457,7 +462,7 @@ export default function StatutoryCompliancePage() {
 
   const toggleSop = async (sop: any) => {
     try {
-      await archiveFinanceSop(sop.id, sop.isActive);
+      await archiveFinanceSop(sop.id, sop.isActive, workspaceId);
       toast.success(sop.isActive ? "Document archived." : "Document reactivated.");
       await load();
     } catch (archiveError: any) {
@@ -617,7 +622,12 @@ export default function StatutoryCompliancePage() {
             icon={ShieldCheck}
             title="Compliance"
             subtitle="Manage statutory filings, compliance documents, agreements, and audit activity."
-            actions={tab !== "documents" ? <ReportExportButton data-tour="finance-export" onClick={handleExport} /> : undefined}
+            actions={
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                {unitSelector}
+                {tab !== "documents" ? <ReportExportButton data-tour="finance-export" onClick={handleExport} /> : undefined}
+              </div>
+            }
           />
 
           {error ? (
@@ -1105,7 +1115,7 @@ export default function StatutoryCompliancePage() {
           {/* ── Compliance documents (registrations + director KYC) ── */}
           {tab === "documents" ? (
             <div data-tour="finance-statutory-page-documents">
-              <ComplianceDocumentsPanel />
+              <ComplianceDocumentsPanel workspaceId={workspaceId} />
             </div>
           ) : null}
 

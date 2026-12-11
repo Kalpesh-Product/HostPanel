@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { Request, Response, NextFunction } from "express";
+import { resolveFinanceWorkspaceId } from "../utils/workspaceScope.js";
 import {
   getFinanceSqftMetrics,
   listUtilityMeters,
@@ -9,20 +10,14 @@ import {
 } from "../services/financePortfolioService.js";
 
 // Workspace always comes from the verified membership, never from the request.
-function getWorkspaceId(req: Request) {
-  return (req as any)?.workspaceMembership?.workspace
-    ? (req as any).workspaceMembership.workspace
-    : null;
-}
-
 function getUserId(req: Request) {
   const user = (req as any).user;
   if (!user) return null;
   return user.id || user._id || user;
 }
 
-function requireScope(req: Request, res: Response): { workspaceId: any; userId: any } | null {
-  const workspaceId = getWorkspaceId(req);
+async function requireScope(req: Request, res: Response): Promise<{ workspaceId: any; userId: any } | null> {
+  const workspaceId = await resolveFinanceWorkspaceId(req);
   const userId = getUserId(req);
   if (!workspaceId) {
     res.status(401).json({ message: "Unauthorized: workspace not resolved." });
@@ -37,7 +32,7 @@ function requireScope(req: Request, res: Response): { workspaceId: any; userId: 
 
 export async function getSqftMetrics(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const data = await getFinanceSqftMetrics(scope);
@@ -49,7 +44,7 @@ export async function getSqftMetrics(req: Request, res: Response, next: NextFunc
 
 export async function getUtilityMeters(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const data = await listUtilityMeters(scope.workspaceId, scope.userId, req.query || {});
@@ -61,7 +56,7 @@ export async function getUtilityMeters(req: Request, res: Response, next: NextFu
 
 export async function createUtilityMeterHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const data = await createUtilityMeter({
@@ -77,7 +72,7 @@ export async function createUtilityMeterHandler(req: Request, res: Response, nex
 
 export async function recordUtilityReadingHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const meterId = String(req.params.meterId || "").trim();
@@ -97,7 +92,7 @@ export async function recordUtilityReadingHandler(req: Request, res: Response, n
 
 export async function archiveUtilityMeterHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const meterId = String(req.params.meterId || "").trim();

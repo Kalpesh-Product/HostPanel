@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { Request, Response, NextFunction } from "express";
+import { resolveFinanceWorkspaceId } from "../utils/workspaceScope.js";
 import {
   getFinanceCashflow,
   getFinancePnlTrend,
@@ -15,20 +16,14 @@ import {
 import { listFinanceAuditEvents } from "../services/financeAuditService.js";
 
 // Workspace always comes from the verified membership, never from the request.
-function getWorkspaceId(req: Request) {
-  return (req as any)?.workspaceMembership?.workspace
-    ? (req as any).workspaceMembership.workspace
-    : null;
-}
-
 function getUserId(req: Request) {
   const user = (req as any).user;
   if (!user) return null;
   return user.id || user._id || user;
 }
 
-function requireScope(req: Request, res: Response): { workspaceId: any; userId: any } | null {
-  const workspaceId = getWorkspaceId(req);
+async function requireScope(req: Request, res: Response): Promise<{ workspaceId: any; userId: any } | null> {
+  const workspaceId = await resolveFinanceWorkspaceId(req);
   const userId = getUserId(req);
   if (!workspaceId) {
     res.status(401).json({ message: "Unauthorized: workspace not resolved." });
@@ -43,7 +38,7 @@ function requireScope(req: Request, res: Response): { workspaceId: any; userId: 
 
 export async function getCashflow(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await getFinanceCashflow({
@@ -65,7 +60,7 @@ export async function getCashflow(req: Request, res: Response, next: NextFunctio
 
 export async function getPnlTrend(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await getFinancePnlTrend({
@@ -86,7 +81,7 @@ export async function getPnlTrend(req: Request, res: Response, next: NextFunctio
 
 export async function getCashflowProjection(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await getFinanceCashflowProjection({
@@ -107,7 +102,7 @@ export async function getCashflowProjection(req: Request, res: Response, next: N
 
 export async function getPaymentCalendar(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await getFinancePaymentCalendar({
@@ -129,7 +124,7 @@ export async function getPaymentCalendar(req: Request, res: Response, next: Next
 
 export async function getDepartmentProjection(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const data = await getFinanceDepartmentPlanOverview({
@@ -145,7 +140,7 @@ export async function getDepartmentProjection(req: Request, res: Response, next:
 
 export async function getMultiYearSnapshot(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const data = await getFinanceMultiYearSnapshot({
@@ -162,7 +157,7 @@ export async function getMultiYearSnapshot(req: Request, res: Response, next: Ne
 
 export async function getVendorLedgerList(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await listVendorsWithLedger(scope.workspaceId, scope.userId, req.query || {});
@@ -179,7 +174,7 @@ export async function getVendorLedgerList(req: Request, res: Response, next: Nex
 
 export async function getVendorLedgerDetail(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const vendorId = String(req.params.vendorId || "").trim();
@@ -199,7 +194,7 @@ export async function getVendorLedgerDetail(req: Request, res: Response, next: N
 
 export async function updateVendorHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const vendorId = String(req.params.vendorId || "").trim();
@@ -224,7 +219,7 @@ export async function updateVendorHandler(req: Request, res: Response, next: Nex
 
 export async function archiveVendorHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const vendorId = String(req.params.vendorId || "").trim();
@@ -249,7 +244,7 @@ export async function archiveVendorHandler(req: Request, res: Response, next: Ne
 
 export async function getFinanceAuditTrail(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await listFinanceAuditEvents(scope.workspaceId, scope.userId, req.query || {});
