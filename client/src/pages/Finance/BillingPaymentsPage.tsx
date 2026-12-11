@@ -1754,6 +1754,7 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search company, package or invoice"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -1845,6 +1846,7 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search tenant, period or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -1947,6 +1949,7 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search client, service or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -2061,6 +2064,7 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search client, category or reference"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -2185,6 +2189,7 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search guest, room or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -2270,6 +2275,7 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search employee, department or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -2360,6 +2366,7 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search tenant, invoice or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -2441,6 +2448,7 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search entity, type or reference"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <FilterSelect
                   aria-label="Filter by financial year"

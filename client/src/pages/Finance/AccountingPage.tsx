@@ -1054,6 +1054,7 @@ export default function AccountingPage(): React.ReactElement {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search entity, ref, department..."
+              toolbarTourId="finance-accounting-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -1170,6 +1171,7 @@ export default function AccountingPage(): React.ReactElement {
               searchValue={departmentSearchQuery}
               onSearchChange={setDepartmentSearchQuery}
               searchPlaceholder="Search department..."
+              toolbarTourId="finance-accounting-page-filters"
               filters={
                 <>
                   <FilterSelect

@@ -442,6 +442,7 @@ export function FinanceBudgetReviewPage() {
             searchValue={monthSearchQuery}
             onSearchChange={setMonthSearchQuery}
             searchPlaceholder="Search month..."
+            toolbarTourId="finance-review-page-filters"
             filters={
               <FilterSelect
                 aria-label="Filter by month status"

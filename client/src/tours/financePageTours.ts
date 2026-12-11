@@ -33,6 +33,18 @@ const expenseFiltersStep = step(
   "Choose a department, financial year, and status to narrow the records below. Select All in a filter to include every available option.",
 );
 
+const billingFiltersStep = step(
+  "finance-billing-page-filters",
+  "Filter by financial year and status",
+  "Choose a financial year and a status to narrow the records below. Select All statuses to include every status.",
+);
+
+const billingHistoryFiltersStep = step(
+  "finance-billing-page-filters",
+  "Filter by financial year",
+  "Choose a financial year to show only the transactions recorded in that year.",
+);
+
 const departmentPages: Record<string, FinanceGuidePage> = {
   "expenses-budget/estimated": {
     title: "Projected Annual Budget",
@@ -71,6 +83,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-billing-page-stats", "Summary", "Review the totals for the records in this billing view."),
       step("finance-billing-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      billingFiltersStep,
       step("finance-billing-page-records", "Tenant Security Deposits", "Open View to inspect the deposit and its payment or invoice status."),
     ],
   },
@@ -80,6 +93,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-billing-page-stats", "Summary", "Review the totals for the records in this billing view."),
       step("finance-billing-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      billingFiltersStep,
       step("finance-billing-page-records", "Tenant Rent", "Open View to inspect a cycle and its proof. Available actions depend on the payment state."),
     ],
   },
@@ -89,6 +103,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-billing-page-stats", "Summary", "Review the totals for the records in this billing view."),
       step("finance-billing-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      billingFiltersStep,
       step("finance-billing-page-records", "Virtual Office", "Open View to review the customer, billing cycle, and payment details."),
     ],
   },
@@ -98,6 +113,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-billing-page-stats", "Summary", "Review the totals for the records in this billing view."),
       step("finance-billing-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      billingFiltersStep,
       step("finance-billing-page-records", "Workation Revenue", "Use Add Revenue to record an entry. For pending entries, use the receive action when the money arrives."),
     ],
   },
@@ -107,6 +123,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-billing-page-stats", "Summary", "Review the totals for the records in this billing view."),
       step("finance-billing-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      billingFiltersStep,
       step("finance-billing-page-records", "Alternate Revenue", "Use Add Revenue and choose a category. Open the row to review its details or recognize pending revenue when received."),
     ],
   },
@@ -116,6 +133,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-billing-page-stats", "Summary", "Review the totals for the records in this billing view."),
       step("finance-billing-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      billingFiltersStep,
       step("finance-billing-page-records", "Meeting Room Bookings", "Open View to inspect the booking and available payment or invoice actions."),
     ],
   },
@@ -125,6 +143,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-billing-page-stats", "Summary", "Review the totals for the records in this billing view."),
       step("finance-billing-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      billingFiltersStep,
       step("finance-billing-page-records", "Payroll", "Open View to inspect an employee’s net payable and payment details."),
     ],
   },
@@ -134,6 +153,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-billing-page-stats", "Summary", "Review the totals for the records in this billing view."),
       step("finance-billing-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      billingFiltersStep,
       step("finance-billing-page-records", "Extra Credit Requests", "Open View to check the requested credits, invoice, and payment state before taking the available action."),
     ],
   },
@@ -143,6 +163,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-billing-page-stats", "Summary", "Review the totals for the records in this billing view."),
       step("finance-billing-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      billingHistoryFiltersStep,
       step("finance-billing-page-records", "Transaction History", "Search the ledger to locate an entry and review its source, amount, date, and status."),
     ],
   },
@@ -152,6 +173,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-accounting-page-stats", "Summary", "Review the headline ledger and budget totals for the selected scope."),
       step("finance-accounting-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-accounting-page-filters", "Filter the ledger", "Choose a month, year, financial year, or entry type to narrow the ledger. The entry-type filter shows the Income and Expense counts."),
       step("finance-accounting-page-records", "Ledger entries", "Use View Entry to inspect the source, date, account, and amount behind a ledger row."),
     ],
   },
@@ -161,6 +183,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-accounting-page-stats", "Summary", "Review the headline ledger and budget totals for the selected scope."),
       step("finance-accounting-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-accounting-page-filters", "Filter the departments", "Choose a department, financial year, or budget category to narrow the department list."),
       step("finance-accounting-page-records", "Department Budgets", "Use View Department to inspect the plan and its spending breakdown."),
     ],
   },
@@ -178,6 +201,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-landlord-page-stats", "Summary", "Review the lease and rent payable totals before opening a record."),
       step("finance-landlord-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-landlord-page-filters", "Filter the payables", "Choose a month and a status (Due, Partially paid, Paid, or Overdue) to narrow the rent ledger."),
       step("finance-landlord-page-records", "Rent Payables Ledger", "Raise rent for a month, open the payment ledger, or record a payment against the current balance."),
     ],
   },
@@ -187,6 +211,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-landlord-page-stats", "Summary", "Review the lease and rent payable totals before opening a record."),
       step("finance-landlord-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-landlord-page-filters", "Filter the landlords", "Choose a month and an agreement status (Active, Inactive, or Archived) to narrow the landlord list."),
       step("finance-landlord-page-records", "Landlords & Leases", "Open a landlord to edit contact, rent, deposit, due day, or agreement dates. Changes apply to future months."),
     ],
   },
@@ -196,6 +221,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-statutory-page-stats", "Summary", "Review the filing or agreement totals for the selected view."),
       step("finance-statutory-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-statutory-page-filters", "Filter the filings", "Choose a filing type and a status to narrow the register. Select All in a filter to include every option."),
       step("finance-statutory-page-records", "Statutory Filings", "Review due dates and statuses, then file or record payment with the challan reference where applicable."),
     ],
   },
@@ -204,6 +230,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     description: "Keep finance registrations and supporting documents in one register.",
     steps: [
       step("finance-statutory-page-documents", "Compliance Documents", "Find a document by its details, review the attachment, and add or update records where permitted."),
+      step("finance-compliance-documents-filters", "Filter the documents", "Choose a document type, or include archived documents, to narrow the register."),
     ],
   },
   "statutory-payments/agreements": {
@@ -221,6 +248,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-statutory-page-stats", "Summary", "Review the filing or agreement totals for the selected view."),
       step("finance-statutory-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-statutory-page-filters", "Filter the trail", "Choose a record type (landlord, rent, statutory, vendor, or SOP) to narrow the audit trail."),
       step("finance-statutory-page-activity", "Audit Activity Trail", "Review the action, record type, actor, and timestamp to see when a change was made."),
     ],
   },
@@ -230,6 +258,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-statutory-page-stats", "Summary", "Review the filing or agreement totals for the selected view."),
       step("finance-statutory-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-statutory-page-filters", "Filter the register", "Choose a category to show only the procedures saved in that category."),
       step("finance-statutory-page-sops", "Finance SOP Register", "Review the current policy documents, including payment procedures and month-end checklists."),
     ],
   },
@@ -238,6 +267,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     description: "Compare recognized cash in and cash out by month.",
     steps: [
       step("finance-cashflow-page-stats", "Summary", "Check the headline figures for the selected cashflow view."),
+      step("finance-cashflow-page-filters", "Change the reporting window", "Choose the last 3, 6, or 12 months to change the periods shown in the ledger."),
       step("finance-cashflow-page-records", "Cashflow Ledger", "Use the reporting window to review inflows, outflows, and net movement by period."),
     ],
   },
@@ -247,6 +277,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-cashflow-page-stats", "Summary", "Check the headline figures for the selected cashflow view."),
       step("finance-cashflow-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-cashflow-page-filters", "Set the date range", "Choose a start date and an end date to change which due dates appear in the calendar."),
       step("finance-cashflow-page-calendar", "Payment Calendar", "Check the due date, direction, source, and amount to prioritize collections and payments."),
     ],
   },
@@ -255,6 +286,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     description: "Review landlord rent payments grouped by property or unit.",
     steps: [
       step("finance-cashflow-page-stats", "Summary", "Check the headline figures for the selected cashflow view."),
+      step("finance-cashflow-page-filters", "Change the reporting window", "Choose the last 3, 6, or 12 months to change which paid rent months are grouped by unit."),
       step("finance-cashflow-page-units", "Cash Out by Property / Unit", "Compare the amounts paid by unit for the selected reporting window."),
     ],
   },
@@ -264,6 +296,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-vendors-page-stats", "Summary", "Review active vendors, billed and paid values, and outstanding dues."),
       step("finance-vendors-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-vendors-page-filters", "Filter the vendor list", "Choose Active vendors, or Include archived, to control which vendor records show."),
       step("finance-vendors-page-master", "Vendor Master & Bills Ledger", "Search for a vendor, open its bills ledger, or update its profile and payment details where permitted."),
       step("finance-vendors-page-unregistered", "Unregistered payees", "When present, this list shows names used on bills that have no vendor master record."),
     ],
@@ -274,6 +307,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     steps: [
       step("finance-invoices-page-stats", "Summary", "Review invoice counts, billed value, collections, and outstanding amounts."),
       step("finance-invoices-page-search", "Find a record", "Search the current list. Use available filters to narrow the results."),
+      step("finance-invoices-page-filters", "Filter the invoices", "Choose a month and a status to narrow the register. Select All months or All statuses to include every record."),
       step("finance-invoices-page-records", "Client Invoice Register", "Use the row actions to open, edit, or issue an invoice. Record a collection against an issued invoice and review the remaining balance."),
     ],
   },
@@ -282,6 +316,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     description: "Review monthly revenue, operating costs, and net result.",
     steps: [
       step("finance-insights-page-stats", "Summary", "Use the summary cards to read the totals for this analysis."),
+      step("finance-insights-page-filters", "Change the reporting window", "Choose the last 3, 6, or 12 months to change the trend rows."),
       step("finance-insights-page-records", "P&L Trend", "Change the reporting window and compare revenue, rent, payroll, vendor bills, result, and margin."),
     ],
   },
@@ -330,6 +365,7 @@ const departmentPages: Record<string, FinanceGuidePage> = {
     description: "Manage sub-meters and review utility billing from recorded readings.",
     steps: [
       step("finance-insights-page-stats", "Summary", "Use the summary cards to read the totals for this analysis."),
+      step("finance-insights-page-filters", "Choose the financial year", "Choose the financial year to change the meter readings and bills shown."),
       step("finance-insights-page-records", "Utility Meters", "Add a meter or record a reading. The bill uses meter movement, the tariff, and the fixed charge."),
     ],
   },
@@ -353,6 +389,7 @@ const budgetReview: FinanceGuidePage = {
   introSelector: '[data-tour="finance-review-page-header"]',
   steps: [
     step("finance-review-page-stats", "Request summary", "Check the total requested, who submitted it, and its approval status."),
+    step("finance-review-page-filters", "Filter the months", "Choose a month status (Not Started, In Progress, or Over Budget) to narrow the monthly breakdown."),
     step("finance-review-page-records", "Monthly breakdown", "Open View Month Expenses for a month to inspect its individual expense entries."),
   ],
 };
@@ -363,6 +400,7 @@ const monthlyReview: FinanceGuidePage = {
   introSelector: '[data-tour="finance-month-page-header"]',
   steps: [
     step("finance-month-page-stats", "Month summary", "Check the projected and actual amounts for the month."),
+    step("finance-month-page-filters", "Filter the expenses", "Choose a payment status to narrow the expense entries. This filter shows only when payment details are visible."),
     step("finance-month-page-records", "Expense entries", "Open View Expense to inspect the line item and its available invoice details."),
   ],
 };
@@ -388,16 +426,16 @@ export const getFinancePageTour = (pathname: string): BasicPageTour | null => {
       id: `finance-${section.replace("/", "-")}`,
       introSelector: `[data-tour="finance-${moduleAnchors[section.split("/")[0]]}-page-header"]`,
       steps: [financeUnitScopeStep, financeExportStep, ...page.steps],
-      version: 2,
+      version: 3,
       autoStart: false,
     };
   }
 
   if (/^\/(?:department-accesses\/finance-department\/expenses-budget|extra-common-modules\/finance-management)\/review\/annual\/[^/]+\/month\/[^/]+$/.test(path)) {
-    return { ...monthlyReview, id: "finance-month-review", version: 1, autoStart: false };
+    return { ...monthlyReview, id: "finance-month-review", version: 2, autoStart: false };
   }
   if (/^\/(?:department-accesses\/finance-department\/expenses-budget|extra-common-modules\/finance-management)\/review\/annual\/[^/]+$/.test(path)) {
-    return { ...budgetReview, id: "finance-budget-review", version: 1, autoStart: false };
+    return { ...budgetReview, id: "finance-budget-review", version: 2, autoStart: false };
   }
   if (/^\/extra-common-modules\/finance-management\/month\/[^/]+$/.test(path)) {
     return { ...departmentMonth, id: "finance-department-month", version: 1, autoStart: false };

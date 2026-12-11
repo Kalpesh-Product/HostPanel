@@ -425,6 +425,7 @@ function CashflowPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePr
               rowKey={(row) => String(row.periodKey)}
               pageSize={12}
               emptyText="No movement in this window yet. Cashflow fills in as rent, payroll, statutory deposits and expenses are recorded."
+              toolbarTourId="finance-cashflow-page-filters"
               filters={
                 <FilterSelect
                   aria-label="Filter by reporting window"
@@ -501,6 +502,7 @@ function CashflowPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePr
               rowKey={(unit) => String(unit.label)}
               pageSize={15}
               emptyText="No landlord rent paid in this window. Record a payment in Landlord Payables to populate this."
+              toolbarTourId="finance-cashflow-page-filters"
               filters={
                 <FilterSelect
                   aria-label="Filter by reporting window"
@@ -547,6 +549,7 @@ function CashflowPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePr
               searchValue={eventSearch}
               onSearchChange={setEventSearch}
               searchPlaceholder="Search party, category, reference..."
+              toolbarTourId="finance-cashflow-page-filters"
               filters={
                 <div className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 transition focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#2563EB]/20">
                   <input

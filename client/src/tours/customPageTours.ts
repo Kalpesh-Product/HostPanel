@@ -287,7 +287,7 @@ const CUSTOM_PAGE_TOURS: CustomTourRoute[] = [
   },
   {
     id: "custom-finance-management",
-    version: 3,
+    version: 4,
     autoStart: false,
     title: "Finance Management dashboard",
     description: "Founders get company-wide budget control, approval queues, and department audits; department users get their projected budget, extra requests, and expense history. This tour walks the totals, the finance modules, the comparisons, and the recent requests.",
@@ -295,7 +295,7 @@ const CUSTOM_PAGE_TOURS: CustomTourRoute[] = [
     steps: [
       financeUnitScopeStep,
       { selector: '[data-tour="finance-management-summary"]', title: "Your finance numbers", description: "Founders see approved budget, actual spend, remaining balance, requests needing action, approved requests, departments audited, and the selected financial year. Department users see their own approved budget, spend, pending extras, and invoice status for the departments they manage." },
-      { selector: '[data-tour="finance-management-modules"]', title: "Finance modules", description: "Only the real finance areas are shown. Founders get Approval Center and Budget Overview; department users get Projected Budget, Extra Requested, and Expense History. Each card opens its own working page." },
+      { selector: '[data-tour="finance-management-modules"]', title: "Finance modules", description: "Only the real finance areas are shown. Founders get Approval Center, Extra Budget Requests, and Budget Overview; department users get Projected Budget, Extra Requested, and Expense History. Each card opens its own working page." },
       { selector: '[data-tour="finance-management-unit-comparison"]', title: "Unit comparison", description: "Appears for founders when All Units is selected: approved budget against spend per unit, plus each unit's share of total spend." },
       { selector: '[data-tour="finance-management-charts"]', title: "Live finance trends", description: "Monthly budget versus actual for the selected financial year, and the request workflow donut showing approved, needing action, and rejected requests." },
       { selector: '[data-tour="finance-management-table"]', title: "Department budgets and recent requests", description: "The budget allocation table audits each department's approved budget, spend, utilization, and health. Recent finance requests lists the latest annual and extra-fund submissions with amount and status.", side: "top" },

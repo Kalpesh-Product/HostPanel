@@ -349,6 +349,7 @@ export default function ComplianceDocumentsPanel({ workspaceId }: { workspaceId?
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search name, number, issuer or notes"
+        toolbarTourId="finance-compliance-documents-filters"
         filters={
           <>
             <FilterSelect

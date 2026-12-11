@@ -466,6 +466,7 @@ export function FinanceMonthExpensesPage() {
             searchValue={expenseSearchQuery}
             onSearchChange={setExpenseSearchQuery}
             searchPlaceholder="Search expense..."
+            toolbarTourId="finance-month-page-filters"
             filters={statusFilters}
             columns={expenseColumns}
             actions={rowActions}

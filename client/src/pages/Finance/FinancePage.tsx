@@ -570,6 +570,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
             <DataTable
               tableTourId="finance-table"
               searchTourId="finance-search"
+              toolbarTourId="finance-filters"
               rows={visibleAnnualRequests}
               rowKey={(req) => String(req.id)}
               pageSize={15}
@@ -660,6 +661,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
             <DataTable
               tableTourId="finance-table"
               searchTourId="finance-search"
+              toolbarTourId="finance-filters"
               rows={visibleExtraRequests}
               rowKey={(req) => String(req.id)}
               pageSize={15}
@@ -759,6 +761,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
             <DataTable
               tableTourId="finance-table"
               searchTourId="finance-search"
+              toolbarTourId="finance-filters"
               rows={visibleDepartments}
               rowKey={(dept) => String(dept.id)}
               pageSize={15}

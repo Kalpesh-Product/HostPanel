@@ -966,6 +966,7 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search type, reference or notes"
+              toolbarTourId="finance-statutory-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -1128,6 +1129,7 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search title, owner, version"
+              toolbarTourId="finance-statutory-page-filters"
               filters={
                 <FilterSelect
                   aria-label="Filter by category"
@@ -1239,6 +1241,7 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search action, actor or entity"
+              toolbarTourId="finance-statutory-page-filters"
               filters={
                 <FilterSelect
                   aria-label="Filter by record type"

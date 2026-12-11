@@ -1015,6 +1015,7 @@ function FinanceInsightsPageContent({ workspaceId, unitSelector }: FinanceWorkin
               rowKey={(row) => String(row.periodKey)}
               pageSize={12}
               emptyText="No movement in this window yet."
+              toolbarTourId="finance-insights-page-filters"
               filters={
                 <FilterSelect
                   aria-label="Filter by reporting window"
@@ -1399,6 +1400,7 @@ function FinanceInsightsPageContent({ workspaceId, unitSelector }: FinanceWorkin
                 searchValue={search}
                 onSearchChange={setSearch}
                 searchPlaceholder="Search meter, number or location"
+                toolbarTourId="finance-insights-page-filters"
                 filters={
                   <FilterSelect
                     aria-label="Filter by financial year"

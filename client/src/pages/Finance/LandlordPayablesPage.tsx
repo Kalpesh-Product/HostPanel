@@ -819,6 +819,7 @@ function LandlordPayablesPageContent({ workspaceId, unitSelector }: FinanceWorki
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search landlord, property, unit, reference"
+              toolbarTourId="finance-landlord-page-filters"
               filters={
                 <>
                   <FilterSelect
@@ -946,6 +947,7 @@ function LandlordPayablesPageContent({ workspaceId, unitSelector }: FinanceWorki
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search name, property, agreement no."
+              toolbarTourId="finance-landlord-page-filters"
               filters={
                 <>
                   <FilterSelect

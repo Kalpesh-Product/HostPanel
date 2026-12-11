@@ -1132,7 +1132,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-finance-management",
-    version: 3,
+    version: 4,
     autoStart: false,
     title: "Finance Management",
     description: "Start from the role-aware dashboard. Founders open company-wide approvals and audits; department managers and admins open their projected budget, extra requests, and expense history.",
@@ -1140,7 +1140,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
     steps: [
       financeUnitScopeStep,
       { selector: '[data-tour="finance-management-summary"]', title: "Your finance numbers", description: "Founders see approved budget, actual spend, remaining balance, requests needing action, approved requests, departments audited, and the selected financial year. Department users see their own approved budget, spend, pending extras, and invoice status for the departments they manage." },
-      { selector: '[data-tour="finance-management-modules"]', title: "Finance modules", description: "Only the real finance areas are shown. Founders get Approval Center and Budget Overview; departments get Projected Budget, Extra Requested, and Expense History. Each card opens its own working page." },
+      { selector: '[data-tour="finance-management-modules"]', title: "Finance modules", description: "Only the real finance areas are shown. Founders get Approval Center, Extra Budget Requests, and Budget Overview; departments get Projected Budget, Extra Requested, and Expense History. Each card opens its own working page." },
       { selector: '[data-tour="finance-management-unit-comparison"]', title: "Unit comparison", description: "Appears for founders when All Units is selected: approved budget against spend per unit, plus each unit's share of total spend." },
       { selector: '[data-tour="finance-management-charts"]', title: "Live finance trends", description: "Monthly budget versus actual for the selected financial year, and the request workflow donut showing approved, needing action, and rejected requests." },
       { selector: '[data-tour="finance-management-table"]', title: "Department budgets and recent requests", description: "The budget allocation table audits each department's approved budget, spend, utilization, and health. Recent finance requests lists the latest annual and extra-fund submissions with amount and status.", side: "top" },
@@ -1149,7 +1149,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-finance-management-founder",
-    version: 9,
+    version: 10,
     autoStart: false,
     title: "Finance Management — founder view",
     description: "Approve budget requests and audit spending across every department.",
@@ -1157,7 +1157,8 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
     steps: [
       financeUnitScopeStep,
       { selector: '[data-tour="finance-summary"]', title: "Company-wide numbers", description: "Total allocated budget, spending year-to-date, requests needing action, and the financial year in view." },
-      { selector: '[data-tour="finance-search"]', title: "Search records", description: "Find finance rows by department, purpose, or requester. The year selector beside it switches the whole page to another financial year." },
+      { selector: '[data-tour="finance-search"]', title: "Search records", description: "Find finance rows by department, purpose, or requester." },
+      { selector: '[data-tour="finance-filters"]', title: "Filter the list", description: "Narrow by status, department, and financial year. On Budget Overview the status filter drops out since every department is shown." },
       { tabPage: "approvals", selector: '[data-tour="finance-table"]', title: "Review a request", description: "Open View Request to inspect the submission. Use Discuss, Approve, or Reject when the decision is available to you.", side: "top" },
       { tabPage: "approvals-extra", selector: '[data-tour="finance-table"]', title: "Review an extra-budget request", description: "Open View Request to inspect the submission. Use Discuss, Approve, or Reject when the decision is available to you.", side: "top" },
       { tabPage: "overview", selector: '[data-tour="finance-table"]', title: "Department budget health", description: "Compare each department’s allocated budget and spend. Use View Details to inspect the department plan.", side: "top" },
@@ -1166,7 +1167,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-finance-management-department",
-    version: 9,
+    version: 10,
     autoStart: false,
     title: "Finance Management — department view",
     description: "Plan your department budget, request extra funds, and track paid expenses.",
@@ -1175,7 +1176,8 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       financeExportStep,
       { selector: '[data-tour="dept-finance-summary"]', title: "Budget numbers for this module", description: "Projected annual amount, what has been paid, savings, pending invoices, or extra-request totals — depending on the module you opened." },
       { selector: '[data-tour="dept-finance-fy-select"]', title: "Reporting year", description: "Choose the financial year. If you manage several departments, select the department you want to review." },
-      { selector: '[data-tour="dept-finance-search"]', title: "Find a record", description: "Search the current page and use any available status filters to narrow the list." },
+      { selector: '[data-tour="dept-finance-search"]', title: "Find a record", description: "Search the current page to find a record by name or detail." },
+      { selector: '[data-tour="dept-finance-filters"]', title: "Filter by status", description: "Use the status filter to show only the plan months or extra requests in one state. It is not shown on Expense History, which lists every recorded expense." },
       { tabPage: "projected", selector: '[data-tour="dept-finance-draft"]', title: "Prepare a draft", description: "Enter the planned expenses by month, then use Submit Annual Budget when the plan is ready for review." },
       { tabPage: "projected", selector: '[data-tour="dept-finance-table"]', title: "Monthly plan", description: "Open a month in your submitted plan to inspect the underlying expense entries.", side: "top" },
       { tabPage: "extra", selector: '[data-tour="dept-finance-table"]', title: "Additional funding requests", description: "Review the requested amount and decision status. Open a row to see its details.", side: "top" },

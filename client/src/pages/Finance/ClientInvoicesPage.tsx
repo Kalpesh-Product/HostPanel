@@ -591,6 +591,7 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
             searchValue={search}
             onSearchChange={setSearch}
             searchPlaceholder="Search invoice no., customer, GSTIN"
+            toolbarTourId="finance-invoices-page-filters"
             filters={
               <>
                 <FilterSelect

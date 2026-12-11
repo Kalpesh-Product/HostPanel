@@ -381,6 +381,7 @@ function VendorsPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePro
             searchValue={search}
             onSearchChange={setSearch}
             searchPlaceholder="Search name, category, GSTIN, contact"
+            toolbarTourId="finance-vendors-page-filters"
             filters={
               <FilterSelect
                 aria-label="Filter by vendor archive status"
