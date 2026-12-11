@@ -1,7 +1,6 @@
 // @ts-nocheck
 import { Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
-import crypto from "crypto";
 import { MeetingRoomBooking } from "../models/MeetingRoomBooking.js";
 import { Resource } from "../models/Resource.js";
 import HostUser from "../models/HostUser.js";
@@ -1870,18 +1869,6 @@ export const sendExternalBookingConfirmation = async (req: AuthenticatedRequest,
         const clientName = booking.bookedForName || booking.bookedByName || "Guest";
         const pricingBlock = emailPricingBlock(booking);
         const paidNow = isBookingPaid(booking);
-        const bookingSyncSecret = String(process.env.BOOKING_SYNC_SECRET || "").trim();
-        const accessPayload = Buffer.from(JSON.stringify({
-            bookingId: String(booking._id),
-            email: String(recipientEmail).trim().toLowerCase(),
-            expiresAt: Date.now() + 365 * 24 * 60 * 60 * 1000,
-        })).toString("base64url");
-        const accessToken = bookingSyncSecret
-            ? `${accessPayload}.${crypto.createHmac("sha256", bookingSyncSecret).update(accessPayload).digest("base64url")}`
-            : "";
-        const manageBookingUrl = accessToken
-            ? `https://wono.co/signup?email=${encodeURIComponent(recipientEmail)}&name=${encodeURIComponent(clientName)}&booking=${encodeURIComponent(accessToken)}`
-            : "";
 
         const subject = `Meeting Room Booking Confirmation — ${roomName} on ${startDate ? emailDateParts(startDate).day : ""}`;
 
@@ -1928,8 +1915,6 @@ export const sendExternalBookingConfirmation = async (req: AuthenticatedRequest,
           </table>
 
           ${pricingBlock}
-
-          ${manageBookingUrl ? `<p style="margin:0 0 24px;text-align:center;"><a href="${manageBookingUrl}" style="display:inline-block;background:#2563EB;color:#ffffff;text-decoration:none;border-radius:10px;padding:12px 20px;font-size:13px;font-weight:600;font-family:${EMAIL_FONT};">View booking on WONO</a></p>` : ""}
 
           ${!paidNow ? `<table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #fde68a;border-radius:12px;background:#fffbeb;margin-bottom:24px;"><tr><td style="padding:14px 18px;font-size:12px;font-weight:500;color:#b45309;font-family:${EMAIL_FONT};">Payment is pending. Please pay the amount due at the front desk when you arrive to confirm your entry.</td></tr></table>` : ""}
 

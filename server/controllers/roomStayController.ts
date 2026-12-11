@@ -1,5 +1,4 @@
 import { Request, Response, NextFunction } from "express";
-import crypto from "crypto";
 import mongoose from "mongoose";
 import { Resource } from "../models/Resource.js";
 import { RoomStaySettings } from "../models/RoomStaySettings.js";
@@ -804,19 +803,11 @@ export async function sendRoomStayConfirmation(req: AuthenticatedRequest, res: R
         const bedLabel = booking.roomType === "Dorm" && booking.bedNumbers?.length
             ? `<p><strong>Beds:</strong> ${booking.bedNumbers.join(", ")}</p>`
             : "";
-        const secret = String(process.env.BOOKING_SYNC_SECRET || "").trim();
-        let viewUrl = "";
-        if (secret) {
-            const payload = Buffer.from(JSON.stringify({ bookingId: String(booking._id), email: recipient, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 })).toString("base64url");
-            const signature = crypto.createHmac("sha256", secret).update(payload).digest("base64url");
-            const base = String(process.env.NOMADS_APP_URL || "http://localhost:5173").replace(/\/+$/, "");
-            viewUrl = `${base}/profile?tab=bookings&booking=${encodeURIComponent(`${payload}.${signature}`)}`;
-        }
         const { sendMail } = await import("../config/mailer.js");
         await sendMail({
             to: recipient,
             subject: `${booking.roomType === "Dorm" ? "Hostel" : "Co-living"} Booking Confirmed — ${booking.bookingCode}`,
-            html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172033"><h1>Booking Confirmed</h1><p>Hi <strong>${booking.guestName}</strong>, your ${booking.roomType === "Dorm" ? "hostel beds" : "co-living room"} are reserved.</p><div style="border:1px solid #dbe3ef;border-radius:12px;padding:18px"><p><strong>Booking ID:</strong> ${booking.bookingCode}</p><p><strong>${booking.roomType === "Dorm" ? "Dorm" : "Room"}:</strong> ${roomName}</p>${bedLabel}<p><strong>Stay:</strong> ${checkIn} – ${checkOut} (${booking.nights} night${booking.nights === 1 ? "" : "s"})</p><p><strong>Guests:</strong> ${booking.attendees}</p><p><strong>Paid:</strong> ${booking.amountPaid}</p></div>${viewUrl ? `<p style="margin-top:24px"><a href="${viewUrl}" style="background:#111;color:white;padding:12px 18px;border-radius:999px;text-decoration:none">View booking on WONO</a></p>` : ""}</div>`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172033"><h1>Booking Confirmed</h1><p>Hi <strong>${booking.guestName}</strong>, your ${booking.roomType === "Dorm" ? "hostel beds" : "co-living room"} are reserved.</p><div style="border:1px solid #dbe3ef;border-radius:12px;padding:18px"><p><strong>Booking ID:</strong> ${booking.bookingCode}</p><p><strong>${booking.roomType === "Dorm" ? "Dorm" : "Room"}:</strong> ${roomName}</p>${bedLabel}<p><strong>Stay:</strong> ${checkIn} – ${checkOut} (${booking.nights} night${booking.nights === 1 ? "" : "s"})</p><p><strong>Guests:</strong> ${booking.attendees}</p><p><strong>Paid:</strong> ${booking.amountPaid}</p></div></div>`,
             text: `Booking confirmed. ID: ${booking.bookingCode}. ${roomName}, ${checkIn} to ${checkOut}.`,
         });
         return res.status(200).json({ success: true, message: "Confirmation email sent." });
