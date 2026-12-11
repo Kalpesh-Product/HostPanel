@@ -70,6 +70,13 @@ export type CafeOrder = {
   discountValue: number;
   discountAmount: number;
   total: number;
+  advanceDeduction?: number;
+  advanceAdjustment?: {
+    reservationCode?: string;
+    amount?: number;
+    appliedAt?: string;
+    appliedBy?: string;
+  } | null;
   status: CafeOrderStatus;
   billedAt: string | null;
   paidAt: string | null;
@@ -79,12 +86,21 @@ export type CafeOrder = {
   createdAt: string;
 };
 
+export type CafeReservationPolicy = {
+  allowOnlineReservations: boolean;
+  type: "free" | "cover_charge";
+  chargeBasis: "per_table" | "per_person";
+  coverChargeAmount: number;
+  minimumSpend: boolean;
+};
+
 export type CafeSettings = {
   companyName: string;
   googleReviewUrl: string;
   showReviewQr: boolean;
   taxPercent: number;
   cafeStartTime: string;
+  reservationPolicy: CafeReservationPolicy;
 };
 
 export const getCafeMenuItems = async () => axiosPrivate.get("/api/v1/cafe/menu-items");
@@ -164,7 +180,7 @@ export const billCafeOrder = async (
   payload: { discountType: "none" | "percentage" | "fixed"; discountValue: number; paymentMethod: string },
 ) => axiosPrivate.patch(`/api/v1/cafe/orders/${orderId}/bill`, payload);
 
-export type CafeReservationStatus = "Confirmed" | "Seated" | "No-show" | "Cancelled";
+export type CafeReservationStatus = "Confirmed" | "Seated" | "Completed" | "No-show" | "Cancelled";
 
 export type CafeReservation = {
   _id: string;
@@ -181,8 +197,8 @@ export type CafeReservation = {
   createdAt: string;
 };
 
-export const getCafeReservations = async (date: string, params?: Record<string, any>) =>
-  axiosPrivate.get("/api/v1/cafe/reservations", { params: { date, ...params } });
+export const getCafeReservations = async (date?: string, params?: Record<string, any>) =>
+  axiosPrivate.get("/api/v1/cafe/reservations", { params: date ? { date, ...params } : { ...params } });
 
 export const createCafeReservation = async (payload: {
   guestName: string;

@@ -3,6 +3,7 @@ import Workspace from "../models/Workspace.js";
 import WorkspaceMember from "../models/WorkspaceMember.js";
 import HostUser from "../models/HostUser.js";
 import VisitorLog from "../models/VisitorLog.js";
+import WebsiteLead from "../models/WebsiteLead.js";
 import { Client } from "../models/Client.js";
 import { Role } from "../models/Role.js";
 import Department from "../models/Department.js";
@@ -12,6 +13,7 @@ import { VISITOR_MEMBER_GRANT_ALIASES, VISITOR_PERMISSION_KEYS } from "../config
 import { getZonedDateKey, normalizeTimeZone } from "../utils/workspaceLocalization.js";
 import { createNotification } from "../utils/notify.js";
 import { resolveRequestedWorkspaceId, resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
+import { buildBadgeNo, buildVisitorCode } from "../utils/visitorCodes.js";
 
 const FRONTDESK_ROLES = new Set(["owner", "founder", "super_admin", "admin", "admin_manager", "manager"]);
 const MODULE_ADMIN_ROLES = new Set(["owner", "founder", "super_admin"]);
@@ -23,9 +25,6 @@ const normalizeRole = (value = "") =>
     .replace(/[\s-]+/g, "_");
 
 const toId = (value: unknown) => String(value || "");
-
-const buildVisitorCode = () => `VIS-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-const buildBadgeNo = () => `B-${Math.floor(1000 + Math.random() * 9000)}`;
 
 const getActorDisplayName = async (userId: string) => {
   if (!userId) return "";
@@ -186,6 +185,11 @@ const formatVisitor = (visitor: any) => ({
   meetingTargetValue: visitor?.meetingTargetValue || "",
   approvalStatus: visitor?.approvalStatus || "pending",
   status: visitor?.status || "pending",
+  source: visitor?.source || "frontdesk",
+  visitDate: visitor?.visitDate || null,
+  leadId: toId(visitor?.leadId),
+  approvedByUserId: toId(visitor?.approvedBy),
+  approvedAt: visitor?.approvedAt || null,
   rejectionReason: visitor?.rejectionReason || "",
   notes: visitor?.notes || "",
   badgeNo: visitor?.badgeNo || "",
@@ -209,6 +213,11 @@ const formatVisitor = (visitor: any) => ({
   checkedInByUserId: toId(visitor?.checkedInByUser),
   checkedInByName: visitor?.checkedInByName || "",
   checkOutAt: visitor?.checkOutAt || null,
+  // Pre-registered website tour: when the guest is expected, not when the
+  // pass was created.
+  scheduledDate: visitor?.scheduledDate || null,
+  scheduledTime: visitor?.scheduledTime || "",
+  leadId: toId(visitor?.leadId),
   checkedOutByUserId: toId(visitor?.checkedOutByUser),
   checkedOutByName: visitor?.checkedOutByName || "",
   createdAt: visitor?.createdAt || null,
@@ -666,6 +675,10 @@ export const createVisitor = async (req, res, next) => {
     }
     const now = new Date();
     const actorName = await getActorDisplayName(toId(req.user));
+    // Set only when the form was opened from a lead ("Schedule a Visit" on All
+    // Leads) — the pass is then stamped back on that lead below.
+    const sourceLeadId = String(payload.leadId || "").trim();
+    const hasSourceLead = /^[a-f0-9]{24}$/i.test(sourceLeadId);
 
     const visitor = await VisitorLog.create({
       workspace: workspace._id,
@@ -715,8 +728,32 @@ export const createVisitor = async (req, res, next) => {
       moveInTimeline: String(payload.moveInTimeline || "").trim(),
       followUpDate: String(payload.followUpDate || "").trim(),
       tourNotes: String(payload.tourNotes || "").trim(),
+      leadId: hasSourceLead ? sourceLeadId : null,
       source: "frontdesk",
     });
+
+    // Stamp the issued pass on the originating lead (workspace-scoped, so a
+    // foreign leadId can never be written). Without this the lead popup keeps
+    // offering "Schedule a Visit" for a guest who already has a pass.
+    if (hasSourceLead) {
+      try {
+        await WebsiteLead.updateOne(
+          {
+            _id: sourceLeadId,
+            $or: [
+              { workspaceId: String(workspace._id) },
+              { escalatedWorkspaceId: String(workspace._id) },
+            ],
+          },
+          { $set: { visitorId: visitor._id, bookingCode: visitor.visitorCode } },
+        ).exec();
+      } catch (leadLinkError) {
+        console.warn(
+          "Visitor created, but the lead could not be linked:",
+          leadLinkError?.message || leadLinkError,
+        );
+      }
+    }
 
     if (!isDirectCheckIn && visitor.hostUser) {
       createNotification({

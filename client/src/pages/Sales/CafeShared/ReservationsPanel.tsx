@@ -1,10 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { CalendarCheck, CalendarClock, ChevronDown, Loader2, LogIn, Plus, Users, X, XCircle } from "lucide-react";
+import { CalendarCheck, CalendarClock, ChevronDown, Loader2, LogIn, Plus, Receipt, Users, X, XCircle } from "lucide-react";
 import { useAppConfirm } from "../../../components/app/AppConfirmProvider";
 import DatePickerField from "../../../components/ui/DatePickerField";
 import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
-import DataTable from "../../../components/page/DataTable";
 import {
   createCafeReservation,
   getCafeReservations,
@@ -22,16 +21,22 @@ const PRIMARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-50";
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50";
+const TOOLBAR =
+  "p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50";
+const TH = "px-3.5 py-2";
+const TD = "px-3.5 py-2 text-[12px] font-pmedium text-slate-900";
 
-const STATUS_TONE: Record<CafeReservationStatus, "blue" | "emerald" | "amber" | "red"> = {
+const STATUS_TONE: Record<CafeReservationStatus, "blue" | "emerald" | "slate" | "amber" | "red"> = {
   Confirmed: "blue",
   Seated: "emerald",
+  Completed: "slate",
   "No-show": "amber",
   Cancelled: "red",
 };
 const TONE_CLASS: Record<string, string> = {
   blue: "border-blue-200 bg-blue-50 text-blue-700",
   emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  slate: "border-slate-200 bg-slate-50 text-slate-600",
   amber: "border-amber-200 bg-amber-50 text-amber-700",
   red: "border-red-200 bg-red-50 text-red-700",
 };
@@ -45,6 +50,24 @@ const todayInput = () => {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
+
+const dateKeyOf = (value: string | Date) => {
+  const date = new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+// Broadest scope first and selected by default: a host opening Reservations
+// wants to see everything that exists before narrowing to today's service.
+const DATE_PILLS = ["All", "Today", "Upcoming"] as const;
+type DatePill = (typeof DATE_PILLS)[number];
+
+const emptyRow = (colSpan: number, message: string) => (
+  <tr>
+    <td colSpan={colSpan} className="bg-slate-50/50 py-20 text-center text-slate-400">
+      <p className="text-sm font-pmedium">{message}</p>
+    </td>
+  </tr>
+);
 
 export default function ReservationsPanel({
   tables,
@@ -68,11 +91,15 @@ export default function ReservationsPanel({
   onTakeOrder?: (reservation: CafeReservation, tableId: string) => void;
 }) {
   const { prompt } = useAppConfirm();
-  const [date, setDate] = useState(todayInput());
+  // Never date-scoped on the server — a reservation booked for a future date
+  // (e.g. accepted from a website lead) stays visible instead of hiding
+  // until that date arrives. Today/Upcoming/All below is a client-side
+  // filter over this same list.
   const [reservations, setReservations] = useState<CafeReservation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | CafeReservationStatus>("All");
+  const [datePill, setDatePill] = useState<DatePill>("All");
   const [showCreate, setShowCreate] = useState(false);
   const [seatPicker, setSeatPicker] = useState<CafeReservation | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -80,7 +107,7 @@ export default function ReservationsPanel({
   const load = async () => {
     setIsLoading(true);
     try {
-      const res = await getCafeReservations(date, requestParams);
+      const res = await getCafeReservations(undefined, requestParams);
       setReservations(Array.isArray(res?.data?.data) ? res.data.data : []);
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to load reservations."));
@@ -92,15 +119,22 @@ export default function ReservationsPanel({
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, requestParams?.unitScope]);
+  }, [requestParams?.unitScope]);
 
   const tableName = (id: string | null) => tables.find((table) => table._id === id)?.name || "Any table";
 
-  const confirmedCount = reservations.filter((r) => r.status === "Confirmed").length;
-  const seatedCount = reservations.filter((r) => r.status === "Seated").length;
-  const closedCount = reservations.filter((r) => r.status === "No-show" || r.status === "Cancelled").length;
-  const share = (value: number) => reservations.length ? Math.round((value / reservations.length) * 100) : 0;
-  const filteredReservations = reservations.filter((reservation) => {
+  const visibleReservations = reservations.filter((reservation) => {
+    if (datePill === "All") return true;
+    const key = dateKeyOf(reservation.reservationAt);
+    const today = todayInput();
+    return datePill === "Today" ? key === today : key >= today;
+  });
+
+  const confirmedCount = visibleReservations.filter((r) => r.status === "Confirmed").length;
+  const seatedCount = visibleReservations.filter((r) => r.status === "Seated").length;
+  const closedCount = visibleReservations.filter((r) => r.status === "Completed" || r.status === "No-show" || r.status === "Cancelled").length;
+  const share = (value: number) => visibleReservations.length ? Math.round((value / visibleReservations.length) * 100) : 0;
+  const filteredReservations = visibleReservations.filter((reservation) => {
     if (statusFilter !== "All" && reservation.status !== statusFilter) return false;
     const needle = query.trim().toLowerCase();
     if (!needle) return true;
@@ -108,10 +142,10 @@ export default function ReservationsPanel({
       .some((value) => String(value || "").toLowerCase().includes(needle));
   });
   const reservationCards: MetricCard[] = [
-    { label: "Reservations", value: reservations.length, note: "Bookings on the selected date", badge: `${confirmedCount} upcoming`, progress: reservations.length ? 100 : 0, icon: CalendarClock, tone: "blue" },
+    { label: "Reservations", value: visibleReservations.length, note: "Bookings on the selected date", badge: `${confirmedCount} upcoming`, progress: visibleReservations.length ? 100 : 0, icon: CalendarClock, tone: "blue" },
     { label: "Upcoming", value: confirmedCount, note: "Confirmed guests yet to arrive", badge: confirmedCount ? "Waiting" : "Clear", progress: share(confirmedCount), icon: CalendarCheck, tone: "violet" },
     { label: "Seated", value: seatedCount, note: "Guests already assigned a table", badge: `${share(seatedCount)}% seated`, progress: share(seatedCount), icon: LogIn, tone: "emerald" },
-    { label: "Closed", value: closedCount, note: "No-shows and cancellations", badge: closedCount ? "Closed" : "None", progress: share(closedCount), icon: XCircle, tone: "rose" },
+    { label: "Closed", value: closedCount, note: "Completed, no-shows and cancellations", badge: closedCount ? "Closed" : "None", progress: share(closedCount), icon: XCircle, tone: "rose" },
   ];
 
   const seat = async (reservation: CafeReservation, tableId?: string) => {
@@ -178,21 +212,26 @@ export default function ReservationsPanel({
     <div className="flex flex-col gap-4">
       <MetricCardGrid tourId="cafe-orders-reservations-summary" columns={4} cards={reservationCards} />
 
-      <DataTable
-        tableTourId="cafe-orders-reservations-table"
-        rows={filteredReservations}
-        rowKey={(reservation) => reservation._id}
-        loading={isLoading}
-        pageSize={15}
-        emptyText="No reservations match this date and filter."
-        emptyIcon={CalendarClock}
-        searchValue={query}
-        onSearchChange={setQuery}
-        searchPlaceholder="Search guest, phone, table, or status..."
-        searchTourId="cafe-orders-reservations-search"
-        filters={(
-          <div data-tour="cafe-orders-reservations-toolbar" className="flex items-center gap-2">
-            <DatePickerField value={date} onChange={setDate} ariaLabel="Reservation date" placeholder="Reservation date" size="compact" className="w-[154px]" />
+      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
+        <div data-tour="cafe-orders-reservations-toolbar" className={TOOLBAR}>
+          <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+            <div className="flex gap-1">
+              {DATE_PILLS.map((datePillOption) => (
+                <button
+                  key={datePillOption}
+                  type="button"
+                  onClick={() => setDatePill(datePillOption)}
+                  className={`rounded-2xl px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                    datePill === datePillOption ? "bg-[#2563EB] text-white shadow-sm" : "bg-white text-slate-500 hover:bg-slate-100"
+                  }`}
+                >
+                  {datePillOption}
+                </button>
+              ))}
+            </div>
+            <div className="relative flex-1 min-w-[180px] xl:min-w-[220px]">
+              <input data-tour="cafe-orders-reservations-search" className={FIELD} placeholder="Search guest, phone, table, or status..." value={query} onChange={(event) => setQuery(event.target.value)} />
+            </div>
             <div className="relative flex items-center">
               <select
                 value={statusFilter}
@@ -209,34 +248,86 @@ export default function ReservationsPanel({
               <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
             </div>
           </div>
-        )}
-        toolbarActions={allowCreate ? (
-          <button type="button" onClick={() => setShowCreate(true)} className={PRIMARY_BUTTON}>
-            <Plus size={14} /> New Reservation
-          </button>
-        ) : undefined}
-        columns={[
-          { key: "time", header: "Time", render: (reservation) => new Date(reservation.reservationAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) },
-          { key: "guest", header: "Guest", render: (reservation) => <>{reservation.guestName}{reservation.guestPhone ? <span className="block text-[10px] text-slate-400">{reservation.guestPhone}</span> : null}</> },
-          { key: "party", header: "Party", className: "text-center", render: (reservation) => <span className="inline-flex items-center gap-1"><Users size={11} className="text-slate-400" />{reservation.partySize}</span> },
-          { key: "table", header: "Table", render: (reservation) => tableName(reservation.tableId) },
-          { key: "status", header: "Status", className: "text-center", render: (reservation) => <span className={pill(STATUS_TONE[reservation.status])} title={reservation.status === "Cancelled" && reservation.cancelReason ? `Reason: ${reservation.cancelReason}` : undefined}>{reservation.status}</span> },
-        ]}
-        actions={(reservation) => reservation.status === "Confirmed" ? (
-          <>
-            <button type="button" data-tour="cafe-orders-reservations-action" onClick={() => handleSeatClick(reservation)} disabled={busyId === reservation._id} className={onTakeOrder ? PRIMARY_BUTTON : SECONDARY_BUTTON} title={onTakeOrder ? "Seat and take their order" : "Seat guest"}>
-              <LogIn size={13} /> {onTakeOrder ? "Take Order" : "Seat"}
+          {allowCreate && (
+            <button type="button" onClick={() => setShowCreate(true)} className={PRIMARY_BUTTON}>
+              <Plus size={14} /> New Reservation
             </button>
-            <button type="button" onClick={() => markNoShow(reservation)} disabled={busyId === reservation._id} className="rounded-xl px-2.5 py-2 text-[9px] font-pmedium uppercase tracking-wider text-amber-600 hover:bg-amber-50">No-show</button>
-            <button type="button" onClick={() => cancel(reservation)} disabled={busyId === reservation._id} className="rounded-xl px-2.5 py-2 text-[9px] font-pmedium uppercase tracking-wider text-rose-600 hover:bg-rose-50">Cancel</button>
-          </>
-        ) : null}
-      />
+          )}
+        </div>
+        <div data-tour="cafe-orders-reservations-table" className="min-h-0 flex-1 overflow-auto">
+          <table className="min-w-[900px] w-full text-left">
+            <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
+              <tr>
+                <th className={TH}>Date &amp; Time</th>
+                <th className={TH}>Guest</th>
+                <th className={`${TH} text-center`}>Party</th>
+                <th className={TH}>Table</th>
+                <th className={`${TH} text-center`}>Status</th>
+                <th className={`${TH} text-center`}>Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {isLoading ? (
+                emptyRow(6, "Loading...")
+              ) : filteredReservations.length === 0 ? (
+                emptyRow(6, reservations.length === 0 ? "No reservations yet." : "No reservations match these filters.")
+              ) : (
+                filteredReservations.map((reservation) => (
+                  <tr key={reservation._id} className="transition-all hover:bg-blue-50/30">
+                    <td className={TD}>
+                      {new Date(reservation.reservationAt).toLocaleDateString([], { day: "2-digit", month: "short" })}{" "}
+                      ·{" "}
+                      {new Date(reservation.reservationAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </td>
+                    <td className={TD}>
+                      {reservation.guestName}
+                      {reservation.guestPhone && <span className="block text-[10px] font-pmedium text-slate-400">{reservation.guestPhone}</span>}
+                    </td>
+                    <td className={`${TD} text-center`}><Users size={11} className="inline mr-1 text-slate-400" />{reservation.partySize}</td>
+                    <td className={`${TD} text-slate-500`}>{tableName(reservation.tableId)}</td>
+                    <td className="px-3.5 py-2 text-center">
+                      <span className={pill(STATUS_TONE[reservation.status])} title={reservation.status === "Cancelled" && reservation.cancelReason ? `Reason: ${reservation.cancelReason}` : undefined}>
+                        {reservation.status}
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-2 text-center">
+                      {reservation.status === "Seated" && onTakeOrder && (
+                        <button
+                          type="button"
+                          onClick={() => reservation.tableId && onTakeOrder(reservation, reservation.tableId)}
+                          disabled={busyId === reservation._id || !reservation.tableId}
+                          className={PRIMARY_BUTTON}
+                          title={reservation.tableId ? "Open this guest's order" : "Assign a table before taking an order"}
+                        >
+                          <Receipt size={13} /> Order
+                        </button>
+                      )}
+                      {reservation.status === "Confirmed" && (
+                        <div className="flex items-center justify-center gap-2">
+                          <button type="button" data-tour="cafe-orders-reservations-action" onClick={() => handleSeatClick(reservation)} disabled={busyId === reservation._id} className={onTakeOrder ? PRIMARY_BUTTON : SECONDARY_BUTTON} title={onTakeOrder ? "Seat and take their order" : "Seat guest"}>
+                            <LogIn size={13} /> {onTakeOrder ? "Take Order" : "Seat"}
+                          </button>
+                          <button type="button" onClick={() => markNoShow(reservation)} disabled={busyId === reservation._id} className="rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-amber-600 hover:bg-amber-50">
+                            No-show
+                          </button>
+                          <button type="button" onClick={() => cancel(reservation)} disabled={busyId === reservation._id} className="rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 hover:bg-rose-50">
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       {showCreate && (
         <CreateReservationDialog
           tables={tables}
-          defaultDate={date}
+          defaultDate={todayInput()}
           onClose={() => setShowCreate(false)}
           onCreated={async () => {
             setShowCreate(false);

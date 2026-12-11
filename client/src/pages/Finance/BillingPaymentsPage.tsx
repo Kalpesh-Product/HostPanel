@@ -53,6 +53,7 @@ import ExportReportModal, { type ExportParams } from '@/components/ExportReportM
 import ReportExportButton from '@/components/ReportExportButton';
 import { isDateInExportPeriod } from '@/utils/export-period';
 import FilterSelect from "@/components/page/FilterSelect";
+import { BookingPayoutRevenue } from './BookingPayoutRevenue';
 
 // Page header per dedicated section route — mirrors the dashboard module card titles.
 const BILLING_SECTION_META: Record<string, { title: string; subtitle: string }> = {
@@ -2179,6 +2180,12 @@ export function BillingPaymentsPage() {
           )}
 
           {/* ── Bookings ── */}
+          {activeTab === 'bookings' && (
+            <BookingPayoutRevenue
+              bookingType="MeetingRoom"
+              workspaceId={isFounder && unitScope !== 'current' ? unitScope : undefined}
+            />
+          )}
           {activeTab === 'bookings' && (
             <DataTable
               tableTourId="finance-billing-page-records"

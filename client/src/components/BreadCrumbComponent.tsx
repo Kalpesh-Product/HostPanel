@@ -696,6 +696,14 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
     ],
   },
   {
+    pattern: "/visitors/day-passes",
+    crumbs: [
+      { label: SECTION_LABELS.keyApps, path: "/key-apps" },
+      { label: "Visitor Management", path: "/visitors/dashboard" },
+      { label: "Day Pass" },
+    ],
+  },
+  {
     pattern: "/key-apps/wono-nomad",
     crumbs: [
       { label: SECTION_LABELS.keyApps, path: "/key-apps" },
@@ -759,6 +767,15 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
       { label: SECTION_LABELS.keyApps, path: "/key-apps" },
       { label: "Nomad Listings", path: "/key-apps/wono-nomad" },
       { label: "Verify Business" },
+    ],
+  },
+  {
+    pattern: "/key-apps/all-leads/list/request-payout",
+    crumbs: [
+      { label: SECTION_LABELS.keyApps, path: "/key-apps" },
+      { label: "All Leads", path: "/key-apps/all-leads" },
+      { label: "Leads", path: "/key-apps/all-leads/list" },
+      { label: "Request Payout" },
     ],
   },
   {
@@ -2509,6 +2526,20 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
       { label: "Billing & Payments" },
     ],
   },
+  ...[
+    ["hostel", "Hostel"],
+    ["coliving", "Co-Living"],
+    ["cafe", "Café"],
+    ["day-pass", "Day Pass"],
+  ].map(([service, label]) => ({
+    pattern: `/department-accesses/finance-department/billing-payments/bookings/${service}`,
+    crumbs: [
+      { label: SECTION_LABELS.departmentAccesses, path: "/department-accesses" },
+      { label: "Finance Department", path: "/department-accesses/finance-department" },
+      { label: "Billing & Payments", path: "/department-accesses/finance-department/billing-payments" },
+      { label },
+    ],
+  })),
   {
     pattern: "/department-accesses/finance-department/billing-payments/:section",
     crumbs: [

@@ -187,7 +187,7 @@ export default function VisitorsWorkspaceDashboard() {
   const isVisitorTabEnabled = (module: VisitorDashboardModule) => {
     if (
       access.plan === "basic" &&
-      !["visitor-daily", "visitor-history"].includes(module.id)
+      !["visitor-daily", "visitor-history", "visitor-day-pass"].includes(module.id)
     ) {
       return false;
     }
@@ -326,6 +326,7 @@ export default function VisitorsWorkspaceDashboard() {
 
   const moduleMetric = (moduleId: string) => {
     if (moduleId === "visitor-daily") return lists.liveVisitors.length;
+    if (moduleId === "visitor-day-pass") return "Flexi";
     if (moduleId === "visitor-history") return lists.visitorHistory.length;
     if (moduleId === "visitor-bookings") return bookings.length;
     if (moduleId === "visitor-clients") return lists.clients.length;
@@ -475,6 +476,7 @@ export default function VisitorsWorkspaceDashboard() {
             const Icon = module.icon;
             const moduleMeta: Record<string, string> = {
               "visitor-daily": `${lists.liveVisitors.length + lists.pendingVisitors.length + lists.approvedVisitors.length} today`,
+              "visitor-day-pass": `${lists.liveVisitors.length + lists.pendingVisitors.length + lists.approvedVisitors.length} today`,
               "visitor-history": `${lists.visitorHistory.length} logged`,
               "visitor-bookings": `${bookings.length} bookings`,
               "visitor-clients": `${lists.clients.length} clients`,
@@ -493,6 +495,7 @@ export default function VisitorsWorkspaceDashboard() {
                   : "This tab has not been granted for your access",
               state: {
                 fromSection: "visitors-dashboard",
+                openDayPassWalkIn: module.id === "visitor-day-pass",
               },
             };
           })}

@@ -46,6 +46,7 @@ import {
   getVirtualOfficeRentRecords,
   markVirtualOfficeRentPaid,
   getIncomeLedgerRecords,
+  getBookingPayoutRevenue,
   listRevenueEntries,
   createRevenueEntry,
   confirmRevenueEntry,
@@ -146,6 +147,7 @@ router.post("/department/send-reminder", sendReminder);
 router.post("/department/reset-rejected", resetRejectedAnnualBudget);
 
 router.get("/snapshot", listFinanceSnapshot);
+router.get("/booking-payout-revenue", getBookingPayoutRevenue);
 
 router.get("/tenant-billing", getTenantBillingSnapshot);
 router.patch("/tenant-billing/:tenantCompanyId", markTenantSecurityDepositPaid);

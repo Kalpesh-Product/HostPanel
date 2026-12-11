@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import mongoose from "mongoose";
 import { Resource } from "../models/Resource.js";
 import { RoomStaySettings } from "../models/RoomStaySettings.js";
+import { RoomStayNightAllocation } from "../models/RoomStayNightAllocation.js";
 import Workspace from "../models/Workspace.js";
 import { uploadFileToS3 } from "../config/s3config.js";
 import {
@@ -68,6 +69,202 @@ const conflict = (message: string) => {
     error.statusCode = 409;
     return error;
 };
+
+export const occupiedDormBeds = (bookings: any[] = []) => {
+    const occupied = new Set<number>();
+    for (const booking of bookings) {
+        const numbers = Array.isArray(booking?.bedNumbers) && booking.bedNumbers.length
+            ? booking.bedNumbers
+            : [booking?.bedNumber];
+        for (const value of numbers) {
+            const bed = Number(value);
+            if (Number.isInteger(bed) && bed > 0) occupied.add(bed);
+        }
+    }
+    return occupied;
+};
+
+export const allocateDormBeds = (capacity: number, bookings: any[] = [], requested = 1) => {
+    const occupied = occupiedDormBeds(bookings);
+    const available: number[] = [];
+    for (let bed = 1; bed <= Math.max(0, Number(capacity) || 0); bed += 1) {
+        if (!occupied.has(bed)) available.push(bed);
+        if (available.length === requested) break;
+    }
+    return available;
+};
+
+const isDuplicateBookingCodeError = (error: any) =>
+    Number(error?.code) === 11000 && Boolean(error?.keyPattern?.bookingCode || error?.keyValue?.bookingCode);
+
+// Global-unique bookingCode + per-workspace bookingNumber, with retry on a
+// collision — mirrors meetingRoomBookingController.ts's
+// createBookingWithUniqueCode so RoomStayBooking (co-living/hostel) gets the
+// same "RS-xxxx" guarantee MeetingRoomBooking gets for "MRB-xxxx".
+export async function createRoomStayWithUniqueCode(payload: Record<string, any>) {
+    const maxAttempts = 5;
+    // "HS-" for hostel dorm beds, "CL-" for co-living rooms — distinct from
+    // each other (and from meeting rooms' "MRB-") so a bare code is
+    // self-identifying wherever it shows up (invoices, payment records,
+    // emails), not ambiguous. Both still draw from the same global
+    // bookingNumber counter, so uniqueness is unaffected.
+    const codePrefix = payload.roomType === "Dorm" ? "HS" : "CL";
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        const lastBooking = await RoomStayBooking.findOne({})
+            .sort({ bookingNumber: -1 })
+            .select("bookingNumber")
+            .lean()
+            .exec();
+        const lastBookingNumber = Number(lastBooking?.bookingNumber);
+        const bookingNumber = Number.isFinite(lastBookingNumber)
+            ? Math.max(1001, lastBookingNumber + 1)
+            : 1001;
+
+        try {
+            return await RoomStayBooking.create({
+                ...payload,
+                bookingNumber,
+                bookingCode: `${codePrefix}-${bookingNumber}`,
+            });
+        } catch (error: any) {
+            if (!isDuplicateBookingCodeError(error) || attempt === maxAttempts - 1) {
+                throw error;
+            }
+        }
+    }
+
+    throw new Error("Unable to allocate a unique room-stay booking code");
+}
+
+const stayNightKeys = (checkIn: Date, checkOut: Date) => {
+    const keys: string[] = [];
+    const cursor = new Date(checkIn.getFullYear(), checkIn.getMonth(), checkIn.getDate());
+    const end = new Date(checkOut.getFullYear(), checkOut.getMonth(), checkOut.getDate());
+    while (cursor < end) {
+        keys.push(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`);
+        cursor.setDate(cursor.getDate() + 1);
+    }
+    return keys;
+};
+
+// A short-lived unique allocation closes the check-then-create race: two
+// requests cannot claim the same room/bed night even if they arrive together.
+export async function createRoomStayAtomically(payload: Record<string, any>) {
+    const holdId = String(payload.holdId || new mongoose.Types.ObjectId());
+    const bedNumbers = payload.roomType === "Dorm"
+        ? (Array.isArray(payload.bedNumbers) && payload.bedNumbers.length ? payload.bedNumbers : [payload.bedNumber])
+        : [0];
+    const nightKeys = stayNightKeys(new Date(payload.checkIn), new Date(payload.checkOut));
+    try {
+        if (payload.holdId) {
+            const expected = bedNumbers.length * nightKeys.length;
+            const held = await RoomStayNightAllocation.countDocuments({
+                holdId,
+                roomId: payload.roomId,
+                expiresAt: { $gt: new Date() },
+            });
+            if (held !== expected) throw conflict("The payment hold expired. Check availability before confirming this stay.");
+        } else {
+            await RoomStayNightAllocation.insertMany(
+                bedNumbers.flatMap((bedNumber) => nightKeys.map((dateKey) => ({
+                    holdId,
+                    roomId: payload.roomId,
+                    bedNumber,
+                    dateKey,
+                    expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+                }))),
+                { ordered: true },
+            );
+        }
+        const { holdId: _holdId, ...bookingPayload } = payload;
+        return await createRoomStayWithUniqueCode(bookingPayload);
+    } catch (error: any) {
+        if (Number(error?.code) === 11000) throw conflict("That room or bed was just reserved by another booking. Refresh availability and try again.");
+        throw error;
+    } finally {
+        await RoomStayNightAllocation.deleteMany({ holdId }).catch(() => undefined);
+    }
+}
+
+export async function createRoomStayPaymentHold({
+    leadId,
+    room,
+    checkIn,
+    checkOut,
+    requestedBeds = 1,
+    expiresAt,
+}: {
+    leadId: any;
+    room: any;
+    checkIn: Date;
+    checkOut: Date;
+    requestedBeds?: number;
+    expiresAt: Date;
+}) {
+    const now = new Date();
+    const existing: any[] = await RoomStayNightAllocation.find({ leadId, expiresAt: { $gt: now } }).lean();
+    if (existing.length) {
+        return {
+            holdId: existing[0].holdId,
+            bedNumbers: [...new Set(existing.map((entry) => Number(entry.bedNumber)))].filter((bed) => bed > 0),
+            expiresAt: existing[0].expiresAt,
+        };
+    }
+
+    await RoomStayNightAllocation.deleteMany({ leadId });
+    const nightKeys = stayNightKeys(checkIn, checkOut);
+    if (!nightKeys.length) throw badRequest("Choose a valid check-in and check-out date.");
+
+    const bookings: any[] = await RoomStayBooking.find({
+        roomId: room._id,
+        status: { $in: ROOM_STAY_OPEN_STATUSES },
+        checkIn: { $lt: checkOut },
+        checkOut: { $gt: checkIn },
+    }).select("bedNumber bedNumbers").lean();
+    const activeHolds: any[] = await RoomStayNightAllocation.find({
+        roomId: room._id,
+        dateKey: { $in: nightKeys },
+        expiresAt: { $gt: now },
+    }).select("bedNumber").lean();
+
+    const bedNumbers = room.type === "Dorm"
+        ? allocateDormBeds(room.capacity || 1, [
+            ...bookings,
+            ...activeHolds.map((entry) => ({ bedNumber: entry.bedNumber })),
+        ], requestedBeds)
+        : [];
+    if (room.type === "Dorm" && bedNumbers.length !== requestedBeds) {
+        throw conflict(`${room.name} does not have ${requestedBeds} beds available for that date range.`);
+    }
+    if (room.type !== "Dorm" && (bookings.length || activeHolds.some((entry) => Number(entry.bedNumber) === 0))) {
+        throw conflict(`${room.name} is not available for that date range.`);
+    }
+
+    const holdId = new mongoose.Types.ObjectId().toString();
+    const heldBeds = room.type === "Dorm" ? bedNumbers : [0];
+    try {
+        await RoomStayNightAllocation.insertMany(
+            heldBeds.flatMap((bedNumber) => nightKeys.map((dateKey) => ({
+                holdId,
+                leadId,
+                roomId: room._id,
+                bedNumber,
+                dateKey,
+                expiresAt,
+            }))),
+            { ordered: true },
+        );
+    } catch (error: any) {
+        await RoomStayNightAllocation.deleteMany({ holdId });
+        if (Number(error?.code) === 11000) throw conflict("Those beds were just held by another guest. Refresh availability and try again.");
+        throw error;
+    }
+    return { holdId, bedNumbers, expiresAt };
+}
+
+export const releaseRoomStayPaymentHold = (holdId: string) =>
+    holdId ? RoomStayNightAllocation.deleteMany({ holdId }) : Promise.resolve();
 
 const getWorkspaceObjectId = (req: AuthenticatedRequest) => {
     const id = req.workspaceMembership?.workspace;
@@ -309,7 +506,11 @@ export async function listRoomBookings(req: AuthenticatedRequest, res: Response,
         if (to) dateFilter.$lte = to;
         if (Object.keys(dateFilter).length) filter.createdAt = dateFilter;
 
-        const bookings = await RoomStayBooking.find(filter).sort({ bookingNumber: -1 }).limit(500).lean();
+        const bookings = await RoomStayBooking.find(filter)
+            .populate("roomId", "name capacity pricePerNight floor wing chargesSecurityDeposit securityDepositAmount")
+            .sort({ bookingNumber: -1 })
+            .limit(500)
+            .lean();
         res.status(200).json({ success: true, message: "Bookings loaded successfully.", data: bookings });
     } catch (error) {
         next(error);
@@ -503,7 +704,6 @@ export async function createRoomBooking(req: AuthenticatedRequest, res: Response
         if (isDirectPaidBooking && normalizedPaymentMethod !== "Cash" && !normalizedTransactionNumber) {
             throw badRequest("Transaction or reference number is required for non-cash payment.");
         }
-        const latest = await RoomStayBooking.findOne({ workspaceId }).sort({ bookingNumber: -1 }).select("bookingNumber").lean();
 
         // Security deposit is sourced from the room's own configuration at
         // booking time — if the room doesn't charge one, these all resolve
@@ -527,9 +727,8 @@ export async function createRoomBooking(req: AuthenticatedRequest, res: Response
             ? await uploadRoomStayAttachment("security-deposit", workspaceId, securityDepositProofInput)
             : null;
 
-        const booking = await RoomStayBooking.create({
+        const booking = await createRoomStayAtomically({
             workspaceId,
-            bookingNumber: (latest?.bookingNumber || 0) + 1,
             roomId,
             roomType: room.type,
             bookingSource: ["Walk-in", "Phone", "Website", "Partner"].includes(String(bookingSource || ""))
@@ -540,6 +739,7 @@ export async function createRoomBooking(req: AuthenticatedRequest, res: Response
             bedNumbers,
             guestName: String(guestName).trim(),
             guestPhone: String(guestPhone || "").trim(),
+            attendees: bedMultiplier,
             guestEmail: normalizedGuestEmail,
             guestAge: Number.isInteger(guestAge) ? guestAge : null,
             guestCountry: String(guestCountry || "").trim(),
@@ -586,6 +786,37 @@ export async function createRoomBooking(req: AuthenticatedRequest, res: Response
     }
 }
 
+export async function sendRoomStayConfirmation(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+        const workspaceId = getWorkspaceObjectId(req);
+        const bookingId = parseObjectId(req.params.bookingId, "Invalid booking.");
+        const booking: any = await RoomStayBooking.findOne({ _id: bookingId, workspaceId })
+            .populate("roomId", "name location floor wing")
+            .lean();
+        if (!booking) throw notFound("Booking not found.");
+        const recipient = String(booking.guestEmail || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+            throw badRequest("No valid guest email is attached to this booking.");
+        }
+        const roomName = String(booking.roomId?.name || (booking.roomType === "Dorm" ? "Dorm" : "Room"));
+        const checkIn = new Date(booking.checkIn).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+        const checkOut = new Date(booking.checkOut).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+        const bedLabel = booking.roomType === "Dorm" && booking.bedNumbers?.length
+            ? `<p><strong>Beds:</strong> ${booking.bedNumbers.join(", ")}</p>`
+            : "";
+        const { sendMail } = await import("../config/mailer.js");
+        await sendMail({
+            to: recipient,
+            subject: `${booking.roomType === "Dorm" ? "Hostel" : "Co-living"} Booking Confirmed — ${booking.bookingCode}`,
+            html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172033"><h1>Booking Confirmed</h1><p>Hi <strong>${booking.guestName}</strong>, your ${booking.roomType === "Dorm" ? "hostel beds" : "co-living room"} are reserved.</p><div style="border:1px solid #dbe3ef;border-radius:12px;padding:18px"><p><strong>Booking ID:</strong> ${booking.bookingCode}</p><p><strong>${booking.roomType === "Dorm" ? "Dorm" : "Room"}:</strong> ${roomName}</p>${bedLabel}<p><strong>Stay:</strong> ${checkIn} – ${checkOut} (${booking.nights} night${booking.nights === 1 ? "" : "s"})</p><p><strong>Guests:</strong> ${booking.attendees}</p><p><strong>Paid:</strong> ${booking.amountPaid}</p></div></div>`,
+            text: `Booking confirmed. ID: ${booking.bookingCode}. ${roomName}, ${checkIn} to ${checkOut}.`,
+        });
+        return res.status(200).json({ success: true, message: "Confirmation email sent." });
+    } catch (error) {
+        next(error);
+    }
+}
+
 export async function updateRoomBookingStatus(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
         const workspaceId = getWorkspaceObjectId(req);
@@ -622,6 +853,203 @@ export async function updateRoomBookingStatus(req: AuthenticatedRequest, res: Re
 
         booking.status = status;
         if (status === "Cancelled") booking.cancelReason = reason;
+        await booking.save();
+
+        res.status(200).json({ success: true, message, data: booking });
+    } catch (error) {
+        next(error);
+    }
+}
+
+// PATCH /api/v1/room-stays/bookings/:bookingId/check-in — the front-desk
+// moment ID verification and the security deposit actually get collected.
+// A website booking never had either; a walk-in booking already collected
+// them at creation, but check-in re-confirms them for every channel alike.
+export async function checkInRoomStayBooking(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+        const workspaceId = getWorkspaceObjectId(req);
+        const bookingId = parseObjectId(req.params.bookingId, "Invalid booking.");
+        const booking = await RoomStayBooking.findOne({ _id: bookingId, workspaceId });
+        if (!booking) throw notFound("Booking not found.");
+        if (booking.status !== "Booked") throw conflict("Only a booked stay can be checked in.");
+
+        const now = new Date();
+        if (now < booking.checkIn) throw conflict(`Check-in isn't allowed before ${booking.checkIn.toLocaleString()}.`);
+
+        const {
+            guestName,
+            guestPhone,
+            guestEmail,
+            additionalGuests: rawAdditionalGuests,
+            notes,
+            idProofType,
+            idProofNumber,
+            guestAge: rawGuestAge,
+            guestGender,
+            guestCountry,
+            guestState,
+            guestCity,
+            guestAddress,
+            emergencyContactName,
+            emergencyContactPhone,
+            securityDepositCollected: rawSecurityDepositCollected,
+            securityDepositPaymentMethod,
+            securityDepositTxn,
+        } = req.body || {};
+
+        // A website booking arrives with only a name (often a partial one) —
+        // check-in is the front desk's chance to correct and complete the
+        // primary guest's contact details before they're locked into the stay.
+        if (!String(guestName || "").trim()) throw badRequest("Guest name is required.");
+        if (!String(guestPhone || "").trim()) throw badRequest("Guest phone number is required.");
+        const normalizedGuestEmail = String(guestEmail || "").trim().toLowerCase();
+
+        // Additional guests (multi-bed dorm bookings) can arrive as a
+        // stringified array through multipart, or as a real array on JSON.
+        let parsedAdditionalGuests: Array<{ name: string; age: number; gender: string }> | null = null;
+        if (rawAdditionalGuests) {
+            try {
+                const parsed = typeof rawAdditionalGuests === "string" ? JSON.parse(String(rawAdditionalGuests)) : rawAdditionalGuests;
+                if (!Array.isArray(parsed)) throw new Error("Additional guests must be an array.");
+                parsedAdditionalGuests = parsed.map((guest) => ({
+                    name: String(guest?.name || "").trim(),
+                    age: Number(guest?.age),
+                    gender: String(guest?.gender || "").trim(),
+                }));
+            } catch {
+                throw badRequest("Enter valid details for the additional guests.");
+            }
+            const invalidGuest = parsedAdditionalGuests.some(
+                (guest) => !guest.name || !Number.isInteger(guest.age) || guest.age < 1 || guest.age > 120 || !guest.gender
+            );
+            if (invalidGuest) throw badRequest("Complete the name, age and gender for every additional guest.");
+        }
+
+        if (!String(idProofType || "").trim()) throw badRequest("ID proof type is required.");
+        if (!String(idProofNumber || "").trim()) throw badRequest("ID proof number is required.");
+        const guestAge = Number(rawGuestAge);
+        if (!Number.isInteger(guestAge) || guestAge < 1 || guestAge > 120) throw badRequest("Enter a valid guest age.");
+        if (!String(guestGender || "").trim()) throw badRequest("Guest gender is required.");
+        if (!String(guestCountry || "").trim()) throw badRequest("Guest country is required.");
+        if (!String(guestState || "").trim()) throw badRequest("Guest state is required.");
+        if (!String(guestCity || "").trim()) throw badRequest("Guest city is required.");
+        if (!String(guestAddress || "").trim()) throw badRequest("Guest address is required.");
+        const hasEmergencyName = Boolean(String(emergencyContactName || "").trim());
+        const hasEmergencyPhone = Boolean(String(emergencyContactPhone || "").trim());
+        if (hasEmergencyName !== hasEmergencyPhone) {
+            throw badRequest("Enter both emergency contact name and phone, or leave both blank.");
+        }
+
+        // A walk-in booking already collected this at creation — only a
+        // website booking arrives with none, so only THEN is a fresh upload required.
+        const idProofFileInput = req.files?.idProofFile?.[0];
+        if (!idProofFileInput && !booking.idProofFile) throw badRequest("Attach the guest's ID proof document.");
+        const idProofFile = idProofFileInput
+            ? await uploadRoomStayAttachment("id-proof", workspaceId, idProofFileInput)
+            : booking.idProofFile;
+
+        // Re-resolved from the room's CURRENT configuration — a website
+        // booking's deposit fields were never set at creation.
+        const room = await Resource.findOne({ _id: booking.roomId, workspaceId })
+            .select("chargesSecurityDeposit securityDepositAmount")
+            .lean();
+        const securityDepositRequired = Boolean(room?.chargesSecurityDeposit);
+        const securityDepositAmount = securityDepositRequired ? roundMoney(Number(room?.securityDepositAmount) || 0) : 0;
+
+        let securityDepositCollected = 0;
+        if (securityDepositRequired && rawSecurityDepositCollected !== undefined) {
+            const numericSecurityDepositCollected = Number(rawSecurityDepositCollected);
+            if (!Number.isFinite(numericSecurityDepositCollected) || numericSecurityDepositCollected < 0 || numericSecurityDepositCollected > securityDepositAmount) {
+                throw badRequest("Enter a valid security deposit amount collected.");
+            }
+            securityDepositCollected = roundMoney(numericSecurityDepositCollected);
+        }
+        if (securityDepositCollected > 0 && !String(securityDepositPaymentMethod || "").trim()) {
+            throw badRequest("Select how the security deposit was collected.");
+        }
+
+        const securityDepositProofInput = req.files?.securityDepositProof?.[0];
+        const securityDepositProof = securityDepositProofInput
+            ? await uploadRoomStayAttachment("security-deposit", workspaceId, securityDepositProofInput)
+            : null;
+
+        booking.idProofType = String(idProofType).trim();
+        booking.idProofNumber = String(idProofNumber || "").trim();
+        booking.idProofFile = idProofFile;
+        booking.guestName = String(guestName).trim();
+        booking.guestPhone = String(guestPhone || "").trim();
+        if (guestEmail !== undefined) booking.guestEmail = normalizedGuestEmail;
+        if (parsedAdditionalGuests) booking.additionalGuests = parsedAdditionalGuests;
+        if (notes !== undefined) booking.notes = String(notes || "").trim();
+        booking.guestAge = guestAge;
+        booking.guestGender = String(guestGender).trim();
+        booking.guestCountry = String(guestCountry).trim();
+        booking.guestState = String(guestState).trim();
+        booking.guestCity = String(guestCity).trim();
+        booking.guestAddress = String(guestAddress).trim();
+        booking.emergencyContactName = String(emergencyContactName || "").trim();
+        booking.emergencyContactPhone = String(emergencyContactPhone || "").trim();
+        booking.securityDepositRequired = securityDepositRequired;
+        booking.securityDepositAmount = securityDepositAmount;
+        booking.securityDepositCollected = securityDepositCollected;
+        booking.securityDepositPaymentMethod = securityDepositCollected > 0 ? String(securityDepositPaymentMethod || "").trim() : "";
+        booking.securityDepositTxn = securityDepositCollected > 0 ? String(securityDepositTxn || "").trim() : "";
+        if (securityDepositProof) booking.securityDepositProof = securityDepositProof;
+        booking.status = "Checked-in";
+        booking.actualCheckInAt = now;
+        await booking.save();
+
+        res.status(200).json({
+            success: true,
+            message: `Guest checked in — booking ${booking.bookingCode || `#${booking.bookingNumber}`} marked Checked-in.`,
+            data: booking,
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+// PATCH /api/v1/room-stays/bookings/:bookingId/check-out — damage inspection
+// and deposit settlement. refund = collected - deductions, never negative.
+export async function checkOutRoomStayBooking(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+        const workspaceId = getWorkspaceObjectId(req);
+        const bookingId = parseObjectId(req.params.bookingId, "Invalid booking.");
+        const booking = await RoomStayBooking.findOne({ _id: bookingId, workspaceId });
+        if (!booking) throw notFound("Booking not found.");
+        if (booking.status !== "Checked-in") throw conflict("Guest must be checked in before checking out.");
+
+        const { deductions: rawDeductions, deductionReason, refundMethod, refundTxn } = req.body || {};
+        const numericDeductions = rawDeductions === undefined ? 0 : Number(rawDeductions);
+        if (!Number.isFinite(numericDeductions) || numericDeductions < 0) throw badRequest("Enter a valid deduction amount.");
+        if (numericDeductions > Number(booking.securityDepositCollected || 0)) {
+            throw badRequest("Deductions cannot exceed the collected security deposit.");
+        }
+        if (numericDeductions > 0 && !String(deductionReason || "").trim()) {
+            throw badRequest("A reason is required when deducting from the deposit.");
+        }
+
+        const refundAmount = roundMoney(Math.max(0, Number(booking.securityDepositCollected || 0) - numericDeductions));
+        if (refundAmount > 0 && !String(refundMethod || "").trim()) throw badRequest("Select a refund method.");
+        if (refundAmount > 0 && String(refundMethod).trim() !== "Cash" && !String(refundTxn || "").trim()) {
+            throw badRequest("Transaction/refund reference is required for a non-cash refund.");
+        }
+
+        const now = new Date();
+        booking.actualCheckOutAt = now;
+        let message = "Booking marked Checked-out.";
+        if (now > booking.checkOut) {
+            booking.lateFeeAmount = roundMoney(Number(booking.ratePerNight) || 0);
+            booking.total = roundMoney(Number(booking.total) + booking.lateFeeAmount);
+            message = `Booking marked Checked-out. A late check-out fee of ${booking.lateFeeAmount} was added for checking out after ${booking.checkOut.toLocaleString()}.`;
+        }
+
+        booking.securityDepositDeductions = roundMoney(numericDeductions);
+        booking.securityDepositDeductionReason = numericDeductions > 0 ? String(deductionReason).trim() : "";
+        booking.securityDepositRefunded = refundAmount;
+        booking.securityDepositRefundMethod = refundAmount > 0 ? String(refundMethod || "").trim() : "";
+        booking.securityDepositRefundTxn = refundAmount > 0 ? String(refundTxn || "").trim() : "";
+        booking.status = "Checked-out";
         await booking.save();
 
         res.status(200).json({ success: true, message, data: booking });
