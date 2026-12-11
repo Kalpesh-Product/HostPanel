@@ -40,6 +40,7 @@ import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
   mergeFinanceSnapshotsAcrossUnits,
   numeric,
   rows,
@@ -546,6 +547,10 @@ export default function FinanceManagementWorkspaceDashboard() {
         approvedExtra: extra
           .filter((request) => isApprovedStatus(request.status))
           .reduce((sum, request) => sum + numeric(request.amount), 0),
+        extraCount: extra.length,
+        approvedExtraCount: extra.filter((request) =>
+          isApprovedStatus(request.status),
+        ).length,
         vendors: rows(data?.vendors).length,
         invoicePending: expenses.filter((expense) => {
           const paid = numeric(expense.actualAmount ?? expense.actualSpent) > 0;
@@ -600,6 +605,11 @@ export default function FinanceManagementWorkspaceDashboard() {
         : 0,
       pendingExtra: planRows.reduce(
         (sum, plan) => sum + plan.pendingExtra,
+        0,
+      ),
+      totalExtra: planRows.reduce((sum, plan) => sum + plan.extraCount, 0),
+      approvedExtraCount: planRows.reduce(
+        (sum, plan) => sum + plan.approvedExtraCount,
         0,
       ),
       invoicePending: planRows.reduce(
@@ -727,6 +737,8 @@ export default function FinanceManagementWorkspaceDashboard() {
                   : `${departmentSummary.planRows.length} department plan(s)`,
                 icon: Wallet,
                 tone: "blue",
+                badge: `${isFounder ? founderSummary.planRows.length : departmentSummary.planRows.length} Depts`,
+                progress: 100,
               },
               {
                 label: "Actual Spend",
@@ -734,6 +746,8 @@ export default function FinanceManagementWorkspaceDashboard() {
                 note: `${summary.utilization}% of approved budget used`,
                 icon: TrendingDown,
                 tone: (summary.utilization > 90 ? "amber" : "slate") as MetricTone,
+                badge: `${summary.utilization}% used`,
+                progress: summary.utilization,
               },
               {
                 label: "Remaining Balance",
@@ -741,6 +755,8 @@ export default function FinanceManagementWorkspaceDashboard() {
                 note: "Approved budget less recorded spend",
                 icon: PiggyBank,
                 tone: (summary.remaining ? "emerald" : "amber") as MetricTone,
+                badge: summary.remaining ? "Left" : "Spent",
+                progress: Math.max(0, 100 - summary.utilization),
               },
               {
                 label: isFounder ? "Requests Needing Action" : "Extra Requests Pending",
@@ -756,6 +772,10 @@ export default function FinanceManagementWorkspaceDashboard() {
                   : departmentSummary.pendingExtra
                     ? "amber"
                     : "emerald") as MetricTone,
+                badge: (isFounder ? founderSummary.actionable : departmentSummary.pendingExtra) ? "Action" : "Clear",
+                progress: isFounder
+                  ? (founderSummary.requestRows.length ? financeShare(founderSummary.actionable, founderSummary.requestRows.length) : 0)
+                  : (departmentSummary.totalExtra ? financeShare(departmentSummary.pendingExtra, departmentSummary.totalExtra) : 0),
               },
               {
                 label: "Approved Requests",
@@ -769,6 +789,10 @@ export default function FinanceManagementWorkspaceDashboard() {
                 note: "Annual and extra budget approvals",
                 icon: CheckCircle2,
                 tone: "emerald",
+                badge: "Approved",
+                progress: isFounder
+                  ? (founderSummary.requestRows.length ? financeShare(founderSummary.approved, founderSummary.requestRows.length) : 0)
+                  : (departmentSummary.totalExtra ? financeShare(departmentSummary.approvedExtraCount, departmentSummary.totalExtra) : 0),
               },
               {
                 label: isFounder ? "Departments Audited" : "Vendors On Record",
@@ -778,6 +802,8 @@ export default function FinanceManagementWorkspaceDashboard() {
                   : "Vendors linked to your finance plan",
                 icon: Building2,
                 tone: "slate",
+                badge: isFounder ? "Plans" : "Vendors",
+                progress: 100,
               },
               {
                 label: "Invoices Pending",
@@ -789,6 +815,12 @@ export default function FinanceManagementWorkspaceDashboard() {
                   : "Paid lines still awaiting an invoice",
                 icon: FileText,
                 tone: "violet",
+                badge: (isFounder
+                  ? founderSummary.planRows.reduce((sum, plan) => sum + plan.expenses, 0)
+                  : departmentSummary.invoicePending) ? "Pending" : "Clear",
+                progress: (isFounder
+                  ? founderSummary.planRows.reduce((sum, plan) => sum + plan.expenses, 0)
+                  : departmentSummary.invoicePending) ? 100 : 0,
               },
               {
                 label: "Financial Year",
@@ -798,6 +830,8 @@ export default function FinanceManagementWorkspaceDashboard() {
                   : `Extra funds approved · ${money(departmentSummary.extraApproved)}`,
                 icon: CalendarDays,
                 tone: "cyan",
+                badge: isFounder ? "Overview" : "Extras",
+                progress: 100,
               },
             ]}
           />

@@ -40,7 +40,7 @@ import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/Tea
 import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import { DashboardBanner } from "../Administration/AdministrationModuleDashboardShared";
-import { FinanceDashboardFrame, FinanceDashboardLoading, mergeFinanceSnapshotsAcrossUnits } from "./FinanceModuleDashboardShared";
+import { FinanceDashboardFrame, FinanceDashboardLoading, financeShare, mergeFinanceSnapshotsAcrossUnits } from "./FinanceModuleDashboardShared";
 
 type Row = Record<string, any>;
 type DashboardData = {
@@ -474,6 +474,12 @@ export default function FinanceWorkspaceDashboardPage() {
     const paid = data.payroll.filter((row) => isPaid(status(row))).length;
     return { total, paid, pending: Math.max(0, data.payroll.length - paid) };
   }, [data.payroll]);
+  const totalRequestsCount = useMemo(
+    () =>
+      list(data.snapshot.annualRequests).length +
+      list(data.snapshot.extraRequests).length,
+    [data.snapshot],
+  );
   const pendingApprovals = useMemo(
     () =>
       [
@@ -482,6 +488,10 @@ export default function FinanceWorkspaceDashboardPage() {
       ].filter((row) => /pending|discuss|review/i.test(row.status || "Pending"))
         .length,
     [data.snapshot],
+  );
+  const paidRentCount = useMemo(
+    () => data.rents.filter((row) => isPaid(status(row))).length,
+    [data.rents],
   );
   const monthlyRevenue = useMemo(() => {
     const now = new Date();
@@ -584,6 +594,8 @@ export default function FinanceWorkspaceDashboardPage() {
                   note: `${DEFAULT_FISCAL_YEAR} department plans`,
                   icon: PiggyBank,
                   tone: "blue",
+                  badge: `${plans.length} Plans`,
+                  progress: 100,
                 },
                 {
                   label: "Actual spent",
@@ -591,6 +603,8 @@ export default function FinanceWorkspaceDashboardPage() {
                   note: `${budget.utilization}% of projected budget used`,
                   icon: TrendingDown,
                   tone: budget.utilization > 90 ? "amber" : "blue",
+                  badge: `${budget.utilization}% used`,
+                  progress: budget.utilization,
                 },
                 {
                   label: "Budget remaining",
@@ -598,6 +612,8 @@ export default function FinanceWorkspaceDashboardPage() {
                   note: "Projected less actual spend",
                   icon: WalletCards,
                   tone: budget.remaining ? "emerald" : "amber",
+                  badge: budget.remaining ? "Left" : "Spent",
+                  progress: Math.max(0, 100 - budget.utilization),
                 },
                 {
                   label: "Revenue collected",
@@ -605,6 +621,8 @@ export default function FinanceWorkspaceDashboardPage() {
                   note: `${ledger.length} finance entries`,
                   icon: IndianRupee,
                   tone: "emerald",
+                  badge: `${ledger.length} Entries`,
+                  progress: 100,
                 },
                 {
                   label: "Receivables pending",
@@ -612,6 +630,8 @@ export default function FinanceWorkspaceDashboardPage() {
                   note: `${data.rents.length} current rent records`,
                   icon: Clock3,
                   tone: pendingRent ? "amber" : "emerald",
+                  badge: pendingRent ? "Pending" : "Clear",
+                  progress: data.rents.length ? financeShare(paidRentCount, data.rents.length) : 100,
                 },
                 {
                   label: "Deposits received",
@@ -619,6 +639,8 @@ export default function FinanceWorkspaceDashboardPage() {
                   note: `${paidDeposits.length}/${data.billing.length} deposits paid`,
                   icon: CreditCard,
                   tone: paidDeposits.length < data.billing.length ? "amber" : "emerald",
+                  badge: `${paidDeposits.length}/${data.billing.length}`,
+                  progress: data.billing.length ? financeShare(paidDeposits.length, data.billing.length) : 100,
                 },
                 {
                   label: "Payroll payable",
@@ -626,6 +648,8 @@ export default function FinanceWorkspaceDashboardPage() {
                   note: `${payroll.paid}/${data.payroll.length} employees processed`,
                   icon: Banknote,
                   tone: payroll.pending ? "amber" : "emerald",
+                  badge: `${payroll.paid}/${data.payroll.length}`,
+                  progress: data.payroll.length ? financeShare(payroll.paid, data.payroll.length) : 100,
                 },
                 {
                   label: "Approval queue",
@@ -633,6 +657,8 @@ export default function FinanceWorkspaceDashboardPage() {
                   note: "Annual and extra-budget requests",
                   icon: CircleDollarSign,
                   tone: pendingApprovals ? "amber" : "emerald",
+                  badge: pendingApprovals ? "Action" : "Clear",
+                  progress: totalRequestsCount ? financeShare(pendingApprovals, totalRequestsCount) : 0,
                 },
               ]}
             />

@@ -1479,9 +1479,10 @@ export function DepartmentFinancePageV2({
           <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
             {/* STATUS FILTER + FY + SEARCH — same line, just above the table */}
             <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              <div data-tour="dept-finance-filters" className="flex flex-1 items-center">
+              <div className="flex flex-1 items-center">
                 {activeTab !== 'history' && (
                   <FilterSelect
+                    data-tour="dept-finance-filters"
                     aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(event) => setStatusFilter(event.target.value)}
