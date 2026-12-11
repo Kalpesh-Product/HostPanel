@@ -2434,7 +2434,6 @@ export function AssetsPage() {
             ) : undefined
           }
           columns={assetColumns}
-          stickyFirstColumn
           actions={(row) => {
             const asset = row.asset;
             return (

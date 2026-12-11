@@ -596,7 +596,6 @@ export function AssetRequestsPanel({
                 render: (request) => displayDate(request.createdAt),
               },
             ]}
-            stickyFirstColumn
             actions={(request) => (
               <button
                 onClick={() => setViewingRequest(request)}

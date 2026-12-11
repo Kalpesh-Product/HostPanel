@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock3, Loader2, Search, Shield, UserCheck, Users, UserX, X } from "lucide-react";
 import { toast } from "sonner";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
 import useDashboardAccess from "@/hooks/useDashboardAccess";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
 import useManagedDepartment from "@/hooks/useManagedDepartment";
 import { TeamManagementContentSkeleton } from "@/components/ui/Skeleton";
 import { formatTime12h } from "@/utils/time";
@@ -40,11 +42,9 @@ const flattenModuleMeta = (sections: any[] = []) => {
   return { labelById, unlockedIds, moduleIdsBySection };
 };
 
-const STATUS_PILLS = [
-  { key: "all", label: "All" },
-  { key: "active", label: "Active" },
-  { key: "inactive", label: "Inactive" },
-];
+const selectClass =
+  "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
+
 
 type TeamShiftOption = { id: string; name: string; startTime: string; endTime: string };
 type ShiftMember = { id: string; name: string; shiftId: string };
@@ -130,17 +130,24 @@ const TeamManagementTab = () => {
   }, [assignedDepartments, isAdmin, isOwnerOrSuperAdmin, managedDepartment?.id, overviewDepartments]);
 
   useEffect(() => {
-    if (!departments.length) return;
-    const managerDepartmentId = managedDepartment?.id || "";
-    const nextId = isOwnerOrSuperAdmin || isAdmin
-      ? selectedDepartmentId || String(departments[0]?.id || "")
-      : managerDepartmentId || String(departments[0]?.id || "");
+    if (!departments.length) {
+      if (selectedDepartmentId !== "all") setSelectedDepartmentId("all");
+      return;
+    }
+    if (isOwnerOrSuperAdmin || isAdmin) {
+      const valid = selectedDepartmentId === "all" || departments.some((item: any) => String(item.id) === selectedDepartmentId);
+      if (!valid) setSelectedDepartmentId("all");
+      return;
+    }
+    const managerDepartmentId = String(managedDepartment?.id || "");
+    const nextId = managerDepartmentId || String(departments[0]?.id || "");
     if (nextId !== selectedDepartmentId) setSelectedDepartmentId(nextId);
   }, [departments, isAdmin, isOwnerOrSuperAdmin, managedDepartment?.id, selectedDepartmentId]);
 
+  const isAllDepartments = selectedDepartmentId === "all";
   const department = useMemo(
-    () => departments.find((item: any) => String(item?.id) === String(selectedDepartmentId)) || null,
-    [departments, selectedDepartmentId],
+    () => (isAllDepartments ? null : (departments.find((item: any) => String(item?.id) === String(selectedDepartmentId)) || null)),
+    [departments, isAllDepartments, selectedDepartmentId],
   );
 
   // A manager may delegate only modules they can currently access: the
@@ -169,10 +176,14 @@ const TeamManagementTab = () => {
       {
         id: "core-modules",
         label: "Core Modules",
-        moduleIds: filterAccessible(Array.isArray(department?.moduleIds) ? department.moduleIds : []),
+        moduleIds: filterAccessible(
+          isAllDepartments
+            ? departments.flatMap((item: any) => (Array.isArray(item?.moduleIds) ? item.moduleIds : []))
+            : (Array.isArray((department as any)?.moduleIds) ? (department as any).moduleIds : []),
+        ),
       },
     ];
-  }, [department, enabledModuleIds, grantedModuleIds, moduleIdsBySection, unlockedModuleIds]);
+  }, [department, departments, enabledModuleIds, grantedModuleIds, isAllDepartments, moduleIdsBySection, unlockedModuleIds]);
 
   const availableModuleIds = useMemo(
     () => moduleGroups.flatMap((group) => group.moduleIds),
@@ -185,18 +196,28 @@ const TeamManagementTab = () => {
   // roster always matches what's actually in this department, while still
   // getting each member's current grants for the access dialog's prefill.
   const employees = useMemo(() => {
-    const roster = Array.isArray(department?.employees) ? department.employees : [];
-    const teamMembers = Array.isArray(data?.teamMembers) ? data.teamMembers : [];
+    const rosterSource = isAllDepartments
+      ? departments.flatMap((item: any) => (Array.isArray(item?.employees) ? item.employees : []))
+      : (Array.isArray((department as any)?.employees) ? (department as any).employees : []);
+    const teamMembers = Array.isArray((data as any)?.teamMembers) ? (data as any).teamMembers : [];
     const grantedModulesById = new Map<string, any>(
       teamMembers.map((member: any) => [String(member?.id || ""), member]),
     );
-    return roster
+    const seen = new Set<string>();
+    return rosterSource
       .filter((member: any) => String(member?.roleBand || "").trim().toLowerCase() === "employee")
+      .filter((member: any) => {
+        const id = String(member?.id || "");
+        if (!id) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
       .map((member: any) => ({
         ...member,
         grantedModules: grantedModulesById.get(String(member?.id || ""))?.grantedModules || [],
       }));
-  }, [department, data]);
+  }, [data, department, departments, isAllDepartments]);
 
   const stats = useMemo(() => {
     const total = employees.length;
@@ -205,10 +226,10 @@ const TeamManagementTab = () => {
     return { total, active, inactive };
   }, [employees]);
 
-  const statCards = [
-    { key: "total", label: "Total Employees", value: stats.total, icon: Users, toneClass: "bg-blue-50 text-[#2563EB]", borderClass: "", labelClass: "text-slate-400" },
-    { key: "active", label: "Active", value: stats.active, icon: UserCheck, toneClass: "bg-emerald-50 text-emerald-600", borderClass: "border-l-4 border-l-emerald-500", labelClass: "text-emerald-600" },
-    { key: "inactive", label: "Inactive", value: stats.inactive, icon: UserX, toneClass: "bg-rose-50 text-rose-600", borderClass: "border-l-4 border-l-rose-500", labelClass: "text-rose-600" },
+  const statCards: MetricCard[] = [
+    { label: "Total Members", value: stats.total, note: "In selected scope", icon: Users, tone: "blue", progress: 100 },
+    { label: "Active Members", value: stats.active, note: "Currently active", icon: UserCheck, tone: "emerald", badge: stats.total ? `${Math.round((stats.active / stats.total) * 100)}%` : "0%", progress: stats.total ? Math.round((stats.active / stats.total) * 100) : 0 },
+    { label: "Inactive Members", value: stats.inactive, note: "Not currently active", icon: UserX, tone: "rose", badge: stats.inactive ? "Review" : "Clear", progress: stats.total ? Math.round((stats.inactive / stats.total) * 100) : 0 },
   ];
 
   const visible = useMemo(() => {
@@ -249,7 +270,7 @@ const TeamManagementTab = () => {
     return <TeamManagementContentSkeleton />;
   }
 
-  if (!department) {
+  if (!departments.length && !department) {
     return (
       <p className="text-[11px] font-pmedium text-slate-400 text-center py-10">
         No managed department found for this account.
@@ -259,177 +280,119 @@ const TeamManagementTab = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div data-tour="team-mgmt-summary" className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
-        {statCards.map((card) => {
-          const CardIcon = card.icon;
-          return (
-            <div
-              key={card.key}
-              className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass}`}
+      <MetricCardGrid tourId="team-mgmt-summary" cards={statCards} columns={3} />
+      <DataTable
+        loading={isLoading}
+        columns={[
+          {
+            key: "name",
+            header: "Employee Name",
+            render: (member: any) => (
+              <div>
+                <div className="flex items-center gap-2 font-pmedium text-slate-900">
+                  <UserCheck size={14} className="text-slate-400" />
+                  <span className="text-[12px] text-slate-800">{member.name}</span>
+                </div>
+                {member.email ? <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{member.email}</p> : null}
+              </div>
+            ),
+          },
+          { key: "role", header: "Role", render: (member: any) => <span className="capitalize">{formatRoleLabel(member.role)}</span> },
+          { key: "department", header: "Department", render: (member: any) => formatDepartmentLabel(member.departmentNames) },
+          {
+            key: "shift",
+            header: "Shift",
+            render: (member: any) => (
+              <span className="inline-flex rounded-md border border-blue-100 bg-blue-50 px-2 py-1 text-[10px] text-blue-700 whitespace-nowrap">
+                {member.shiftName || "Not assigned"}
+              </span>
+            ),
+          },
+          {
+            key: "status",
+            header: "Status",
+            className: "text-center",
+            render: (member: any) => {
+              const isActive = String(member.status || "").trim().toLowerCase() === "active";
+              return (
+                <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider border ${isActive ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-slate-500 bg-slate-50 border-slate-200"}`}>
+                  {member.status || "-"}
+                </span>
+              );
+            },
+          },
+        ] as DataColumn<any>[]}
+        rows={visible}
+        rowKey={(member: any) => String(member.id)}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search employee name, email, or ID..."
+        searchTourId="team-mgmt-search"
+        tableTourId="team-mgmt-table"
+        emptyText="No employees match the current search."
+        emptyIcon={Users}
+        filters={(
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
+              aria-label="Filter by status"
+              className={selectClass}
             >
-              <div className="min-w-0">
-                <p className={`text-[10px] font-pmedium ${card.labelClass || "text-slate-400"} uppercase tracking-widest mb-1`}>{card.label}</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-              </div>
-              <div className={`p-2 rounded-2xl ${card.toneClass} shrink-0`}>
-                <CardIcon size={16} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {isOwnerOrSuperAdmin || isAdmin ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-[10px] font-pmedium uppercase tracking-[0.12em] text-blue-700">Department filter</p>
-            <p className="mt-1 text-[11px] font-pmedium text-slate-600">
-              {isOwnerOrSuperAdmin ? "View and manage any department." : "View and manage departments assigned to your admin account."}
-            </p>
-          </div>
-          <select
-            value={selectedDepartmentId}
-            onChange={(event) => setSelectedDepartmentId(event.target.value)}
-            className="min-w-[240px] rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-[12px] font-pmedium text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          >
-            {departments.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </div>
-      ) : null}
-
-      <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-        <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-          <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-            {STATUS_PILLS.map((pill) => (
-              <button
-                key={pill.key}
-                type="button"
-                onClick={() => setStatusFilter(pill.key)}
-                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium transition-all sm:text-[12px] ${
-                  statusFilter === pill.key
-                    ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                    : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                }`}
+              <option value="all">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            {(isOwnerOrSuperAdmin || isAdmin) ? (
+              <select
+                data-tour="team-mgmt-dept-filter"
+                value={selectedDepartmentId}
+                onChange={(event) => setSelectedDepartmentId(event.target.value)}
+                aria-label="Filter by department"
+                className={selectClass}
               >
-                {pill.label}
-              </button>
-            ))}
+                <option value="all">All Departments</option>
+                {departments.map((item: any) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            ) : null}
           </div>
-          <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-            <div className="relative min-w-[180px] flex-1 xl:w-72">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input
-                data-tour="team-mgmt-search"
-                type="text"
-                placeholder="Search name, email or employee ID..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table data-tour="team-mgmt-table" className="w-full min-w-[860px] text-left">
-            <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-              <tr>
-                <th className="px-5 py-4">Employee ID</th>
-                <th className="px-5 py-4">Employee</th>
-                <th className="px-5 py-4">Role</th>
-                <th className="px-5 py-4">Department</th>
-                <th className="px-5 py-4">Shift</th>
-                <th className="px-5 py-4 text-center">Status</th>
-                <th className="px-5 py-4 text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100/60">
-              {visible.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-center py-16 text-slate-400 font-pmedium">
-                    No employees found.
-                  </td>
-                </tr>
-              ) : (
-                visible.map((member: any) => {
-                  const isActive = String(member.status || "").trim().toLowerCase() === "active";
-                  return (
-                    <tr key={member.id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700 whitespace-nowrap">
-                        {member.employeeId || "-"}
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                          <UserCheck size={14} className="text-slate-400" />
-                          <span className="text-[12px] text-slate-800">{member.name}</span>
-                        </div>
-                        {member.email ? (
-                          <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{member.email}</p>
-                        ) : null}
-                      </td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium capitalize text-slate-600">
-                        {formatRoleLabel(member.role)}
-                      </td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">
-                        {formatDepartmentLabel(member.departmentNames)}
-                      </td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">
-                        <span className="inline-flex rounded-md border border-blue-100 bg-blue-50 px-2 py-1 text-[10px] text-blue-700 whitespace-nowrap">
-                          {member.shiftName || "Not assigned"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider border ${
-                            isActive
-                              ? "text-emerald-600 bg-emerald-50 border-emerald-200"
-                              : "text-slate-500 bg-slate-50 border-slate-200"
-                          }`}
-                        >
-                          {member.status || "-"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            type="button"
-                            disabled={isAllUnits}
-                            onClick={() =>
-                              setSelectedMember({
-                                id: member.id,
-                                name: member.name,
-                                grantedModules: Array.isArray(member.grantedModules) ? member.grantedModules : [],
-                              })
-                            }
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            aria-label={`Manage sidebar access for ${member.name}`}
-                            title={isAllUnits ? "Pick one unit to manage access" : "Manage Sidebar Access"}
-                          >
-                            <Shield size={15} strokeWidth={2.5} />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isAllUnits}
-                            onClick={() => {
-                              setShiftMember({ id: member.id, name: member.name, shiftId: String(member.shiftId || "") });
-                              setSelectedShiftId(String(member.shiftId || ""));
-                            }}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-amber-100 hover:text-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            aria-label={`Change shift for ${member.name}`}
-                            title={isAllUnits ? "Pick one unit to change a shift" : "Change Shift"}
-                          >
-                            <Clock3 size={15} strokeWidth={2.5} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
+        )}
+        actions={(member: any) => (
+          <>
+            <button
+              type="button"
+              disabled={isAllUnits}
+              onClick={() =>
+                setSelectedMember({
+                  id: member.id,
+                  name: member.name,
+                  grantedModules: Array.isArray(member.grantedModules) ? member.grantedModules : [],
                 })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              }
+              className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label={`Manage sidebar access for ${member.name}`}
+              title={isAllUnits ? "Pick one unit to manage access" : "Manage Sidebar Access"}
+            >
+              <Shield size={15} strokeWidth={2.5} />
+            </button>
+            <button
+              type="button"
+              disabled={isAllUnits}
+              onClick={() => {
+                setShiftMember({ id: member.id, name: member.name, shiftId: String(member.shiftId || "") });
+                setSelectedShiftId(String(member.shiftId || ""));
+              }}
+              className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-amber-100 hover:text-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label={`Change shift for ${member.name}`}
+              title={isAllUnits ? "Pick one unit to change a shift" : "Change Shift"}
+            >
+              <Clock3 size={15} strokeWidth={2.5} />
+            </button>
+          </>
+        )}
+      />
 
       <ManageSidebarAccessDialog
         open={Boolean(selectedMember)}

@@ -940,7 +940,6 @@ export function DepartmentInventoryPage() {
           searchPlaceholder="Search items..."
           emptyText={`No inventory items in ${deptLabel}. Add your first inventory entry.`}
           emptyIcon={Package}
-          stickyFirstColumn
           filters={
             <div className="flex flex-wrap items-center gap-2">
               <select

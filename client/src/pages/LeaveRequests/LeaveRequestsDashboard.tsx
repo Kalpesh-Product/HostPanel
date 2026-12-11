@@ -16,11 +16,12 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "../../components/page/PageShell";
+import HeroBanner from "../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import leaveBannerImage from "../../assets/module-banners/leave-requests-banner.webp";
 import {
   canAccessAdminDashboard,
@@ -39,7 +40,6 @@ import { extractDepartmentLabel } from "../../utils/user-helpers";
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 
 type LeaveRecord = Record<string, any>;
-type Tone = "blue" | "green" | "amber" | "violet" | "rose" | "slate";
 
 const normalize = (value: unknown) =>
   String(value || "")
@@ -76,14 +76,19 @@ function SectionCard({
   subtitle,
   children,
   bodyClassName = "p-5",
+  tourId,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
   bodyClassName?: string;
+  tourId?: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section
+      data-tour={tourId}
+      className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
       <div className="border-b border-slate-100 px-5 py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
@@ -92,68 +97,6 @@ function SectionCard({
       </div>
       <div className={bodyClassName}>{children}</div>
     </section>
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub: string;
-  tone?: Tone;
-}) {
-  const tones: Record<Tone, { icon: string; hover: string }> = {
-    blue: {
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-      hover: "hover:border-blue-200 hover:border-l-blue-600",
-    },
-    green: {
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-      hover: "hover:border-emerald-200 hover:border-l-emerald-500",
-    },
-    amber: {
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-      hover: "hover:border-amber-200 hover:border-l-amber-500",
-    },
-    violet: {
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-      hover: "hover:border-violet-200 hover:border-l-violet-500",
-    },
-    rose: {
-      icon: "border-l-rose-500 bg-rose-50 text-rose-700",
-      hover: "hover:border-rose-200 hover:border-l-rose-500",
-    },
-    slate: {
-      icon: "border-l-slate-500 bg-slate-100 text-slate-700",
-      hover: "hover:border-slate-300 hover:border-l-slate-500",
-    },
-  };
-
-  return (
-    <div
-      className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${tones[tone].hover}`}
-    >
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
   );
 }
 
@@ -257,6 +200,14 @@ export default function LeaveRequestsDashboard() {
       (sum, balance) => sum + Math.max(0, Number(balance?.remaining || 0)),
       0,
     );
+    const totalBalance = Object.values(leaveBalances).reduce(
+      (sum, balance) => sum + Math.max(0, Number(balance?.total || 0)),
+      0,
+    );
+    const requestedDays = records.reduce(
+      (sum, record) => sum + Math.max(0, Number(record.days || 0)),
+      0,
+    );
 
     return {
       total: records.length,
@@ -276,6 +227,8 @@ export default function LeaveRequestsDashboard() {
         0,
       ),
       availableBalance,
+      totalBalance,
+      requestedDays,
     };
   }, [leaveBalances, records, todayKey]);
 
@@ -364,42 +317,137 @@ export default function LeaveRequestsDashboard() {
     [records],
   );
 
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total requests",
+      value: stats.total,
+      note: "All requests visible to your role",
+      icon: CalendarClock,
+      tone: "blue",
+      badge: "All",
+      progress: stats.total ? 100 : 0,
+    },
+    {
+      label: "Pending",
+      value: stats.pending,
+      note: "Awaiting approval action",
+      icon: Clock3,
+      tone: "amber",
+      badge: "Open",
+      progress: stats.total ? (stats.pending / stats.total) * 100 : 0,
+    },
+    {
+      label: "Approved",
+      value: stats.approved,
+      note: "Approved in current data",
+      icon: CheckCircle2,
+      tone: "emerald",
+      badge: stats.approved ? "Approved" : "None",
+      progress: stats.total ? (stats.approved / stats.total) * 100 : 0,
+    },
+    {
+      label: "Rejected",
+      value: stats.rejected,
+      note: "Declined by approval chain",
+      icon: XCircle,
+      tone: "rose",
+      badge: stats.rejected ? "Declined" : "None",
+      progress: stats.total ? (stats.rejected / stats.total) * 100 : 0,
+    },
+    {
+      label: "On leave today",
+      value: stats.onLeaveToday,
+      note: "Approved leave active today",
+      icon: UserCheck,
+      tone: "violet",
+      badge: "Today",
+      progress: stats.total ? (stats.onLeaveToday / stats.total) * 100 : 0,
+    },
+    {
+      label: "Upcoming leave",
+      value: stats.upcoming,
+      note: "Starts after today",
+      icon: CalendarCheck,
+      tone: "cyan",
+      badge: stats.upcoming ? "Scheduled" : "None",
+      progress: stats.total ? (stats.upcoming / stats.total) * 100 : 0,
+    },
+    {
+      label: "Approved days",
+      value: stats.approvedDays.toFixed(1),
+      note: "Approved leave days total",
+      icon: FileCheck2,
+      tone: "blue",
+      badge: "Days",
+      progress: stats.requestedDays
+        ? (stats.approvedDays / stats.requestedDays) * 100
+        : 0,
+    },
+    {
+      label: "Available balance",
+      value: stats.availableBalance.toFixed(1),
+      note: "Remaining configured leave balance",
+      icon: AlertCircle,
+      tone: "slate",
+      badge: "Remaining",
+      progress: stats.totalBalance
+        ? (stats.availableBalance / stats.totalBalance) * 100
+        : 0,
+    },
+  ];
+
   const modules = [
     {
-      id: "my-leaves",
-      label: "My Leaves",
-      icon: Send,
+      title: "My Leaves",
+      icon: <Send size={19} />,
       route: "/common-modules/leave-requests/my-leaves",
       description:
         "Apply for leave and track your balances and request history",
       color: "#2563EB",
+      meta: `${records.filter(isMine).length} requests`,
+      state: {
+        fromSection: "leave-requests-dashboard",
+        moduleTitle: "My Leaves",
+      },
       enabled: true,
     },
     {
-      id: "leave-requests",
-      label: "Approval Queue",
-      icon: ShieldCheck,
+      title: "Approval Queue",
+      icon: <ShieldCheck size={19} />,
       route: "/common-modules/leave-requests/approval-queue",
       description: "Review pending requests routed to your approval chain",
       color: "#059669",
+      meta: `${stats.pending} pending`,
+      state: {
+        fromSection: "leave-requests-dashboard",
+        moduleTitle: "Approval Queue",
+      },
       enabled: canApprove,
     },
     {
-      id: "assigned-dept-leaves",
-      label: "Assigned Department Leaves",
-      icon: Users,
+      title: "Assigned Department Leaves",
+      icon: <Users size={19} />,
       route: "/common-modules/leave-requests/assigned-department-leaves",
       description: "Monitor leave activity across your assigned departments",
       color: "#EA580C",
+      meta: `${departments.length} departments`,
+      state: {
+        fromSection: "leave-requests-dashboard",
+        moduleTitle: "Assigned Department Leaves",
+      },
       enabled: canSeeAssignedDepartments,
     },
     {
-      id: "company-leaves",
-      label: "Company Leaves",
-      icon: Building2,
+      title: "Company Leaves",
+      icon: <Building2 size={19} />,
       route: "/common-modules/leave-requests/company-leaves",
       description: "Review company-wide leave records and workforce impact",
       color: "#7C3AED",
+      meta: `${records.length} records`,
+      state: {
+        fromSection: "leave-requests-dashboard",
+        moduleTitle: "Company Leaves",
+      },
       enabled: canSeeCompany,
     },
   ].filter((module) => module.enabled);
@@ -427,351 +475,238 @@ export default function LeaveRequestsDashboard() {
   };
 
   return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <div data-tour="leave-requests-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          {isFounderScope ? (
-            <div data-tour="leave-requests-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
-            </div>
-          ) : null}
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={leaveBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[76%]">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Leave Requests</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-lg text-[11px] font-pmedium leading-5 text-slate-500">
-                Live leave balances, approval workload, workforce availability,
-                and request outcomes for the current workspace.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Requests", "Approvals", "Balances", "Availability"].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                    >
-                      {tag}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {loadError && !isLoading ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
-            <AlertTriangle size={16} /> {loadError}
-          </div>
-        ) : null}
-
-        {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 8 }, (_, index) => (
-              <div
-                key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+    <PageShell>
+      <HeroBanner
+        tourId="leave-requests-dashboard-banner"
+        image={leaveBannerImage}
+        titlePrimary="Leave Requests"
+        titleAccent="Dashboard"
+        description="Live leave balances, approval workload, workforce availability, and request outcomes for the current workspace."
+        tags={["Requests", "Approvals", "Balances", "Availability"]}
+        rightSlot={
+          isFounderScope ? (
+            <div data-tour="leave-requests-dashboard-unit-scope">
+              <UnitScopeSelector
+                value={unitScope}
+                onChange={setUnitScope}
+                variant="banner"
               />
-            ))}
-          </div>
-        ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile
-              icon={<CalendarClock size={20} />}
-              label="Total requests"
-              value={stats.total}
-              sub="All requests visible to your role"
-              tone="blue"
-            />
-            <StatTile
-              icon={<Clock3 size={20} />}
-              label="Pending"
-              value={stats.pending}
-              sub="Requests awaiting approval action"
-              tone="amber"
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Approved"
-              value={stats.approved}
-              sub="Requests approved in the current data"
-              tone="green"
-            />
-            <StatTile
-              icon={<XCircle size={20} />}
-              label="Rejected"
-              value={stats.rejected}
-              sub="Requests declined by the approval chain"
-              tone="rose"
-            />
-            <StatTile
-              icon={<UserCheck size={20} />}
-              label="On leave today"
-              value={stats.onLeaveToday}
-              sub="Approved leave active today"
-              tone="violet"
-            />
-            <StatTile
-              icon={<CalendarCheck size={20} />}
-              label="Upcoming leave"
-              value={stats.upcoming}
-              sub="Approved leave beginning after today"
-              tone="blue"
-            />
-            <StatTile
-              icon={<FileCheck2 size={20} />}
-              label="Approved days"
-              value={stats.approvedDays.toFixed(1)}
-              sub="Total approved leave days represented"
-              tone="green"
-            />
-            <StatTile
-              icon={<AlertCircle size={20} />}
-              label="My available balance"
-              value={stats.availableBalance.toFixed(1)}
-              sub="Remaining configured leave balance"
-              tone="amber"
-            />
-          </div>
-        )}
+            </div>
+          ) : undefined
+        }
+      />
 
-        <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Manage leave requests
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the leave views available for your role and approval scope.
-          </p>
-          <div className={getModuleGridClass(modules.length)}>
-            {modules.map((module) => {
-              const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{
-                    fromSection: "leave-requests-dashboard",
-                    moduleTitle: module.label,
-                  }}
-                />
-              );
-            })}
-          </div>
+      {loadError && !isLoading ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <AlertTriangle size={16} /> {loadError}
         </div>
+      ) : null}
 
-        {!isLoading ? (
-          <>
-            <div className="mb-4">
-              <SectionCard
-                title="Leave request trend"
-                subtitle="Requests submitted versus approved across the last 12 calendar months."
-              >
-                {records.length ? (
-                  <GroupedBarGraph
-                    options={trendOptions}
-                    series={[
-                      { name: "Submitted", data: monthlyTrend.submitted },
-                      { name: "Approved", data: monthlyTrend.approved },
-                    ]}
-                  />
-                ) : (
-                  <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
-                    No leave activity recorded yet.
-                  </div>
-                )}
-              </SectionCard>
-            </div>
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div
+              key={index}
+              className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
+            />
+          ))}
+        </div>
+      ) : (
+        <MetricCardGrid
+          tourId="leave-requests-dashboard-stats"
+          columns={4}
+          cards={metricCards}
+        />
+      )}
 
-            <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <SectionCard
-                title="Request status"
-                subtitle="Current requests grouped by approval outcome."
-              >
-                {statusBreakdown.length ? (
-                  <DonutChart
-                    centerLabel="Requests"
-                    labels={statusBreakdown.map(([label]) => label)}
-                    series={statusBreakdown.map(([, value]) => value)}
-                  />
-                ) : (
-                  <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
-                    No request statuses available yet.
-                  </div>
-                )}
-              </SectionCard>
-              <SectionCard
-                title="Leave type mix"
-                subtitle="Leave demand grouped by configured leave type."
-              >
-                {typeBreakdown.length ? (
-                  <DonutChart
-                    centerLabel="Leave types"
-                    labels={typeBreakdown.map(([label]) => label)}
-                    series={typeBreakdown.map(([, value]) => value)}
-                  />
-                ) : (
-                  <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
-                    No leave type data available yet.
-                  </div>
-                )}
-              </SectionCard>
-            </div>
+      <ModuleGridSection
+        tourId="leave-requests-dashboard-modules"
+        title="Manage leave requests"
+        description="Open the leave views available for your role and approval scope."
+        items={modules}
+      />
 
-            {canApprove ? (
-              <div className="mb-4">
-                <SectionCard
-                  title="Leave impact by department"
-                  subtitle="Requested leave days compared with approved days across departments."
-                >
-                  {departmentBreakdown.length ? (
-                    <GroupedBarGraph
-                      options={departmentOptions}
-                      series={[
-                        {
-                          name: "Requested days",
-                          data: departmentBreakdown.map(
-                            ([, values]) => values.requested,
-                          ),
-                        },
-                        {
-                          name: "Approved days",
-                          data: departmentBreakdown.map(
-                            ([, values]) => values.approved,
-                          ),
-                        },
-                      ]}
-                    />
-                  ) : (
-                    <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
-                      No department leave data available yet.
-                    </div>
-                  )}
-                </SectionCard>
+      {!isLoading ? (
+        <>
+          <SectionCard
+            tourId="leave-requests-dashboard-trend"
+            title="Leave request trend"
+            subtitle="Requests submitted versus approved across the last 12 calendar months."
+          >
+            {records.length ? (
+              <GroupedBarGraph
+                options={trendOptions}
+                series={[
+                  { name: "Submitted", data: monthlyTrend.submitted },
+                  { name: "Approved", data: monthlyTrend.approved },
+                ]}
+              />
+            ) : (
+              <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
+                No leave activity recorded yet.
               </div>
-            ) : null}
+            )}
+          </SectionCard>
 
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <SectionCard
-              title="Recent leave requests"
-              subtitle="Latest request activity with employee, dates, duration, type, and approval status."
-              bodyClassName="p-0"
+              tourId="leave-requests-dashboard-status"
+              title="Request status"
+              subtitle="Current requests grouped by approval outcome."
             >
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-left">
-                  <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
-                      <th className="px-5 py-3.5">Employee</th>
-                      <th className="px-5 py-3.5">Department</th>
-                      <th className="px-5 py-3.5">Leave type</th>
-                      <th className="px-5 py-3.5">From</th>
-                      <th className="px-5 py-3.5">To</th>
-                      <th className="px-5 py-3.5">Days</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5 text-right">View</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentRecords.length ? (
-                      recentRecords.map((record, index) => (
-                        <tr
-                          key={String(
-                            record.recordId ||
-                              record.id ||
-                              `${record.employeeName}-${dateKey(record.startDate)}-${index}`,
-                          )}
-                          className="border-b border-slate-100 text-[11px] last:border-0 hover:bg-slate-50/60"
-                        >
-                          <td className="px-5 py-3.5 font-pmedium text-slate-900">
-                            {record.employeeName || "Employee"}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-600">
-                            {readable(record.department, "Unassigned")}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-600">
-                            {readable(record.leaveType, "Leave")}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-600">
-                            {formatDate(record.startDate)}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-600">
-                            {formatDate(record.endDate || record.startDate)}
-                          </td>
-                          <td className="px-5 py-3.5 text-slate-600">
-                            {Number(record.days || 0).toFixed(1)}
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <span
-                              className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium ${statusPillClass(record.status)}`}
-                            >
-                              {readable(record.status, "Pending")}
-                            </span>
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
-                            <button
-                              type="button"
-                              title="Open leave request"
-                              onClick={() =>
-                                navigate(
-                                  canApprove && !isMine(record)
-                                    ? "/common-modules/leave-requests/approval-queue"
-                                    : "/common-modules/leave-requests/my-leaves",
-                                )
-                              }
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-blue-600 transition hover:border-blue-200 hover:bg-blue-100"
-                            >
-                              <Eye size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td
-                          colSpan={8}
-                          className="px-5 py-12 text-center text-[11px] text-slate-500"
-                        >
-                          No leave requests available yet.
+              {statusBreakdown.length ? (
+                <DonutChart
+                  centerLabel="Requests"
+                  labels={statusBreakdown.map(([label]) => label)}
+                  series={statusBreakdown.map(([, value]) => value)}
+                />
+              ) : (
+                <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
+                  No request statuses available yet.
+                </div>
+              )}
+            </SectionCard>
+            <SectionCard
+              tourId="leave-requests-dashboard-types"
+              title="Leave type mix"
+              subtitle="Leave demand grouped by configured leave type."
+            >
+              {typeBreakdown.length ? (
+                <DonutChart
+                  centerLabel="Leave types"
+                  labels={typeBreakdown.map(([label]) => label)}
+                  series={typeBreakdown.map(([, value]) => value)}
+                />
+              ) : (
+                <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
+                  No leave type data available yet.
+                </div>
+              )}
+            </SectionCard>
+          </div>
+
+          {canApprove ? (
+            <SectionCard
+              tourId="leave-requests-dashboard-departments"
+              title="Leave impact by department"
+              subtitle="Requested leave days compared with approved days across departments."
+            >
+              {departmentBreakdown.length ? (
+                <GroupedBarGraph
+                  options={departmentOptions}
+                  series={[
+                    {
+                      name: "Requested days",
+                      data: departmentBreakdown.map(
+                        ([, values]) => values.requested,
+                      ),
+                    },
+                    {
+                      name: "Approved days",
+                      data: departmentBreakdown.map(
+                        ([, values]) => values.approved,
+                      ),
+                    },
+                  ]}
+                />
+              ) : (
+                <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
+                  No department leave data available yet.
+                </div>
+              )}
+            </SectionCard>
+          ) : null}
+
+          <SectionCard
+            tourId="leave-requests-dashboard-recent"
+            title="Recent leave requests"
+            subtitle="Latest request activity with employee, dates, duration, type, and approval status."
+            bodyClassName="p-0"
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[900px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
+                    <th className="px-5 py-3.5">Employee</th>
+                    <th className="px-5 py-3.5">Department</th>
+                    <th className="px-5 py-3.5">Leave type</th>
+                    <th className="px-5 py-3.5">From</th>
+                    <th className="px-5 py-3.5">To</th>
+                    <th className="px-5 py-3.5">Days</th>
+                    <th className="px-5 py-3.5">Status</th>
+                    <th className="px-5 py-3.5 text-right">View</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentRecords.length ? (
+                    recentRecords.map((record, index) => (
+                      <tr
+                        key={String(
+                          record.recordId ||
+                            record.id ||
+                            `${record.employeeName}-${dateKey(record.startDate)}-${index}`,
+                        )}
+                        className="border-b border-slate-100 text-[11px] last:border-0 hover:bg-slate-50/60"
+                      >
+                        <td className="px-5 py-3.5 font-pmedium text-slate-900">
+                          {record.employeeName || "Employee"}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {readable(record.department, "Unassigned")}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {readable(record.leaveType, "Leave")}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {formatDate(record.startDate)}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {formatDate(record.endDate || record.startDate)}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {Number(record.days || 0).toFixed(1)}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium ${statusPillClass(record.status)}`}
+                          >
+                            {readable(record.status, "Pending")}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <button
+                            type="button"
+                            title="Open leave request"
+                            onClick={() =>
+                              navigate(
+                                canApprove && !isMine(record)
+                                  ? "/common-modules/leave-requests/approval-queue"
+                                  : "/common-modules/leave-requests/my-leaves",
+                              )
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-blue-600 transition hover:border-blue-200 hover:bg-blue-100"
+                          >
+                            <Eye size={14} />
+                          </button>
                         </td>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </SectionCard>
-          </>
-        ) : null}
-      </PageFrame>
-    </div>
+                    ))
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={8}
+                        className="px-5 py-12 text-center text-[11px] text-slate-500"
+                      >
+                        No leave requests available yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </SectionCard>
+        </>
+      ) : null}
+    </PageShell>
   );
 }

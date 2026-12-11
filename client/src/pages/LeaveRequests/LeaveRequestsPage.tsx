@@ -6,7 +6,6 @@ import {
   type FormEvent,
 } from "react";
 import {
-  Search,
   Eye,
   X,
   Calendar,
@@ -30,7 +29,13 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "react-router-dom";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, {
+  type MetricCard,
+  type MetricTone,
+} from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
 import DatePickerField from "@/components/ui/DatePickerField";
 import {
   getLeaveRequests,
@@ -51,7 +56,6 @@ import {
   getStoredUser,
 } from "@/lib/auth-session";
 import { extractDepartmentLabel } from "@/utils/user-helpers";
-import { LeaveSkeleton } from "@/components/ui/Skeleton";
 import { statusPillClass } from "../../lib/status-pill";
 import { toast } from "sonner";
 import { getWorkspaceDateKey } from "@/lib/workspaceLocalization";
@@ -253,7 +257,7 @@ const getHalfDaySessionLabel = (session: string, dailyWorkingHours: number) => {
   return "";
 };
 
-const normalizeRole = (role: string) =>
+const normalizeRole = (role?: string) =>
   String(role || "")
     .trim()
     .toLowerCase()
@@ -349,6 +353,39 @@ const LEAVE_MODULE_BY_PATH: Record<string, string> = {
     "assigned-dept-leaves",
   "/common-modules/leave-requests/company-leaves": "company-leaves",
 };
+
+const LEAVE_CARD_NOTES: Record<string, string> = {
+  available: "Remaining leave balance",
+  taken: "Days taken this month",
+  pending: "Awaiting action",
+  approved: "Requests approved",
+  rejected: "Requests declined",
+  total: "Records in this view",
+  onleave: "Approved leave active today",
+};
+
+const LEAVE_CARD_TONES: Record<string, MetricTone> = {
+  available: "slate",
+  taken: "amber",
+  pending: "amber",
+  approved: "emerald",
+  rejected: "rose",
+  total: "blue",
+  onleave: "violet",
+};
+
+const LEAVE_CARD_BADGES: Record<string, string> = {
+  available: "Remaining",
+  taken: "Used",
+  pending: "Open",
+  approved: "Approved",
+  rejected: "Declined",
+  total: "All",
+  onleave: "Today",
+};
+
+const LEAVE_FILTER_SELECT_CLASS =
+  "h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
 
 export function LeaveRequestsPage() {
   const location = useLocation();
@@ -1646,32 +1683,182 @@ export function LeaveRequestsPage() {
           ? "Monitor leave activity across the departments assigned to your admin profile."
           : "Review and action leave requests available within your approval scope.";
 
-  return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        {isLoadingLeaveRequests && <LeaveSkeleton />}
-        {!isLoadingLeaveRequests && (
-          <div className="flex flex-col gap-4">
-            {/* 1. HEADER */}
-            <div data-tour="leaves-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  {fixedLeaveModule ? leaveModuleTitle : "Leave Management"}
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  {fixedLeaveModule
-                    ? leaveModuleDescription
-                    : isActingManagerView
-                      ? "Review and action leave requests for this department."
-                      : "Review leave flow and apply for your own leave."}
+  const summaryCards: MetricCard[] = tabCards.map((card) => ({
+    label: card.label,
+    value: card.value,
+    note: LEAVE_CARD_NOTES[card.key] || "Current view",
+    icon: card.icon,
+    tone: LEAVE_CARD_TONES[card.key] || "blue",
+    badge: LEAVE_CARD_BADGES[card.key],
+    progress: (() => {
+      const numericValue = Number.parseFloat(String(card.value)) || 0;
+      if (card.key === "available" || card.key === "taken") {
+        const totalBalance = Object.values(leaveBalances).reduce(
+          (sum, balance) => sum + Math.max(0, Number(balance.total) || 0),
+          0,
+        );
+        return totalBalance ? (numericValue / totalBalance) * 100 : 0;
+      }
+      const totalCard = tabCards.find((entry) => entry.key === "total");
+      const recordTotal = totalCard
+        ? Number.parseFloat(String(totalCard.value)) || 0
+        : activeTab === "my-leaves"
+          ? allEntries.filter(isMyEntry).length
+          : 0;
+      if (card.key === "total") return recordTotal ? 100 : 0;
+      return recordTotal ? (numericValue / recordTotal) * 100 : 0;
+    })(),
+  }));
+
+  const tableColumns: DataColumn<LeaveRequest>[] = isMyLeavesTab
+    ? [
+        {
+          key: "leaveType",
+          header: "Type",
+          render: (item) => (
+            <span className="font-pmedium text-slate-600">
+              {item.leaveType || "Leave"}
+            </span>
+          ),
+        },
+        {
+          key: "startDate",
+          header: "From",
+          className: "whitespace-nowrap",
+          render: (item) => item.startDate || "-",
+        },
+        {
+          key: "endDate",
+          header: "To",
+          className: "whitespace-nowrap",
+          render: (item) => item.endDate || item.startDate || "-",
+        },
+        {
+          key: "days",
+          header: "Duration",
+          className: "whitespace-nowrap",
+          render: (item) =>
+            `${item.days ?? 0} ${item.days === 1 ? "Day" : "Days"}`,
+        },
+        {
+          key: "leaveMode",
+          header: "Leave Mode",
+          className: "whitespace-nowrap",
+          render: (item) => formatLeaveModeLabel(item, dailyWorkingHours),
+        },
+        {
+          key: "status",
+          header: "Status",
+          className: "text-center",
+          render: (item) => (
+            <div className="flex flex-col items-center gap-1">
+              {getStatusBadge(item.status)}
+              {renderPendingCertBadge(item)}
+            </div>
+          ),
+        },
+        {
+          key: "actionedBy",
+          header: "Approved By",
+          className: "whitespace-nowrap",
+          render: (item) =>
+            item.actionedBy ? formatActionedBy(item) : "-",
+        },
+      ]
+    : [
+        {
+          key: "employeeName",
+          header: "Employee",
+          render: (item) => (
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[#2563EB] to-[#1e40af] text-[11px] font-semibold text-white shadow-sm">
+                {getInitials(item.employeeName)}
+              </div>
+              <div className="min-w-0">
+                <p className="whitespace-nowrap font-pmedium text-[#0F172A]">
+                  {item.employeeName || "-"}
+                </p>
+                <p className="whitespace-nowrap text-[10px] text-slate-400">
+                  {item.employeeId || "-"}
                 </p>
               </div>
-              {isFounderScope ? (
-                <div data-tour="leaves-unit-scope">
-                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
-                </div>
-              ) : null}
             </div>
+          ),
+        },
+        {
+          key: "role",
+          header: "Role",
+          render: (item) => formatRoleLabel(item.requesterRole),
+        },
+        {
+          key: "department",
+          header: "Department",
+          render: (item) => formatDepartmentLabel(item.department),
+        },
+        {
+          key: "leaveType",
+          header: "Type",
+          render: (item) => item.leaveType || "Leave",
+        },
+        {
+          key: "startDate",
+          header: "From",
+          className: "whitespace-nowrap",
+          render: (item) => item.startDate || "-",
+        },
+        {
+          key: "endDate",
+          header: "To",
+          className: "whitespace-nowrap",
+          render: (item) => item.endDate || item.startDate || "-",
+        },
+        {
+          key: "days",
+          header: "Duration",
+          className: "whitespace-nowrap",
+          render: (item) =>
+            `${item.days ?? 0} ${item.days === 1 ? "Day" : "Days"}`,
+        },
+        {
+          key: "status",
+          header: "Status",
+          className: "text-center",
+          render: (item) => (
+            <div className="flex flex-col items-center gap-1">
+              {getStatusBadge(item.status)}
+              {renderPendingCertBadge(item)}
+            </div>
+          ),
+        },
+      ];
+
+  const openRequest = (item: LeaveRequest) => {
+    setViewingRequest(item);
+    setIsRejecting(false);
+    setRejectionReason("");
+  };
+
+  return (
+    <PageShell>
+      <ModuleHeader
+        tourId="leaves-header"
+        icon={CalendarDays}
+        title={fixedLeaveModule ? leaveModuleTitle : "Leave Management"}
+        subtitle={
+          fixedLeaveModule
+            ? leaveModuleDescription
+            : isActingManagerView
+              ? "Review and action leave requests for this department."
+              : "Review leave flow and apply for your own leave."
+        }
+        actions={
+          isFounderScope ? (
+            <div data-tour="leaves-unit-scope">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+            </div>
+          ) : undefined
+        }
+      />
 
             {errorMessage ? (
               <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">
@@ -1684,22 +1871,29 @@ export function LeaveRequestsPage() {
               <div
                 data-tour="leaves-tabs"
                 data-active-tab={activeTab}
-                className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
+                className="flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [&::-webkit-scrollbar]:hidden"
               >
                 {mainTabs.map((tab) => (
                   <button
                     key={tab.id}
+                    type="button"
                     onClick={() => {
                       setActiveTab(tab.id);
                       setStatusFilter("All");
                       setDepartmentFilter("All");
                     }}
-                    className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === tab.id ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
+                    className={`relative z-10 flex min-w-[140px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === tab.id ? "text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
                   >
+                    {activeTab === tab.id ? (
+                      <motion.div
+                        layoutId="leaveRequestModuleTabs"
+                        className="absolute inset-0 z-[-1] rounded-full bg-[#2563EB] shadow-sm"
+                      />
+                    ) : null}
                     {tab.label}
                     {tab.id === "leave-requests" &&
                       pendingActionRequests > 0 && (
-                        <span className="ml-1.5 px-1.5 py-0.5 rounded-md bg-white/20 text-white text-[9px]">
+                        <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-pmedium text-white shadow-sm shadow-red-200">
                           {pendingActionRequests}
                         </span>
                       )}
@@ -1709,33 +1903,7 @@ export function LeaveRequestsPage() {
             )}
 
             {/* 3. STAT CARDS ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â per-tab contextual cards */}
-            <div
-              data-tour="leaves-summary"
-              className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0"
-            >
-              {tabCards.map((card) => {
-                const Icon = card.icon;
-                return (
-                  <div key={card.key} className={card.cardClass}>
-                    <div className="min-w-0">
-                      <p
-                        className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.labelClass || "text-slate-400"}`}
-                      >
-                        {card.label}
-                      </p>
-                      <p className="text-[15px] font-pmedium text-slate-900">
-                        {card.value}
-                      </p>
-                    </div>
-                    <div
-                      className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}
-                    >
-                      <Icon size={16} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+      <MetricCardGrid tourId="leaves-summary" columns={4} cards={summaryCards} />
 
             {/* 4. DEPARTMENT ABSENCE CARDS
             {showDepartmentCards && (
@@ -1777,403 +1945,149 @@ export function LeaveRequestsPage() {
               </div>
             )} */}
 
-            {/* 5. DATA PANEL */}
-            <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-              {/* Toolbar: status sub-tabs + search + filter + action */}
-              <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-                {activeTab === "leave-requests" && showApprovalTabs && (
-                  <div
-                    data-tour="leaves-status-filters"
-                    className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden"
-                  >
-                    {["all", "pending", "approved", "rejected"].map(
-                      (status) => (
-                        <button
-                          key={status}
-                          type="button"
-                          onClick={() => setRequestQueueStatus(status)}
-                          className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${requestQueueStatus === status ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-                        >
-                          {status.charAt(0).toUpperCase() + status.slice(1)}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                )}
-                {activeTab === "my-leaves" && (
-                  <div
-                    data-tour="leaves-status-filters"
-                    className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden"
-                  >
-                    {["all", "pending", "approved", "rejected"].map(
-                      (status) => (
-                        <button
-                          key={status}
-                          type="button"
-                          onClick={() => setMyLeaveStatus(status)}
-                          className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${myLeaveStatus === status ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-                        >
-                          {status.charAt(0).toUpperCase() + status.slice(1)}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                )}
-                {activeTab !== "leave-requests" &&
-                  activeTab !== "my-leaves" && <div /> /* spacer */}
-
-                <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                  <div className="relative flex-1 min-w-[180px]">
-                    <Search
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={15}
-                    />
-                    <input
-                      data-tour="leaves-search"
-                      type="text"
-                      placeholder="Search employee..."
-                      className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-                  {(activeTab === "company-leaves" ||
-                    activeTab === "assigned-dept-leaves") && (
-                    <>
-                      <div className="relative">
-                        <Filter
-                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]"
-                          size={13}
-                        />
-                        <select
-                          data-tour="leaves-department-filter"
-                          className="pl-9 pr-8 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[100px]"
-                          value={departmentFilter}
-                          onChange={(e) => setDepartmentFilter(e.target.value)}
-                        >
-                          <option value="All">All Departments</option>
-                          {allDepartments.map((d: string) => (
-                            <option key={d} value={d}>
-                              {d}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none"
-                          size={11}
-                        />
-                      </div>
-                      <div className="relative">
-                        <Filter
-                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]"
-                          size={13}
-                        />
-                        <select
-                          data-tour="leaves-status-select"
-                          className="pl-9 pr-8 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[100px]"
-                          value={statusFilter}
-                          onChange={(e) => setStatusFilter(e.target.value)}
-                        >
-                          <option value="All">All Statuses</option>
-                          <option value="pending">Pending</option>
-                          <option value="approved">Approved</option>
-                          <option value="rejected">Rejected</option>
-                        </select>
-                        <ChevronDown
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none"
-                          size={11}
-                        />
-                      </div>
-                    </>
-                  )}
-                  {!isActingManagerView && activeTab === "my-leaves" && (
-                    <button
-                      data-tour="leaves-apply-btn"
-                      onClick={() => {
-                        if (leaveTypes.length === 0) {
-                          toast.error(
-                            "Leave types are not configured. Contact your HR manager to enable them.",
-                          );
-                          return;
-                        }
-                        setIsApplyModalOpen(true);
-                      }}
-                      className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-                    >
-                      <Plus size={13} strokeWidth={3} /> APPLY LEAVE
-                    </button>
-                  )}
-                </div>
+      <DataTable
+        tableTourId="leaves-table"
+        searchTourId="leaves-search"
+        rows={filteredData}
+        rowKey={(item) =>
+          item.recordId ||
+          item.id ||
+          `${item.employeeName || "leave"}-${item.startDate || ""}`
+        }
+        loading={isLoadingLeaveRequests}
+        emptyText="No leave records match your criteria."
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search employee..."
+        columns={tableColumns}
+        onRowClick={openRequest}
+        filters={
+          <div className="flex flex-wrap items-center gap-1.5">
+            {activeTab === "leave-requests" && showApprovalTabs ? (
+              <div
+                data-tour="leaves-status-filters"
+                className="relative flex items-center"
+              >
+                <select
+                  aria-label="Filter approval queue by status"
+                  value={requestQueueStatus}
+                  onChange={(event) => setRequestQueueStatus(event.target.value)}
+                  className={LEAVE_FILTER_SELECT_CLASS}
+                >
+                  <option value="all">All statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <ChevronDown
+                  size={13}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 text-slate-400"
+                />
               </div>
-
-              {/* Table (Desktop) / Cards (Mobile) */}
-              <div className="overflow-x-auto flex-1 [&::-webkit-scrollbar]:hidden bg-white/20">
-                {/* Desktop Table */}
-                <table
-                  data-tour="leaves-table"
-                  className={`hidden lg:table w-full text-left ${isMyLeavesTab ? "min-w-[1080px]" : "min-w-[1200px]"}`}
+            ) : null}
+            {activeTab === "my-leaves" ? (
+              <div
+                data-tour="leaves-status-filters"
+                className="relative flex items-center"
+              >
+                <select
+                  aria-label="Filter my leave requests by status"
+                  value={myLeaveStatus}
+                  onChange={(event) => setMyLeaveStatus(event.target.value)}
+                  className={LEAVE_FILTER_SELECT_CLASS}
                 >
-                  <thead className="bg-slate-50/80 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      {isMyLeavesTab ? (
-                        <>
-                          <th className="px-4 py-4">Type</th>
-                          <th className="px-4 py-4">From</th>
-                          <th className="px-4 py-4">To</th>
-                          <th className="px-4 py-4">Duration</th>
-                          <th className="px-4 py-4">Leave Mode</th>
-                          <th className="px-4 py-4 text-center">Status</th>
-                          <th className="px-4 py-4">Approved By</th>
-                          <th className="px-4 py-4 text-right">Action</th>
-                        </>
-                      ) : (
-                        <>
-                          <th className="px-4 py-4">Employee ID</th>
-                          <th className="px-4 py-4">Employee Name</th>
-                          <th className="px-4 py-4">Role</th>
-                          <th className="px-4 py-4">Department</th>
-                          <th className="px-4 py-4">Type</th>
-                          <th className="px-4 py-4">From</th>
-                          <th className="px-4 py-4">To</th>
-                          <th className="px-4 py-4">Duration</th>
-                          <th className="px-4 py-4 text-center">Status</th>
-                          <th className="px-4 py-4 text-right">Action</th>
-                        </>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredData.map((item) => (
-                      <tr
-                        key={item.recordId || item.id}
-                        className="group transition-colors hover:bg-blue-50/30"
-                      >
-                        {isMyLeavesTab ? (
-                          <>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-slate-600">
-                              {item.leaveType || "Leave"}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-[#0F172A] whitespace-nowrap">
-                              {item.startDate || "-"}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-[#0F172A] whitespace-nowrap">
-                              {item.endDate || item.startDate || "-"}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-slate-600 whitespace-nowrap">
-                              {item.days ?? 0}{" "}
-                              {item.days === 1 ? "Day" : "Days"}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-slate-600 whitespace-nowrap">
-                              {formatLeaveModeLabel(item, dailyWorkingHours)}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-center">
-                              <div className="flex flex-col items-center gap-1">
-                                {getStatusBadge(item.status)}
-                                {renderPendingCertBadge(item)}
-                              </div>
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-slate-600 whitespace-nowrap">
-                              {item.actionedBy ? formatActionedBy(item) : "-"}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-right">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setViewingRequest(item);
-                                  setIsRejecting(false);
-                                  setRejectionReason("");
-                                }}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB]"
-                                title="View request"
-                              >
-                                <Eye size={14} strokeWidth={2.25} />
-                              </button>
-                            </td>
-                          </>
-                        ) : (
-                          <>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-slate-500">
-                              {item.employeeId || "-"}
-                            </td>
-                            <td className="px-4 py-4 align-middle">
-                              <div className="flex items-center gap-2.5">
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[#2563EB] to-[#1e40af] text-white text-[11px] font-semibold shadow-sm">
-                                  {getInitials(item.employeeName)}
-                                </div>
-                                <p className="whitespace-nowrap text-[12px] font-pmedium text-[#0F172A]">
-                                  {item.employeeName || "-"}
-                                </p>
-                              </div>
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-slate-600">
-                              {formatRoleLabel(item.requesterRole)}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-slate-600">
-                              {formatDepartmentLabel(item.department)}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-slate-600">
-                              {item.leaveType || "Leave"}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-[#0F172A] whitespace-nowrap">
-                              {item.startDate || "-"}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-[#0F172A] whitespace-nowrap">
-                              {item.endDate || item.startDate || "-"}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-[11px] font-pmedium text-slate-600 whitespace-nowrap">
-                              {item.days ?? 0}{" "}
-                              {item.days === 1 ? "Day" : "Days"}
-                            </td>
-                            <td className="px-4 py-4 align-middle text-center">
-                              <div className="flex flex-col items-center gap-1">
-                                {getStatusBadge(item.status)}
-                                {renderPendingCertBadge(item)}
-                              </div>
-                            </td>
-                            <td className="px-4 py-4 align-middle text-right">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setViewingRequest(item);
-                                  setIsRejecting(false);
-                                  setRejectionReason("");
-                                }}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB]"
-                                title={
-                                  activeTab === "leave-requests"
-                                    ? "Review request"
-                                    : "View request"
-                                }
-                              >
-                                <Eye size={14} strokeWidth={2.25} />
-                              </button>
-                            </td>
-                          </>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {/* Mobile Cards */}
-                <div
-                  data-tour="leaves-table"
-                  className="flex flex-col gap-3 lg:hidden p-3 sm:p-4 bg-slate-50/30"
+                  <option value="all">All statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <ChevronDown
+                  size={13}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 text-slate-400"
+                />
+              </div>
+            ) : null}
+            {activeTab === "company-leaves" ||
+            activeTab === "assigned-dept-leaves" ? (
+              <>
+                <div className="relative flex items-center">
+                  <select
+                  data-tour="leaves-department-filter"
+                  aria-label="Filter leave requests by department"
+                  value={departmentFilter}
+                  onChange={(event) => setDepartmentFilter(event.target.value)}
+                  className={LEAVE_FILTER_SELECT_CLASS}
                 >
-                  {filteredData.map((item) => (
-                    <div
-                      key={item.recordId || item.id}
-                      className="bg-white border border-slate-200/60 shadow-sm rounded-[20px] p-4 sm:p-5 flex flex-col gap-3"
-                    >
-                      <div className="flex justify-between items-start">
-                        {isMyLeavesTab ? (
-                          <div>
-                            <h3 className="text-[14px] font-pmedium text-[#0F172A] leading-tight mb-1">
-                              {item.leaveType || "Leave"}
-                            </h3>
-                            <p className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
-                              {formatLeaveModeLabel(item, dailyWorkingHours)}
-                            </p>
-                          </div>
-                        ) : (
-                          <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-linear-to-br from-[#2563EB] to-[#1e40af] text-white text-xs font-semibold shadow-sm">
-                              {getInitials(item.employeeName)}
-                            </div>
-                            <div>
-                              <h3 className="text-[14px] font-pmedium text-[#0F172A] leading-tight mb-1">
-                                {item.employeeName}
-                              </h3>
-                              <p className="text-[9px] font-pmedium text-slate-400 uppercase tracking-widest">
-                                {item.employeeId || "-"}
-                              </p>
-                              <p className="mt-1 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
-                                {formatDepartmentLabel(item.department)} &bull;{" "}
-                                {formatRoleLabel(item.requesterRole)}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                        <div className="flex flex-col items-end gap-1">
-                          {getStatusBadge(item.status)}
-                          {renderPendingCertBadge(item)}
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-x-3 gap-y-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                        {!isMyLeavesTab && (
-                          <div>
-                            <p className="mb-1 text-[9px] font-pmedium uppercase tracking-widest text-slate-500">
-                              Type
-                            </p>
-                            <p className="text-[12px] font-pmedium text-[#0F172A]">
-                              {item.leaveType || "Leave"}
-                            </p>
-                          </div>
-                        )}
-                        <div>
-                          <p className="mb-1 text-[9px] font-pmedium uppercase tracking-widest text-slate-500">
-                            Duration
-                          </p>
-                          <p className="text-[12px] font-pmedium text-[#0F172A]">
-                            {item.days ?? 0} {item.days === 1 ? "Day" : "Days"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="mb-1 text-[9px] font-pmedium uppercase tracking-widest text-slate-500">
-                            From
-                          </p>
-                          <p className="flex items-center gap-1.5 text-[11px] font-pmedium text-[#0F172A]">
-                            <Calendar size={12} className="text-slate-400" />{" "}
-                            {item.startDate || "-"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="mb-1 text-[9px] font-pmedium uppercase tracking-widest text-slate-500">
-                            To
-                          </p>
-                          <p className="flex items-center gap-1.5 text-[11px] font-pmedium text-[#0F172A]">
-                            <Calendar size={12} className="text-slate-400" />{" "}
-                            {item.endDate || item.startDate || "-"}
-                          </p>
-                        </div>
-                        {isMyLeavesTab && (
-                          <div className="col-span-2">
-                            <p className="mb-1 text-[9px] font-pmedium uppercase tracking-widest text-slate-500">
-                              Approved By
-                            </p>
-                            <p className="text-[12px] font-pmedium text-[#0F172A]">
-                              {item.actionedBy ? formatActionedBy(item) : "-"}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex gap-2 pt-2 border-t border-slate-100">
-                        <button
-                          onClick={() => {
-                            setViewingRequest(item);
-                            setIsRejecting(false);
-                            setRejectionReason("");
-                          }}
-                          className="flex-1 py-2.5 rounded-xl text-[12px] font-pmedium transition-all shadow-sm flex items-center justify-center gap-1.5 bg-[#2563EB] text-white hover:bg-blue-700"
-                        >
-                          <Eye size={14} />{" "}
-                          {activeTab === "leave-requests"
-                            ? "Review Request"
-                            : "View Record"}
-                        </button>
-                      </div>
-                    </div>
+                  <option value="All">All departments</option>
+                  {allDepartments.map((department: string) => (
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
                   ))}
+                  </select>
+                  <ChevronDown
+                    size={13}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 text-slate-400"
+                  />
                 </div>
-
-                {/* Empty State */}
-                {filteredData.length === 0 && (
-                  <div className="text-center py-20 text-slate-400 font-semibold">
-                    No leave records match your criteria.
-                  </div>
-                )}
-              </div>
-            </div>
+                <div className="relative flex items-center">
+                  <select
+                  data-tour="leaves-status-select"
+                  aria-label="Filter leave requests by status"
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  className={LEAVE_FILTER_SELECT_CLASS}
+                >
+                  <option value="All">All statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  </select>
+                  <ChevronDown
+                    size={13}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 text-slate-400"
+                  />
+                </div>
+              </>
+            ) : null}
+          </div>
+        }
+        toolbarActions={
+          !isActingManagerView && activeTab === "my-leaves" ? (
+            <button
+              data-tour="leaves-apply-btn"
+              onClick={() => {
+                if (leaveTypes.length === 0) {
+                  toast.error(
+                    "Leave types are not configured. Contact your HR manager to enable them.",
+                  );
+                  return;
+                }
+                setIsApplyModalOpen(true);
+              }}
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-primary/95 active:scale-95"
+            >
+              <Plus size={13} strokeWidth={3} /> APPLY LEAVE
+            </button>
+          ) : undefined
+        }
+        actions={(item) => (
+          <button
+            type="button"
+            onClick={() => openRequest(item)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB]"
+            title={
+              activeTab === "leave-requests" ? "Review request" : "View request"
+            }
+          >
+            <Eye size={14} strokeWidth={2.25} />
+          </button>
+        )}
+      />
 
             {/* ======================================================= */}
             {/* MODAL: REVIEW / VIEW DETAIL PANEL                        */}
@@ -3088,10 +3002,7 @@ export function LeaveRequestsPage() {
                   </motion.div>
                 </div>
               )}
-            </AnimatePresence>
-          </div>
-        )}
-      </PageFrame>
-    </div>
+      </AnimatePresence>
+    </PageShell>
   );
 }

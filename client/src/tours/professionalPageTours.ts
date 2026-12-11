@@ -762,9 +762,9 @@ const cloneSharedStep = (step: BasicPageTourStep): BasicPageTourStep => ({
 
 const SHARED_UNIT_SCOPE_STEPS: Record<string, BasicPageTourStep> = {
   "basic-leave-requests": {
-    selector: '[data-tour="leave-requests-dashboard-unit-scope"]',
+    selector: '[data-tour="leaves-unit-scope"]',
     title: "Choose a unit",
-    description: "Switch the leave overview between the current unit, all accessible units, or one specific unit. Balances, approval workload, and recent requests refresh together.",
+    description: "Switch the leave records between the current unit, all accessible units, or one specific unit. Balances, queue totals, and the request list refresh together.",
   },
   "basic-printouts": {
     selector: '[data-tour="printouts-unit-scope"]',

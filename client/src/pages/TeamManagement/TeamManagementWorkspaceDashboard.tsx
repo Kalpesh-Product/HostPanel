@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react";
+﻿import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   BriefcaseBusiness,
   Building2,
   CheckCircle2,
@@ -12,10 +13,11 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import HeroBanner from "@/components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
 import useDashboardAccess from "@/hooks/useDashboardAccess";
@@ -27,168 +29,301 @@ type RecordValue = Record<string, any>;
 
 const normalize = (value: unknown) => String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 
-const roleLabel = (value: unknown) => {
-  const role = normalize(value);
-  if (!role) return "Employee";
-  return role.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const readable = (value: unknown, fallback = "Not recorded") => {
+  const text = String(value || "").trim();
+  return text ? text.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : fallback;
 };
 
-function StatTile({ icon, label, value, sub, tone }: { icon: ReactNode; label: string; value: number; sub: string; tone: "blue" | "green" | "amber" | "violet" | "rose" | "slate" }) {
-  const styles = {
-    blue: { hover: "hover:border-blue-200 hover:border-l-blue-600", icon: "bg-blue-50 text-blue-700" },
-    green: { hover: "hover:border-emerald-200 hover:border-l-emerald-500", icon: "bg-emerald-50 text-emerald-700" },
-    amber: { hover: "hover:border-amber-200 hover:border-l-amber-500", icon: "bg-amber-50 text-amber-700" },
-    violet: { hover: "hover:border-violet-200 hover:border-l-violet-500", icon: "bg-violet-50 text-violet-700" },
-    rose: { hover: "hover:border-rose-200 hover:border-l-rose-500", icon: "bg-rose-50 text-rose-700" },
-    slate: { hover: "hover:border-slate-300 hover:border-l-slate-500", icon: "bg-slate-100 text-slate-700" },
-  }[tone];
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${styles.hover}`}>
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${styles.icon}`}>{icon}</div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">{label}</p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">{value}</p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
+const nestedLabel = (value: unknown, keys: string[], fallback = "Not recorded") => {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    for (const key of keys) {
+      const label = String(record[key] || "").trim();
+      if (label) return label;
+    }
+  }
+  return fallback;
+};
 
-function SectionCard({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
+
+const roleBand = (value: unknown) => {
+  const role = normalize(value);
+  if (["owner", "founder"].includes(role)) return "owner";
+  if (["super_admin", "superadmin"].includes(role)) return "super_admin";
+  if (["admin", "admin_manager"].includes(role)) return "admin";
+  if (role === "manager" || role.endsWith("_manager")) return "manager";
+  return "employee";
+};
+
+function SectionCard({
+  title,
+  subtitle,
+  children,
+  bodyClassName = "p-5",
+  tourId,
+}: {
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+  bodyClassName?: string;
+  tourId?: string;
+}) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section data-tour={tourId} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="border-b border-slate-100 px-5 py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{title}</h2>
         <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p>
       </div>
-      <div className="p-5">{children}</div>
+      <div className={bodyClassName}>{children}</div>
     </section>
   );
 }
 
 export default function TeamManagementWorkspaceDashboard() {
   const axiosPrivate = useAxiosPrivate();
-  // Team records belong to one unit; All Units combines every unit for review.
+  const { plan, roleBand: band } = useDashboardAccess();
+  const { managedDepartment, isLoading: isDepartmentLoading, isManager, isOwnerOrSuperAdmin } = useManagedDepartment();
   const [unitScope, setUnitScope] = useState<UnitScope>("current");
-  const { isOwnerOrSuperAdmin, isManager, managedDepartment } = useManagedDepartment();
-  const { roleBand, departments: assignedDepartments } = useDashboardAccess();
-  const isAdmin = roleBand === "admin";
-  const { data, isLoading } = useQuery({
-    queryKey: ["team-management-dashboard", unitScope],
+  const isFounder = band === "owner";
+  const isCustomPlan = String(plan || "basic").trim().toLowerCase() === "custom";
+  // Team records live in one unit. A founder can view a single unit or opt in to
+  // all units; access grants/SOP/policy actions stay read-only until one unit is chosen.
+  const canSwitchUnits = isFounder;
+  const scope: UnitScope = canSwitchUnits ? unitScope : "current";
+  const isAllUnits = scope === "all";
+  const allUnitsState = isAllUnits ? { unitScope: "all", isAllUnits: true } : undefined;
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["team-management-dashboard", scope, managedDepartment?.id || "all"],
     queryFn: async () => {
-      const response = await getOrganizationOverview(axiosPrivate, unitScope);
+      const response = await getOrganizationOverview(axiosPrivate, scope);
       return response?.data?.data ?? response?.data ?? {};
     },
-    staleTime: 60 * 1000,
+    enabled: canSwitchUnits || isManager || isOwnerOrSuperAdmin,
   });
 
-  const overviewDepartments = useMemo<RecordValue[]>(() => Array.isArray(data?.departments) ? data.departments : [], [data]);
-  const departments = useMemo<RecordValue[]>(() => {
-    if (isOwnerOrSuperAdmin) return overviewDepartments;
-    if (isAdmin) {
-      const assignedIds = new Set(assignedDepartments.map((item) => String(item.id)));
-      const assignedNames = new Set(assignedDepartments.map((item) => String(item.name || "").trim().toLowerCase()));
-      return overviewDepartments.filter((item) =>
-        assignedIds.has(String(item?.id)) || assignedNames.has(String(item?.name || "").trim().toLowerCase()),
-      );
-    }
-    return overviewDepartments.filter((item) => String(item?.id) === String(managedDepartment?.id || ""));
-  }, [assignedDepartments, isAdmin, isOwnerOrSuperAdmin, managedDepartment?.id, overviewDepartments]);
-  const members = useMemo<RecordValue[]>(() => {
-    if (isOwnerOrSuperAdmin && Array.isArray(data?.teamMembers) && data.teamMembers.length) return data.teamMembers;
-    const unique = new Map<string, RecordValue>();
-    departments.forEach((department) => (department?.employees || []).forEach((member: RecordValue) => unique.set(String(member.id), member)));
-    return [...unique.values()];
-  }, [data, departments, isOwnerOrSuperAdmin]);
+  const members = useMemo(() => {
+    const departments = Array.isArray(data?.departments) ? data.departments : [];
+    const list = departments.flatMap((department: RecordValue) =>
+      (Array.isArray(department.employees) ? department.employees : []).map((employee: RecordValue) => ({
+        id: String(employee.id || employee._id || `${department.id}-${employee.email || employee.name || "member"}`),
+        name: String(employee.name || "Unnamed employee"),
+        email: String(employee.email || ""),
+        role: readable(employee.roleBand || employee.role || "employee"),
+        status: readable(employee.status || "active"),
+        statusKey: normalize(employee.status || "active"),
+        department: nestedLabel(department, ["name", "departmentName"], "Unassigned"),
+      })),
+    );
+    const unique = new Map<string, (typeof list)[number]>();
+    list.forEach((member) => unique.set(member.id, member));
+    return [...unique.values()].sort((left, right) => left.name.localeCompare(right.name));
+  }, [data]);
 
-  const stats = useMemo(() => {
-    const active = members.filter((member) => normalize(member.status) === "active").length;
-    const managers = members.filter((member) => normalize(member.roleBand || member.role).includes("manager")).length;
-    const admins = members.filter((member) => normalize(member.roleBand || member.role).includes("admin")).length;
-    const employees = members.filter((member) => normalize(member.roleBand || member.role) === "employee").length;
-    const assigned = members.filter((member) => (member.departmentNames || member.departments || []).length > 0).length;
-    const shifts = new Set(members.map((member) => member.shiftId || member.shiftName).filter(Boolean)).size;
-    return { total: members.length, active, inactive: Math.max(0, members.length - active), managers, admins, employees, assigned, shifts };
-  }, [members]);
+  const totalMembers = members.length;
+  const activeMembers = members.filter((member) => member.statusKey === "active").length;
+  const inactiveMembers = members.filter((member) => member.statusKey && member.statusKey !== "active").length;
+  const adminMembers = members.filter((member) => ["owner", "super_admin", "admin"].includes(normalize(member.role))).length;
+  const managerMembers = members.filter((member) => normalize(member.role) === "manager").length;
 
-  const departmentRows = useMemo(() => departments.map((department) => ({
-    name: department.name || "Department",
-    members: Array.isArray(department.employees) ? department.employees.length : 0,
-  })).sort((left, right) => right.members - left.members), [departments]);
-
-  const roleRows = useMemo(() => {
+  const statusCounts = useMemo(() => {
     const groups = new Map<string, number>();
     members.forEach((member) => {
-      const label = roleLabel(member.roleBand || member.role);
-      groups.set(label, (groups.get(label) || 0) + 1);
+      const key = member.status || "Active";
+      groups.set(key, (groups.get(key) || 0) + 1);
     });
     return [...groups.entries()].sort((left, right) => right[1] - left[1]);
   }, [members]);
 
-  const recentMembers = useMemo(() => [...members].sort((left, right) => new Date(right.createdAt || 0).getTime() - new Date(left.createdAt || 0).getTime()).slice(0, 8), [members]);
-  const scopeLabel = isOwnerOrSuperAdmin
-    ? "All departments"
-    : isAdmin
-      ? "Assigned departments"
-      : managedDepartment?.name || "Managed department";
+  const roleCounts = useMemo(() => {
+    const groups = new Map<string, number>();
+    members.forEach((member) => {
+      const key = member.role || "Employee";
+      groups.set(key, (groups.get(key) || 0) + 1);
+    });
+    return [...groups.entries()].sort((left, right) => right[1] - left[1]).slice(0, 6);
+  }, [members]);
+
+  const recentMembers = useMemo(() => members.slice(0, 6), [members]);
+
+  const showSops = isCustomPlan;
+  const showPolicies = isCustomPlan;
+
+  const modules = [
+    {
+      icon: <ShieldCheck size={20} />,
+      title: "Team Access Control",
+      route: "/extra-common-modules/team-management/access-control",
+      description: "Review members and manage the sidebar modules each person can access.",
+      color: "#2563EB",
+      meta: `${totalMembers} team members`,
+      state: allUnitsState,
+    },
+    showSops
+      ? {
+          icon: <FileText size={20} />,
+          title: "Department SOPs",
+          route: "/extra-common-modules/team-management/sops",
+          description: "Maintain standard operating procedures for your department.",
+          color: "#0F766E",
+          meta: "Custom plan",
+          state: allUnitsState,
+        }
+      : null,
+    showPolicies
+      ? {
+          icon: <FileCheck2 size={20} />,
+          title: "Department Policies",
+          route: "/extra-common-modules/team-management/policies",
+          description: "Publish and control visibility of department policy documents.",
+          color: "#7C3AED",
+          meta: "Custom plan",
+          state: allUnitsState,
+        }
+      : null,
+  ].filter(Boolean) as Array<{ icon: ReactNode; title: string; route: string; description: string; color: string; meta: string; state?: Record<string, unknown> }>;
+
+  const metrics: MetricCard[] = [
+    { label: "Total members", value: totalMembers, note: isAllUnits ? "Across all units" : "In your team scope", icon: Users, tone: "blue", progress: 100 },
+    { label: "Active members", value: activeMembers, note: "Currently active", icon: UserCheck, tone: "emerald", badge: `${shareOf(activeMembers, totalMembers)}%`, progress: shareOf(activeMembers, totalMembers) },
+    { label: "Inactive members", value: inactiveMembers, note: "Not currently active", icon: AlertTriangle, tone: "amber", badge: inactiveMembers ? "Review" : "Clear", progress: shareOf(inactiveMembers, totalMembers) },
+    { label: "Leads and admins", value: adminMembers + managerMembers, note: "Managers and admins in scope", icon: UserCog, tone: "violet", progress: shareOf(adminMembers + managerMembers, totalMembers) },
+  ];
+
+  if (isDepartmentLoading || (isLoading && (canSwitchUnits || isManager || isOwnerOrSuperAdmin))) {
+    return <PageShell><div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Loading team dashboard...</div></PageShell>;
+  }
+
+  if (!isManager && !isOwnerOrSuperAdmin && !canSwitchUnits) {
+    return <PageShell><div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500">Team management is available to managers and workspace admins.</div></PageShell>;
+  }
 
   return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <section className="relative mb-6 h-44 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)] sm:h-[12rem]">
-          <div data-tour="team-management-unit-scope" className="absolute right-3 top-3 z-20 sm:right-4 sm:top-4">
-            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+    <PageShell>
+      <HeroBanner
+        tourId="team-management-header"
+        image={teamBannerImage}
+        titlePrimary="Team Management"
+        titleAccent="Dashboard"
+        description="Review your team, control module access, and keep department SOPs and policies in one place."
+        tags={["Team access", "SOPs", "Policies", "Roles"]}
+        rightSlot={canSwitchUnits ? (
+          <div data-tour="team-management-unit-scope">
+            <UnitScopeSelector value={scope} onChange={setUnitScope} />
           </div>
-          <img src={teamBannerImage} alt="Team collaboration" className="absolute inset-0 h-full w-full object-cover object-center" style={{ WebkitMaskImage: "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)", maskImage: "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)" }} />
-          <div className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3B82F6]/25 to-[#60A5FA]/15" />
-          <div className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]" style={{ WebkitMaskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)", maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)" }} />
-          <div className="absolute inset-y-0 left-0 z-10 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[76%]">
-            <div className="flex items-center gap-2">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]"><span className="text-primary">Team Management</span> <span className="text-accent">Dashboard</span></h1>
-            </div>
-            <p className="max-w-lg pr-32 text-[11px] font-pmedium leading-5 text-slate-500 sm:pr-0">Department teams, employee access, SOP distribution, and policy governance within your role scope.</p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {[scopeLabel, "Access Control", "SOPs", "Policies"].map((label) => <span key={label} className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600">{label}</span>)}
-            </div>
-          </div>
-        </section>
+        ) : undefined}
+      />
 
-        {isLoading ? <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 8 }).map((_, index) => <div key={index} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />)}</div> : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile icon={<Building2 size={20} />} label="Departments" value={departments.length} sub={scopeLabel} tone="blue" />
-            <StatTile icon={<Users size={20} />} label="Team Members" value={stats.total} sub="People visible in your scope" tone="violet" />
-            <StatTile icon={<UserCheck size={20} />} label="Active Members" value={stats.active} sub="Currently active accounts" tone="green" />
-            <StatTile icon={<UsersRound size={20} />} label="Employees" value={stats.employees} sub="Department employee roster" tone="blue" />
-            <StatTile icon={<UserCog size={20} />} label="Managers" value={stats.managers} sub="Department leadership" tone="amber" />
-            <StatTile icon={<ShieldCheck size={20} />} label="Admins" value={stats.admins} sub="Administrative access holders" tone="rose" />
-            <StatTile icon={<CheckCircle2 size={20} />} label="Assigned" value={stats.assigned} sub="Members mapped to departments" tone="green" />
-            <StatTile icon={<BriefcaseBusiness size={20} />} label="Shifts" value={stats.shifts} sub="Distinct shifts assigned" tone="slate" />
+      {isAllUnits ? (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+          <p className="text-[11px] font-pmedium">All units is read-only for access grants, shift changes, SOPs, and policies. Pick one unit before making changes.</p>
+        </div>
+      ) : null}
+
+      {!isAllUnits && !managedDepartment && !isOwnerOrSuperAdmin ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+          No managed department is assigned to this account yet.
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] font-pmedium text-rose-700">
+          {(error as any)?.response?.data?.message || "Failed to load team dashboard data."}
+        </div>
+      ) : null}
+
+      <MetricCardGrid tourId="team-management-stats" cards={metrics} />
+
+      <ModuleGridSection
+        tourId="team-management-modules"
+        title="Team modules"
+        description="Open a module to manage access or department documents."
+        items={modules}
+      />
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <SectionCard tourId="team-management-status-chart" title="Status mix" subtitle="How team members are distributed by status.">
+          {statusCounts.length === 0 ? (
+            <p className="text-[11px] text-slate-500">No team members found for this scope.</p>
+          ) : (
+            <DonutChart
+              centerLabel="Members"
+              labels={statusCounts.map(([label]) => label)}
+              series={statusCounts.map(([, value]) => value)}
+              colors={["#2563EB", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444", "#06B6D4"]}
+              tooltipValue={statusCounts.map(([, value]) => `${value} members`)}
+              wrapLabels
+            />
+          )}
+        </SectionCard>
+
+        <SectionCard tourId="team-management-role-chart" title="Role mix" subtitle="Members by role in the selected scope.">
+          {roleCounts.length === 0 ? (
+            <p className="text-[11px] text-slate-500">No role data available.</p>
+          ) : (
+            <div className="space-y-3">
+              {roleCounts.map(([label, value]) => {
+                const width = totalMembers ? Math.max(6, Math.round((value / totalMembers) * 100)) : 0;
+                return (
+                  <div key={label}>
+                    <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
+                      <span className="font-pmedium text-slate-700">{label}</span>
+                      <span className="text-slate-500">{value}</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-blue-600" style={{ width: `${width}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </SectionCard>
+      </div>
+
+      <SectionCard
+        tourId="team-management-recent"
+        title="Recent team members"
+        subtitle="A quick view of people in the selected scope."
+        bodyClassName="p-0"
+      >
+        {recentMembers.length === 0 ? (
+          <div className="p-5 text-[11px] text-slate-500">No members to show.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/80">
+                  <th className="px-5 py-3 text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">Name</th>
+                  <th className="px-5 py-3 text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">Role</th>
+                  <th className="px-5 py-3 text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">Department</th>
+                  <th className="px-5 py-3 text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentMembers.map((member) => (
+                  <tr key={member.id} className="border-b border-slate-100 last:border-b-0">
+                    <td className="px-5 py-3">
+                      <p className="text-[12px] font-pmedium text-slate-800">{member.name}</p>
+                      {member.email ? <p className="mt-0.5 text-[10px] text-slate-400">{member.email}</p> : null}
+                    </td>
+                    <td className="px-5 py-3 text-[11px] text-slate-600">{member.role}</td>
+                    <td className="px-5 py-3 text-[11px] text-slate-600">{member.department}</td>
+                    <td className="px-5 py-3">
+                      <span className={`inline-flex rounded-md border px-2 py-1 text-[10px] font-pmedium uppercase tracking-wider ${member.statusKey === "active" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
+                        {member.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-
-        <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Manage team governance</p>
-          <p className="mt-1 text-[10px] text-slate-500">Select a module, then choose the department you want to manage.</p>
-          <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <DashboardModuleCard icon={<UsersRound size={19} />} title="Team Management" route="/extra-common-modules/team-management/access-control" description="Review department teams, grant module access, and manage shifts" color="#2563EB" />
-            <DashboardModuleCard icon={<FileCheck2 size={19} />} title="SOPs" route="/extra-common-modules/team-management/sops" description="Publish and assign operating procedures by department" color="#10B981" />
-            <DashboardModuleCard icon={<FileText size={19} />} title="Policies" route="/extra-common-modules/team-management/policies" description="Manage policy documents and department visibility" color="#7C3AED" />
-          </div>
-        </div>
-
-        {!isLoading && <>
-          <div className="mb-4"><SectionCard title="Department team strength" subtitle="Current roster size for each department in your access scope."><GroupedBarGraph options={{ chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" }, xaxis: { categories: departmentRows.map((item) => item.name) }, colors: ["#2563EB"], dataLabels: { enabled: false }, legend: { show: false } }} series={[{ name: "Team members", data: departmentRows.map((item) => item.members) }]} /></SectionCard></div>
-          <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <SectionCard title="Role distribution" subtitle="People grouped by their current workspace role.">{roleRows.length ? <DonutChart centerLabel="Members" labels={roleRows.map(([label]) => label)} series={roleRows.map(([, value]) => value)} colors={["#2563EB", "#10B981", "#F59E0B", "#7C3AED", "#94A3B8"]} tooltipValue={roleRows.map(([, value]) => `${value} members`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No role data available yet.</div>}</SectionCard>
-            <SectionCard title="Account status" subtitle="Active and inactive members across the selected scope."><DonutChart centerLabel="Members" labels={["Active", "Inactive"]} series={[stats.active, stats.inactive]} colors={["#10B981", "#EF4444"]} tooltipValue={[`${stats.active} active`, `${stats.inactive} inactive`]} /></SectionCard>
-          </div>
-          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Recent team records</h2><p className="mt-1 text-[11px] text-slate-500">Latest people added within the departments visible to you.</p></div>
-            <div className="max-h-[390px] overflow-auto"><table className="w-full min-w-[720px] text-left"><thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500"><tr><th className="px-5 py-3 font-pmedium">Member</th><th className="px-3 py-3 font-pmedium">Role</th><th className="px-3 py-3 font-pmedium">Department</th><th className="px-3 py-3 text-center font-pmedium">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{recentMembers.length ? recentMembers.map((member, index) => <tr key={member.id || index} className="text-[11px] text-slate-600"><td className="px-5 py-3"><p className="font-pmedium text-slate-900">{member.name || member.fullName || "Team member"}</p><p className="mt-0.5 text-[9px] text-slate-400">{member.email || member.employeeId || "No identifier"}</p></td><td className="px-3 py-3">{roleLabel(member.roleBand || member.role)}</td><td className="px-3 py-3">{Array.isArray(member.departmentNames) ? member.departmentNames.join(" / ") : member.departmentName || "Unassigned"}</td><td className="px-3 py-3 text-center"><span className={`rounded-full px-2 py-1 text-[9px] font-pmedium uppercase ${normalize(member.status) === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{member.status || "Unknown"}</span></td></tr>) : <tr><td colSpan={4} className="px-5 py-12 text-center text-[11px] text-slate-500">No team records available yet.</td></tr>}</tbody></table></div>
-          </section>
-        </>}
-        {!isManager && !isOwnerOrSuperAdmin && !isAdmin ? <p className="mt-4 text-[10px] text-amber-600">Your account needs Team Management access to open these modules.</p> : null}
-      </PageFrame>
-    </div>
+      </SectionCard>
+    </PageShell>
   );
 }

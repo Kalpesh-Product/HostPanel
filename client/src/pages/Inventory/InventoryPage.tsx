@@ -1051,7 +1051,6 @@ export function InventoryPage() {
           searchPlaceholder="Search item name or code..."
           emptyText="No inventory items found. Try adjusting your filters or add a new item."
           emptyIcon={Package}
-          stickyFirstColumn
           filters={
             <div className="flex flex-wrap items-center gap-2">
               <select

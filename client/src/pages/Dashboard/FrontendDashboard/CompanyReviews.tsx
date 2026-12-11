@@ -1,14 +1,17 @@
 // @ts-nocheck
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import {
-  AlertTriangle, BadgeCheck, CheckCircle2, Eye, EyeOff, FileText, Layers, Search, Sparkles, Star, Target, X, XCircle,
+  AlertTriangle, BadgeCheck, CheckCircle2, Eye, EyeOff, FileText, Sparkles, Star, Target, X, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "react-redux";
 import { format, isValid } from "date-fns";
 import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import ModuleHeader from "../../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "../../../components/page/DataTable";
 import useAuth from "../../../hooks/useAuth";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
 import useNomadListingCapacity from "../../../hooks/useNomadListingCapacity";
@@ -16,10 +19,9 @@ import { statusPillClass } from '../../../lib/status-pill';
 import { resolveListingsEmptyAction } from "./CompanyReviews.helpers";
 
 const STATUSES = ["pending", "approved", "rejected"];
-
-// Shared empty-state action styling — mirrors the CompanyLeads empty state.
-const EMPTY_PRIMARY_ACTION_CLASS =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-[11px] font-pmedium uppercase tracking-wider text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2";
+const selectClass =
+  "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
 
 function formatDate(raw) {
   if (!raw) return "—";
@@ -154,24 +156,16 @@ export default function CompanyReviews() {
     updateMutation.mutate(confirmAction);
   };
 
-  const clearFilters = () => {
-    setSearchQuery("");
-    setStageFilter("all");
-    setRatingFilter("all");
-    setTypeFilter("all");
-    setListingFilter("all");
-  };
-
-  const reviewStats = useMemo(() => {
+  const reviewStats: MetricCard[] = useMemo(() => {
     const total = reviews.length;
     const pending = reviews.filter((r) => (r.status || "pending") === "pending").length;
     const approved = reviews.filter((r) => r.status === "approved").length;
     const rejected = reviews.filter((r) => r.status === "rejected").length;
     return [
-      { label: "Total Reviews", value: total, icon: Target },
-      { label: "Pending", value: pending, icon: Sparkles },
-      { label: "Approved", value: approved, icon: BadgeCheck },
-      { label: "Rejected", value: rejected, icon: X },
+      { label: "Total Reviews", value: total, note: "Every nomads review on record", badge: "All", progress: 100, icon: Target, tone: "slate" },
+      { label: "Pending", value: pending, note: "Awaiting approval", badge: pending ? "Action" : "Clear", progress: shareOf(pending, total), icon: Sparkles, tone: "amber" },
+      { label: "Approved", value: approved, note: "Live for display", badge: "Approved", progress: shareOf(approved, total), icon: BadgeCheck, tone: "emerald" },
+      { label: "Rejected", value: rejected, note: "Declined reviews", badge: rejected ? "Rejected" : "Clear", progress: shareOf(rejected, total), icon: X, tone: "rose" },
     ];
   }, [reviews]);
 
@@ -213,6 +207,85 @@ export default function CompanyReviews() {
     [reviews, selectedReviewId],
   );
 
+  const reviewColumns: DataColumn<any>[] = [
+    {
+      key: "reviewer",
+      header: "Reviewer",
+      render: (review) => (
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-[10px] font-pmedium text-white shadow-sm">{getInitials(review.name || review.reviewerName)}</div>
+          <p className="text-[12px] font-pmedium text-slate-900">{review.name || review.reviewerName || "—"}</p>
+        </div>
+      ),
+    },
+    {
+      key: "listing",
+      header: "Listing",
+      className: "max-w-[180px]",
+      render: (review) => <p className="truncate text-[12px] font-pmedium text-slate-700">{review.listingName || "—"}</p>,
+    },
+    {
+      key: "rating",
+      header: "Rating",
+      render: (review) => <StarRating count={review.starCount || review.rating || review.ratingValue} />,
+    },
+    {
+      key: "description",
+      header: "Description",
+      className: "max-w-[260px]",
+      render: (review) => <p className="truncate text-[12px] font-pmedium text-slate-600">{review.description || review.review || "—"}</p>,
+    },
+    {
+      key: "source",
+      header: "Source",
+      render: (review) => <span className="text-[12px] font-pmedium text-slate-700">{review.reviewSource || "—"}</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (review) => <span className={statusPillClass(review.status || "pending")}>{review.status || "pending"}</span>,
+    },
+    {
+      key: "visibility",
+      header: "Website Display",
+      render: (review) =>
+        review.status === "approved" ? (
+          <span
+            className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wide ${
+              review.isEnabled === true ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-600"
+            }`}
+          >
+            {review.isEnabled === true ? "Enabled" : "Disabled"}
+          </span>
+        ) : (
+          <span className="text-[12px] font-pmedium text-slate-400">—</span>
+        ),
+    },
+    {
+      key: "productType",
+      header: "Product Type",
+      className: "whitespace-nowrap",
+      render: (review) => (
+        <span className="inline-flex whitespace-nowrap rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium text-blue-700">
+          {formatNomadsType(review.companyType)}
+        </span>
+      ),
+    },
+  ];
+
+  const reviewsEmptyText =
+    reviews.length === 0
+      ? listingsAction.kind === "pending"
+        ? "Checking your listings so we can show the right next step."
+        : listingsAction.kind === "error"
+          ? "Open your listings to check their status and choose the next step."
+          : listingsAction.kind === "add"
+            ? "You don't have any Nomads listings yet. Add one and keep it active and public so visitors can leave reviews."
+            : listingsAction.kind === "manage"
+              ? "Your listings are saved but none are active and public yet. Activate a listing and switch it public so visitors can leave reviews."
+              : "Your listings are active and public. Reviews visitors leave will appear here automatically."
+      : "Try another search term or clear the current stage, rating, type, listing and search filters.";
+
   if (isPending) {
     return (
       <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
@@ -226,7 +299,7 @@ export default function CompanyReviews() {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-1 shrink-0">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm animate-pulse">
+                <div key={i} className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm animate-pulse">
                   <div className="h-3 w-20 bg-slate-100 rounded-lg mb-2" />
                   <div className="h-5 w-10 bg-slate-100 rounded-lg" />
                 </div>
@@ -270,235 +343,66 @@ export default function CompanyReviews() {
   }
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4 text-slate-700 font-sans">
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="nomad-reviews-header"
+          icon={Star}
+          title="Reviews"
+          subtitle="Visitor-submitted reviews for your nomad listings."
+        />
 
-          {/* HEADER */}
-          <div data-tour="nomad-reviews-header" className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Reviews
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Visitor-submitted reviews for your nomad listings.
-              </p>
-            </div>
-          </div>
+        <MetricCardGrid tourId="nomad-reviews-summary" columns={4} cards={reviewStats} />
 
-          {/* STAT CARDS */}
-          <div data-tour="nomad-reviews-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-1 shrink-0">
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Total Reviews</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{reviewStats[0]?.value ?? 0}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-slate-50 text-slate-600 shrink-0"><Target size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Pending</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{reviewStats[1]?.value ?? 0}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-amber-50 text-amber-600 shrink-0"><Sparkles size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Approved</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{reviewStats[2]?.value ?? 0}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><BadgeCheck size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-rose-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-rose-600 uppercase tracking-widest mb-1">Rejected</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{reviewStats[3]?.value ?? 0}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-rose-50 text-rose-600 shrink-0"><X size={16} /></div>
-            </div>
-          </div>
-
-          {/* TABLE */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              {/* STATUS FILTER PILLS */}
-              <div data-tour="nomad-reviews-status-filter" className="w-full overflow-x-auto mb-3 [&::-webkit-scrollbar]:hidden">
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  <button onClick={() => setStageFilter("all")}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${stageFilter === "all" ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-                  >All</button>
-                  {STATUSES.map((status) => {
-                    return (
-                      <button key={status} onClick={() => setStageFilter(status)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${stageFilter === status ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-                      >{status.charAt(0).toUpperCase() + status.slice(1)}</button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div />
-              <div data-tour="nomad-reviews-filters" className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <select
-                  value={ratingFilter}
-                  onChange={(e) => setRatingFilter(e.target.value)}
-                  className="px-3 py-2.5 bg-slate-100/70 text-slate-500 rounded-lg text-[11px] sm:text-[12px] font-pmedium focus:ring-2 focus:ring-[#2563EB]/20 outline-none transition-all hover:bg-slate-200/70 hover:text-slate-700 border-0"
-                >
-                  <option value="all">All Ratings</option>
-                  {[5, 4, 3, 2, 1].map((n) => (
-                    <option key={n} value={n}>{n} Star{n === 1 ? "" : "s"}</option>
+        <DataTable
+          tableTourId="nomad-reviews-table"
+          searchTourId="nomad-reviews-search"
+          columns={reviewColumns}
+          rows={visibleReviews}
+          rowKey={(review) => review._id}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search"
+          emptyText={reviewsEmptyText}
+          emptyIcon={Target}
+          actions={(review) => (
+            <button data-tour="nomad-reviews-view" type="button" onClick={() => setSelectedReviewId(review._id)}
+              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"><Eye size={15} strokeWidth={2.5} /></button>
+          )}
+          filters={
+            <>
+              <div data-tour="nomad-reviews-status-filter">
+                <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} aria-label="Filter reviews by status" className={selectClass}>
+                  <option value="all">All</option>
+                  {STATUSES.map((status) => (
+                    <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>
                   ))}
                 </select>
-                <select
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                  className="px-3 py-2.5 bg-slate-100/70 text-slate-500 rounded-lg text-[11px] sm:text-[12px] font-pmedium focus:ring-2 focus:ring-[#2563EB]/20 outline-none transition-all hover:bg-slate-200/70 hover:text-slate-700 border-0"
-                >
-                  <option value="all">All Product Types</option>
-                  {productTypeOptions.map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </select>
-                <select
-                  value={listingFilter}
-                  onChange={(e) => setListingFilter(e.target.value)}
-                  className="px-3 py-2.5 bg-slate-100/70 text-slate-500 rounded-lg text-[11px] sm:text-[12px] font-pmedium focus:ring-2 focus:ring-[#2563EB]/20 outline-none transition-all hover:bg-slate-200/70 hover:text-slate-700 border-0"
-                >
-                  <option value="all">All Listings</option>
-                  {listingOptions.map((name) => (
-                    <option key={name} value={name}>{name}</option>
-                  ))}
-                </select>
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={15} />
-                  <input data-tour="nomad-reviews-search" type="text" placeholder="Search"
-                    value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2.5 bg-slate-100/70 border-0 rounded-lg text-[12px] font-pmedium text-slate-500 focus:ring-2 focus:ring-[#2563EB]/20 outline-none transition-all placeholder:text-slate-500" />
-                </div>
               </div>
-            </div>
+              <select value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)} aria-label="Filter by rating" className={selectClass}>
+                <option value="all">All Ratings</option>
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <option key={n} value={n}>{n} Star{n === 1 ? "" : "s"}</option>
+                ))}
+              </select>
+              <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter by product type" className={selectClass}>
+                <option value="all">All Product Types</option>
+                {productTypeOptions.map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+              <select value={listingFilter} onChange={(e) => setListingFilter(e.target.value)} aria-label="Filter by listing" className={selectClass}>
+                <option value="all">All Listings</option>
+                {listingOptions.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            </>
+          }
+        />
+      </PageShell>
 
-            {visibleReviews.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-                <div className={`mb-4 flex h-16 w-16 items-center justify-center rounded-full ${reviews.length === 0 ? "bg-blue-50 text-[#2563EB]" : "bg-slate-50 text-slate-400"}`}><Target size={28} /></div>
-                <h3 className="text-[15px] font-pmedium text-slate-900">
-                  {reviews.length === 0 ? "No reviews yet" : "No matching reviews found"}
-                </h3>
-                <p className="mt-2 max-w-md text-[12px] font-pmedium leading-relaxed text-slate-500">
-                  {reviews.length === 0
-                    ? listingsAction.kind === "pending"
-                      ? "Checking your listings so we can show the right next step."
-                      : listingsAction.kind === "error"
-                        ? "Open your listings to check their status and choose the next step."
-                        : listingsAction.kind === "add"
-                          ? "You don't have any Nomads listings yet. Add one and keep it active and public so visitors can leave reviews."
-                          : listingsAction.kind === "manage"
-                            ? "Your listings are saved but none are active and public yet. Activate a listing and switch it public so visitors can leave reviews."
-                            : "Your listings are active and public. Reviews visitors leave will appear here automatically."
-                    : "Try another search term or clear the current stage, rating, type, listing and search filters."}
-                </p>
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                  {reviews.length === 0 ? (
-                    <Link
-                      to={listingsAction.to}
-                      state={{ companyId }}
-                      aria-disabled={listingsAction.disabled}
-                      className={`${EMPTY_PRIMARY_ACTION_CLASS} ${listingsAction.disabled ? "pointer-events-none opacity-60" : ""}`}
-                    >
-                      <Layers size={14} /> {listingsAction.label}
-                    </Link>
-                  ) : (
-                    <button type="button" onClick={clearFilters} className={EMPTY_PRIMARY_ACTION_CLASS}>
-                      Clear Filters
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="overflow-x-auto flex-1">
-                <table data-tour="nomad-reviews-table" className="w-full text-left min-w-[1040px]">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4">Reviewer</th>
-                      <th className="px-5 py-4 whitespace-nowrap">Listing</th>
-                      <th className="px-5 py-4">Rating</th>
-                      <th className="px-5 py-4">Description</th>
-                      <th className="px-5 py-4">Source</th>
-                      <th className="px-5 py-4">Status</th>
-                      <th className="px-5 py-4">Website Display</th>
-                      <th className="px-5 py-4 whitespace-nowrap">Product Type</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {visibleReviews.map((review) => {
-                      const statusTone = {
-                        pending: "bg-amber-50 text-amber-700 border-amber-100",
-                        approved: "bg-emerald-50 text-emerald-700 border-emerald-100",
-                        rejected: "bg-rose-50 text-rose-700 border-rose-100",
-                      }[review.status || "pending"] || "bg-slate-50 text-slate-600 border-slate-200";
-                      return (
-                        <tr key={review._id} className="hover:bg-slate-50/50 transition-colors group">
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-2.5">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-[10px] font-pmedium text-white shadow-sm">{getInitials(review.name || review.reviewerName)}</div>
-                              <div>
-                                <p className="text-[12px] font-pmedium text-slate-900">{review.name || review.reviewerName || "—"}</p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-5 py-4 max-w-[180px]">
-                            <p className="text-[12px] font-pmedium text-slate-700 truncate">{review.listingName || "—"}</p>
-                          </td>
-                          <td className="px-5 py-4">
-                            <StarRating count={review.starCount || review.rating || review.ratingValue} />
-                          </td>
-                          <td className="px-5 py-4 max-w-[260px]">
-                            <p className="text-[12px] font-pmedium text-slate-600 truncate">{review.description || review.review || "—"}</p>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className="text-[12px] font-pmedium text-slate-700">{review.reviewSource || "—"}</span>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className={statusPillClass(review.status || "pending")}>
-                              {review.status || "pending"}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4">
-                            {review.status === "approved" ? (
-                              <span
-                                className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wide ${
-                                  review.isEnabled === true
-                                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                    : "border-slate-200 bg-slate-50 text-slate-600"
-                                }`}
-                              >
-                                {review.isEnabled === true ? "Enabled" : "Disabled"}
-                              </span>
-                            ) : (
-                              <span className="text-[12px] font-pmedium text-slate-400">—</span>
-                            )}
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className="inline-flex whitespace-nowrap rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium text-blue-700">
-                              {formatNomadsType(review.companyType)}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button data-tour="nomad-reviews-view" type="button" onClick={() => setSelectedReviewId(review._id)}
-                                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"><Eye size={15} strokeWidth={2.5} /></button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* DETAIL MODAL */}
+      {/* DETAIL MODAL */}
           {selectedReview && (
             <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
               <div
@@ -652,9 +556,6 @@ export default function CompanyReviews() {
               </div>
             </div>
           )}
-
-        </div>
-      </PageFrame>
-    </div>
+    </>
   );
 }

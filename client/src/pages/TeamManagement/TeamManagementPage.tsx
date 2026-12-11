@@ -1,7 +1,8 @@
-import { Outlet, useNavigate } from "react-router-dom";
+﻿import { Outlet, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { AlertTriangle, UsersRound } from "lucide-react";
-import PageFrame from "@/components/Pages/PageFrame";
+import { AlertTriangle, FileCheck2, FileText, ShieldCheck } from "lucide-react";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
 import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
 import { TeamManagementSkeleton } from "@/components/ui/Skeleton";
 import useManagedDepartment from "@/hooks/useManagedDepartment";
@@ -13,83 +14,74 @@ type TeamManagementPageProps = {
   requiresCustomPlan?: boolean;
 };
 
+const iconForTitle = (title: string) => {
+  const normalized = title.toLowerCase();
+  if (normalized.includes("sop")) return FileText;
+  if (normalized.includes("policy")) return FileCheck2;
+  return ShieldCheck;
+};
+
 const TeamManagementPage = ({ title, description, requiresCustomPlan = false }: TeamManagementPageProps) => {
   const navigate = useNavigate();
   const { isLoading, isManager, isOwnerOrSuperAdmin, managedDepartment } = useManagedDepartment();
   const { plan, roleBand } = useDashboardAccess();
   const isAdmin = roleBand === "admin";
   const isCustomPlan = String(plan || "basic").trim().toLowerCase() === "custom";
-  // Team records live in one unit. A founder/owner can read another unit, or
-  // every unit at once, which is read-only because a grant or a shift change
-  // must land on one unit.
+  // Team records live in one unit. A founder or owner with more than one unit can
+  // switch the unit here, or pick All Units to read every unit at once. All Units
+  // is read-only for access grants, shifts, SOPs, and policies.
+  const canSwitchUnits = isOwnerOrSuperAdmin;
   const [unitScope, setUnitScope] = useState<UnitScope>("current");
-  const isAllUnits = unitScope === "all";
+  const scope: UnitScope = canSwitchUnits ? unitScope : "current";
+  const isAllUnits = scope === "all";
 
   useEffect(() => {
-    if (requiresCustomPlan && !isCustomPlan) {
+    if (!isLoading && !isManager && !isOwnerOrSuperAdmin) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [isLoading, isManager, isOwnerOrSuperAdmin, navigate]);
+
+  useEffect(() => {
+    if (!isLoading && requiresCustomPlan && !isCustomPlan) {
       navigate("/extra-common-modules/team-management", { replace: true });
     }
-  }, [isCustomPlan, navigate, requiresCustomPlan]);
+  }, [isCustomPlan, isLoading, navigate, requiresCustomPlan]);
 
-  if (isLoading) {
-    return <div className="min-h-full"><PageFrame><TeamManagementSkeleton /></PageFrame></div>;
-  }
+  if (isLoading) return <TeamManagementSkeleton />;
+  if (!isManager && !isOwnerOrSuperAdmin) return null;
+  if (requiresCustomPlan && !isCustomPlan) return null;
 
-  if (!isManager && !isOwnerOrSuperAdmin && !isAdmin) {
-    return (
-      <div className="min-h-full">
-        <PageFrame>
-          <div className="flex flex-col items-center gap-2 py-16 text-center">
-            <UsersRound className="text-slate-300" size={28} />
-            <p className="text-[12px] font-pmedium text-slate-500">
-              Team Management is available to founders, super admins, admins, and department managers with access.
-            </p>
-          </div>
-        </PageFrame>
-      </div>
-    );
-  }
-
-  if (isManager && !managedDepartment) {
-    return (
-      <div className="min-h-full">
-        <PageFrame>
-          <div className="flex flex-col items-center gap-2 py-16 text-center">
-            <UsersRound className="text-slate-300" size={28} />
-            <p className="text-[12px] font-pmedium text-slate-500">
-              You are not currently assigned as the manager of a department.
-            </p>
-          </div>
-        </PageFrame>
-      </div>
-    );
-  }
+  const Icon = iconForTitle(title);
 
   return (
-    <div className="min-h-full font-sans text-[12px] text-[#0F172A]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col justify-between gap-2 md:flex-row md:items-end">
-            <div>
-              <h2 className="text-title flex items-center gap-1.5 font-pmedium uppercase text-primary">{title}</h2>
-              <p className="mt-1 text-xs font-pmedium text-slate-500">
-                {description}{isManager && managedDepartment?.name ? ` — ${managedDepartment.name}` : ""}
-              </p>
-            </div>
-            <div data-tour="team-management-unit-scope" className="shrink-0">
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
-            </div>
+    <PageShell>
+      <ModuleHeader
+        tourId="team-management-page-header"
+        icon={Icon}
+        title={title}
+        subtitle={description}
+        actions={isAdmin || isOwnerOrSuperAdmin ? (
+          <div data-tour="team-management-unit-scope">
+            <UnitScopeSelector value={scope} onChange={setUnitScope} />
           </div>
-          {isAllUnits ? (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
-              <AlertTriangle size={15} className="shrink-0" />
-              All Units shows departments and members from every unit. Pick one unit to change access, shifts, SOPs, or policies.
-            </div>
-          ) : null}
-          <Outlet context={{ unitScope, isAllUnits }} />
+        ) : undefined}
+      />
+
+      {isAllUnits ? (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+          <p className="text-[11px] font-pmedium">All units is read-only for access grants, shift changes, SOPs, and policies. Pick one unit before making changes.</p>
         </div>
-      </PageFrame>
-    </div>
+      ) : null}
+
+      {!isAllUnits && !managedDepartment && !isOwnerOrSuperAdmin ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+          No managed department is assigned to this account yet.
+        </div>
+      ) : null}
+
+      <Outlet context={{ unitScope: scope, isAllUnits }} />
+    </PageShell>
   );
 };
 
