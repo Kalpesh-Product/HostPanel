@@ -1157,12 +1157,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
     steps: [
       financeUnitScopeStep,
       { selector: '[data-tour="finance-summary"]', title: "Company-wide numbers", description: "Total allocated budget, spending year-to-date, requests needing action, and the financial year in view." },
-      { tabPage: "approvals", selector: '[data-tour="finance-sub-tabs"]', title: "Approval queues", description: "Switch between annual budget submissions and extra fund requests. Approve or reject from the table below." },
       { selector: '[data-tour="finance-search"]', title: "Search records", description: "Find finance rows by department, purpose, or requester. The year selector beside it switches the whole page to another financial year." },
       { tabPage: "approvals", selector: '[data-tour="finance-table"]', title: "Review a request", description: "Open View Request to inspect the submission. Use Discuss, Approve, or Reject when the decision is available to you.", side: "top" },
+      { tabPage: "approvals-extra", selector: '[data-tour="finance-table"]', title: "Review an extra-budget request", description: "Open View Request to inspect the submission. Use Discuss, Approve, or Reject when the decision is available to you.", side: "top" },
       { tabPage: "overview", selector: '[data-tour="finance-table"]', title: "Department budget health", description: "Compare each department’s allocated budget and spend. Use View Details to inspect the department plan.", side: "top" },
     ],
-    matches: (path) => /^\/extra-common-modules\/finance-management\/(approvals|overview)\/?$/.test(path),
+    matches: (path) => /^\/extra-common-modules\/finance-management\/(approvals|approvals-extra|overview)\/?$/.test(path),
   },
   {
     id: "basic-finance-management-department",

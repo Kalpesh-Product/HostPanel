@@ -51,6 +51,7 @@ import ModuleHeader from '@/components/page/ModuleHeader';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
 import ReportExportButton from '@/components/ReportExportButton';
 import { isDateInExportPeriod } from '@/utils/export-period';
+import FilterSelect from "@/components/page/FilterSelect";
 
 // Page header per dedicated section route — mirrors the dashboard module card titles.
 const BILLING_SECTION_META: Record<string, { title: string; subtitle: string }> = {
@@ -1755,24 +1756,24 @@ export function BillingPaymentsPage() {
               searchPlaceholder="Search company, package or invoice"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -1846,24 +1847,24 @@ export function BillingPaymentsPage() {
               searchPlaceholder="Search tenant, period or status"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -1948,24 +1949,24 @@ export function BillingPaymentsPage() {
               searchPlaceholder="Search client, service or status"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -2062,24 +2063,24 @@ export function BillingPaymentsPage() {
               searchPlaceholder="Search client, category or reference"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               toolbarActions={
@@ -2186,24 +2187,24 @@ export function BillingPaymentsPage() {
               searchPlaceholder="Search guest, room or status"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -2271,24 +2272,24 @@ export function BillingPaymentsPage() {
               searchPlaceholder="Search employee, department or status"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -2361,24 +2362,24 @@ export function BillingPaymentsPage() {
               searchPlaceholder="Search tenant, invoice or status"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -2441,15 +2442,15 @@ export function BillingPaymentsPage() {
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search entity, type or reference"
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by financial year"
                   value={selectedFY}
                   onChange={(e) => setSelectedFY(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   {fiscalYearOptions.map((year: string) => (
                     <option key={year} value={year}>{year}</option>
                   ))}
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {

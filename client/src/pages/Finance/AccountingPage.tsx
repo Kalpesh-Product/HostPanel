@@ -40,6 +40,7 @@ import DataTable from '@/components/page/DataTable';
 import MetricCardGrid from '@/components/page/MetricCardGrid';
 import { financeShare } from './FinanceModuleDashboardShared';
 import ModuleHeader from '@/components/page/ModuleHeader';
+import FilterSelect from "@/components/page/FilterSelect";
 
 const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FISCAL_YEAR_OPTIONS = getFiscalYearOptions();
@@ -1055,30 +1056,38 @@ export default function AccountingPage(): React.ReactElement {
               searchPlaceholder="Search entity, ref, department..."
               filters={
                 <>
-                  <select className="min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
+                  <FilterSelect
+                    aria-label="Filter by month"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                  >
                     {MONTH_OPTIONS.map((m) => (<option key={m.value} value={String(m.value)}>{m.label}</option>))}
-                  </select>
-                  <select className="min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by year"
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                  >
                     {YEAR_OPTIONS.map((y) => (<option key={y} value={String(y)}>{y}</option>))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFiscalYear}
                     onChange={(e) => setSelectedFiscalYear(e.target.value)}
-                    className="min-w-[110px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
                   >
                     {FISCAL_YEAR_OPTIONS.map((fy: string) => (
                       <option key={fy} value={fy}>{fy}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by ledger entry type"
                     value={activeLedgerSubTab}
                     onChange={(e) => setActiveLedgerSubTab(e.target.value)}
-                    className="min-w-[150px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
                   >
                     {ledgerSubTabs.map((subTab) => (
                       <option key={subTab.key} value={subTab.key}>{subTab.label} ({subTab.count})</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -1163,32 +1172,32 @@ export default function AccountingPage(): React.ReactElement {
               searchPlaceholder="Search department..."
               filters={
                 <>
-                  <select
-                    className="min-w-[170px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  <FilterSelect
+                    aria-label="Filter by department"
                     value={selectedDepartmentFilter}
                     onChange={(e) => setSelectedDepartmentFilter(e.target.value)}
                   >
                     <option value="all">All Departments</option>
                     {departmentOptions.map((name) => (<option key={name} value={name}>{name}</option>))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFiscalYear}
                     onChange={(e) => setSelectedFiscalYear(e.target.value)}
-                    className="min-w-[110px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
                   >
                     {FISCAL_YEAR_OPTIONS.map((fy: string) => (
                       <option key={fy} value={fy}>{fy}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by department category"
                     value={activeDepartmentSubTab}
                     onChange={(e) => setActiveDepartmentSubTab(e.target.value)}
-                    className="min-w-[150px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
                   >
                     {departmentSubTabs.map((subTab) => (
                       <option key={subTab.key} value={subTab.key}>{subTab.label} ({subTab.count})</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -1265,12 +1274,20 @@ export default function AccountingPage(): React.ReactElement {
             <div data-tour="finance-accounting-page-pnl" className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
               <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row xl:items-center xl:justify-end gap-3 bg-slate-50/50">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                  <select className="rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
+                  <FilterSelect
+                    aria-label="Filter by month"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                  >
                     {MONTH_OPTIONS.map((m) => (<option key={m.value} value={String(m.value)}>{m.label}</option>))}
-                  </select>
-                  <select className="rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by year"
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                  >
                     {YEAR_OPTIONS.map((y) => (<option key={y} value={String(y)}>{y}</option>))}
-                  </select>
+                  </FilterSelect>
                 </div>
               </div>
               <div className="flex-1 overflow-x-auto">

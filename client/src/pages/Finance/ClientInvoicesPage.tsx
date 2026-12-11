@@ -39,6 +39,7 @@ import {
   updateClientInvoice,
   voidClientInvoicePayment,
 } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Client invoices (accounts receivable).
@@ -518,21 +519,6 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
             actions={
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               {unitSelector}
-              <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
-                <Receipt size={18} className="text-[#2563EB]" />
-                <select
-                  value={period}
-                  onChange={(event) => setPeriod(event.target.value)}
-                  className="bg-transparent font-pmedium text-[#0F172A] outline-none cursor-pointer border-none text-xs"
-                >
-                  <option value="All">All months</option>
-                  {periodOptions.map((key) => (
-                    <option key={key} value={key}>
-                      {periodLabel(key)}
-                    </option>
-                  ))}
-                </select>
-              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -606,18 +592,32 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
             onSearchChange={setSearch}
             searchPlaceholder="Search invoice no., customer, GSTIN"
             filters={
-              <select
-                value={status}
-                onChange={(event) => changeStatus(event.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-                aria-label="Filter invoices by status"
-              >
-                {INVOICE_STATUSES.map((option) => (
-                  <option key={option} value={option}>
-                    {option === "All" ? "All statuses" : option}
-                  </option>
-                ))}
-              </select>
+              <>
+                <FilterSelect
+                  aria-label="Filter by month"
+                  value={period}
+                  onChange={(event) => setPeriod(event.target.value)}
+                  leadingIcon={<Receipt size={13} />}
+                >
+                  <option value="All">All months</option>
+                  {periodOptions.map((key) => (
+                    <option key={key} value={key}>
+                      {periodLabel(key)}
+                    </option>
+                  ))}
+                </FilterSelect>
+                <FilterSelect
+                  value={status}
+                  onChange={(event) => changeStatus(event.target.value)}
+                  aria-label="Filter invoices by status"
+                >
+                  {INVOICE_STATUSES.map((option) => (
+                    <option key={option} value={option}>
+                      {option === "All" ? "All statuses" : option}
+                    </option>
+                  ))}
+                </FilterSelect>
+              </>
             }
             toolbarActions={
               <button

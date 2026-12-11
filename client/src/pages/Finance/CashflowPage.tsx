@@ -25,6 +25,7 @@ import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import { getFinanceCashflow, getFinancePaymentCalendar } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Cashflow + payment calendar.
@@ -425,15 +426,15 @@ function CashflowPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePr
               pageSize={12}
               emptyText="No movement in this window yet. Cashflow fills in as rent, payroll, statutory deposits and expenses are recorded."
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by reporting window"
                   value={months}
                   onChange={(event) => setMonths(Number(event.target.value))}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value={3}>Last 3 months</option>
                   <option value={6}>Last 6 months</option>
                   <option value={12}>Last 12 months</option>
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {
@@ -501,15 +502,15 @@ function CashflowPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePr
               pageSize={15}
               emptyText="No landlord rent paid in this window. Record a payment in Landlord Payables to populate this."
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by reporting window"
                   value={months}
                   onChange={(event) => setMonths(Number(event.target.value))}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value={3}>Last 3 months</option>
                   <option value={6}>Last 6 months</option>
                   <option value={12}>Last 12 months</option>
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {
@@ -547,9 +548,10 @@ function CashflowPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePr
               onSearchChange={setEventSearch}
               searchPlaceholder="Search party, category, reference..."
               filters={
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+                <div className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 transition focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#2563EB]/20">
                   <input
                     type="date"
+                    aria-label="Start date"
                     value={from}
                     onChange={(event) => setFrom(event.target.value)}
                     className="bg-transparent text-[11px] font-pmedium outline-none"
@@ -557,6 +559,7 @@ function CashflowPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePr
                   <span className="text-slate-400">→</span>
                   <input
                     type="date"
+                    aria-label="End date"
                     value={to}
                     onChange={(event) => setTo(event.target.value)}
                     className="bg-transparent text-[11px] font-pmedium outline-none"

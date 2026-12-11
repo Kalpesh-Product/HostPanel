@@ -42,6 +42,7 @@ import {
   voidLandlordRentPayment,
 } from "@/services/finance";
 import { applyFinanceLandlordEscalation, uploadLandlordAgreement } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Landlord Payables — the rent the workspace OWES to the owners of the spaces
@@ -820,10 +821,10 @@ function LandlordPayablesPageContent({ workspaceId, unitSelector }: FinanceWorki
               searchPlaceholder="Search landlord, property, unit, reference"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by month"
                     value={period}
                     onChange={(event) => setPeriod(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All months</option>
                     {periodOptions.map((key) => (
@@ -831,18 +832,18 @@ function LandlordPayablesPageContent({ workspaceId, unitSelector }: FinanceWorki
                         {periodLabel(key)}
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={status}
                     onChange={(event) => setStatus(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All statuses</option>
                     <option value="Due">Due</option>
                     <option value="Partial">Partially paid</option>
                     <option value="Paid">Paid</option>
                     <option value="Overdue">Overdue</option>
-                  </select>
+                  </FilterSelect>
                 </>
               }
               toolbarActions={
@@ -947,10 +948,10 @@ function LandlordPayablesPageContent({ workspaceId, unitSelector }: FinanceWorki
               searchPlaceholder="Search name, property, agreement no."
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by month"
                     value={period}
                     onChange={(event) => setPeriod(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All months</option>
                     {periodOptions.map((key) => (
@@ -958,17 +959,17 @@ function LandlordPayablesPageContent({ workspaceId, unitSelector }: FinanceWorki
                         {periodLabel(key)}
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={status}
                     onChange={(event) => setStatus(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All statuses</option>
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                     <option value="Archived">Archived</option>
-                  </select>
+                  </FilterSelect>
                 </>
               }
               toolbarActions={

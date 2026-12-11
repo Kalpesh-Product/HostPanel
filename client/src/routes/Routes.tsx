@@ -283,6 +283,7 @@ const FINANCE_MANAGEMENT_PATH = "/extra-common-modules/finance-management";
 
 type FinanceManagementPage =
   | "approvals"
+  | "approvals-extra"
   | "overview"
   | "projected"
   | "extra"
@@ -290,8 +291,8 @@ type FinanceManagementPage =
 
 function isFounderFinancePage(
   page: FinanceManagementPage,
-): page is "approvals" | "overview" {
-  return page === "approvals" || page === "overview";
+): page is "approvals" | "approvals-extra" | "overview" {
+  return page === "approvals" || page === "approvals-extra" || page === "overview";
 }
 
 function FinanceManagementSubRoute({
@@ -1322,6 +1323,10 @@ export const routes = createBrowserRouter([
               {
                 path: "extra-common-modules/finance-management/approvals",
                 element: <FinanceManagementSubRoute modulePage="approvals" />,
+              },
+              {
+                path: "extra-common-modules/finance-management/approvals-extra",
+                element: <FinanceManagementSubRoute modulePage="approvals-extra" />,
               },
               {
                 path: "extra-common-modules/finance-management/overview",

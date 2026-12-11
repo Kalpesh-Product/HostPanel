@@ -50,6 +50,7 @@ import ReportExportButton from '@/components/ReportExportButton';
 import { isDateInExportPeriod, isMonthInExportPeriod } from '@/utils/export-period';
 import { formatFinancePaymentStatus } from '@/features/finance/utils/paymentStatus';
 import { ApprovalFlowBadges, hasApprovalProgress } from '@/components/finance/ApprovalFlowBadges';
+import FilterSelect from "@/components/page/FilterSelect";
 
 // Page header per dedicated section route — mirrors the dashboard module card titles.
 const EXPENSES_BUDGET_SECTION_META: Record<string, { title: string; subtitle: string }> = {
@@ -1616,32 +1617,32 @@ export function ExpensesBudgetPage() {
               searchPlaceholder="Search department or details"
               filters={
                 <>
-                  <select
-                    className="w-full sm:w-36 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer"
+                  <FilterSelect
+                    aria-label="Filter by department"
                     value={deptFilter}
                     onChange={(e) => setDeptFilter(e.target.value)}
                   >
-                    <option>All</option>
+                    <option value="All">All departments</option>
                     {departments.map((d: string) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {activeStatusFilterOptions.map((pill) => (
-                      <option key={pill.key} value={pill.key}>{pill.label}</option>
+                      <option key={pill.key} value={pill.key}>{pill.key === 'All' ? 'All statuses' : pill.label}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               toolbarActions={
@@ -1767,32 +1768,32 @@ export function ExpensesBudgetPage() {
               searchPlaceholder="Search department, title or details"
               filters={
                 <>
-                  <select
-                    className="w-full sm:w-36 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer"
+                  <FilterSelect
+                    aria-label="Filter by department"
                     value={deptFilter}
                     onChange={(e) => setDeptFilter(e.target.value)}
                   >
-                    <option>All</option>
+                    <option value="All">All departments</option>
                     {departments.map((d: string) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {activeStatusFilterOptions.map((pill) => (
-                      <option key={pill.key} value={pill.key}>{pill.label}</option>
+                      <option key={pill.key} value={pill.key}>{pill.key === 'All' ? 'All statuses' : pill.label}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -1889,32 +1890,32 @@ export function ExpensesBudgetPage() {
               searchPlaceholder="Search department, vendor, item or invoice"
               filters={
                 <>
-                  <select
-                    className="w-full sm:w-36 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer"
+                  <FilterSelect
+                    aria-label="Filter by department"
                     value={deptFilter}
                     onChange={(e) => setDeptFilter(e.target.value)}
                   >
-                    <option>All</option>
+                    <option value="All">All departments</option>
                     {departments.map((d: string) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {activeStatusFilterOptions.map((pill) => (
-                      <option key={pill.key} value={pill.key}>{pill.label}</option>
+                      <option key={pill.key} value={pill.key}>{pill.key === 'All' ? 'All statuses' : pill.label}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[

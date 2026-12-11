@@ -47,6 +47,7 @@ import {
   updateFinanceSop,
   updateStatutoryObligation,
 } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Compliance — the statutory filing register, the finance SOP/policy register
@@ -785,10 +786,6 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
           {/* ── Agreement vault ── */}
           {tab === "agreements" ? (
             <>
-              <div className="flex items-center justify-between px-1">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Client agreements</p>
-                <p className="text-[10px] text-slate-400">Uploaded from tenant onboarding — read-only here</p>
-              </div>
               <DataTable
                 tableTourId="finance-statutory-page-agreements"
                 rows={vault.tenants}
@@ -971,10 +968,10 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
               searchPlaceholder="Search type, reference or notes"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by filing type"
                     value={typeFilter}
                     onChange={(event) => setTypeFilter(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All types</option>
                     {OBLIGATION_TYPES.map((type) => (
@@ -982,18 +979,18 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
                         {type}
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={status}
                     onChange={(event) => setStatus(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All statuses</option>
                     <option value="Pending">Pending</option>
                     <option value="Overdue">Overdue</option>
                     <option value="Paid">Paid</option>
                     <option value="Cancelled">Cancelled</option>
-                  </select>
+                  </FilterSelect>
                 </>
               }
               toolbarActions={
@@ -1132,10 +1129,10 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
               onSearchChange={setSearch}
               searchPlaceholder="Search title, owner, version"
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by category"
                   value={categoryFilter}
                   onChange={(event) => setCategoryFilter(event.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value="All">All categories</option>
                   {SOP_CATEGORIES.map((category) => (
@@ -1143,7 +1140,7 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
                       {category}
                     </option>
                   ))}
-                </select>
+                </FilterSelect>
               }
               toolbarActions={
                 <button
@@ -1243,10 +1240,10 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
               onSearchChange={setSearch}
               searchPlaceholder="Search action, actor or entity"
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by record type"
                   value={auditEntity}
                   onChange={(event) => setAuditEntity(event.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value="All">All entities</option>
                   <option value="landlord">Landlord</option>
@@ -1254,7 +1251,7 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
                   <option value="statutory">Statutory</option>
                   <option value="vendor">Vendor</option>
                   <option value="sop">SOP</option>
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {

@@ -23,6 +23,7 @@ import {
   getDepartmentFinancePlan,
   mapAnnualRequestToBudget,
 } from './ExpensesBudgetPage';
+import FilterSelect from "@/components/page/FilterSelect";
 
 type ReviewerVariant = 'owner' | 'financeManager';
 
@@ -395,17 +396,17 @@ export function FinanceMonthExpensesPage() {
   ];
 
   const statusFilters = revealPaymentColumns ? (
-    <select
+    <FilterSelect
+      aria-label="Filter by payment status"
       value={expenseStatusFilter}
       onChange={(e) => setExpenseStatusFilter(e.target.value)}
-      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
     >
       {EXPENSE_STATUS_FILTERS.map((pill) => (
         <option key={pill.key} value={pill.key}>
           {pill.label}
         </option>
       ))}
-    </select>
+    </FilterSelect>
   ) : undefined;
 
   const rowActions = revealPaymentColumns && reviewer === 'owner'

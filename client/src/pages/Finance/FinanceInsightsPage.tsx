@@ -36,6 +36,7 @@ import {
   recordUtilityReading,
 } from "@/services/financeOps";
 import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Finance insights: month-by-month operating result and a forward view of
@@ -1014,17 +1015,16 @@ function FinanceInsightsPageContent({ workspaceId, unitSelector }: FinanceWorkin
               rowKey={(row) => String(row.periodKey)}
               pageSize={12}
               emptyText="No movement in this window yet."
-              toolbarActions={tableTools}
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by reporting window"
                   value={months}
                   onChange={(event) => setMonths(Number(event.target.value))}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value={3}>Last 3 months</option>
                   <option value={6}>Last 6 months</option>
                   <option value={12}>Last 12 months</option>
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {
@@ -1400,17 +1400,17 @@ function FinanceInsightsPageContent({ workspaceId, unitSelector }: FinanceWorkin
                 onSearchChange={setSearch}
                 searchPlaceholder="Search meter, number or location"
                 filters={
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={utilityFy ?? utilityData?.fiscalYear?.startYear ?? ""}
                     onChange={(event) => setUtilityFy(Number(event.target.value))}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {(utilityData?.fiscalYear?.startYears || []).map((option: any) => (
                       <option key={option.startYear} value={option.startYear}>
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 }
                 columns={[
                   {

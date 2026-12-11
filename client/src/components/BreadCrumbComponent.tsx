@@ -490,6 +490,17 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
     ],
   },
   {
+    pattern: "/extra-common-modules/finance-management/approvals-extra",
+    crumbs: [
+      { label: SECTION_LABELS.extraCommon, path: "/extra-common-modules" },
+      {
+        label: "Finance Management",
+        path: "/extra-common-modules/finance-management",
+      },
+      { label: "Extra Budget Requests" },
+    ],
+  },
+  {
     pattern: "/extra-common-modules/finance-management/overview",
     crumbs: [
       { label: SECTION_LABELS.extraCommon, path: "/extra-common-modules" },

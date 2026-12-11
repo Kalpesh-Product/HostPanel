@@ -33,6 +33,7 @@ import {
   mapAnnualRequestToBudget,
   type Budget,
 } from './ExpensesBudgetPage';
+import FilterSelect from "@/components/page/FilterSelect";
 
 type ReviewerVariant = 'owner' | 'financeManager';
 
@@ -442,17 +443,17 @@ export function FinanceBudgetReviewPage() {
             onSearchChange={setMonthSearchQuery}
             searchPlaceholder="Search month..."
             filters={
-              <select
+              <FilterSelect
+                aria-label="Filter by month status"
                 value={monthStatusFilter}
                 onChange={(event) => setMonthStatusFilter(event.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
               >
                 {MONTH_STATUS_FILTERS.map((pill) => (
                   <option key={pill.key} value={pill.key}>
                     {pill.label}
                   </option>
                 ))}
-              </select>
+              </FilterSelect>
             }
             columns={[
               {

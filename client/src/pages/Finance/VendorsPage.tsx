@@ -28,6 +28,7 @@ import {
   getFinanceVendorLedger,
   updateFinanceVendor,
 } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Vendors & Payables — the vendor MASTER (editable) plus a per-vendor ledger.
@@ -381,14 +382,14 @@ function VendorsPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePro
             onSearchChange={setSearch}
             searchPlaceholder="Search name, category, GSTIN, contact"
             filters={
-              <select
+              <FilterSelect
+                aria-label="Filter by vendor archive status"
                 value={includeArchived ? "all" : "active"}
                 onChange={(event) => setIncludeArchived(event.target.value === "all")}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
               >
                 <option value="active">Active vendors</option>
                 <option value="all">Include archived</option>
-              </select>
+              </FilterSelect>
             }
             columns={[
               {
