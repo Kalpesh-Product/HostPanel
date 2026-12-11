@@ -13,11 +13,12 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "../../components/page/PageShell";
+import HeroBanner from "../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import attendanceBannerImage from "../../assets/module-banners/attendance-management-banner.webp";
 import {
   canAccessAdminDashboard,
@@ -41,7 +42,8 @@ import UnitScopeSelector, {
 } from "../../components/UnitScopeSelector";
 
 type AttendanceRecord = Record<string, any>;
-type Tone = "blue" | "green" | "amber" | "violet" | "rose" | "slate";
+
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
 
 const normalize = (value: unknown) =>
   String(value || "")
@@ -112,68 +114,6 @@ function SectionCard({
       </div>
       <div className={bodyClassName}>{children}</div>
     </section>
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub: string;
-  tone?: Tone;
-}) {
-  const tones: Record<Tone, { icon: string; hover: string }> = {
-    blue: {
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-      hover: "hover:border-blue-200 hover:border-l-blue-600",
-    },
-    green: {
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-      hover: "hover:border-emerald-200 hover:border-l-emerald-500",
-    },
-    amber: {
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-      hover: "hover:border-amber-200 hover:border-l-amber-500",
-    },
-    violet: {
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-      hover: "hover:border-violet-200 hover:border-l-violet-500",
-    },
-    rose: {
-      icon: "border-l-rose-500 bg-rose-50 text-rose-700",
-      hover: "hover:border-rose-200 hover:border-l-rose-500",
-    },
-    slate: {
-      icon: "border-l-slate-500 bg-slate-100 text-slate-700",
-      hover: "hover:border-slate-300 hover:border-l-slate-500",
-    },
-  };
-
-  return (
-    <div
-      className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${tones[tone].hover}`}
-    >
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
   );
 }
 
@@ -445,78 +385,43 @@ export default function AttendanceDashboard() {
     },
   ].filter((module) => module.id !== "team-attendance" || canManageAttendance);
 
+  const metricCards: MetricCard[] = [
+    { label: "Team members", value: stats.totalEmployees, note: "People represented in attendance data", badge: "All", progress: 100, icon: Users, tone: "violet" },
+    { label: "Present today", value: stats.present, note: "On-time attendance records", badge: "Present", progress: shareOf(stats.present, stats.totalEmployees), icon: CheckCircle2, tone: "emerald" },
+    { label: "Absent today", value: stats.absent, note: "People currently marked absent", badge: stats.absent ? "Review" : "Clear", progress: shareOf(stats.absent, stats.totalEmployees), icon: XCircle, tone: "rose" },
+    { label: "Late today", value: stats.late, note: "Late arrivals recorded today", badge: stats.late ? "Late" : "Clear", progress: shareOf(stats.late, stats.totalEmployees), icon: AlertCircle, tone: "amber" },
+    { label: "Clocked in now", value: stats.checkedIn, note: "Active attendance sessions", badge: "Active", progress: shareOf(stats.checkedIn, stats.totalEmployees), icon: Clock3, tone: "blue" },
+    { label: "On break", value: stats.onBreak, note: "Active break sessions right now", badge: stats.onBreak ? "Break" : "None", progress: shareOf(stats.onBreak, stats.totalEmployees), icon: Coffee, tone: "violet" },
+    { label: "Attendance rate", value: `${stats.attendanceRate}%`, note: "Present, late, and half-day attendance", badge: "Rate", progress: stats.attendanceRate, icon: CalendarCheck, tone: "emerald" },
+    { label: "Pending corrections", value: stats.pendingCorrections, note: "Correction requests awaiting action", badge: stats.pendingCorrections ? "Pending" : "Clear", progress: shareOf(stats.pendingCorrections, correctionRecords.length), icon: RefreshCw, tone: "amber" },
+  ];
+
   return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <div data-tour="attendance-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          {isFounderScope ? (
-            <div data-tour="attendance-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
-            </div>
-          ) : null}
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={attendanceBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[76%]">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Attendance</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-lg text-[11px] font-pmedium leading-5 text-slate-500">
-                Live attendance, check-in activity, team availability, and
-                correction status for the current workspace.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {[
-                  "Check-ins",
-                  "Team status",
-                  "Working hours",
-                  "Corrections",
-                ].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
+    <PageShell>
+      <div className="relative">
+        {isFounderScope ? (
+          <div data-tour="attendance-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
           </div>
-        </div>
+        ) : null}
+        <HeroBanner
+          tourId="attendance-dashboard-banner"
+          image={attendanceBannerImage}
+          titlePrimary="Attendance"
+          titleAccent="Dashboard"
+          description="Live attendance, check-in activity, team availability, and correction status for the current workspace."
+          tags={["Check-ins", "Team status", "Working hours", "Corrections"]}
+        />
+      </div>
 
         {loadError && !isLoading ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             <AlertTriangle size={16} /> {loadError}
           </div>
         ) : null}
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <div
                 key={index}
@@ -525,93 +430,25 @@ export default function AttendanceDashboard() {
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile
-              icon={<Users size={20} />}
-              label="Team members"
-              value={stats.totalEmployees}
-              sub="People represented in attendance data"
-              tone="violet"
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Present today"
-              value={stats.present}
-              sub="On-time attendance records"
-              tone="green"
-            />
-            <StatTile
-              icon={<XCircle size={20} />}
-              label="Absent today"
-              value={stats.absent}
-              sub="People currently marked absent"
-              tone="rose"
-            />
-            <StatTile
-              icon={<AlertCircle size={20} />}
-              label="Late today"
-              value={stats.late}
-              sub="Late arrivals recorded today"
-              tone="amber"
-            />
-            <StatTile
-              icon={<Clock3 size={20} />}
-              label="Clocked in now"
-              value={stats.checkedIn}
-              sub="Active attendance sessions"
-              tone="blue"
-            />
-            <StatTile
-              icon={<Coffee size={20} />}
-              label="On break"
-              value={stats.onBreak}
-              sub="Active break sessions right now"
-              tone="violet"
-            />
-            <StatTile
-              icon={<CalendarCheck size={20} />}
-              label="Attendance rate"
-              value={`${stats.attendanceRate}%`}
-              sub="Present, late, and half-day attendance"
-              tone="green"
-            />
-            <StatTile
-              icon={<RefreshCw size={20} />}
-              label="Pending corrections"
-              value={stats.pendingCorrections}
-              sub="Correction requests awaiting action"
-              tone="amber"
-            />
-          </div>
+          <MetricCardGrid tourId="attendance-dashboard-stats" columns={4} cards={metricCards} />
         )}
 
-        <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Manage attendance
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the attendance views available for your role.
-          </p>
-          <div className={getModuleGridClass(modules.length)}>
-            {modules.map((module) => {
-              const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{
-                    fromSection: "attendance-dashboard",
-                    moduleTitle: module.label,
-                  }}
-                />
-              );
-            })}
-          </div>
-        </div>
+        <ModuleGridSection
+          tourId="attendance-dashboard-modules"
+          title="Manage attendance"
+          description="Open the attendance views available for your role."
+          items={modules.map((module) => {
+            const Icon = module.icon;
+            return {
+              icon: <Icon size={19} />,
+              title: module.label,
+              route: module.route,
+              description: module.description,
+              color: module.color,
+              state: { fromSection: "attendance-dashboard", moduleTitle: module.label },
+            };
+          })}
+        />
 
         {!isLoading ? (
           <>
@@ -790,7 +627,6 @@ export default function AttendanceDashboard() {
             </SectionCard>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }
