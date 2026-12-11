@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Banknote,
   CalendarClock,
@@ -13,7 +13,8 @@ import {
   WalletCards,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import hrBannerImage from "@/assets/hr-dashboard-banner.webp";
@@ -24,7 +25,6 @@ import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from "@/compon
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 
 const isFounderRole = (rawRole: unknown) => {
@@ -397,92 +397,106 @@ export default function HRPayrollWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile
-              icon={<Users size={20} />}
-              label="Employees In Cycle"
-              value={stats.totalEmployees}
-              sub={`${stats.payableEmployees} with payable CTC`}
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<WalletCards size={20} />}
-              label="Total Payout"
-              value={currency(stats.totalPayout)}
-              sub={`${data.cycle?.monthLabel || "Current"} ${data.cycle?.year || ""} net salary`.trim()}
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Employees Paid"
-              value={stats.paid}
-              sub={`${stats.completionRate}% of the current cycle`}
-              tone={stats.paid ? "green" : "amber"}
-            />
-            <DashboardStatTile
-              icon={<Banknote size={20} />}
-              label="Total Disbursed"
-              value={currency(stats.totalDisbursed)}
-              sub={`Across ${stats.cyclesProcessed} processed cycles`}
-              tone="slate"
-            />
-            <DashboardStatTile
-              icon={<PlusCircle size={20} />}
-              label="Bonus Added"
-              value={currency(stats.totalBonus)}
-              sub="HR bonuses in the current cycle"
-              tone="amber"
-            />
-            <DashboardStatTile
-              icon={<MinusCircle size={20} />}
-              label="HR Deductions"
-              value={currency(stats.totalDeductions)}
-              sub="Additional cycle deductions"
-              tone="rose"
-            />
-            <DashboardStatTile
-              icon={<ShieldCheck size={20} />}
-              label="Cycle Status"
-              value={stats.cycleStatus}
-              sub={`${stats.processing} processing, ${stats.pending} pending`}
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<Send size={20} />}
-              label="Cycles Processed"
-              value={stats.cyclesProcessed}
-              sub="Cycles handed to Finance so far"
-              tone="cyan"
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="hr-payroll-stats"
+              columns={4}
+              cards={[
+                {
+                  label: "Employees In Cycle",
+                  value: stats.totalEmployees,
+                  note: `${stats.payableEmployees} with payable CTC`,
+                  badge: "Cycle",
+                  progress: stats.totalEmployees ? 100 : 0,
+                  icon: Users,
+                  tone: "blue",
+                },
+                {
+                  label: "Total Payout",
+                  value: currency(stats.totalPayout),
+                  note: `${data.cycle?.monthLabel || "Current"} ${data.cycle?.year || ""} net salary`.trim(),
+                  badge: "Payout",
+                  progress: stats.completionRate,
+                  icon: WalletCards,
+                  tone: "emerald",
+                },
+                {
+                  label: "Employees Paid",
+                  value: stats.paid,
+                  note: `${stats.completionRate}% of the current cycle`,
+                  badge: stats.paid ? "Paid" : "Due",
+                  progress: stats.completionRate,
+                  icon: CheckCircle2,
+                  tone: stats.paid ? "emerald" : "amber",
+                },
+                {
+                  label: "Total Disbursed",
+                  value: currency(stats.totalDisbursed),
+                  note: `Across ${stats.cyclesProcessed} processed cycles`,
+                  badge: "History",
+                  progress: 100,
+                  icon: Banknote,
+                  tone: "slate",
+                },
+                {
+                  label: "Bonus Added",
+                  value: currency(stats.totalBonus),
+                  note: "HR bonuses in the current cycle",
+                  badge: "Bonus",
+                  progress: stats.totalPayout ? Math.round((stats.totalBonus / stats.totalPayout) * 100) : 0,
+                  icon: PlusCircle,
+                  tone: "amber",
+                },
+                {
+                  label: "HR Deductions",
+                  value: currency(stats.totalDeductions),
+                  note: "Additional cycle deductions",
+                  badge: "Deductions",
+                  progress: stats.totalPayout ? Math.round((stats.totalDeductions / stats.totalPayout) * 100) : 0,
+                  icon: MinusCircle,
+                  tone: "rose",
+                },
+                {
+                  label: "Cycle Status",
+                  value: stats.cycleStatus,
+                  note: `${stats.processing} processing, ${stats.pending} pending`,
+                  badge: "Status",
+                  progress: stats.completionRate,
+                  icon: ShieldCheck,
+                  tone: "violet",
+                },
+                {
+                  label: "Cycles Processed",
+                  value: stats.cyclesProcessed,
+                  note: "Cycles handed to Finance so far",
+                  badge: "Sent",
+                  progress: stats.cyclesProcessed ? 100 : 0,
+                  icon: Send,
+                  tone: "cyan",
+                },
+              ]}
             />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Payroll modules
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the payroll area you need — the live salary sheet or the
-            archived cycle history.
-          </p>
-          <div
-            className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": Math.min(MODULES.length, 4) } as CSSProperties}
-          >
-            {MODULES.map((module) => {
+          <ModuleGridSection
+            tourId="hr-payroll-modules"
+            title="Payroll modules"
+            description="Open the payroll area you need — the live salary sheet or the archived cycle history."
+            columns={2}
+            items={MODULES.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.section}
-                  icon={<Icon size={19} />}
-                  title={module.title}
-                  route={`/department-accesses/hr-department/payroll-management/${module.section}`}
-                  description={module.description}
-                  color={module.color}
-                />
-              );
+              return {
+                icon: <Icon size={19} />,
+                title: module.title,
+                route: `/department-accesses/hr-department/payroll-management/${module.section}`,
+                description: module.description,
+                color: module.color,
+                meta: module.section === "history" ? `${stats.cyclesProcessed} cycles` : `${stats.totalEmployees} employees`,
+              };
             })}
-          </div>
+          />
         </div>
 
         {!isLoading ? (

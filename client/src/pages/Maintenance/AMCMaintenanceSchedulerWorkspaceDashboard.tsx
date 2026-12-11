@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   BellRing,
@@ -10,7 +10,10 @@ import {
   Wrench,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import maintenanceBannerImage from "@/assets/maintenance-dashboard-banner.webp";
@@ -18,10 +21,18 @@ import {
   getMaintenanceOptions,
   getMaintenanceSchedules,
 } from "@/services/maintenance";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
+import {
+  isFounderScopeRole,
+  tagUnitRows,
+  unitScopeReads,
+} from "@/utils/unitScopeReads";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 
 type ScheduleRow = Record<string, any>;
@@ -97,30 +108,49 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
   const [data, setData] = useState<AmcDashboardData>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getMaintenanceSchedules({ limit: 500 }),
-      getMaintenanceOptions(),
-    ]).then(([schedulesResult, optionsResult]) => {
+    const reads = unitScopeReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all([
+      Promise.allSettled(
+        reads.map((read) =>
+          getMaintenanceSchedules({
+            limit: 500,
+            ...(read.workspaceId ? { workspaceId: read.workspaceId } : {}),
+          }),
+        ),
+      ),
+      Promise.allSettled([getMaintenanceOptions()]),
+    ]).then(([scheduleResults, optionsResults]) => {
       if (cancelled) return;
+      const optionsResult = optionsResults[0];
 
-      const schedulesPayload: any =
-        schedulesResult.status === "fulfilled" ? schedulesResult.value : {};
       const optionsPayload: any =
         optionsResult.status === "fulfilled" ? optionsResult.value : {};
 
-      const schedules = rows(
-        schedulesPayload?.schedules || schedulesPayload?.items || schedulesPayload,
-      );
+      const schedules = scheduleResults.flatMap((result, index) => {
+        const payload: any = result.status === "fulfilled" ? result.value : {};
+        return tagUnitRows(
+          rows(payload?.schedules || payload?.items || payload),
+          reads[index]?.unitName,
+        );
+      });
       setData({
         schedules,
         assets: rows(optionsPayload?.assets),
       });
-      if (schedulesResult.status === "rejected") {
+      if (scheduleResults.some((result) => result.status === "rejected")) {
         setLoadError("AMC schedules could not be refreshed just now.");
       } else if (optionsResult.status === "rejected") {
         setLoadError(
@@ -133,7 +163,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const stats = useMemo(() => {
     const count = (status: string) =>
@@ -233,6 +263,85 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
     [data.schedules],
   );
 
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total AMCs",
+      value: stats.total,
+      note: "Preventive servicing contracts",
+      badge: "AMC",
+      progress: stats.total ? 100 : 0,
+      icon: ClipboardList,
+      tone: "blue",
+    },
+    {
+      label: "Healthy",
+      value: stats.scheduled,
+      note: "Schedules running on plan",
+      badge: "On plan",
+      progress: share(stats.scheduled, stats.total),
+      icon: ShieldCheck,
+      tone: "emerald",
+    },
+    {
+      label: "Due soon",
+      value: stats.dueSoon,
+      note: "Servicing approaching its date",
+      badge: "Soon",
+      progress: share(stats.dueSoon, stats.total),
+      icon: Clock3,
+      tone: "amber",
+    },
+    {
+      label: "Overdue",
+      value: stats.overdue,
+      note: "Servicing past its due date",
+      badge: stats.overdue ? "Overdue" : "Clear",
+      progress: share(stats.overdue, stats.total),
+      icon: AlertTriangle,
+      tone: "rose",
+    },
+    {
+      label: "Need attention",
+      value: stats.attention,
+      note: "Due soon or overdue AMCs",
+      badge: stats.attention ? "Action" : "Clear",
+      progress: share(stats.attention, stats.total),
+      icon: BellRing,
+      tone: "amber",
+    },
+    {
+      label: "Completed",
+      value: stats.completed,
+      note: "AMCs with completed servicing",
+      badge: "Done",
+      progress: share(stats.completed, stats.total),
+      icon: CheckCircle2,
+      tone: "cyan",
+    },
+    {
+      label: "Service coverage",
+      value: `${stats.coverage}%`,
+      note: "Completed out of all schedules",
+      badge: "Coverage",
+      progress: stats.coverage,
+      icon: Wrench,
+      tone: "violet",
+    },
+    {
+      label: "Reminders on",
+      value: stats.reminders,
+      note: data.assets.length
+        ? `Across ${data.assets.length} registered assets`
+        : "Schedules with reminders enabled",
+      badge: "Reminders",
+      progress: share(stats.reminders, stats.total),
+      icon: CalendarClock,
+      tone: "slate",
+    },
+  ];
+
   const frequencyOptions = useMemo(
     () => ({
       chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
@@ -268,6 +377,17 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
           description="Plan preventive servicing, track contract frequencies, and stay ahead of due and overdue maintenance across every asset."
           tags={["Preventive Servicing", "Schedules", "Alerts", "Service History"]}
           image={maintenanceBannerImage}
+          rightSlot={
+            isFounder ? (
+              <div data-tour="amc-scheduler-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : undefined
+          }
         />
 
         {loadError && !isLoading ? (
@@ -277,104 +397,46 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
         ) : null}
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <div
                 key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile
-              icon={<ClipboardList size={20} />}
-              label="Total AMCs"
-              value={stats.total}
-              sub="Preventive servicing contracts"
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<ShieldCheck size={20} />}
-              label="Healthy"
-              value={stats.scheduled}
-              sub="Schedules running on plan"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<Clock3 size={20} />}
-              label="Due Soon"
-              value={stats.dueSoon}
-              sub="Servicing approaching its date"
-              tone="amber"
-            />
-            <DashboardStatTile
-              icon={<AlertTriangle size={20} />}
-              label="Overdue"
-              value={stats.overdue}
-              sub="Servicing past its due date"
-              tone={stats.overdue ? "rose" : "green"}
-            />
-            <DashboardStatTile
-              icon={<BellRing size={20} />}
-              label="Need Attention"
-              value={stats.attention}
-              sub="Due soon or overdue AMCs"
-              tone={stats.attention ? "amber" : "green"}
-            />
-            <DashboardStatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Completed"
-              value={stats.completed}
-              sub="AMCs with completed servicing"
-              tone="cyan"
-            />
-            <DashboardStatTile
-              icon={<Wrench size={20} />}
-              label="Service Coverage"
-              value={`${stats.coverage}%`}
-              sub="Completed out of all schedules"
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<CalendarClock size={20} />}
-              label="Reminders On"
-              value={stats.reminders}
-              sub={
-                data.assets.length
-                  ? `Across ${data.assets.length} registered assets`
-                  : "Schedules with reminders enabled"
-              }
-              tone="slate"
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="maintenance-amc-dashboard-stats"
+              columns={4}
+              cards={metricCards}
             />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            AMC scheduler modules
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the exact AMC workspace required for the current task.
-          </p>
-          <div
-            className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": Math.min(MODULES.length, 4) } as CSSProperties}
-          >
-            {MODULES.map((module) => {
+          <ModuleGridSection
+            tourId="maintenance-amc-dashboard-modules"
+            title="AMC scheduler modules"
+            description="Open the exact AMC workspace required for the current task."
+            columns={2}
+            items={MODULES.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.section}
-                  icon={<Icon size={19} />}
-                  title={module.title}
-                  route={`/department-accesses/maintenance-department/amc-scheduler/${module.section}`}
-                  description={module.description}
-                  color={module.color}
-                />
-              );
+              const meta: Record<string, string> = {
+                schedules: `${stats.total} schedules`,
+                alerts: `${stats.attention} need attention`,
+              };
+              return {
+                icon: <Icon size={19} />,
+                title: module.title,
+                route: `/department-accesses/maintenance-department/amc-scheduler/${module.section}`,
+                description: module.description,
+                color: module.color,
+                meta: meta[module.section],
+              };
             })}
-          </div>
+          />
         </div>
 
         {!isLoading ? (

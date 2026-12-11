@@ -40,6 +40,8 @@ import PageFrame from "@/components/Pages/PageFrame";
 import ResignationManagementSettingsPanel from "./ResignationManagementSettingsPanel";
 import { statusPillClass } from "@/lib/status-pill";
 import useReadOnlySession from "../../hooks/useReadOnlySession";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 
 /* ───────────────────────────── Types ───────────────────────────── */
 
@@ -330,6 +332,7 @@ export function HRResignationManagementPage({
   const [rejectingRequest, setRejectingRequest] = useState<ResignationRequest | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [isSavingDecision, setIsSavingDecision] = useState(false);
+  const { unitScope, setUnitScope, isFounder, unitParams } = useHrUnitScope();
 
   useEffect(() => {
     if (!modulePage) return;
@@ -340,13 +343,13 @@ export function HRResignationManagementPage({
 
   const loadOverview = useCallback(async () => {
     try {
-      const response = await getResignationRequests();
+      const response = await getResignationRequests(unitParams);
       const data = response?.data || response || {};
       setOverview({ ...defaultOverview, ...data });
     } catch (error: any) {
       toast.error(error.message || "Unable to load resignation management data.");
     }
-  }, []);
+  }, [unitScope, isFounder]);
 
   useEffect(() => {
     let mounted = true;
@@ -676,6 +679,15 @@ export function HRResignationManagementPage({
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {isFounder ? (
+                <div data-tour="hr-resignation-page-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    allowAllUnits={false}
+                  />
+                </div>
+              ) : null}
               <ReportExportButton onClick={() => setShowExportModal(true)} />
             </div>
           </div>

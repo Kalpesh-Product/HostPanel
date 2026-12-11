@@ -10,7 +10,8 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
@@ -24,7 +25,6 @@ import tenantBannerImage from "@/assets/tenant-companies-dashboard-banner.png";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../AdministrationModuleDashboardShared";
 import { normalizeDashboardLabel } from "../AdministrationDashboardUtils";
 import { useActivityPeriods, type ActivityBand } from "@/hooks/useActivityPeriods";
@@ -252,92 +252,111 @@ export default function TenantCompaniesWorkspaceDashboard() {
         ) : null}
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <div
                 key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile
-              icon={<Building2 size={20} />}
-              label="Tenant Companies"
-              value={summary.totalTenants}
-              sub="Companies registered in the workspace"
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Active Contracts"
-              value={summary.activeContracts}
-              sub="Contracts currently in force"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<AlertTriangle size={20} />}
-              label="Expiring Soon"
-              value={summary.expiringSoon}
-              sub="Contracts ending within 30 days"
-              tone="amber"
-            />
-            <DashboardStatTile
-              icon={<XCircle size={20} />}
-              label="Expired"
-              value={summary.expired}
-              sub="Contracts requiring action"
-              tone="rose"
-            />
-            <DashboardStatTile
-              icon={<Users size={20} />}
-              label="Tenant Employees"
-              value={stats.employees}
-              sub="People attached to tenant companies"
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<Store size={20} />}
-              label="Allocated Seats"
-              value={stats.seats}
-              sub="Seats committed across tenants"
-              tone="cyan"
-            />
-            <DashboardStatTile
-              icon={<CircleDollarSign size={20} />}
-              label="Monthly Rent"
-              value={money(stats.monthlyRent)}
-              sub="Current monthly tenant receivables"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<CreditCard size={20} />}
-              label="Credits Remaining"
-              value={stats.creditsRemaining}
-              sub="Available meeting credits"
-              tone="slate"
-            />
-          </div>
+          <MetricCardGrid
+            tourId="admin-tenant-companies-stats"
+            columns={4}
+            cards={[
+              {
+                label: "Tenant companies",
+                value: summary.totalTenants,
+                note: "Companies registered in the workspace",
+                badge: "Tenants",
+                icon: Building2,
+                tone: "blue",
+              },
+              {
+                label: "Active contracts",
+                value: summary.activeContracts,
+                note: "Contracts currently in force",
+                badge: "Active",
+                progress: summary.totalTenants
+                  ? Math.round(
+                      (summary.activeContracts / summary.totalTenants) * 100,
+                    )
+                  : 0,
+                icon: CheckCircle2,
+                tone: "emerald",
+              },
+              {
+                label: "Expiring soon",
+                value: summary.expiringSoon,
+                note: "Contracts ending within 30 days",
+                badge: summary.expiringSoon ? "Action" : "Clear",
+                icon: AlertTriangle,
+                tone: "amber",
+              },
+              {
+                label: "Expired",
+                value: summary.expired,
+                note: "Contracts requiring action",
+                badge: summary.expired ? "Review" : "Clear",
+                icon: XCircle,
+                tone: "rose",
+              },
+              {
+                label: "Tenant employees",
+                value: stats.employees,
+                note: "People attached to tenant companies",
+                badge: "People",
+                icon: Users,
+                tone: "violet",
+              },
+              {
+                label: "Allocated seats",
+                value: stats.seats,
+                note: "Seats committed across tenants",
+                badge: "Seats",
+                icon: Store,
+                tone: "cyan",
+              },
+              {
+                label: "Monthly rent",
+                value: money(stats.monthlyRent),
+                note: "Current monthly tenant receivables",
+                badge: "Monthly",
+                icon: CircleDollarSign,
+                tone: "emerald",
+              },
+              {
+                label: "Credits remaining",
+                value: stats.creditsRemaining,
+                note: "Available meeting credits",
+                badge: "Credits",
+                icon: CreditCard,
+                tone: "slate",
+              },
+            ]}
+          />
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Manage tenant companies
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the tenant register to review contracts, employees, spaces,
-            billing, and credits.
-          </p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4">
-            <DashboardModuleCard
-              icon={<LayoutList size={19} />}
-              title="Tenant Companies"
-              route="/department-accesses/administration-department/tenant-companies/manage"
-              description="Manage tenant profiles, contracts, workspace allocation, employees, and renewals"
-              color="#2563EB"
-            />
-          </div>
+          <ModuleGridSection
+            tourId="admin-tenant-companies-modules"
+            title="Manage tenant companies"
+            description="Open the tenant register to review contracts, employees, spaces, billing, and credits."
+            columns={2}
+            items={[
+              {
+                icon: <LayoutList size={19} />,
+                title: "Tenant Companies",
+                route:
+                  "/department-accesses/administration-department/tenant-companies/manage",
+                description:
+                  "Manage tenant profiles, contracts, workspace allocation, employees, and renewals",
+                color: "#2563EB",
+                meta: `${summary.totalTenants} companies`,
+              },
+            ]}
+          />
         </div>
 
         {!isLoading ? (

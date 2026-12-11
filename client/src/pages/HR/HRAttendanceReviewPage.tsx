@@ -16,6 +16,8 @@ import ExportReportModal, { type ExportParams } from "@/components/ExportReportM
 import ReportExportButton from "@/components/ReportExportButton";
 import { isDateInExportPeriod } from '@/utils/export-period';
 import { getEmployeeManagementOverview } from "@/services/hr";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 import {
   getHrAttendanceReview,
   getAttendanceGeofence,
@@ -545,6 +547,8 @@ export default function HRAttendanceReviewPage({
 }: {
   modulePage?: AttendanceReviewModulePage;
 }) {
+  const { unitScope, setUnitScope, isFounder, unitParams, scopeParams } =
+    useHrUnitScope();
   const navigate = useNavigate();
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -708,10 +712,10 @@ export default function HRAttendanceReviewPage({
     let cancelled = false;
     setLoading(true);
     Promise.all([
-      getHrAttendanceReview({ from: rangeFrom, to: rangeTo }),
+      getHrAttendanceReview({ from: rangeFrom, to: rangeTo, ...scopeParams }),
       getAttendanceGeofence().catch(() => null),
       getAttendanceSettings().catch(() => null),
-      getEmployeeManagementOverview().catch(() => null),
+      getEmployeeManagementOverview(unitParams).catch(() => null),
     ] as const)
       .then(([data, geofenceResult, settingsResult, overviewResult]: [any, any, any, any]) => {
         if (cancelled) return;
@@ -773,7 +777,7 @@ export default function HRAttendanceReviewPage({
         }
       });
     return () => { cancelled = true; };
-  }, [rangeFrom, rangeTo]);
+  }, [rangeFrom, rangeTo, unitScope, isFounder]);
 
   /* Filtered data */
   const filteredAttendance = useMemo(() => {
@@ -1263,7 +1267,18 @@ export default function HRAttendanceReviewPage({
                   : "Review, approve, or reject employee attendance correction requests."}
               </p>
             </div>
-            <ReportExportButton onClick={() => setShowExportModal(true)} />
+            <div className="flex items-center gap-2">
+              {isFounder ? (
+                <div data-tour="hr-attendance-review-page-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    allowAllUnits={false}
+                  />
+                </div>
+              ) : null}
+              <ReportExportButton onClick={() => setShowExportModal(true)} />
+            </div>
           </div>
 
           {!modulePage ? (

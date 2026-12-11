@@ -13,6 +13,7 @@ const HeroBanner = ({
   tags,
   meta,
   tourId,
+  rightSlot,
 }: {
   image: string;
   titlePrimary: string;
@@ -21,6 +22,8 @@ const HeroBanner = ({
   tags: string[];
   meta?: ReactNode;
   tourId?: string;
+  /** Optional control shown in the banner's top-right corner, e.g. a unit selector. */
+  rightSlot?: ReactNode;
 }) => (
   <div
     data-tour={tourId}
@@ -53,6 +56,9 @@ const HeroBanner = ({
           maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
         }}
       />
+      {rightSlot ? (
+        <div className="absolute right-4 top-4 z-10">{rightSlot}</div>
+      ) : null}
       <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[70%]">
         <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
           <span className="text-primary">{titlePrimary}</span>

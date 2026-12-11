@@ -26,6 +26,8 @@ import { AttendanceSkeleton } from "@/components/ui/Skeleton";
 import { getEmployeeAttendanceHistory } from "@/services/attendance";
 import { getEmployeeManagementOverview } from "@/services/hr";
 import { formatTime12h } from "@/utils/time";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 
 type PunchSelfie = {
   action?: string;
@@ -340,6 +342,7 @@ const toneIconClass: Record<TimelineItem["tone"], string> = {
 };
 
 export default function HREmployeeAttendanceDetailPage() {
+  const { unitScope, setUnitScope, isFounder, unitParams } = useHrUnitScope();
   const navigate = useNavigate();
   const { userId = "" } = useParams();
   const location = useLocation();
@@ -368,7 +371,7 @@ export default function HREmployeeAttendanceDetailPage() {
     setSelectedDay(null);
     Promise.allSettled([
       getEmployeeAttendanceHistory(userId, { month: selectedMonth }),
-      getEmployeeManagementOverview(),
+      getEmployeeManagementOverview(unitParams),
     ])
       .then(([historyResult, overviewResult]) => {
         if (cancelled) return;
@@ -412,7 +415,7 @@ export default function HREmployeeAttendanceDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [userId, selectedMonth, employeeName, employeeId, department]);
+  }, [userId, selectedMonth, employeeName, employeeId, department, unitScope, isFounder]);
 
   const totals = useMemo(() => {
     const presentStatuses = new Set(["present", "late", "half-day", "half_day"]);
@@ -512,7 +515,7 @@ export default function HREmployeeAttendanceDetailPage() {
           </div>
 
           <div className="mb-6 overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-            <div className="border-b border-slate-100 from-slate-50 to-white px-6 py-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 from-slate-50 to-white px-6 py-5">
               <div className="min-w-0">
                 <p className="text-[10px] font-pmedium uppercase tracking-[0.2em] text-blue-600">Employee Profile</p>
                 <h1 className="mt-2 truncate text-2xl font-pmedium tracking-tight text-slate-900">{employeeLabel}</h1>
@@ -544,6 +547,15 @@ export default function HREmployeeAttendanceDetailPage() {
                   )) : null}
                 </div> */}
               </div>
+              {isFounder ? (
+                <div data-tour="hr-attendance-detail-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    allowAllUnits={false}
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div data-tour="hr-att-detail-summary" className="grid gap-4 px-6 py-6 md:grid-cols-2 xl:grid-cols-4">

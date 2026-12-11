@@ -15,6 +15,8 @@ import { getDepartments } from '@/services/organization';
 import { getWorkspaceMembers } from '@/services/auth';
 import { createPrintoutRequest, getPrintoutRequests, updatePrintoutRequest } from '@/services/printouts';
 import { getAllTenantCompanies, getTenantCompany } from '@/services/tenant-companies';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderScopeRole } from '@/utils/unitScopeReads';
 
 // Cancelled is deliberately absent — a cancelled request only ever shows to
 // the person who cancelled it (server excludes it from this page's fetch).
@@ -89,6 +91,11 @@ export default function PrintoutManagementPage() {
   const [activeTab, setActiveTab] = useState<'requests' | 'history'>('requests');
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
+  // The printout list only honours the shared `unitScope` read parameter.
+  const scopeParams = isFounder && unitScope !== 'current' ? { unitScope } : {};
 
   const [showWalkInModal, setShowWalkInModal] = useState(false);
   const [walkInForm, setWalkInForm] = useState(emptyWalkInForm);
@@ -105,7 +112,7 @@ export default function PrintoutManagementPage() {
   const loadRequests = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const data = await getPrintoutRequests();
+      const data = await getPrintoutRequests(scopeParams);
       setRequests(Array.isArray(data) ? data : []);
     } catch (err: any) {
       if (!silent) toast.error(err?.response?.data?.message || 'Failed to load printout requests');
@@ -121,7 +128,7 @@ export default function PrintoutManagementPage() {
     // show up here automatically.
     const interval = setInterval(() => loadRequests(true), REFRESH_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, []);
+  }, [unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   // Fetch the internal department + employee rosters and the tenant company
   // list once the walk-in popup opens — everything here is picked from real
@@ -546,6 +553,13 @@ export default function PrintoutManagementPage() {
           icon={Printer}
           title="Printout Management"
           subtitle="Every printout request submitted by internal staff and tenant companies."
+          actions={
+            isFounder ? (
+              <div data-tour="printout-management-page-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              </div>
+            ) : undefined
+          }
         />
 
         {/* PILL TABS */}

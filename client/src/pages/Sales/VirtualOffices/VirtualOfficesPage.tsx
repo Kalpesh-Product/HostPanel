@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  Building2, Search, Plus, Eye, Pencil, RefreshCw, ShieldCheck, AlertTriangle,
+  Building2, Plus, Eye, Pencil, RefreshCw, ShieldCheck, AlertTriangle,
   Users, Wallet, Receipt, CheckCircle2, Clock, CreditCard, UploadCloud,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -11,7 +11,15 @@ import {
 } from "../../../services/virtual-offices";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
+import UnitScopeSelector from "../../../components/UnitScopeSelector";
+import useUnitReadScope from "../../../hooks/useUnitReadScope";
 import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import ModuleHeader from "../../../components/page/ModuleHeader";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../../components/page/MetricCardGrid";
+import DataTable from "../../../components/page/DataTable";
 import { SalesTenantCompaniesSkeleton } from "../../../components/ui/SalesPageSkeletons";
 import VirtualOfficeFormModal from "./VirtualOfficeFormModal";
 import VirtualOfficeRenewModal from "./VirtualOfficeRenewModal";
@@ -57,9 +65,11 @@ function getInitials(value) {
 
 const RENEWABLE_STATUSES = new Set(["Expiring Soon", "Expired"]);
 
+type VirtualOfficeRecord = Record<string, any>;
+
 export default function VirtualOfficesPage() {
   const [isLoading, setIsLoading] = useState(true);
-  const [records, setRecords] = useState([]);
+  const [records, setRecords] = useState<VirtualOfficeRecord[]>([]);
   const [summary, setSummary] = useState({ total: 0, active: 0, overdue: 0, pending: 0 });
   const location = useLocation();
   const requestedTab = location.state?.tab;
@@ -68,17 +78,19 @@ export default function VirtualOfficesPage() {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Status");
   const [rentStatusFilter, setRentStatusFilter] = useState("All Rent Status");
+  const [termEndFrom, setTermEndFrom] = useState("");
   const [collectionSearch, setCollectionSearch] = useState("");
   const [collectionStatusFilter, setCollectionStatusFilter] = useState("All Rent Status");
-  const [viewingRecord, setViewingRecord] = useState(null);
-  const [payingRecord, setPayingRecord] = useState(null);
+  const [viewingRecord, setViewingRecord] = useState<VirtualOfficeRecord | null>(null);
+  const [payingRecord, setPayingRecord] = useState<VirtualOfficeRecord | null>(null);
   const [showPaymentPicker, setShowPaymentPicker] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [modalMode, setModalMode] = useState("create");
-  const [editingRecord, setEditingRecord] = useState(null);
-  const [renewingRecord, setRenewingRecord] = useState(null);
-  const [bulkUploadType, setBulkUploadType] = useState(null);
+  const [editingRecord, setEditingRecord] = useState<VirtualOfficeRecord | null>(null);
+  const [renewingRecord, setRenewingRecord] = useState<VirtualOfficeRecord | null>(null);
+  const [bulkUploadType, setBulkUploadType] = useState<string | null>(null);
 
+  const { unitScope, setUnitScope, isFounder, unitParams } = useUnitReadScope();
   const workspacePreferences = useWorkspacePreferences();
   const navigate = useNavigate();
   const currency = workspacePreferences.currency;
@@ -114,6 +126,7 @@ export default function VirtualOfficesPage() {
       const response = await getVirtualOffices({
         page: 1,
         limit: 100,
+        ...(unitParams.workspaceId ? { workspaceId: unitParams.workspaceId } : {}),
         ...(debouncedSearchQuery ? { search: debouncedSearchQuery } : {}),
         ...(statusFilter !== "All Status" ? { status: statusFilter } : {}),
         ...(rentStatusFilter !== "All Rent Status" ? { rentStatus: rentStatusFilter } : {}),
@@ -122,11 +135,11 @@ export default function VirtualOfficesPage() {
       setRecords(Array.isArray(payload.records) ? payload.records : []);
       if (payload.summary) setSummary(payload.summary);
     } catch (error) {
-      toast.error(error.message || "Failed to load virtual office companies.");
+      toast.error((error as any)?.message || "Failed to load virtual office companies.");
     } finally {
       setIsLoading(false);
     }
-  }, [debouncedSearchQuery, statusFilter, rentStatusFilter]);
+  }, [debouncedSearchQuery, statusFilter, rentStatusFilter, unitScope, isFounder]);
 
   useEffect(() => {
     loadRecords();
@@ -179,7 +192,7 @@ export default function VirtualOfficesPage() {
       toast.success("Virtual office record deleted.");
       await loadRecords();
     } catch (error) {
-      toast.error(error.message || "Failed to delete record.");
+      toast.error((error as any)?.message || "Failed to delete record.");
     }
   };
 
@@ -191,368 +204,504 @@ export default function VirtualOfficesPage() {
     );
   }
 
-  const summaryCards = [
-    { key: "total", icon: Building2, value: summary.total, label: "Total Companies", cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md", iconClass: "bg-blue-50 text-blue-600" },
-    { key: "active", icon: ShieldCheck, value: summary.active, label: "Active Rents", cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-green-500", iconClass: "bg-green-50 text-green-600" },
-    { key: "overdue", icon: AlertTriangle, value: summary.overdue, label: "Overdue Rents", cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-red-500", iconClass: "bg-red-50 text-red-600" },
-    { key: "pending", icon: Users, value: summary.pending, label: "Pending Onboarding", cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500", iconClass: "bg-amber-50 text-amber-600" },
+  const selectClass =
+    "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
+  const shareOf = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const paymentCount = collectionSummary.paidCount + collectionSummary.pendingCount;
+  const companyCards: MetricCard[] = [
+    {
+      label: "Total Companies",
+      value: summary.total,
+      note: "Every virtual-office company on record",
+      badge: `${summary.active} active`,
+      progress: shareOf(summary.active, summary.total),
+      icon: Building2,
+      tone: "blue",
+    },
+    {
+      label: "Active Rents",
+      value: summary.active,
+      note: "Companies on an active rent cycle",
+      badge: "Running",
+      progress: shareOf(summary.active, summary.total),
+      icon: ShieldCheck,
+      tone: "emerald",
+    },
+    {
+      label: "Overdue Rents",
+      value: summary.overdue,
+      note: "Rent cycles past their due date",
+      badge: summary.overdue ? "Action" : "Clear",
+      progress: shareOf(summary.overdue, summary.total),
+      icon: AlertTriangle,
+      tone: "rose",
+    },
+    {
+      label: "Pending Onboarding",
+      value: summary.pending,
+      note: "Companies yet to finish onboarding",
+      badge: summary.pending ? "Waiting" : "Clear",
+      progress: shareOf(summary.pending, summary.total),
+      icon: Users,
+      tone: "amber",
+    },
   ];
 
-  const collectionCards = [
-    { key: "collected", icon: CheckCircle2, value: fmt(collectionSummary.totalCollected), label: "Collected", cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500", iconClass: "bg-emerald-50 text-emerald-600" },
-    { key: "paid-count", icon: Receipt, value: collectionSummary.paidCount, label: "Paid Records", cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500", iconClass: "bg-blue-50 text-blue-600" },
-    { key: "pending-count", icon: Clock, value: collectionSummary.pendingCount, label: "Pending / Overdue", cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500", iconClass: "bg-amber-50 text-amber-600" },
-    { key: "companies", icon: Wallet, value: records.length, label: "Companies", cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md", iconClass: "bg-violet-50 text-violet-600" },
+  const collectionCards: MetricCard[] = [
+    {
+      label: "Collected",
+      value: fmt(collectionSummary.totalCollected),
+      note: `${collectionSummary.paidCount} rent records marked paid`,
+      badge: "Collected",
+      progress: shareOf(collectionSummary.paidCount, paymentCount),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Paid Records",
+      value: collectionSummary.paidCount,
+      note: "Payments settled on record",
+      badge: "Paid",
+      progress: shareOf(collectionSummary.paidCount, paymentCount),
+      icon: Receipt,
+      tone: "blue",
+    },
+    {
+      label: "Pending / Overdue",
+      value: collectionSummary.pendingCount,
+      note: "Payments still awaiting collection",
+      badge: collectionSummary.pendingCount ? "To collect" : "Clear",
+      progress: shareOf(collectionSummary.pendingCount, paymentCount),
+      icon: Clock,
+      tone: "amber",
+    },
+    {
+      label: "Companies",
+      value: records.length,
+      note: "Companies in the collection ledger",
+      badge: "Ledger",
+      progress: 100,
+      icon: Wallet,
+      tone: "violet",
+    },
   ];
+
+  const dateFilteredRecords = termEndFrom
+    ? records.filter(
+        (record) =>
+          !record.termEnd ||
+          new Date(record.termEnd).getTime() >=
+            new Date(`${termEndFrom}T00:00:00`).getTime(),
+      )
+    : records;
 
   return (
     <>
-      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-        <PageFrame>
-          <div data-tour="vo-header" className="mb-3 flex flex-col md:flex-row md:items-end justify-between gap-3 shrink-0">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Virtual Office Companies
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">Onboard and manage companies using our virtual office services.</p>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
+      <PageShell>
+        <ModuleHeader
+          tourId="vo-header"
+          icon={Building2}
+          title="Virtual Office Companies"
+          subtitle="Onboard and manage companies using our virtual office services."
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              {isFounder ? (
+                <div data-tour="sales-virtual-offices-page-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                </div>
+              ) : null}
               <button
                 type="button"
                 data-tour="vo-bulk-upload"
-                onClick={() => setBulkUploadType(activeTab === "collections" ? "payments" : "companies")}
-                className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                title="Bulk Upload"
+                onClick={() =>
+                  setBulkUploadType(
+                    activeTab === "collections" ? "payments" : "companies",
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
               >
-                <UploadCloud size={16} className="text-blue-500" />
-                <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
+                <UploadCloud size={15} className="text-blue-500" /> Bulk upload
               </button>
             </div>
-          </div>
+          }
+        />
 
-          <div data-tour="vo-tabs" data-active-tab={activeTab} className="mb-8 mt-5 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setActiveTab("companies")}
-              className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === "companies" ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
-            >
-              Virtual office companies
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("collections")}
-              className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === "collections" ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
-            >
-              Rent collections &amp; payments
-            </button>
-          </div>
+        <div
+          data-tour="vo-tabs"
+          data-active-tab={activeTab}
+          className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab("companies")}
+            className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === "companies" ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
+          >
+            Virtual office companies
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("collections")}
+            className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === "collections" ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
+          >
+            Rent collections &amp; payments
+          </button>
+        </div>
 
-          <div data-tour="vo-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8 shrink-0">
-            {(activeTab === "companies" ? summaryCards : collectionCards).map((card) => {
-              const Icon = card.icon;
-              const labelToneClass = card.cardClass.includes("border-l")
-                ? (card.iconClass.split(" ").find((cls) => cls.startsWith("text-")) || "text-slate-400")
-                : "text-slate-400";
-              return (
-                <div key={card.key} className={card.cardClass}>
+          <MetricCardGrid
+            tourId="vo-summary"
+            columns={4}
+            cards={activeTab === "companies" ? companyCards : collectionCards}
+          />
+
+        {activeTab === "companies" ? (
+          <DataTable
+            tableTourId="vo-companies-table"
+            searchTourId="vo-search"
+            rows={dateFilteredRecords}
+            rowKey={(record) =>
+              record._id || record.recordId || record.clientName || ""
+            }
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search company..."
+            emptyText="No virtual office companies match the current filters."
+            filters={
+              <div
+                data-tour="vo-status-filters"
+                className="flex flex-wrap items-center gap-2"
+              >
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  aria-label="Filter by company status"
+                  className={selectClass}
+                >
+                  {[
+                    "All Status",
+                    "Active",
+                    "Onboarding",
+                    "Expiring Soon",
+                    "Expired",
+                    "Cancelled",
+                  ].map((status) => (
+                    <option key={status} value={status}>
+                      {status === "All Status" ? "All statuses" : status}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  data-tour="vo-rent-status-filter"
+                  className={selectClass}
+                  value={rentStatusFilter}
+                  onChange={(event) => setRentStatusFilter(event.target.value)}
+                  aria-label="Filter by rent status"
+                >
+                  {[
+                    "All Rent Status",
+                    ...RENT_STATUS_OPTIONS.map((option) => option.value),
+                  ].map((value) => (
+                    <option key={value} value={value}>
+                      {value === "All Rent Status" ? "All rent statuses" : value}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={termEndFrom}
+                  onChange={(event) => setTermEndFrom(event.target.value)}
+                  aria-label="Show companies whose term ends on or after this date"
+                  title="Term ends on or after"
+                  className={selectClass}
+                />
+              </div>
+            }
+            toolbarActions={
+              <button
+                type="button"
+                data-tour="vo-add-btn"
+                onClick={openCreateModal}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
+              >
+                <Plus size={13} strokeWidth={3} /> Onboard company
+              </button>
+            }
+            columns={[
+              {
+                key: "company",
+                header: "Company",
+                render: (record) => (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        `/department-accesses/sales-department/virtual-offices/${record._id || record.recordId}`,
+                      )
+                    }
+                    className="flex items-center gap-3 text-left"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-pmedium text-slate-700">
+                      {record.initials ||
+                        getInitials(record.clientName || record.brandName)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] font-pmedium text-slate-900">
+                        {record.clientName || record.brandName}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[9px] font-pmedium uppercase tracking-widest text-blue-600">
+                        {record.recordCode}
+                      </span>
+                    </span>
+                  </button>
+                ),
+              },
+              {
+                key: "plan",
+                header: "Plan",
+                render: (record) => (
                   <div>
-                    <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
+                    <p className="text-[12px] font-pmedium text-slate-800">
+                      {record.serviceName || "Virtual Office"}
+                    </p>
+                    <p className="text-[10px] font-pmedium text-slate-400">
+                      {record.totalDesks} desks · {record.totalMeetingCredits} credits
+                    </p>
                   </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass}`}><Icon size={16} /></div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden flex flex-col flex-1 min-h-110">
-            {/* ===== COMPANIES TAB ===== */}
-            {activeTab === "companies" && (
-              <React.Fragment>
-                <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 shrink-0 bg-slate-50/50">
-                  <div data-tour="vo-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                    {["All Status", "Active", "Onboarding", "Expiring Soon", "Expired", "Cancelled"].map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        onClick={() => setStatusFilter(status)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                          statusFilter === status
-                            ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                            : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                        }`}
-                      >
-                        {status === "All Status" ? "All" : status}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                    <div data-tour="vo-search" className="relative flex-1 min-w-[180px]">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                      <input
-                        type="text"
-                        placeholder="Search company..."
-                        className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                      />
-                    </div>
-                    <select
-                      data-tour="vo-rent-status-filter"
-                      className="w-full sm:w-auto px-3 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-700 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 outline-none transition-all cursor-pointer"
-                      value={rentStatusFilter}
-                      onChange={(e) => setRentStatusFilter(e.target.value)}
+                ),
+              },
+              {
+                key: "monthlyRent",
+                header: "Monthly rent",
+                render: (record) => fmt(record.monthlyRent),
+              },
+              {
+                key: "advance",
+                header: "Advance",
+                render: (record) => fmt(record.advanceAmount),
+              },
+              {
+                key: "termEnd",
+                header: "Term end",
+                render: (record) => formatDate(record.termEnd),
+              },
+              {
+                key: "rentStatus",
+                header: "Rent status",
+                render: (record) => {
+                  const rent = rentMeta(record.rentStatus);
+                  return (
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${rent.className}`}
                     >
-                      {["All Rent Status", ...RENT_STATUS_OPTIONS.map((o) => o.value)].map((v) => <option key={v}>{v}</option>)}
-                    </select>
-                    <button
-                      type="button"
-                      data-tour="vo-add-btn"
-                      onClick={openCreateModal}
-                      className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
+                      {rent.label}
+                    </span>
+                  );
+                },
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (record) => {
+                  const status = statusMeta(record.status);
+                  return (
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${status.className}`}
                     >
-                      <Plus size={13} strokeWidth={3} /> ONBOARD COMPANY
-                    </button>
-                  </div>
-                </div>
-
-                <div className="overflow-x-auto flex-1">
-                  <table data-tour="vo-companies-table" className="w-full min-w-[1000px] text-left">
-                    <thead className="bg-white text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100">
-                      <tr>
-                        <th className="px-3.5 py-2 min-w-[220px]">Company</th>
-                        <th className="px-3.5 py-2 min-w-[180px]">Plan</th>
-                        <th className="px-3.5 py-2">Monthly Rent</th>
-                        <th className="px-3.5 py-2">Advance</th>
-                        <th className="px-3.5 py-2">Term End</th>
-                        <th className="px-3.5 py-2">Rent Status</th>
-                        <th className="px-3.5 py-2 text-center">Status</th>
-                        <th className="px-3.5 py-2 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-50">
-                      {records.map((record) => {
-                        const st = statusMeta(record.status);
-                        const rt = rentMeta(record.rentStatus);
-                        return (
-                          <tr key={record._id || record.recordId} className="hover:bg-blue-50/30 transition-all group">
-                            <td className="px-3.5 py-2">
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/department-accesses/sales-department/virtual-offices/${record._id || record.recordId}`)}
-                                className="flex items-center gap-3 text-left"
-                              >
-                                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-[11px] font-black shadow-sm shrink-0 border border-slate-200">
-                                  {record.initials || getInitials(record.clientName || record.brandName)}
-                                </div>
-                                <div>
-                                  <p className="font-pmedium text-primary text-sm break-words" title={record.clientName || record.brandName}>{record.clientName || record.brandName}</p>
-                                  <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mt-0.5">{record.recordCode}</p>
-                                </div>
-                              </button>
-                            </td>
-                            <td className="px-3.5 py-2">
-                              <p className="font-pmedium text-slate-800 text-xs">{record.serviceName || "Virtual Office"}</p>
-                              <p className="text-[10px] font-pmedium text-slate-400">{record.totalDesks} desks · {record.totalMeetingCredits} credits</p>
-                            </td>
-                            <td className="px-3.5 py-2 font-pmedium text-slate-800 text-xs">{fmt(record.monthlyRent)}</td>
-                            <td className="px-3.5 py-2 font-pmedium text-slate-600 text-xs">{fmt(record.advanceAmount)}</td>
-                            <td className="px-3.5 py-2 font-pmedium text-slate-600 text-xs">{formatDate(record.termEnd)}</td>
-                            <td className="px-3.5 py-2">
-                              <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${rt.className}`}>{rt.label}</span>
-                            </td>
-                            <td className="px-3.5 py-2 text-center">
-                              <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${st.className}`}>{st.label}</span>
-                            </td>
-                            <td className="px-3.5 py-2">
-                              <div className="flex items-center justify-end gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => navigate(`/department-accesses/sales-department/virtual-offices/${record._id || record.recordId}`)}
-                                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                                  title="View details"
-                                >
-                                  <Eye size={14} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openEditModal(record)}
-                                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                                  title="Edit"
-                                >
-                                  <Pencil size={14} />
-                                </button>
-                                {RENEWABLE_STATUSES.has(record.status) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setRenewingRecord(record)}
-                                    className="p-2 bg-white border border-amber-200 text-amber-600 hover:bg-amber-50 rounded-lg transition-all shadow-sm"
-                                    title="Renew contract"
-                                  >
-                                    <RefreshCw size={14} />
-                                  </button>
-                                )}
-                                {/* Delete hidden for now — re-enable by uncommenting when needed.
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete(record)}
-                                  className="p-2 bg-white border border-slate-200 text-slate-400 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 rounded-lg transition-all shadow-sm"
-                                  title="Delete"
-                                >
-                                  <X size={14} />
-                                </button>
-                                */}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {records.length === 0 && (
-                        <tr>
-                          <td colSpan={8} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No virtual office companies match the current filters.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </React.Fragment>
+                      {status.label}
+                    </span>
+                  );
+                },
+              },
+            ]}
+            actions={(record) => (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      `/department-accesses/sales-department/virtual-offices/${record._id || record.recordId}`,
+                    )
+                  }
+                  title="View details"
+                  aria-label={`View details for ${record.clientName || record.brandName}`}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+                >
+                  <Eye size={15} strokeWidth={2.5} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEditModal(record)}
+                  title="Edit"
+                  aria-label={`Edit ${record.clientName || record.brandName}`}
+                  className="rounded-lg bg-blue-50 p-1.5 text-blue-700 transition-all hover:bg-blue-100"
+                >
+                  <Pencil size={15} strokeWidth={2.5} />
+                </button>
+                {RENEWABLE_STATUSES.has(record.status) ? (
+                  <button
+                    type="button"
+                    onClick={() => setRenewingRecord(record)}
+                    title="Renew contract"
+                    aria-label={`Renew ${record.clientName || record.brandName}`}
+                    className="rounded-lg bg-amber-50 p-1.5 text-amber-600 transition-all hover:bg-amber-100"
+                  >
+                    <RefreshCw size={15} strokeWidth={2.5} />
+                  </button>
+                ) : null}
+              </>
             )}
+          />
+        ) : null}
 
             {/* ===== COLLECTIONS TAB ===== */}
-            {activeTab === "collections" && (
-              <React.Fragment>
-                <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 shrink-0 bg-slate-50/50">
-                  <div data-tour="vo-collection-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                    {["All Rent Status", ...RENT_STATUS_OPTIONS.map((o) => o.value)].map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        onClick={() => setCollectionStatusFilter(status)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                          collectionStatusFilter === status
-                            ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                            : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                        }`}
-                      >
-                        {status === "All Rent Status" ? "All" : status}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                    <div data-tour="vo-search" className="relative flex-1 min-w-[180px]">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                      <input
-                        type="text"
-                        placeholder="Search company..."
-                        className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                        value={collectionSearch}
-                        onChange={(e) => setCollectionSearch(e.target.value)}
-                      />
-                    </div>
+        {activeTab === "collections" ? (
+          <DataTable
+            tableTourId="vo-collections-table"
+            searchTourId="vo-search"
+            rows={filteredCompanies}
+            rowKey={(record) =>
+              record._id || record.recordId || record.clientName || ""
+            }
+            searchValue={collectionSearch}
+            onSearchChange={setCollectionSearch}
+            searchPlaceholder="Search company..."
+            emptyText="No companies match the current filters."
+            filters={
+              <div
+                data-tour="vo-collection-status-filters"
+                className="flex flex-wrap items-center gap-2"
+              >
+                <select
+                  value={collectionStatusFilter}
+                  onChange={(event) =>
+                    setCollectionStatusFilter(event.target.value)
+                  }
+                  aria-label="Filter collections by rent status"
+                  className={selectClass}
+                >
+                  {[
+                    "All Rent Status",
+                    ...RENT_STATUS_OPTIONS.map((option) => option.value),
+                  ].map((value) => (
+                    <option key={value} value={value}>
+                      {value === "All Rent Status" ? "All rent statuses" : value}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            }
+            toolbarActions={
+              <button
+                type="button"
+                data-tour="vo-record-payment-btn"
+                onClick={() => setShowPaymentPicker(true)}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
+              >
+                <CreditCard size={13} strokeWidth={2.5} /> Record payment
+              </button>
+            }
+            columns={[
+              {
+                key: "company",
+                header: "Company",
+                render: (record) => {
+                  const name = record.clientName || record.brandName;
+                  return (
                     <button
                       type="button"
-                      data-tour="vo-record-payment-btn"
-                      onClick={() => setShowPaymentPicker(true)}
-                      className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
+                      onClick={() => setViewingRecord(record)}
+                      className="flex items-center gap-3 text-left"
                     >
-                      <CreditCard size={13} strokeWidth={2.5} /> RECORD PAYMENT
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-pmedium text-slate-700">
+                        {record.initials || getInitials(name)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] font-pmedium text-slate-900">
+                          {name}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[9px] font-pmedium uppercase tracking-widest text-blue-600">
+                          {record.recordCode}
+                        </span>
+                      </span>
                     </button>
-                  </div>
-                </div>
-
-                <div className="overflow-x-auto flex-1">
-                  <table data-tour="vo-collections-table" className="w-full min-w-[820px] text-left">
-                    <thead className="bg-white text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100">
-                      <tr>
-                        <th className="px-3.5 py-2 min-w-[220px]">Company</th>
-                        <th className="px-3.5 py-2">Monthly Rent</th>
-                        <th className="px-3.5 py-2">Payment Records</th>
-                        <th className="px-3.5 py-2">Rent Status</th>
-                        <th className="px-3.5 py-2 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-50">
-                      {filteredCompanies.map((record) => {
-                        const companyId = record._id || record.recordId;
-                        const companyName = record.clientName || record.brandName;
-                        const rt = rentMeta(record.rentStatus);
-                        const paymentCount = Array.isArray(record.paymentRecords) ? record.paymentRecords.length : 0;
-                        return (
-                          <tr key={companyId} className="hover:bg-blue-50/30 transition-all group">
-                            <td className="px-3.5 py-2">
-                              <button type="button" onClick={() => setViewingRecord(record)} className="flex items-center gap-3 text-left">
-                                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-[11px] font-black shadow-sm shrink-0 border border-slate-200">
-                                  {record.initials || getInitials(companyName)}
-                                </div>
-                                <div>
-                                  <p className="font-pmedium text-primary text-sm break-words" title={companyName}>{companyName}</p>
-                                  <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mt-0.5">{record.recordCode}</p>
-                                </div>
-                              </button>
-                            </td>
-                            <td className="px-3.5 py-2 font-pmedium text-slate-800 text-xs">{fmt(record.monthlyRent)}</td>
-                            <td className="px-3.5 py-2 font-pmedium text-slate-600 text-xs">{paymentCount} record{paymentCount === 1 ? "" : "s"}</td>
-                            <td className="px-3.5 py-2">
-                              <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${rt.className}`}>{rt.label}</span>
-                            </td>
-                            <td className="px-3.5 py-2">
-                              <div className="flex items-center justify-end gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setViewingRecord(record)}
-                                  className="p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                                  title="View rent details"
-                                >
-                                  <Eye size={14} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setPayingRecord(record)}
-                                  className="p-2 bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 hover:border-blue-200 rounded-lg transition-all shadow-sm"
-                                  title="Record payment"
-                                >
-                                  <CreditCard size={14} />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {filteredCompanies.length === 0 && (
-                        <tr>
-                          <td colSpan={5} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No companies match the current filters.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </React.Fragment>
+                  );
+                },
+              },
+              {
+                key: "monthlyRent",
+                header: "Monthly rent",
+                render: (record) => fmt(record.monthlyRent),
+              },
+              {
+                key: "payments",
+                header: "Payment records",
+                render: (record) => {
+                  const count = Array.isArray(record.paymentRecords)
+                    ? record.paymentRecords.length
+                    : 0;
+                  return `${count} record${count === 1 ? "" : "s"}`;
+                },
+              },
+              {
+                key: "rentStatus",
+                header: "Rent status",
+                render: (record) => {
+                  const rent = rentMeta(record.rentStatus);
+                  return (
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${rent.className}`}
+                    >
+                      {rent.label}
+                    </span>
+                  );
+                },
+              },
+            ]}
+            actions={(record) => (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setViewingRecord(record)}
+                  title="View rent details"
+                  aria-label="View rent details"
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+                >
+                  <Eye size={15} strokeWidth={2.5} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPayingRecord(record)}
+                  title="Record payment"
+                  aria-label="Record payment"
+                  className="rounded-lg bg-blue-50 p-1.5 text-blue-700 transition-all hover:bg-blue-100"
+                >
+                  <CreditCard size={15} strokeWidth={2.5} />
+                </button>
+              </>
             )}
-          </div>
-        </PageFrame>
-      </div>
+          />
+        ) : null}
+      </PageShell>
 
       <VirtualOfficeFormModal
         open={showModal}
         mode={modalMode}
-        initialRecord={editingRecord}
+        initialRecord={editingRecord as any}
         onClose={() => setShowModal(false)}
         onSaved={handleModalSaved}
       />
 
       <VirtualOfficeRenewModal
         open={Boolean(renewingRecord)}
-        record={renewingRecord}
+        record={renewingRecord as any}
         onClose={() => setRenewingRecord(null)}
         onRenewed={() => loadRecords()}
       />
 
       <VirtualOfficePaymentModal
         open={Boolean(payingRecord) || showPaymentPicker}
-        record={payingRecord}
-        records={records}
+        record={payingRecord as any}
+        records={records as any}
         onClose={() => {
           setPayingRecord(null);
           setShowPaymentPicker(false);
@@ -569,7 +718,7 @@ export default function VirtualOfficesPage() {
       <VirtualOfficeBulkUploadModal
         open={Boolean(bulkUploadType)}
         type={bulkUploadType || "companies"}
-        records={records}
+        records={records as any}
         onClose={() => setBulkUploadType(null)}
         onImported={() => loadRecords()}
       />

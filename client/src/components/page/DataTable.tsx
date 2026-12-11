@@ -34,6 +34,7 @@ const DataTable = <Row,>({
   paginate = !compact,
   pageSize: initialPageSize = 8,
   tableTourId,
+  stickyFirstColumn = false,
 }: {
   columns: DataColumn<Row>[];
   rows: Row[];
@@ -55,6 +56,8 @@ const DataTable = <Row,>({
   pageSize?: number;
   /** Optional data-tour hook placed on the <table> element itself. */
   tableTourId?: string;
+  /** Keeps the row identifier visible while wide tables scroll horizontally. */
+  stickyFirstColumn?: boolean;
 }) => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
@@ -118,8 +121,15 @@ const DataTable = <Row,>({
         <table data-tour={tableTourId} className="w-full min-w-[900px] text-left">
           <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
             <tr>
-              {columns.map((column) => (
-                <th key={column.key} className={`whitespace-nowrap px-5 py-4 ${column.className || ""}`}>
+              {columns.map((column, index) => (
+                <th
+                  key={column.key}
+                  className={`whitespace-nowrap px-5 py-4 ${
+                    stickyFirstColumn && index === 0
+                      ? "sticky left-0 z-20 border-r border-slate-100 bg-slate-50 shadow-[6px_0_10px_-6px_rgba(15,23,42,0.18)]"
+                      : ""
+                  } ${column.className || ""}`}
+                >
                   {column.header}
                 </th>
               ))}
@@ -147,10 +157,14 @@ const DataTable = <Row,>({
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                   className={`group transition-colors hover:bg-slate-50/50 ${onRowClick ? "cursor-pointer" : ""}`}
                 >
-                  {columns.map((column) => (
+                  {columns.map((column, columnIndex) => (
                     <td
                       key={column.key}
-                      className={`whitespace-nowrap px-5 py-4 text-[12px] font-pmedium text-slate-600 ${column.className || ""}`}
+                      className={`whitespace-nowrap px-5 py-4 text-[12px] font-pmedium text-slate-600 ${
+                        stickyFirstColumn && columnIndex === 0
+                          ? "sticky left-0 z-10 border-r border-slate-100 bg-white shadow-[6px_0_10px_-6px_rgba(15,23,42,0.18)] group-hover:bg-slate-50"
+                          : ""
+                      } ${column.className || ""}`}
                     >
                       {column.render ? column.render(row, index) : null}
                     </td>

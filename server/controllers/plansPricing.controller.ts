@@ -6,6 +6,7 @@ import {
     listPlansPricingForOwner,
     updatePlansPricingForOwner,
 } from "../services/plansPricing.service.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 
 interface AuthenticatedRequest extends Request {
     user?: string;
@@ -29,7 +30,12 @@ function getWorkspaceId(req: AuthenticatedRequest): string {
 
 export async function listPricingPackages(request: AuthenticatedRequest, response: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceId(request);
+        // The dashboard unit switcher reads one unit at a time by passing its id
+        // as `workspaceId`. Only a founder of more than one unit may widen that,
+        // and only to a unit they belong to — writes keep the session unit.
+        const workspaceId = request.query?.workspaceId
+            ? await resolveRequestedWorkspaceId(request)
+            : getWorkspaceId(request);
         const ownerId = getUserId(request);
         const result = await listPlansPricingForOwner(workspaceId, ownerId);
 

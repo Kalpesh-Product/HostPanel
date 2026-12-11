@@ -500,7 +500,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-organization-dashboard",
-    version: 2,
+    version: 3,
     title: "Organization Management dashboard",
     description: "Workspace users, roles, department ownership, and access health in one view.",
     introSelector: '[data-tour="organization-dashboard-banner"]',
@@ -537,7 +537,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-access-grants-dashboard",
-    version: 3,
+    version: 4,
     title: "Access Grants dashboard",
     description: "Member roles, module grants, add-ons, and cross-unit permissions across the workspace in one view.",
     introSelector: '[data-tour="access-grants-dashboard-banner"]',
@@ -553,7 +553,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-dashboard",
-    version: 2,
+    version: 3,
     title: "Unit Settings dashboard",
     description: "Linked units, operating preferences, financial year, and tax and payment readiness across the founder account in one view.",
     introSelector: '[data-tour="unit-settings-dashboard-banner"]',
@@ -586,7 +586,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management-dashboard",
-    version: 1,
+    version: 2,
     title: "Unit Management dashboard",
     description: "Compare people, work, resources, and operational performance across every linked unit in one view.",
     introSelector: '[data-tour="unit-management-dashboard-banner"]',
@@ -724,7 +724,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-analytics",
-    version: 2,
+    version: 3,
     title: "Analytics dashboard",
     description: "Activity, health, and usage patterns across every module enabled for this workspace.",
     introSelector: '[data-tour="analytics-banner"]',
@@ -1122,10 +1122,11 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-assets",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Assets",
     description: "Track company hardware, licenses, and equipment, filter by department or status, and raise asset requests for items you need.",
+    introSelector: '[data-tour="assets-header"]',
     steps: [
       { selector: '[data-tour="assets-module-tabs"]', title: "Assets and requests", description: "The Assets tab lists registered company assets. Asset Requests is where departments ask for new items and follow approvals." },
       { selector: '[data-tour="assets-summary"]', title: "Asset totals", description: "Total Units counts everything on record, Allocated Units shows what is currently issued, plus items in maintenance and decommissioned." },
@@ -1133,37 +1134,55 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="assets-department-filter"]', title: "Filter by department", description: "Narrow the register to a single department, or view everything when your role allows it." },
       { selector: '[data-tour="assets-search"]', title: "Search assets", description: "Find an asset by its name, code, category, or location. Results update as you type." },
       { selector: '[data-tour="assets-add-btn"]', title: "Register an asset", description: "Opens the asset form to record a new item with its identity, owning department, quantity, location, and status. Visible only when your role permits adding assets.", side: "left" },
-      { selector: '[data-tour="assets-table"]', title: "Asset list and actions", description: "Each row shows the asset identity, owning and assigned departments, quantity with availability, and location. Use row actions to view details, edit, transfer between departments, or assign to an employee where permitted.", side: "top" },
+      { selector: '[data-tour="assets-table"]', title: "Asset list and actions", description: "Each compact row separates the asset code, name, category, serial number, departments, quantities, price, location, and status into scannable columns. Scroll horizontally for the full record; the asset code and row actions stay pinned. Use the actions to view details, edit, transfer between departments, or assign to an employee where permitted.", side: "top" },
     ],
-    matches: exact("/extra-common-modules/assets"),
+    matches: (path) => path === "/extra-common-modules/assets" || path === "/extra-common-modules/assets/overall-assets",
+  },
+  {
+    id: "basic-asset-requests",
+    version: 1,
+    autoStart: false,
+    title: "Asset Requests",
+    description: "Raise requests for department assets and follow each one through approval, fulfillment, rejection, or cancellation.",
+    introSelector: '[data-tour="asset-requests-header"]',
+    steps: [
+      { selector: '[data-tour="asset-requests-summary"]', title: "Request totals", description: "See every request on record alongside the pending queue, approved requests awaiting fulfillment, and requests already fulfilled." },
+      { selector: '[data-tour="asset-requests-status-filter"]', title: "Filter by status", description: "Narrow the register to pending, approved, fulfilled, rejected, or cancelled requests." },
+      { selector: '[data-tour="asset-requests-search"]', title: "Search requests", description: "Find a request by its code, asset, requester, purpose, department, priority, or status." },
+      { selector: '[data-tour="asset-requests-new-btn"]', title: "Raise a request", description: "Create a request with the asset, quantity, purpose, requesting and owning departments, priority, and needed-by date. This button appears only when your role can create requests.", side: "left" },
+      { selector: '[data-tour="asset-requests-table"]', title: "Request list and actions", description: "Each compact row separates the request ID, asset, requester, quantity, purpose, departments, needed-by date, priority, status, and submitted date into scannable columns. Scroll horizontally for the full record; the request ID and row action stay pinned. Open the action to review full details or continue the request workflow when permitted.", side: "top" },
+    ],
+    matches: exact("/extra-common-modules/assets/asset-requests"),
   },
   {
     id: "basic-inventory",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Inventory",
-    description: "Manage consumable and returnable stock per department, transfer units, record returns, and send faulty items to maintenance.",
+    description: "Manage consumable and returnable stock per department, transfer units, update quantities, and review stock value.",
+    introSelector: '[data-tour="inventory-header"]',
     steps: [
-      { selector: '[data-tour="inventory-summary"]', title: "Stock overview", description: "These cards show total SKU types, units available right now, how many departments hold stock, and overall stock levels." },
-      { selector: '[data-tour="inventory-type-filter"]', title: "Filter by type and category", description: "Separate Consumables from Returnable Assets, and narrow further by category when categories exist." },
-      { selector: '[data-tour="inventory-department-filter"]', title: "Filter by department", description: "Focus the list on one department's stock, or view all departments when your role permits." },
+      { selector: '[data-tour="inventory-summary"]', title: "Stock overview", description: "These cards show total SKU types, units available right now, how many departments hold stock, and the total stock count in the current view." },
+      { selector: '[data-tour="inventory-status-filter"]', title: "Filter by status", description: "Narrow the list to in-stock, low-stock, or out-of-stock items. Use the department and category filters beside it to focus the view further." },
       { selector: '[data-tour="inventory-search"]', title: "Search stock", description: "Find an item by name or inventory code. Results update as you type." },
-      { selector: '[data-tour="inventory-add-btn"]', title: "Add stock", description: "Registers a new item with its type, category, department, quantity, floor, and wing. Visible only when your role permits managing inventory.", side: "left" },
-      { selector: '[data-tour="inventory-table"]', title: "Stock list and actions", description: "Each row shows availability against total stock with low-stock warnings. Open an item to transfer units to another department, record employee returns, or log maintenance — actions depend on your role.", side: "top" },
+      { selector: '[data-tour="inventory-add-btn"]', title: "Add inventory", description: "Register a new item with its category, department, quantity, location, and pricing. Visible only when your role permits managing inventory.", side: "left" },
+      { selector: '[data-tour="inventory-table"]', title: "Stock list and actions", description: "Each compact row separates the item ID, name, category, owning department, availability, value, and status into scannable columns. Scroll horizontally for the full record; the item ID and row actions stay pinned. Use the row actions to view details, edit, transfer stock, or update quantities when permitted.", side: "top" },
     ],
-    matches: exact("/extra-common-modules/inventory"),
+    matches: exact("/extra-common-modules/inventory/manage"),
   },
   {
     id: "basic-department-inventory",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Department Inventory",
-    description: "Work with the stock assigned to your own department — track items, update quantities, and keep returns and maintenance up to date.",
+    description: "Work with the stock assigned to your own department — track items, update quantities, and keep records up to date.",
+    introSelector: '[data-tour="dept-inventory-header"]',
     steps: [
       { selector: '[data-tour="dept-inventory-summary"]', title: "Your department's stock", description: "Tracked items, available and total stock, plus low-stock alerts for the department you are viewing." },
-      { selector: '[data-tour="dept-inventory-add-btn"]', title: "Add or update stock", description: "ADD NEW ITEM registers a new entry; UPDATE STOCK adjusts existing quantities. Managers and admins see both, employees see neither.", side: "left" },
+      { selector: '[data-tour="dept-inventory-status-filter"]', title: "Filter the list", description: "Narrow the table to in-stock, low-stock, or out-of-stock items, and use the category filter beside it when categories are available." },
       { selector: '[data-tour="dept-inventory-search"]', title: "Search items", description: "Find a stocked item quickly by name. Results update as you type." },
-      { selector: '[data-tour="dept-inventory-table"]', title: "Items and actions", description: "Each entry shows quantity, tracking type, and status. Depending on permissions you can transfer units, record returns, log maintenance, or open full details.", side: "top" },
+      { selector: '[data-tour="dept-inventory-add-btn"]', title: "Add or update stock", description: "Add a new item, bulk upload records, or use Update stock to adjust quantities. These actions appear only when your role permits managing inventory.", side: "left" },
+      { selector: '[data-tour="dept-inventory-table"]', title: "Items and actions", description: "Each compact row separates the item ID, name, category, total, allocated, available, and status into scannable columns. Scroll horizontally for the full record; the item ID and row actions stay pinned. Use row actions to view the ledger, update stock, transfer units, or edit when permitted.", side: "top" },
     ],
     matches: exact("/extra-common-modules/department-inventory"),
   },
@@ -1242,12 +1261,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-hr-employee-management",
-    version: 2,
+    version: 3,
     autoStart: false,
     title: "Company Management",
     description: "The HR hub for employee records — onboard staff, manage profiles and access, and maintain company SOPs, policies, and birthday lists.",
     steps: [
       { selector: '[data-tour="hr-emp-tabs"]', title: "Company areas", description: "Switch between Employee Management, Company SOP, Company Policies, and Month-wise Birthdays. Select Guide after opening a tab to get the steps for that area." },
+      { selector: '[data-tour="hr-company-management-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read this page from another unit. Only records are shown from that unit; any edit still saves in your active unit." },
       { tabPage: "employees", selector: '[data-tour="hr-emp-summary"]', title: "Workforce totals", description: "Headline counts for your workforce — total employees plus how many are currently active or otherwise." },
       { tabPage: "employees", selector: '[data-tour="hr-emp-status-filters"]', title: "Filter by status", description: "Focus the directory on All, Active, Inactive, or Terminated employees." },
       { tabPage: "employees", selector: '[data-tour="hr-emp-department-filter"]', title: "Filter by department and role", description: "Narrow the list to one department, then further by role when both filters are visible." },
@@ -1273,12 +1293,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-hr-documents",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Document Vault",
     description: "Store and open employee documents securely — offer letters, IDs, certificates, and more, organised per person.",
     steps: [
       { selector: '[data-tour="hr-docs-tabs"]', title: "Active and inactive staff", description: "Switch between document sets for current employees and people who have left or been deactivated." },
+      { selector: '[data-tour="hr-documents-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read this vault from another unit. Documents stay read-only for that unit; changes are made in your active unit." },
       { selector: '[data-tour="hr-docs-summary"]', title: "Vault snapshot", description: "Counts of employees with stored paperwork so you can spot who is missing documents." },
       { selector: '[data-tour="hr-docs-search"]', title: "Search and filter", description: "Find a person or a named document, and narrow the list to one department." },
       { selector: '[data-tour="hr-docs-table"]', title: "Employee documents", description: "Each row lists the employee with their stored files. Open any document in a new tab, or view everything a person has on file in one place.", side: "top" },
@@ -1287,13 +1308,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-hr-attendance-review",
-    version: 2,
+    version: 3,
     autoStart: false,
     title: "Attendance Review",
     description: "Monitor company-wide attendance, configure clocking rules, resolve correction requests, and drill into any employee's month.",
     steps: [
       // ── Shared: tabs ──
       { selector: '[data-tour="hr-attendance-tabs"]', title: "Switch between tabs", description: "Attendance Master shows each employee's daily punches across the company. Correction Requests lists change requests raised by staff for you to approve or reject." },
+      { selector: '[data-tour="hr-attendance-review-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can review another unit's attendance. Approving or rejecting a correction still applies to your active unit." },
 
       // ── Attendance Master tab ──
       { tabPage: "attendance-master", selector: '[data-tour="hr-attendance-summary"]', title: "Workforce snapshot", description: "Total Employees counts everyone in the directory, Present shows who clocked in today, Late flags delayed arrivals, and Absent highlights missing punches." },
@@ -1318,13 +1340,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-hr-leave-processing",
-    version: 2,
+    version: 3,
     autoStart: false,
     title: "Leave Request Processing",
     description: "Approve employee leave, track who is off today, maintain balances and quotas, and manage the company holiday calendar. Switch to a tab, then select Guide — the walkthrough follows whichever tab is open.",
     replayHint: true,
     steps: [
       { selector: '[data-tour="hr-leave-tabs"]', title: "Leave areas", description: "Leave Requests holds items awaiting decisions, Currently On Leave shows today's absences, Leave Master keeps full history, Leave Quotas manages allocations, and Holidays & Events runs the company calendar." },
+      { selector: '[data-tour="hr-leave-processing-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read another unit's leave queue. Decisions still save in your active unit." },
       { selector: '[data-tour="hr-leave-summary"]', title: "Counts at a glance", description: "These cards refresh with the open tab — pending decisions and outcomes, absences today, quota totals, or calendar counts." },
       // REQUESTS tab
       { selector: '[data-tour="hr-leave-status-filters"]', tabPage: "requests", title: "Status sub-tabs", description: "Separate the queue into All, Pending, Approved, or Rejected requests." },
@@ -1353,7 +1376,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-hr-recruitment",
-    version: 4,
+    version: 5,
     autoStart: false,
     title: "Recruitment",
     description: "Publish job openings, collect applicants from your careers page, and move candidates through the hiring pipeline.",
@@ -1361,6 +1384,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
     steps: [
       // ── Shared: tabs ──
       { selector: '[data-tour="hr-recruit-tabs"]', title: "Switch between tabs", description: "Job Openings manages published roles and vacancy tracking. Candidates Tracking follows every applicant through the hiring pipeline." },
+      { selector: '[data-tour="hr-recruitment-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read another unit's hiring pipeline. New jobs and candidate changes still save in your active unit." },
 
       // ── Job Openings tab ──
       { tabPage: "jobs", selector: '[data-tour="hr-recruit-summary"]', title: "Job openings at a glance", description: "Total jobs counts every listing, Active shows open ones, Total vacancies tallies all open slots, and Filled tracks how many have been closed by converting candidates." },
@@ -1382,13 +1406,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-hr-payroll",
-    version: 2,
+    version: 3,
     autoStart: false,
     title: "Payroll Management",
     description: "Calculate monthly salaries from employee CTC with attendance deductions, lock the cycle, and hand it to Finance for payment. Switch to a tab, then select Guide — the walkthrough follows whichever tab is open.",
     replayHint: true,
     steps: [
       { selector: '[data-tour="hr-payroll-tabs"]', title: "Payroll areas", description: "Payroll Master runs the current month's cycle. Payroll History keeps every past cycle sent to Finance with its payment progress." },
+      { selector: '[data-tour="hr-payroll-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read another unit's payroll sheet. Preparing, adjusting, and sending a cycle still uses your active unit." },
       { selector: '[data-tour="hr-payroll-summary"]', title: "Cycle numbers", description: "Total payroll cost, employees covered, deductions applied, and the current cycle status for the selected month." },
       // MASTER tab
       { selector: '[data-tour="hr-payroll-status-filters"]', tabPage: "master", title: "Status sub-tabs", description: "Switch the master sheet between All, Pending, and Completed employees." },
@@ -1407,12 +1432,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-hr-resignation",
-    version: 2,
+    version: 3,
     autoStart: false,
     title: "Resignation Management",
     description: "Handle resignations end to end — review employee requests, move approved employees through notice period clearance, and keep completed or rejected cases in history.",
     steps: [
       { selector: '[data-tour="hr-resignation-tabs"]', title: "Resignation areas", description: "Requests shows new submissions awaiting HR action. Active Notice tracks approved employees still serving notice. History stores completed and rejected cases. Select Guide after opening a tab to walk through that area." },
+      { selector: '[data-tour="hr-resignation-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read another unit's resignation cases. Approvals, rejections, and checklist updates still save in your active unit." },
       { selector: '[data-tour="hr-resignation-summary"]', title: "Tab-specific counts", description: "These cards change with the open tab — pending decisions on Requests, checklist readiness on Active Notice, and completed or rejected totals in History." },
       { selector: '[data-tour="hr-resignation-status-filters"]', title: "Status sub-tabs", description: "Filter the current tab by All, Pending, Approved, Rejected, or Completed. The available results depend on whether you are viewing requests, notice periods, or history." },
       { selector: '[data-tour="hr-resignation-department-filter"]', title: "Department filter", description: "Narrow resignation cases to one department when you need to review a specific team." },
@@ -1465,12 +1491,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-admin-bookings",
-    version: 2,
+    version: 3,
     autoStart: false,
     title: "Meeting Room Bookings",
     description: "Oversee meeting room reservations across departments, internal teams, external guests, and tenants. Switch to a scope, then select Guide — the walkthrough follows whichever scope is open.",
     replayHint: true,
     steps: [
+      { selector: '[data-tour="admin-meeting-bookings-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who belong to more than one unit can switch this register between the current unit and one linked unit. The bookings, counts, and filters follow the selection." },
       { selector: '[data-tour="admin-bookings-tabs"]', title: "Booking scopes", description: "Department Bookings covers your department, Internal spans all teams and top management, External tracks guest meetings, Tenant follows company reservations, and Booking History archives completed activity." },
       { selector: '[data-tour="admin-bookings-summary"]', title: "Booking numbers", description: "Totals for the selected scope — upcoming bookings, today's schedule, and usage counts at a glance." },
       { selector: '[data-tour="admin-bookings-status-filters"]', title: "Status sub-tabs", description: "Filter rows by booking state such as Booked, Pending, Completed, or Cancelled; tenant scopes also separate bookings in progress." },
@@ -1694,10 +1721,11 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-it-repair-logs",
-    version: 1,
+    version: 2,
     title: "IT Repair Logs",
     description: "Track network, device, and system repairs across the IT department. Each tab gives a different view of repair activity.",
     steps: [
+      { selector: '[data-tour="it-repair-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who belong to more than one unit can switch the register between the current unit and one linked unit. The stats, filters, and rows follow the selection." },
       { selector: '[data-tour="it-repair-tabs"]', title: "Tab views", description: "Switch between Active Logs (open and in-progress work), My Work (repairs assigned to you), and History (resolved and closed repairs)." },
       { selector: '[data-tour="it-repair-stats"]', title: "Quick stats", description: "Each tab shows its own summary cards — active counts on Active, your personal workload on My Work, and completion metrics on History." },
       { selector: '[data-tour="it-repair-status-filter"]', title: "Status sub-tabs", description: "Narrow the table further by status. Click All, Open, In Progress, Resolved, or Closed to filter within the current tab." },
@@ -1708,13 +1736,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-maintenance-repair-logs",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Maintenance Repair Logs",
     description: "Log repair work orders for workspace assets and move each job through Open, In Progress, Resolved, and Closed. Switch to a tab, then select Guide — the walkthrough follows whichever tab is open.",
     replayHint: true,
     steps: [
       // ── Shared controls ──
+      { selector: '[data-tour="maintenance-repair-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who belong to more than one unit can switch the register between the current unit and one linked unit. The counts, filters, and rows follow the selection." },
       { selector: '[data-tour="maintenance-repair-tabs"]', title: "Work queues", description: "Team Active Logs shows every open and in-progress job across maintenance and appears for managers only. My Work narrows the list to repairs assigned to you or raised by you. History keeps resolved and closed logs as the department's permanent record." },
       { selector: '[data-tour="maintenance-repair-stats"]', title: "Department counts", description: "Total Logs counts every work order on file alongside its Open, In Progress, and Resolved / Closed totals so backlog pressure is visible immediately." },
       { selector: '[data-tour="maintenance-repair-status-filter"]', title: "Filter by status", description: "Narrow the current tab to All, Open, In Progress, Resolved, or Closed work orders." },
@@ -1732,13 +1761,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-amc-scheduler",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "AMC Maintenance Scheduler",
     description: "Plan preventive servicing for every asset under a maintenance contract and catch due or overdue services before they slip. Switch to a tab, then select Guide — the walkthrough follows whichever tab is open.",
     replayHint: true,
     steps: [
       // ── Shared controls ──
+      { selector: '[data-tour="amc-scheduler-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who belong to more than one unit can switch the register between the current unit and one linked unit. The health totals, filters, and schedules follow the selection." },
       { selector: '[data-tour="amc-scheduler-tabs"]', title: "Schedule views", description: "Master AMC Schedule lists every preventive servicing plan. Upcoming Alerts filters down to services that are Due Soon or Overdue and badges their combined count so urgent servicing is never missed." },
       { selector: '[data-tour="amc-scheduler-stats"]', title: "AMC health totals", description: "Total Active AMCs with Healthy / Scheduled, Due Soon, Overdue, and Completed counts summarize the servicing position across all contracts at a glance." },
       { selector: '[data-tour="amc-scheduler-filters"]', title: "Filter schedules", description: "Combine the department and status selects to focus on one team's assets or one service state." },

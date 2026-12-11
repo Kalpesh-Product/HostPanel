@@ -1667,7 +1667,9 @@ export default function HRPayrollPage({
 
             <div className="flex items-center gap-2 flex-wrap">
               {isFullAccessRole && (
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                <div data-tour="hr-payroll-page-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                </div>
               )}
               <ReportExportButton onClick={() => setShowExportModal(true)} />
             </div>

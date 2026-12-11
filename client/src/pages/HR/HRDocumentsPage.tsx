@@ -5,6 +5,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getEmployeeDocumentsVault } from "@/services/hr";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 import PageFrame from "@/components/Pages/PageFrame";
 import { HRDocumentsSkeleton } from "@/components/ui/Skeleton";
 import { createReport } from "@/services/reports";
@@ -195,6 +197,7 @@ export default function HRDocumentsPage({
 }: {
   modulePage?: "active" | "inactive";
 } = {}): React.ReactElement {
+  const { unitScope, setUnitScope, isFounder, unitParams } = useHrUnitScope();
   const location = useLocation();
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -227,7 +230,7 @@ export default function HRDocumentsPage({
     async function loadVault() {
       try {
         setIsLoading(true);
-        const response = await getEmployeeDocumentsVault();
+        const response = await getEmployeeDocumentsVault(unitParams);
         if (!isMounted) return;
         const payload = (response?.data as Record<string, unknown>) || {};
         const employeeSource = (Array.isArray(payload.employees) ? payload.employees : []).map((e: Record<string, unknown>) => normalizeEmployee(e));
@@ -260,7 +263,7 @@ export default function HRDocumentsPage({
     }
     loadVault();
     return () => { isMounted = false; };
-  }, []);
+  }, [unitScope, isFounder]);
 
   const displayedRecords = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -370,7 +373,18 @@ export default function HRDocumentsPage({
                   : "Review archived documents for inactive and former employees."}
               </p>
             </div>
-            <ReportExportButton onClick={() => setShowExportModal(true)} />
+            <div className="flex items-center gap-2">
+              {isFounder ? (
+                <div data-tour="hr-documents-page-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    allowAllUnits={false}
+                  />
+                </div>
+              ) : null}
+              <ReportExportButton onClick={() => setShowExportModal(true)} />
+            </div>
           </div>
 
           {errorMessage && (

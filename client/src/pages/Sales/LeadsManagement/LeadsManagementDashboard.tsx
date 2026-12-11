@@ -9,13 +9,19 @@ import {
   Users,
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import leadsBannerImage from "../../../assets/sales-dashboard-banner.webp";
 import { useFreshCurrentUser } from "../../../hooks/useFreshCurrentUser";
 import { getSalesTourLeads, getWebsiteLeads } from "../../../services/sales-leads";
 import { getUnitTourLeads } from "../../../services/visitors";
+import UnitScopeSelector from "../../../components/UnitScopeSelector";
+import useUnitReadScope from "../../../hooks/useUnitReadScope";
+import { tagUnitRows } from "../../../utils/unitScopeReads";
 
 type WebsiteLeadRecord = {
   _id?: string;
@@ -99,104 +105,66 @@ function ChartCard({
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  tone?: "blue" | "amber" | "violet" | "emerald" | "rose" | "orange";
-}) {
-  // Sales-module KPI convention (CafeOrders/CafeManagement): the tile stays
-  // neutral at rest, and on hover the KPI's own colour shows on the left
-  // border — blue = volume, violet/amber/orange = work in flight,
-  // emerald = won, rose = urgent.
-  const tones = {
-    blue: {
-      card: "hover:border-l-blue-600",
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-    },
-    amber: {
-      card: "hover:border-l-amber-500",
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-    },
-    violet: {
-      card: "hover:border-l-violet-500",
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-    },
-    emerald: {
-      card: "hover:border-l-emerald-500",
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    rose: {
-      card: "hover:border-l-rose-500",
-      icon: "border-l-rose-500 bg-rose-50 text-rose-700",
-    },
-    orange: {
-      card: "hover:border-l-orange-500",
-      icon: "border-l-orange-500 bg-orange-50 text-orange-700",
-    },
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${tones[tone].card}`}>
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}>{icon}</div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">{label}</p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">{value}</p>
-        {sub ? <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p> : null}
-      </div>
-    </div>
-  );
-}
-
 export default function LeadsManagementDashboard() {
   const currentUser = useFreshCurrentUser();
   const [websiteLeads, setWebsiteLeads] = useState<WebsiteLeadRecord[]>([]);
   const [unitTourLeads, setUnitTourLeads] = useState<UnitTourLeadRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const { unitScope, setUnitScope, isFounder, reads } = useUnitReadScope();
 
-  const workspaceId = currentUser?.primaryWorkspace || currentUser?.workspaceMembership?.workspace || currentUser?.workspaceId || "";
   const companyId = currentUser?.companyId || "";
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
 
-    Promise.allSettled([
-      getWebsiteLeads({ workspaceId, companyId }),
-      getUnitTourLeads({ limit: 100 }),
-    ]).then(async ([websiteResult, unitTourResult]) => {
+    const unitParams = (read: { workspaceId?: string }) =>
+      read.workspaceId ? { workspaceId: String(read.workspaceId) } : undefined;
+
+    Promise.allSettled(
+      reads.map((read) =>
+        Promise.allSettled([
+          getWebsiteLeads({ ...(unitParams(read) || {}), companyId }),
+          getUnitTourLeads({
+            limit: 100,
+            ...(read.workspaceId ? { unitScope: String(read.workspaceId) } : {}),
+          }),
+        ]),
+      ),
+    ).then((unitResults) => {
       if (cancelled) return;
 
-      setWebsiteLeads(
-        websiteResult.status === "fulfilled" && Array.isArray(websiteResult.value?.data)
-          ? websiteResult.value.data
-          : [],
-      );
+      const websiteRows: WebsiteLeadRecord[] = [];
+      const tourRows: UnitTourLeadRecord[] = [];
+      let failed = false;
 
-      if (unitTourResult.status === "fulfilled" && Array.isArray(unitTourResult.value?.visitors)) {
-        const tourVisitors = unitTourResult.value.visitors.filter((visitor: any) => {
-          const purpose = normalize(visitor.purpose);
-          return purpose.includes("tour") || purpose.includes("workspace") || purpose.includes("enquiry");
-        });
-        setUnitTourLeads(tourVisitors);
-      } else {
-        try {
-          const fallback = await getSalesTourLeads({ limit: 100 });
-          setUnitTourLeads(Array.isArray(fallback?.data?.leads) ? fallback.data.leads : []);
-        } catch {
-          setUnitTourLeads([]);
+      unitResults.forEach((unitResult, index) => {
+        if (unitResult.status !== "fulfilled") {
+          failed = true;
+          return;
         }
-      }
+        const [websiteResult, unitTourResult] = unitResult.value;
+        const unitName = reads[index]?.unitName;
+        if (websiteResult.status === "fulfilled" && Array.isArray(websiteResult.value?.data)) {
+          websiteRows.push(...tagUnitRows(websiteResult.value.data, unitName));
+        } else {
+          failed = true;
+        }
+        if (unitTourResult.status === "fulfilled" && Array.isArray(unitTourResult.value?.visitors)) {
+          const tourVisitors = unitTourResult.value.visitors.filter((visitor: any) => {
+            const purpose = normalize(visitor.purpose);
+            return purpose.includes("tour") || purpose.includes("workspace") || purpose.includes("enquiry");
+          });
+          tourRows.push(...tagUnitRows(tourVisitors, unitName));
+        } else {
+          failed = true;
+        }
+      });
 
-      const failures = [websiteResult, unitTourResult].filter((result) => result.status === "rejected");
-      setLoadError(failures.length ? "Some lead sources could not be refreshed." : "");
+      setWebsiteLeads(websiteRows);
+      setUnitTourLeads(tourRows);
+      setLoadError(failed ? "Some lead sources could not be refreshed." : "");
       setIsLoading(false);
     });
 
@@ -204,7 +172,7 @@ export default function LeadsManagementDashboard() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, companyId]);
+  }, [unitScope, isFounder, reads.length, companyId]);
 
   const stats = useMemo(() => {
     const websitePending = websiteLeads.filter((lead) => normalize(lead.hostPanelStatus) !== "closed").length;
@@ -295,6 +263,66 @@ export default function LeadsManagementDashboard() {
       .slice(0, 8);
   }, [websiteLeads, unitTourLeads]);
 
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total leads",
+      value: stats.total,
+      note: `${stats.websiteCount} website \u00b7 ${stats.unitTourCount} unit tours`,
+      badge: `${stats.pendingReview} pending`,
+      progress: share(stats.converted, stats.total),
+      icon: Magnet,
+      tone: "blue",
+    },
+    {
+      label: "Website & Nomad",
+      value: stats.websiteCount,
+      note: "All website and Nomad enquiries",
+      badge: "Online",
+      progress: share(stats.websiteCount, stats.total),
+      icon: Globe,
+      tone: "violet",
+    },
+    {
+      label: "Unit tour leads",
+      value: stats.unitTourCount,
+      note: "Synced from Visitor Management",
+      badge: "Frontdesk",
+      progress: share(stats.unitTourCount, stats.total),
+      icon: Users,
+      tone: "amber",
+    },
+    {
+      label: "Pending review",
+      value: stats.pendingReview,
+      note: "Not yet closed or converted",
+      badge: stats.pendingReview ? "Waiting" : "Clear",
+      progress: share(stats.pendingReview, stats.total),
+      icon: Sparkles,
+      tone: "cyan",
+    },
+    {
+      label: "High priority",
+      value: stats.highPriority,
+      note: "High-budget unit-tour leads",
+      badge: stats.highPriority ? "Urgent" : "None",
+      progress: share(stats.highPriority, stats.total),
+      icon: Target,
+      tone: "rose",
+    },
+    {
+      label: "Converted / closed",
+      value: stats.converted,
+      note: "Converted tours and closed website leads",
+      badge: "Won",
+      progress: share(stats.converted, stats.total),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+  ];
+
   const trendChartOptions = {
     chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
@@ -338,6 +366,11 @@ export default function LeadsManagementDashboard() {
                 maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
+            {isFounder ? (
+              <div className="absolute right-4 top-4 z-10" data-tour="sales-leads-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
               <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">Leads Management</span> <span className="text-accent">Dashboard</span>
@@ -366,44 +399,42 @@ export default function LeadsManagementDashboard() {
         {isLoading ? (
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3">
             {Array.from({ length: 6 }, (_, key) => (
-              <div key={key} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />
+              <div key={key} className="h-[112px] animate-pulse rounded-2xl bg-slate-100" />
             ))}
           </div>
         ) : (
-          <div
-            data-tour="leads-dashboard-stats"
-            className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3"
-          >
-            <StatTile icon={<Magnet size={20} />} label="Total leads" value={stats.total} sub="Website, Nomad, and unit-tour leads combined" tone="blue" />
-            <StatTile icon={<Globe size={20} />} label="Website & Nomad" value={stats.websiteCount} sub="All website and Nomad enquiries" tone="violet" />
-            <StatTile icon={<Users size={20} />} label="Unit tour leads" value={stats.unitTourCount} sub="Synced from Visitor Management" tone="orange" />
-            <StatTile icon={<Sparkles size={20} />} label="Pending review" value={stats.pendingReview} sub="Not yet closed or converted" tone="amber" />
-            <StatTile icon={<Target size={20} />} label="High priority" value={stats.highPriority} sub="High-budget unit-tour leads" tone="rose" />
-            <StatTile icon={<CheckCircle2 size={20} />} label="Converted / closed" value={stats.converted} sub="Converted tours and closed website leads" tone="emerald" />
-          </div>
+          <MetricCardGrid
+            tourId="leads-dashboard-stats"
+            columns={3}
+            cards={metricCards}
+          />
         )}
 
-        <div data-tour="leads-dashboard-modules" className="mb-6">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">Manage leads</p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">Each lead pool opens on its own page — website/Nomad enquiries and visitor-desk tour leads.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <DashboardModuleCard
-              icon={<Globe size={19} />}
-              title="Website & Nomad Leads"
-              route="/department-accesses/sales-department/leads-management/website-leads"
-              description="Review and update website enquiries"
-              color="#2563EB"
-            />
-            <DashboardModuleCard
-              icon={<Users size={19} />}
-              title="Unit Tour Leads"
-              route="/department-accesses/sales-department/leads-management/unit-tour-leads"
-              description="Follow up visitor-desk walk-ins"
-              color="#7C3AED"
-            />
-          </div>
+        <div className="mb-6">
+          <ModuleGridSection
+            tourId="leads-dashboard-modules"
+            title="Manage leads"
+            description="Each lead pool opens on its own page — website/Nomad enquiries and visitor-desk tour leads."
+            columns={2}
+            items={[
+              {
+                icon: <Globe size={19} />,
+                title: "Website & Nomad Leads",
+                route: "/department-accesses/sales-department/leads-management/website-leads",
+                description: "Review and update website enquiries",
+                color: "#2563EB",
+                meta: `${stats.websiteCount} leads`,
+              },
+              {
+                icon: <Users size={19} />,
+                title: "Unit Tour Leads",
+                route: "/department-accesses/sales-department/leads-management/unit-tour-leads",
+                description: "Follow up visitor-desk walk-ins",
+                color: "#7C3AED",
+                meta: `${stats.unitTourCount} leads`,
+              },
+            ]}
+          />
         </div>
 
         {!isLoading ? (

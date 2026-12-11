@@ -6,8 +6,8 @@ export const updateEmployeeAccess = (
   payload: { accessModules: string[]; accessFeatures?: string[]; addOnModules?: string[] },
 ) => axiosPrivate.patch(`/api/organization/members/${employeeId}/access`, payload);
 
-export const getEmployeeManagementOverview = async () => {
-  return axiosPrivate.get("/api/hr/company-management/overview");
+export const getEmployeeManagementOverview = async (params?: Record<string, any>) => {
+  return axiosPrivate.get("/api/hr/company-management/overview", { params });
 };
 
 export const getEmployeeBanks = async (params: { countryCode: string; state?: string; city?: string }) => {
@@ -56,8 +56,8 @@ export const updateEmployeeAccessRequest = async (employeeId: string, payload: R
   return axiosPrivate.patch(`/api/organization/members/${employeeId}/access`, payload);
 };
 
-export const getEmployeeDocumentsVault = async () => {
-  return axiosPrivate.get("/api/hr/documents/vault");
+export const getEmployeeDocumentsVault = async (params?: Record<string, any>) => {
+  return axiosPrivate.get("/api/hr/documents/vault", { params });
 };
 
 export const getPayrollSnapshot = async (params?: Record<string, any>) => {

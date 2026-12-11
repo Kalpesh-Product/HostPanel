@@ -23,6 +23,8 @@ import ReportExportButton from "@/components/ReportExportButton";
 import BulkUploadModal from "@/components/BulkUploadModal";
 import DatePickerField from "@/components/ui/DatePickerField";
 import useReadOnlySession from "../../hooks/useReadOnlySession";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 import {
   createRecruitmentCandidate,
   bulkUploadRecruitmentJobOpenings,
@@ -1027,6 +1029,7 @@ export default function HRRecruitmentPage({
   const navigate = useNavigate();
   const location = useLocation();
   const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
+  const { unitScope, setUnitScope, isFounder, unitParams } = useHrUnitScope();
 
   const [activeTab, setActiveTab] = useState(modulePage || "jobs");
   const [showExportModal, setShowExportModal] = useState(false);
@@ -1078,7 +1081,7 @@ export default function HRRecruitmentPage({
       setErrorMessage("");
 
       try {
-        const overview = await getRecruitmentOverview();
+        const overview = await getRecruitmentOverview(unitParams);
 
         if (!isMounted) return;
 
@@ -1127,7 +1130,7 @@ export default function HRRecruitmentPage({
   }, [jobOpenings, searchQuery, statusFilter]);
 
   const refreshJobOpenings = async () => {
-    const response = await getRecruitmentJobOpenings();
+    const response = await getRecruitmentJobOpenings(unitParams);
     const openings = response?.jobOpenings;
     if (Array.isArray(openings)) {
       setJobOpenings(openings.map((opening: Record<string, unknown>) => ({
@@ -1329,7 +1332,7 @@ export default function HRRecruitmentPage({
         await createRecruitmentJobOpening(payload);
       }
       await refreshJobOpenings();
-      const overview = await getRecruitmentOverview();
+      const overview = await getRecruitmentOverview(unitParams);
       if (overview?.summary) {
         setRecruitmentSummary(overview.summary);
       }
@@ -1757,6 +1760,15 @@ export default function HRRecruitmentPage({
                     )}
                     Bulk upload
                   </button>
+                  {isFounder ? (
+                    <div data-tour="hr-recruitment-page-unit-scope">
+                      <UnitScopeSelector
+                        value={unitScope}
+                        onChange={setUnitScope}
+                        allowAllUnits={false}
+                      />
+                    </div>
+                  ) : null}
                   <ReportExportButton
                     data-tour="hr-recruit-export-btn"
                     onClick={() => setShowExportModal(true)}

@@ -38,6 +38,8 @@ import { getTenantCompanies } from '@/services/tenant-companies';
 import { createReport } from '@/services/reports';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
 import ReportExportButton from '@/components/ReportExportButton';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderScopeRole } from '@/utils/unitScopeReads';
 import { isDateInExportPeriod } from '@/utils/export-period';
 import { downloadReportFile } from '@/utils/report-download';
 
@@ -910,6 +912,10 @@ export default function BookingsPage() {
   const wsCurrency = workspacePreferences.currency;
   const isAdministrationManagerProfile = canAccessAdministrationDashboard(storedUser);
   const [activeScope, setActiveScope] = useState('internal');
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
+  const scopeParam = isFounder && unitScope !== 'current' ? unitScope : undefined;
   const [activeTab, setActiveTab] = useState('All');
   const [trackerMonth, setTrackerMonth] = useState('');
   const [trackerYear, setTrackerYear] = useState('');
@@ -975,7 +981,10 @@ export default function BookingsPage() {
         (storedUser as any)?.accessibleWorkspaces?.[0]?.id ||
         '',
       );
-      const [bookingResponse, tenantResponse] = await Promise.allSettled([getMeetingRoomBookings(workspaceId), getTenantCompanies()]);
+      const [bookingResponse, tenantResponse] = await Promise.allSettled([
+        getMeetingRoomBookings(scopeParam ? { unitScope: scopeParam } : workspaceId),
+        getTenantCompanies(),
+      ]);
       const bookingPayload = bookingResponse.status === 'fulfilled' ? ((bookingResponse.value as any)?.data || bookingResponse.value || {}) : {};
       const bookings = bookingPayload.bookings || [];
       const rooms = bookingPayload.roomDetails || bookingPayload.rooms || [];
@@ -994,7 +1003,7 @@ export default function BookingsPage() {
     } finally {
       setLoadingInternal(false);
     }
-  }, []);
+  }, [scopeParam]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1725,7 +1734,12 @@ export default function BookingsPage() {
                   <CalendarDays size={16} />
                   <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-blue-500 text-white px-1.5 py-0.5 rounded">CALENDAR</span>
                 </button> */}
-                 <ReportExportButton onClick={() => setShowExportModal(true)} />
+                {isFounder ? (
+                  <div data-tour="admin-meeting-bookings-unit-scope">
+                    <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                  </div>
+                ) : null}
+                <ReportExportButton onClick={() => setShowExportModal(true)} />
 
               </div>
             </div>

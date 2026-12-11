@@ -384,11 +384,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-sales-department-dashboard",
-    version: 1,
+    version: 2,
     title: "Sales Department dashboard",
     description: "The Sales department workspace in one view: the lead pipeline, tenant conversion, pricing, vertical inventory, and the finance figures Sales is measured on. This tour walks the totals, your team and visitors, the finance cards, the modules you can open, and every chart below.",
     introSelector: '[data-tour="sales-dept-banner"]',
     steps: [
+      { selector: '[data-tour="sales-dashboard-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read this dashboard from the current unit, every unit, or one specific unit. The totals, charts, and record lists refresh together." },
       { selector: '[data-tour="sales-dept-stats"]', title: "Sales totals", description: "Eight cards summarize the department: total website leads with how many still await a first action, lead conversion percentage, active tenants against total tenant companies, active pricing packages, vertical inventory (resources plus cafe tables), active resources, saved virtual offices, and tenant records that are not currently active." },
       { selector: '[data-tour="sales-dept-team-visitors"]', title: "Team live status and visitors", description: "Team Live Status shows who on the Sales team is clocked in and working right now, with View all opening Attendance. Sales Visitors summarizes today's foot traffic routed to Sales." },
       { selector: '[data-tour="sales-dept-finance"]', title: "Sales finance overview", description: "Three cards read straight from Finance records. Revenue holds the financial-year collected revenue, last month, recurring monthly rent and pending revenue; Key stats holds outstanding receivables, collection rate, paid rent cycles and pending deposits; Average holds monthly revenue, revenue per active tenant, the published package price and lead conversion." },
@@ -443,11 +444,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-leads-management-dashboard",
-    version: 1,
+    version: 2,
     title: "Leads Management dashboard",
     description: "One pipeline for website enquiries, Nomad leads and visitor-desk walk-ins. This tour covers the totals, the two lead pools you can open, and each chart below.",
     introSelector: '[data-tour="leads-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="sales-leads-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read this dashboard from the current unit, every unit, or one specific unit. Website leads and unit-tour leads refresh together." },
       { selector: '[data-tour="leads-dashboard-stats"]', title: "Lead totals", description: "Six cards summarize the pipeline: total leads across every source, website plus Nomad enquiries, unit-tour leads synced from Visitor Management, leads still pending review, high-priority unit-tour leads, and everything converted or closed." },
       { selector: '[data-tour="leads-dashboard-modules"]', title: "Manage leads", description: "Two lead pools open on their own pages. Website & Nomad Leads holds enquiries from the website and the Nomad marketplace, and Unit Tour Leads holds visitor-desk walk-ins that came for a workspace tour." },
       { selector: '[data-tour="leads-dashboard-trend"]', title: "Monthly lead trend", description: "Website and Nomad leads against unit-tour leads for each of the last 12 calendar months, so the two channels can be compared month by month." },
@@ -459,11 +461,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-leads-management",
-    version: 3,
+    version: 4,
     title: "Leads Management",
     description: "Work the lead pipeline — review enquiries, move them through their stages, and convert the ones worth chasing. The page holds two pools, Website & Nomad Leads and Unit Tour Leads, and this walkthrough follows whichever one is open. Export beside the title downloads the open view.",
     introSelector: '[data-tour="leads-header"]',
     steps: [
+      { selector: '[data-tour="sales-leads-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read this page from another unit. Moving a lead to a new stage still saves in your active unit." },
       { selector: '[data-tour="leads-tabs"]', title: "Two lead pools", description: "All Website & Nomad Leads is the first tab and opens by default; Unit Tour Leads follows it with the visitor-desk walk-ins. The steps after this one describe whichever pool you have open." },
       // ── Website & Nomad leads ──
       { tabPage: "website-leads", selector: '[data-tour="leads-summary"]', title: "Website lead totals", description: "Five cards count the pool: all leads, Nomad marketplace leads, website leads, those still Pending a follow-up, and those already Closed." },
@@ -506,10 +509,11 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-tenant-companies",
-    version: 4,
+    version: 5,
     title: "Sales Tenant Companies",
     description: "Manage client contracts, allocations, and company profiles, and process tenants' extra credits requests. This guide follows whichever tab is open — replay it from the other tab to see its walkthrough.",
     steps: [
+      { selector: '[data-tour="sales-tenant-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read these contracts from another unit. Approvals, invoices, and payment checks still save in your active unit." },
       { selector: '[data-tour="sales-tenant-tabs"]', title: "Two working areas", description: "Tenant companies lists every onboarded client contract with its profile. Extra credits requests collects tenants' top-up requests awaiting your approval, Finance invoicing, and payment verification." },
       { selector: '[data-tour="sales-tenant-summary"]', tabPage: "companies", title: "Contract totals", description: "Live counts of tenants on file — Total Tenants, plus Active Contracts, Expiring Soon within thirty days, and Expired Contracts needing renewal." },
       { selector: '[data-tour="sales-tenant-status-filters"]', tabPage: "companies", title: "Filter by contract state", description: "Switch between All, Active, Expiring Soon, Expired, and Inactive contracts to focus follow-ups on renewals." },
@@ -527,11 +531,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-virtual-offices-dashboard",
-    version: 1,
+    version: 2,
     title: "Virtual Offices dashboard",
     description: "Onboarding, rent status, collections and renewals across every virtual-office company. This tour covers the totals, the two working areas you can open, and each chart below.",
     introSelector: '[data-tour="vo-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="sales-virtual-offices-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read this dashboard from the current unit, every unit, or one specific unit." },
       { selector: '[data-tour="vo-dashboard-stats"]', title: "Virtual office totals", description: "Six tiles summarize the module: total onboarded companies, companies on an active rent, overdue rent cycles, companies yet to finish onboarding, rent collected with how many payment records are marked paid, and payment records still pending or overdue." },
       { selector: '[data-tour="vo-dashboard-modules"]', title: "Manage virtual offices", description: "Two cards open the full module. Virtual Office Companies lands on the company list with onboarding, filters and contracts, while Rent Collections & Payments lands on the collections ledger where payments are recorded and tracked." },
       { selector: '[data-tour="vo-dashboard-rent-trend"]', title: "Monthly rent collected", description: "Rent marked Paid in each of the last 12 calendar months, so collection month by month is easy to compare." },
@@ -563,11 +568,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-virtual-offices",
-    version: 2,
+    version: 3,
     title: "Virtual Office Companies",
     description: "Manage virtual office companies — onboarding, rent status, contract renewals, and payment collection. This guide follows whichever tab is open; replay it from the other tab to see its walkthrough.",
     introSelector: '[data-tour="vo-header"]',
     steps: [
+      { selector: '[data-tour="sales-virtual-offices-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read these companies from another unit. Onboarding, renewals, and rent payments still save in your active unit." },
       { selector: '[data-tour="vo-tabs"]', title: "Two working areas", description: "Virtual office companies lists every onboarded company with its plan, rent, and contract status. Rent Collections & Payments tracks and records their monthly rent payments." },
       { selector: '[data-tour="vo-bulk-upload"]', title: "Bulk upload", description: "Import several virtual office companies, or a batch of rent payments, from Excel — the template used depends on which tab is currently open." },
       { selector: '[data-tour="vo-summary"]', tabPage: "companies", title: "Company totals", description: "Live counts of Total Companies, Active Rents, Overdue Rents, and Pending Onboarding." },
@@ -586,11 +592,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-resource-pricing-dashboard",
-    version: 1,
+    version: 2,
     title: "Resource & Pricing dashboard",
     description: "A read-only overview of the workspace inventory and its pricing: how many resources exist and how available they are, which categories fill the office, and what the package catalogue looks like.",
     introSelector: '[data-tour="resource-pricing-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="sales-resource-pricing-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read this dashboard from the current unit, every unit, or one specific unit. Resources and packages refresh together." },
       { selector: '[data-tour="resource-pricing-dashboard-stats"]', title: "Inventory and package totals", description: "Six tiles count the workspace: total resources, those active and available to book, those under maintenance, those disabled, active packages, and how many tenant packages are assigned to a company." },
       { selector: '[data-tour="resource-pricing-dashboard-modules"]', title: "Manage resources & pricing", description: "Resources opens the register where rates, credits and availability live; Tenant Packages opens the package list where membership and tenant plans are built." },
       { selector: '[data-tour="resource-pricing-dashboard-categories"]', title: "Resources by category", description: "Every priced resource split by category — open desks, cabin desks, meeting rooms, conference rooms, virtual offices, rooms and dorms — so it is clear what the workspace is made of." },
@@ -602,11 +609,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-resource-pricing",
-    version: 4,
+    version: 5,
     title: "Resource & Pricing",
     description: "Maintain workspace resources, their rates and credits, and the packages sold to tenant companies. This guide follows whichever tab is open — replay it from the other tab to see its walkthrough.",
     introSelector: '[data-tour="resource-pricing-header"]',
     steps: [
+      { selector: '[data-tour="sales-resource-pricing-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read these resources and packages from another unit. Creating or editing a resource still saves in your active unit." },
       { selector: '[data-tour="resource-pricing-tabs"]', title: "Two pricing areas", description: "Resources prices every desk, cabin, meeting room, conference room, and virtual office in the workspace. Tenant Packages builds the credit bundles tenants buy for their agreements." },
       { selector: '[data-tour="resource-pricing-summary"]', tabPage: "resource", title: "Inventory totals", description: "Counts of every priced resource split by Active, Under Maintenance, and Disabled, so availability issues stand out immediately." },
       { selector: '[data-tour="resource-pricing-status-filters"]', tabPage: "resource", title: "Filter by status", description: "Switch between All, Active, Under Maintenance, and Disabled resources without leaving the tab." },
@@ -644,11 +652,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-sales-architecture",
-    version: 5,
+    version: 6,
     title: "Sales Architecture",
     description: "Start from the workspace dashboard for the current architecture view. Open one curated module at a time to map spaces or manage tenant, virtual-office, and department assignments.",
     introSelector: '[data-tour="sa-workspace-header"]',
     steps: [
+      { selector: '[data-tour="sales-architecture-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read this dashboard from the current unit, every unit, or one specific unit. Spaces, tenants, virtual offices, and seats refresh together." },
       { selector: '[data-tour="sa-workspace-summary"]', title: "Architecture at a glance", description: "Totals for visible spaces, availability, seat capacity, tenant and department seats, booking rooms, virtual offices, and maintenance — scoped to the vertical you opened." },
       { selector: '[data-tour="sa-workspace-modules"]', title: "Choose one module", description: "Architecture is always available. The full workspace also shows Tenants, Virtual Offices, and Departments; single-vertical views keep only the Architecture map." },
       { selector: '[data-tour="sa-workspace-charts"]', title: "Allocation and inventory mix", description: "Two donuts show how the visible spaces are allocated and which space kinds make up the selected architecture view." },
@@ -658,11 +667,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-sales-architecture-architecture",
-    version: 2,
+    version: 3,
     title: "Sales Architecture — Architecture",
     description: "Map every space in the selected architecture view, filter by location, and assign or release desks, cabins, and virtual-office space.",
     introSelector: '[data-tour="sa-header"]',
     steps: [
+      { selector: '[data-tour="sales-architecture-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read these spaces from another unit. Assigning or releasing a seat still saves in your active unit." },
       { selector: '[data-tour="sa-export-btn"]', tabPage: "architecture", title: "Export the current view", description: "Download the current architecture view as a PDF report or Excel file saved to Reports." },
       { selector: '[data-tour="sa-filter-bar"]', tabPage: "architecture", title: "Filter by location, floor, and wing", description: "Narrow the page to one building, one floor, or one wing — this filter carries across every tab." },
       { selector: '[data-tour="sa-status-filters"]', tabPage: "architecture", title: "Filter by space status", description: "Switch between All, Available, Tenant, Virtual Office, Department, Booking, and Maintenance to focus the map on one kind of space." },
@@ -684,11 +694,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-sales-architecture-tenants",
-    version: 2,
+    version: 3,
     title: "Sales Architecture — Tenants",
     description: "Review tenant contracts and the desks and cabins assigned to each tenant company.",
     introSelector: '[data-tour="sa-header"]',
     steps: [
+      { selector: '[data-tour="sales-architecture-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read these tenant assignments from another unit. Seat changes still save in your active unit." },
       { selector: '[data-tour="sa-export-btn"]', tabPage: "tenants", title: "Export the current view", description: "Download the tenant assignment view as a PDF report or Excel file saved to Reports." },
       { selector: '[data-tour="sa-filter-bar"]', tabPage: "tenants", title: "Filter by location, floor, and wing", description: "Narrow the tenant list to one building, one floor, or one wing before reviewing who holds which spaces." },
       { selector: '[data-tour="sa-tenants-summary"]', tabPage: "tenants", title: "Tenant totals", description: "Total Tenants, Active contracts, Assigned Spaces, and Total Assigned Seats across the workspace." },
@@ -701,11 +712,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-sales-architecture-virtual-offices",
-    version: 2,
+    version: 3,
     title: "Sales Architecture — Virtual Offices",
     description: "Assign shared virtual-office spaces to companies and release them when a contract ends.",
     introSelector: '[data-tour="sa-header"]',
     steps: [
+      { selector: '[data-tour="sales-architecture-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read these virtual-office assignments from another unit. Space changes still save in your active unit." },
       { selector: '[data-tour="sa-export-btn"]', tabPage: "virtualOffices", title: "Export the current view", description: "Download the virtual-office assignment view as a PDF report or Excel file saved to Reports." },
       { selector: '[data-tour="sa-filter-bar"]', tabPage: "virtualOffices", title: "Filter by location, floor, and wing", description: "Narrow the virtual-office view to one building, one floor, or one wing before reviewing assignments." },
       { selector: '[data-tour="sa-vo-summary"]', tabPage: "virtualOffices", title: "Virtual office totals", description: "Total Virtual Offices, Active companies, Assigned Spaces, and Total Assigned Seats." },
@@ -719,11 +731,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-sales-architecture-departments",
-    version: 2,
+    version: 3,
     title: "Sales Architecture — Departments",
     description: "Allocate desks to internal departments and track how many seats each team holds.",
     introSelector: '[data-tour="sa-header"]',
     steps: [
+      { selector: '[data-tour="sales-architecture-page-unit-scope"]', title: "Choose a unit", description: "Founders and super admins who manage more than one unit can read these department allocations from another unit. Seat changes still save in your active unit." },
       { selector: '[data-tour="sa-export-btn"]', tabPage: "departments", title: "Export the current view", description: "Download the department allocation view as a PDF report or Excel file saved to Reports." },
       { selector: '[data-tour="sa-filter-bar"]', tabPage: "departments", title: "Filter by location, floor, and wing", description: "Narrow the department view to one building, one floor, or one wing before reviewing allocations." },
       { selector: '[data-tour="sa-dept-summary"]', tabPage: "departments", title: "Department totals", description: "Departments available on this workspace plan, Dept Spaces assigned, Available Desks still open, and total Dept Seats." },

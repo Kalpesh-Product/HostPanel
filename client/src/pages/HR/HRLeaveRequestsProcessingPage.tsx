@@ -21,6 +21,8 @@ import ReportExportButton from "@/components/ReportExportButton";
 import DatePickerField from "@/components/ui/DatePickerField";
 import { isDateInExportPeriod } from '@/utils/export-period';
 import { statusPillClass } from '../../lib/status-pill';
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 import useReadOnlySession from '../../hooks/useReadOnlySession';
 
 /* ───────────────────────────── Types ───────────────────────────── */
@@ -360,6 +362,8 @@ export default function HRLeaveRequestsProcessingPage({
 }: {
   modulePage?: LeaveProcessingModulePage;
 }) {
+  const { unitScope, setUnitScope, isFounder, unitParams, scopeParams } =
+    useHrUnitScope();
   const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<LeaveProcessingModulePage>(modulePage || "requests");
@@ -427,12 +431,12 @@ export default function HRLeaveRequestsProcessingPage({
       try {
         if (isInitial) setIsLoading(true);
         const [leaveResult, attendanceResult, quotaResult, holidayResult, leaveTypeResult, employeeResult] = await Promise.allSettled([
-          getLeaveRequests(),
-          getTeamAttendance(),
+          getLeaveRequests(scopeParams),
+          getTeamAttendance(scopeParams),
           getLeaveQuotas(),
           getHolidays(),
           getLeaveTypes({ includeInactive: true }),
-          getEmployeeManagementOverview(),
+          getEmployeeManagementOverview(unitParams),
         ]);
         if (!mounted) return;
         if (leaveResult.status === "fulfilled") {
@@ -474,14 +478,14 @@ export default function HRLeaveRequestsProcessingPage({
     loadData(true);
     const intervalId = window.setInterval(async () => {
       try {
-        const fresh = await getLeaveRequests();
+        const fresh = await getLeaveRequests(scopeParams);
         if (!mounted) return;
         const entries = fresh?.data?.leaveRequests || fresh?.leaveRequests || [];
         setAllEntries((Array.isArray(entries) ? entries : []).map(normalizeLeaveRequest));
       } catch { /* keep the last successful queue while the connection recovers */ }
     }, 3000);
     return () => { mounted = false; window.clearInterval(intervalId); };
-  }, []);
+  }, [unitScope, isFounder]);
 
   useEffect(() => {
     let mounted = true;
@@ -1130,6 +1134,15 @@ export default function HRLeaveRequestsProcessingPage({
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {isFounder ? (
+                <div data-tour="hr-leave-processing-page-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    allowAllUnits={false}
+                  />
+                </div>
+              ) : null}
               <ReportExportButton onClick={() => setShowExportModal(true)} />
             </div>
           </div>

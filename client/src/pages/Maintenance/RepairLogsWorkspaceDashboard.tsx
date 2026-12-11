@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Boxes,
@@ -12,18 +12,29 @@ import {
   Wrench,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import useAuth from "@/hooks/useAuth";
 import maintenanceBannerImage from "@/assets/maintenance-dashboard-banner.webp";
 import { getRepairLogOptions, getRepairLogs } from "@/services/repair-logs";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
+import {
+  isFounderScopeRole,
+  tagUnitRows,
+  unitScopeReads,
+} from "@/utils/unitScopeReads";
 import { useActivityPeriods, type ActivityBand } from "@/hooks/useActivityPeriods";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 
 type RepairRow = Record<string, any>;
@@ -117,6 +128,9 @@ export default function RepairLogsWorkspaceDashboard() {
   const [data, setData] = useState<RepairLogsDashboardData>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const canScopeUnits = isFounderScopeRole();
   const { auth } = useAuth();
   const currentUser: any = auth?.user;
   const isManager = [
@@ -139,25 +153,41 @@ export default function RepairLogsWorkspaceDashboard() {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getRepairLogs({ limit: 500 }),
-      getRepairLogOptions(),
-    ]).then(([logsResult, optionsResult]) => {
+    const reads = unitScopeReads(
+      unitScope,
+      canScopeUnits,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all([
+      Promise.allSettled(
+        reads.map((read) =>
+          getRepairLogs({
+            limit: 500,
+            ...(read.workspaceId ? { workspaceId: read.workspaceId } : {}),
+          }),
+        ),
+      ),
+      Promise.allSettled([getRepairLogOptions()]),
+    ]).then(([logResults, optionsResults]) => {
       if (cancelled) return;
+      const optionsResult = optionsResults[0];
 
-      const logsPayload: any =
-        logsResult.status === "fulfilled" ? logsResult.value : {};
       const optionsPayload: any =
         optionsResult.status === "fulfilled" ? optionsResult.value : {};
 
-      const logs = rows(
-        logsPayload?.repairLogs || logsPayload?.items || logsPayload,
-      );
+      const logs = logResults.flatMap((result, index) => {
+        const payload: any = result.status === "fulfilled" ? result.value : {};
+        return tagUnitRows(
+          rows(payload?.repairLogs || payload?.items || payload),
+          reads[index]?.unitName,
+        );
+      });
       setData({
         logs,
         assets: rows(optionsPayload?.assets),
       });
-      if (logsResult.status === "rejected") {
+      if (logResults.some((result) => result.status === "rejected")) {
         setLoadError("Repair log records could not be refreshed just now.");
       } else if (optionsResult.status === "rejected") {
         setLoadError(
@@ -170,7 +200,7 @@ export default function RepairLogsWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, canScopeUnits, accessibleUnits.length, activeUnitId]);
 
   const stats = useMemo(() => {
     const count = (status: string) =>
@@ -304,6 +334,85 @@ export default function RepairLogsWorkspaceDashboard() {
     [data.logs],
   );
 
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total logs",
+      value: stats.total,
+      note: "Repair work orders recorded",
+      badge: "Logs",
+      progress: stats.total ? 100 : 0,
+      icon: ClipboardList,
+      tone: "blue",
+    },
+    {
+      label: "Open",
+      value: stats.open,
+      note: "Reported and awaiting action",
+      badge: stats.open ? "Action" : "Clear",
+      progress: share(stats.open, stats.total),
+      icon: AlertTriangle,
+      tone: "amber",
+    },
+    {
+      label: "In progress",
+      value: stats.inProgress,
+      note: "Active repairs being worked on",
+      badge: "Live",
+      progress: share(stats.inProgress, stats.total),
+      icon: PlayCircle,
+      tone: "violet",
+    },
+    {
+      label: "Active workload",
+      value: stats.active,
+      note: "Open and in-progress repairs",
+      badge: "Active",
+      progress: share(stats.active, stats.total),
+      icon: Wrench,
+      tone: "cyan",
+    },
+    {
+      label: "Resolved",
+      value: stats.resolved,
+      note: "Repairs awaiting final closure",
+      badge: "Done",
+      progress: share(stats.resolved, stats.total),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Completion rate",
+      value: `${stats.completionRate}%`,
+      note: "Resolved or closed out of all logs",
+      badge: "Close rate",
+      progress: stats.completionRate,
+      icon: History,
+      tone: "slate",
+    },
+    {
+      label: "Aging logs",
+      value: stats.aging,
+      note: "Active repairs older than 7 days",
+      badge: stats.aging ? "Watch" : "Clear",
+      progress: share(stats.aging, stats.total),
+      icon: Clock3,
+      tone: "rose",
+    },
+    {
+      label: "Assets affected",
+      value: stats.affectedAssets,
+      note: data.assets.length
+        ? `of ${data.assets.length} registered assets with a log`
+        : "Distinct assets with a repair log",
+      badge: "Assets",
+      progress: share(stats.affectedAssets, data.assets.length),
+      icon: Boxes,
+      tone: "blue",
+    },
+  ];
+
   const workloadOptions = useMemo(
     () => ({
       chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
@@ -339,6 +448,17 @@ export default function RepairLogsWorkspaceDashboard() {
           description="Track repair work orders from reporting to closure, monitor technician workload, and keep aging issues in view."
           tags={["Work Orders", "Issue Tracking", "Team Workload", "History"]}
           image={maintenanceBannerImage}
+          rightSlot={
+            canScopeUnits ? (
+              <div data-tour="maintenance-repair-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : undefined
+          }
         />
 
         {loadError && !isLoading ? (
@@ -348,104 +468,47 @@ export default function RepairLogsWorkspaceDashboard() {
         ) : null}
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <div
                 key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile
-              icon={<ClipboardList size={20} />}
-              label="Total Logs"
-              value={stats.total}
-              sub="Repair work orders recorded"
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<AlertTriangle size={20} />}
-              label="Open"
-              value={stats.open}
-              sub="Reported and awaiting action"
-              tone={stats.open ? "amber" : "green"}
-            />
-            <DashboardStatTile
-              icon={<PlayCircle size={20} />}
-              label="In Progress"
-              value={stats.inProgress}
-              sub="Active repairs being worked on"
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<Wrench size={20} />}
-              label="Active Workload"
-              value={stats.active}
-              sub="Open and in-progress repairs"
-              tone="cyan"
-            />
-            <DashboardStatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Resolved"
-              value={stats.resolved}
-              sub="Repairs awaiting final closure"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<History size={20} />}
-              label="Completion Rate"
-              value={`${stats.completionRate}%`}
-              sub="Resolved or closed out of all logs"
-              tone="slate"
-            />
-            <DashboardStatTile
-              icon={<Clock3 size={20} />}
-              label="Aging Logs"
-              value={stats.aging}
-              sub="Active repairs older than 7 days"
-              tone={stats.aging ? "rose" : "green"}
-            />
-            <DashboardStatTile
-              icon={<Boxes size={20} />}
-              label="Assets Affected"
-              value={stats.affectedAssets}
-              sub={
-                data.assets.length
-                  ? `of ${data.assets.length} registered assets with a log`
-                  : "Distinct assets with a repair log"
-              }
-              tone="blue"
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="maintenance-repair-dashboard-stats"
+              columns={4}
+              cards={metricCards}
             />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Repair log modules
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the exact repair-log workspace required for the current task.
-          </p>
-          <div
-            className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": Math.min(visibleModules.length, 4) } as CSSProperties}
-          >
-            {visibleModules.map((module) => {
+          <ModuleGridSection
+            tourId="maintenance-repair-dashboard-modules"
+            title="Repair log modules"
+            description="Open the exact repair-log workspace required for the current task."
+            columns={3}
+            items={visibleModules.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.section}
-                  icon={<Icon size={19} />}
-                  title={module.title}
-                  route={`/department-accesses/maintenance-department/repair-logs/${module.section}`}
-                  description={module.description}
-                  color={module.color}
-                />
-              );
+              const meta: Record<string, string> = {
+                "team-active": `${stats.active} active`,
+                "my-work": "Assigned to you",
+                history: `${stats.resolved + stats.closed} closed`,
+              };
+              return {
+                icon: <Icon size={19} />,
+                title: module.title,
+                route: `/department-accesses/maintenance-department/repair-logs/${module.section}`,
+                description: module.description,
+                color: module.color,
+                meta: meta[module.section],
+              };
             })}
-          </div>
+          />
         </div>
 
         {!isLoading ? (

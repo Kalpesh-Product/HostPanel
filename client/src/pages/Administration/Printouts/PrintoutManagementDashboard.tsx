@@ -18,6 +18,11 @@ import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import administrationBannerImage from "../../../assets/module-banners/printout-management-banner.webp";
 import { getPrintoutRequests } from "../../../services/printouts";
 import { statusPillClass } from "../../../lib/status-pill";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../../components/UnitScopeSelector";
+import { isFounderScopeRole } from "../../../utils/unitScopeReads";
 
 // Mirrors the console record shape (PrintoutManagementPage) — the front desk
 // needs requester and source context on top of the self-service fields.
@@ -118,13 +123,18 @@ export default function PrintoutManagementDashboard() {
   const [requests, setRequests] = useState<PrintoutRequestRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
+  const scopeParam = isFounder && unitScope !== "current" ? unitScope : undefined;
+  const scoped = scopeParam ? { unitScope: scopeParam } : {};
 
   useEffect(() => {
     let cancelled = false;
 
     const load = (silent = false) => {
       if (!silent) setIsLoading(true);
-      getPrintoutRequests({ includeCancelled: "true" })
+      getPrintoutRequests({ includeCancelled: "true", ...scoped })
         .then((payload) => {
           if (cancelled) return;
           setRequests(Array.isArray(payload) ? payload : []);
@@ -149,7 +159,7 @@ export default function PrintoutManagementDashboard() {
       cancelled = true;
       clearInterval(interval);
     };
-  }, []);
+  }, [unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const stats = useMemo(() => {
     const count = (predicate: (request: PrintoutRequestRecord) => boolean) =>
@@ -302,6 +312,17 @@ export default function PrintoutManagementDashboard() {
         titleAccent="Management"
         description="The front-desk view of every printout request from internal staff, tenant companies, and walk-in guests."
         tags={["Pending", "In Progress", "Completed", "Rejected"]}
+        rightSlot={
+          isFounder ? (
+            <div data-tour="printout-management-unit-scope">
+              <UnitScopeSelector
+                value={unitScope}
+                onChange={setUnitScope}
+                variant="banner"
+              />
+            </div>
+          ) : undefined
+        }
       />
 
       {loadError ? (

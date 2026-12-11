@@ -163,8 +163,8 @@ export const submitMyTenantRentPayment = async (rentId: string, payload: { payme
   });
 };
 
-export const getPendingPaymentVerifications = async () => {
-  return axiosPrivate.get("/api/v1/tenant-companies/pending-payments");
+export const getPendingPaymentVerifications = async (params?: Record<string, any>) => {
+  return axiosPrivate.get("/api/v1/tenant-companies/pending-payments", { params });
 };
 
 export const confirmTenantCreditRequestPayment = async (

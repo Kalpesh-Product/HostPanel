@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bed, Building2, CalendarCheck, CalendarClock, CheckCircle2, CreditCard, History, Home, Layers, TrendingUp, UtensilsCrossed, XCircle } from 'lucide-react';
 import PageFrame from '@/components/Pages/PageFrame';
-import DashboardModuleCard from '@/components/DashboardModuleCard';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import ModuleGridSection from '@/components/page/ModuleGridSection';
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from '@/components/graphs/GroupedBarGraph';
 import { statusPillClass } from '@/lib/status-pill';
 import useModuleAccessMap from '@/hooks/useModuleAccessMap';
@@ -14,6 +14,8 @@ import { getMeetingRoomBookings } from '@/services/meeting-room-bookings';
 import { getRoomBookings } from '@/services/roomStays';
 import { getCafeOrders } from '@/services/cafe';
 import administrationBanner from '@/assets/module-banners/bookings-management-banner.png';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderScopeRole } from '@/utils/unitScopeReads';
 
 const VERTICAL_COLORS: Record<string, string> = {
   'Meeting Rooms': '#2563EB',
@@ -54,6 +56,11 @@ export default function BookingsDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [verticalStats, setVerticalStats] = useState<Record<string, VerticalStat>>({});
   const [recentRecords, setRecentRecords] = useState<RecentRecord[]>([]);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
+  const scopeParam = isFounder && unitScope !== 'current' ? unitScope : undefined;
+  const scoped = scopeParam ? { unitScope: scopeParam } : {};
 
   const showHostel = hasModuleAccess('hostel-booking');
   const showCoLiving = hasModuleAccess('room-booking');
@@ -75,13 +82,17 @@ export default function BookingsDashboard() {
     const now = Date.now();
 
     Promise.allSettled([
-      dashboardWorkspaceId ? getMeetingRoomBookings(dashboardWorkspaceId) : Promise.resolve(null),
-      showHostel ? getRoomBookings({ scope: 'open', roomType: 'Dorm' }) : Promise.resolve(null),
-      showHostel ? getRoomBookings({ scope: 'history', roomType: 'Dorm' }) : Promise.resolve(null),
-      showCoLiving ? getRoomBookings({ scope: 'open', roomType: 'Room' }) : Promise.resolve(null),
-      showCoLiving ? getRoomBookings({ scope: 'history', roomType: 'Room' }) : Promise.resolve(null),
-      showCafe ? getCafeOrders({ scope: 'open' }) : Promise.resolve(null),
-      showCafe ? getCafeOrders({ scope: 'history' }) : Promise.resolve(null),
+      scopeParam
+        ? getMeetingRoomBookings({ unitScope: scopeParam })
+        : dashboardWorkspaceId
+          ? getMeetingRoomBookings(dashboardWorkspaceId)
+          : Promise.resolve(null),
+      showHostel ? getRoomBookings({ scope: 'open', roomType: 'Dorm', ...scoped }) : Promise.resolve(null),
+      showHostel ? getRoomBookings({ scope: 'history', roomType: 'Dorm', ...scoped }) : Promise.resolve(null),
+      showCoLiving ? getRoomBookings({ scope: 'open', roomType: 'Room', ...scoped }) : Promise.resolve(null),
+      showCoLiving ? getRoomBookings({ scope: 'history', roomType: 'Room', ...scoped }) : Promise.resolve(null),
+      showCafe ? getCafeOrders({ scope: 'open', ...scoped }) : Promise.resolve(null),
+      showCafe ? getCafeOrders({ scope: 'history', ...scoped }) : Promise.resolve(null),
     ]).then(([meetingResult, hostelOpenResult, hostelHistoryResult, coLivingOpenResult, coLivingHistoryResult, cafeOpenResult, cafeHistoryResult]) => {
       if (cancelled) return;
       const next: Record<string, VerticalStat> = {};
@@ -173,7 +184,7 @@ export default function BookingsDashboard() {
       setIsLoading(false);
     });
     return () => { cancelled = true; };
-  }, [showHostel, showCoLiving, showCafe, workspacePreferences.timezone]);
+  }, [showHostel, showCoLiving, showCafe, workspacePreferences.timezone, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const verticalLabels = Object.keys(verticalStats);
   const totalOpen = verticalLabels.reduce((sum, label) => sum + verticalStats[label].open, 0);
@@ -300,6 +311,18 @@ export default function BookingsDashboard() {
                 maskImage: 'linear-gradient(to right, black 0%, black 76%, transparent 100%)',
               }}
             />
+            {isFounder ? (
+              <div
+                data-tour="admin-bookings-unit-scope"
+                className="absolute right-4 top-4 z-10"
+              >
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[70%]">
               <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">Bookings</span>
@@ -325,52 +348,59 @@ export default function BookingsDashboard() {
         {isLoading ? (
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, key) => (
-              <div key={key} className="h-[108px] animate-pulse rounded-xl bg-slate-100" />
+              <div key={key} className="h-[108px] animate-pulse rounded-2xl bg-slate-100" />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-            {kpiCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.label}
-                  className={`flex min-h-[108px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${card.cardClass}`}
-                >
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-l-2 ${card.iconClass}`}>
-                    <Icon size={18} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">{card.label}</p>
-                    <p className="mt-1 truncate text-[20px] font-pmedium leading-none text-slate-900">{card.value}</p>
-                    <p className="mt-1 truncate text-[9px] font-pmedium text-slate-400">{card.sub}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid
+            tourId="admin-bookings-stats"
+            columns={4}
+            cards={kpiCards.map(
+              (card, index): MetricCard => ({
+                label: card.label,
+                value: card.value,
+                note: card.sub,
+                icon: card.icon,
+                tone: ([
+                  'blue',
+                  'emerald',
+                  'cyan',
+                  'slate',
+                  'rose',
+                  'amber',
+                  'violet',
+                  'blue',
+                ] as const)[index % 8],
+              }),
+            )}
+          />
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Manage bookings</p>
-          <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-            Each card opens that vertical's own bookings list and history.
-          </p>
-          <div className={getModuleGridClass(modules.length)}>
-            {modules.map((module) => {
+          <ModuleGridSection
+            tourId="admin-bookings-modules"
+            title="Manage bookings"
+            description="Each card opens that vertical's own bookings list and history."
+            columns={3}
+            items={modules.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.title}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                />
-              );
+              const verticalMeta: Record<string, string> = {
+                'meeting-rooms': `${verticalStats['Meeting Rooms']?.open ?? 0} open`,
+                hostel: `${verticalStats.Hostel?.open ?? 0} open`,
+                'co-living': `${verticalStats['Co-living']?.open ?? 0} open`,
+                cafe: `${verticalStats.Cafe?.open ?? 0} open`,
+                'all-history': `${totalHistory} records`,
+              };
+              return {
+                icon: <Icon size={19} />,
+                title: module.title,
+                route: module.route,
+                description: module.description,
+                color: module.color,
+                meta: verticalMeta[module.id],
+              };
             })}
-          </div>
+          />
         </div>
 
         {!isLoading && verticalLabels.length > 0 && (

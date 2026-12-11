@@ -9,13 +9,19 @@ import {
   Users,
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import virtualOfficeBannerImage from "../../../assets/coworking-banner.jpg";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
 import { getVirtualOffices } from "../../../services/virtual-offices";
+import UnitScopeSelector from "../../../components/UnitScopeSelector";
+import useUnitReadScope from "../../../hooks/useUnitReadScope";
+import { tagUnitRows } from "../../../utils/unitScopeReads";
 
 type PaymentRecord = {
   amount?: number;
@@ -85,41 +91,6 @@ function ChartCard({
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}>{icon}</div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">{label}</p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">{value}</p>
-        {sub ? <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p> : null}
-      </div>
-    </div>
-  );
-}
-
 export default function VirtualOfficesDashboard() {
   const workspacePreferences = useWorkspacePreferences();
   const currency = (value: number) =>
@@ -130,20 +101,40 @@ export default function VirtualOfficesDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
+  const { unitScope, setUnitScope, isFounder, reads } = useUnitReadScope();
+
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    getVirtualOffices({ page: 1, limit: 200 })
-      .then((response) => {
+    Promise.allSettled(
+      reads.map((read) =>
+        getVirtualOffices({
+          page: 1,
+          limit: 200,
+          ...(read.workspaceId ? { workspaceId: String(read.workspaceId) } : {}),
+        }),
+      ),
+    )
+      .then((results) => {
         if (cancelled) return;
-        const payload = response?.data || {};
-        setRecords(Array.isArray(payload.records) ? payload.records : []);
-        setSummary(payload.summary || {});
-        setLoadError("");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setLoadError("Virtual office records could not be loaded.");
+        const rows: VirtualOfficeRecord[] = [];
+        const summaryTotals: SummaryRecord = {};
+        results.forEach((result, index) => {
+          if (result.status !== "fulfilled") return;
+          const payload = result.value?.data || {};
+          rows.push(...tagUnitRows(Array.isArray(payload.records) ? payload.records : [], reads[index]?.unitName));
+          Object.entries(payload.summary || {}).forEach(([key, value]) => {
+            summaryTotals[key as keyof SummaryRecord] =
+              Number(summaryTotals[key as keyof SummaryRecord] || 0) + Number(value || 0);
+          });
+        });
+        setRecords(rows);
+        setSummary(summaryTotals);
+        setLoadError(
+          results.some((result) => result.status === "rejected")
+            ? "Virtual office records could not be loaded."
+            : "",
+        );
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -151,7 +142,7 @@ export default function VirtualOfficesDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, isFounder, reads.length]);
 
   const paymentLedger = useMemo(
     () =>
@@ -223,6 +214,69 @@ export default function VirtualOfficesDashboard() {
     [records],
   );
 
+  const totalCompanies = summary.total ?? records.length;
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const paymentCount =
+    collectionStats.paidCount + collectionStats.pendingCount;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total companies",
+      value: totalCompanies,
+      note: "Every onboarded virtual-office company",
+      badge: `${summary.active ?? 0} active`,
+      progress: share(summary.active ?? 0, totalCompanies),
+      icon: Building2,
+      tone: "blue",
+    },
+    {
+      label: "Active rents",
+      value: summary.active ?? 0,
+      note: "Companies currently on an active rent",
+      badge: "Running",
+      progress: share(summary.active ?? 0, totalCompanies),
+      icon: ShieldCheck,
+      tone: "emerald",
+    },
+    {
+      label: "Overdue rents",
+      value: summary.overdue ?? 0,
+      note: "Rent cycles past due",
+      badge: summary.overdue ? "Action" : "Clear",
+      progress: share(summary.overdue ?? 0, totalCompanies),
+      icon: AlertTriangle,
+      tone: "rose",
+    },
+    {
+      label: "Pending onboarding",
+      value: summary.pending ?? 0,
+      note: "Companies yet to complete onboarding",
+      badge: summary.pending ? "Waiting" : "Clear",
+      progress: share(summary.pending ?? 0, totalCompanies),
+      icon: Users,
+      tone: "amber",
+    },
+    {
+      label: "Rent collected",
+      value: currency(collectionStats.totalCollected),
+      note: `${collectionStats.paidCount} payment records marked paid`,
+      badge: "Collected",
+      progress: share(collectionStats.paidCount, paymentCount),
+      icon: CheckCircle2,
+      tone: "violet",
+    },
+    {
+      label: "Pending / overdue payments",
+      value: collectionStats.pendingCount,
+      note: "Payment records awaiting collection",
+      badge: collectionStats.pendingCount ? "To collect" : "Clear",
+      progress: share(collectionStats.pendingCount, paymentCount),
+      icon: Clock,
+      tone: "cyan",
+    },
+  ];
+
   const trendChartOptions = {
     chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "44%" } },
@@ -267,6 +321,11 @@ export default function VirtualOfficesDashboard() {
                 maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
+            {isFounder ? (
+              <div className="absolute right-4 top-4 z-10" data-tour="sales-virtual-offices-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
               <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">Virtual Offices</span> <span className="text-accent">Dashboard</span>
@@ -295,46 +354,44 @@ export default function VirtualOfficesDashboard() {
         {isLoading ? (
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3">
             {Array.from({ length: 6 }, (_, key) => (
-              <div key={key} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />
+              <div key={key} className="h-[112px] animate-pulse rounded-2xl bg-slate-100" />
             ))}
           </div>
         ) : (
-          <div
-            data-tour="vo-dashboard-stats"
-            className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3"
-          >
-            <StatTile icon={<Building2 size={20} />} label="Total companies" value={summary.total ?? records.length} sub="Every onboarded virtual-office company" />
-            <StatTile icon={<ShieldCheck size={20} />} label="Active rents" value={summary.active ?? 0} sub="Companies currently on an active rent" status="success" />
-            <StatTile icon={<AlertTriangle size={20} />} label="Overdue rents" value={summary.overdue ?? 0} sub="Rent cycles past due" status={summary.overdue ? "attention" : "success"} />
-            <StatTile icon={<Users size={20} />} label="Pending onboarding" value={summary.pending ?? 0} sub="Companies yet to complete onboarding" status={summary.pending ? "attention" : "success"} />
-            <StatTile icon={<CheckCircle2 size={20} />} label="Rent collected" value={currency(collectionStats.totalCollected)} sub={`${collectionStats.paidCount} payment records marked paid`} status="success" />
-            <StatTile icon={<Clock size={20} />} label="Pending / overdue payments" value={collectionStats.pendingCount} sub="Payment records awaiting collection" status={collectionStats.pendingCount ? "attention" : "success"} />
-          </div>
+          <MetricCardGrid
+            tourId="vo-dashboard-stats"
+            columns={3}
+            cards={metricCards}
+          />
         )}
 
-        <div data-tour="vo-dashboard-modules" className="mb-6">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">Manage virtual offices</p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">Open the full company list or the rent collections ledger.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <DashboardModuleCard
-              icon={<Building2 size={19} />}
-              title="Virtual Office Companies"
-              route="/department-accesses/sales-department/virtual-offices/list"
-              state={{ tab: "companies" }}
-              description="Onboard and manage companies"
-              color="#2563EB"
-            />
-            <DashboardModuleCard
-              icon={<CreditCard size={19} />}
-              title="Rent Collections & Payments"
-              route="/department-accesses/sales-department/virtual-offices/list"
-              state={{ tab: "collections" }}
-              description="Record and track rent payments"
-              color="#7C3AED"
-            />
-          </div>
+        <div className="mb-6">
+          <ModuleGridSection
+            tourId="vo-dashboard-modules"
+            title="Manage virtual offices"
+            description="Open the full company list or the rent collections ledger."
+            columns={2}
+            items={[
+              {
+                icon: <Building2 size={19} />,
+                title: "Virtual Office Companies",
+                route: "/department-accesses/sales-department/virtual-offices/list",
+                state: { tab: "companies" },
+                description: "Onboard and manage companies",
+                color: "#2563EB",
+                meta: `${totalCompanies} companies`,
+              },
+              {
+                icon: <CreditCard size={19} />,
+                title: "Rent Collections & Payments",
+                route: "/department-accesses/sales-department/virtual-offices/list",
+                state: { tab: "collections" },
+                description: "Record and track rent payments",
+                color: "#7C3AED",
+                meta: `${collectionStats.pendingCount} pending`,
+              },
+            ]}
+          />
         </div>
 
         {!isLoading ? (

@@ -22,7 +22,10 @@ import {
   Wallet,
 } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import { getResources } from "../../services/resources";
@@ -219,67 +222,6 @@ function RecordCountChip({ count }: { count: number }) {
     <span className="shrink-0 rounded-md bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium text-blue-700">
       {count} records
     </span>
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  tone?: "blue" | "amber" | "violet" | "emerald" | "orange";
-}) {
-  // Sales-module KPI convention (CafeOrders/CafeManagement): the tile stays
-  // neutral at rest, and on hover the KPI's own colour shows on the left
-  // border — blue = volume, violet/amber = flow, emerald = healthy money,
-  // orange = balances due.
-  const tones = {
-    blue: {
-      card: "hover:border-l-blue-600",
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-    },
-    amber: {
-      card: "hover:border-l-amber-500",
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-    },
-    violet: {
-      card: "hover:border-l-violet-500",
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-    },
-    emerald: {
-      card: "hover:border-l-emerald-500",
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    orange: {
-      card: "hover:border-l-orange-500",
-      icon: "border-l-orange-500 bg-orange-50 text-orange-700",
-    },
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${tones[tone].card}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-        ) : null}
-      </div>
-    </div>
   );
 }
 
@@ -877,6 +819,87 @@ export default function RoomStayManagementDashboard({
   const roomNameOf = (booking: RoomStayBooking) =>
     roomNameById.get(String(booking.roomId || "")) || "Removed room";
 
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const pendingBalanceShare = share(
+    commercial.pendingPaymentCount,
+    rows.length,
+  );
+
+  const metricCards: MetricCard[] = [
+    {
+      label: `Bookable ${nounPlural}`,
+      value: stats.totalRooms,
+      note: `${stats.totalUnits} ${unitLabel} in the selected floor scope`,
+      badge: `${stats.allRooms} saved`,
+      progress: share(stats.totalRooms, stats.allRooms),
+      icon: DoorOpen,
+      tone: "blue",
+    },
+    {
+      label: roomType === "Dorm" ? "Bed capacity" : "Room keys",
+      value: stats.totalUnits,
+      note: `Average ${stats.averageUnits} ${unitLabel} per ${nounLower}`,
+      badge: `${stats.availableUnits} free`,
+      progress: share(stats.occupiedUnits, stats.totalUnits),
+      icon: BedDouble,
+      tone: "violet",
+    },
+    {
+      label: "Occupancy today",
+      value: `${stats.occupancyToday}%`,
+      note: `${stats.occupiedUnits} of ${stats.totalUnits} ${unitLabel} occupied \u00b7 ${stats.availableUnits} free`,
+      badge: stats.occupancyToday ? "Occupied" : "Empty",
+      progress: stats.occupancyToday,
+      icon: CircleGauge,
+      tone: "emerald",
+    },
+    {
+      label: "In-house guests",
+      value: stats.inHouse.length,
+      note: `${stats.overdueCheckouts.length} overdue checkout${stats.overdueCheckouts.length === 1 ? "" : "s"}`,
+      badge: stats.overdueCheckouts.length ? "Action" : "Clear",
+      progress: share(stats.inHouse.length, stats.totalUnits),
+      icon: Users,
+      tone: "amber",
+    },
+    {
+      label: "Arrivals today",
+      value: stats.arrivalsToday.length,
+      note: "Guests expected to check in today",
+      badge: "Today",
+      progress: share(stats.arrivalsToday.length, stats.totalUnits),
+      icon: LogIn,
+      tone: "blue",
+    },
+    {
+      label: "Departures today",
+      value: stats.departuresToday.length,
+      note: "Stays due to check out today",
+      badge: "Today",
+      progress: share(stats.departuresToday.length, stats.totalUnits),
+      icon: LogOut,
+      tone: "violet",
+    },
+    {
+      label: "Booked stay value",
+      value: currency(commercial.revenueFiscalYear),
+      note: `${fiscalYearLabel} \u00b7 ${commercial.completedCount} completed stays`,
+      badge: fiscalYearLabel,
+      icon: IndianRupee,
+      tone: "emerald",
+    },
+    {
+      label: "Pending payments",
+      value: currency(commercial.pendingPaymentAmount),
+      note: `${commercial.pendingPaymentCount} stays with a balance due`,
+      badge: commercial.pendingPaymentCount ? "To collect" : "Clear",
+      progress: pendingBalanceShare,
+      icon: Wallet,
+      tone: "rose",
+    },
+  ];
+
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
@@ -962,87 +985,20 @@ export default function RoomStayManagementDashboard({
             {Array.from({ length: 8 }, (_, key) => (
               <div
                 key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile
-              icon={<DoorOpen size={20} />}
-              label={`Bookable ${nounPlural}`}
-              value={stats.totalRooms}
-              sub={`${stats.totalUnits} ${unitLabel} in the selected floor scope`}
-              tone="blue"
-            />
-            <StatTile
-              icon={<BedDouble size={20} />}
-              label={roomType === "Dorm" ? "Bed capacity" : "Room keys"}
-              value={stats.totalUnits}
-              sub={`Average ${stats.averageUnits} ${unitLabel} per ${nounLower}`}
-              tone="violet"
-            />
-            <StatTile
-              icon={<CircleGauge size={20} />}
-              label="Occupancy today"
-              value={`${stats.occupancyToday}%`}
-              sub={`${stats.occupiedUnits} of ${stats.totalUnits} ${unitLabel} occupied · ${stats.availableUnits} free`}
-              tone="emerald"
-            />
-            <StatTile
-              icon={<Users size={20} />}
-              label="In-house guests"
-              value={stats.inHouse.length}
-              sub={`${stats.overdueCheckouts.length} overdue checkout${stats.overdueCheckouts.length === 1 ? "" : "s"}`}
-              tone="amber"
-            />
-            <StatTile
-              icon={<LogIn size={20} />}
-              label="Arrivals today"
-              value={stats.arrivalsToday.length}
-              sub={`${stats.arrivalsToday.length} guests expected to check in`}
-              tone="blue"
-            />
-            <StatTile
-              icon={<LogOut size={20} />}
-              label="Departures today"
-              value={stats.departuresToday.length}
-              sub={`${stats.departuresToday.length} stays due to check out`}
-              tone="violet"
-            />
-            <StatTile
-              icon={<IndianRupee size={20} />}
-              label="Booked stay value"
-              value={currency(commercial.revenueFiscalYear)}
-              sub={`${fiscalYearLabel} · ${commercial.completedCount} completed stays`}
-              tone="emerald"
-            />
-            <StatTile
-              icon={<Wallet size={20} />}
-              label="Pending payments"
-              value={currency(commercial.pendingPaymentAmount)}
-              sub={`${commercial.pendingPaymentCount} stays with a balance due`}
-              tone="orange"
-            />
-          </div>
+          <MetricCardGrid
+            tourId={`${category}-management-stats`}
+            columns={4}
+            cards={metricCards}
+          />
         )}
 
         <div className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-sm font-pmedium text-slate-900">
-                Manage {nounLower} operations
-              </p>
-              <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-                Open the underlying records used by this dashboard.
-                {lastUpdated
-                  ? ` Last refreshed ${lastUpdated.toLocaleTimeString("en-IN", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}.`
-                  : ""}
-              </p>
-            </div>
+          <div className="mb-2 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={() => setRefreshKey((key) => key + 1)}
@@ -1052,40 +1008,49 @@ export default function RoomStayManagementDashboard({
               Refresh
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <DashboardModuleCard
-              icon={<CalendarCheck />}
-              title={`${noun} Reservations`}
-              route={managementRoute}
-              state={{ fromSection: `${category}-management` }}
-              description={`Manage ${nounLower} reservations and arrivals`}
-              color="#2563EB"
-            />
-            <DashboardModuleCard
-              icon={<Ticket />}
-              title={`${noun} Booking`}
-              route={bookingRoute}
-              state={{ fromSection: `${category}-management` }}
-              description={`Create and review ${nounLower} bookings`}
-              color="#4F46E5"
-            />
-            <DashboardModuleCard
-              icon={<Tag />}
-              title="Resource & Pricing"
-              route={resourcePricingRoute}
-              state={{ fromSection: `${category}-management` }}
-              description={`${noun} inventory, nightly pricing, and packages`}
-              color="#7C3AED"
-            />
-            <DashboardModuleCard
-              icon={<ShoppingCart />}
-              title={`${roomType === "Dorm" ? "Hostel" : "Co-living"} Architecture`}
-              route={`/department-accesses/sales-department/sales-architecture?vertical=${roomType === "Dorm" ? "hostel" : "coliving"}`}
-              state={{ fromSection: `${category}-management` }}
-              description={`${roomType === "Dorm" ? "Hostel" : "Co-living"} resource and space structure`}
-              color="#F59E0B"
-            />
-          </div>
+          <ModuleGridSection
+            tourId={`${category}-management-modules`}
+            title={`Manage ${nounLower} operations`}
+            description={`Open the underlying records used by this dashboard.${lastUpdated ? ` Last refreshed ${lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}.` : ""}`}
+            items={[
+              {
+                icon: <CalendarCheck size={19} />,
+                title: `${noun} Reservations`,
+                route: managementRoute,
+                state: { fromSection: `${category}-management` },
+                description: `Manage ${nounLower} reservations and arrivals`,
+                color: "#2563EB",
+                meta: `${stats.inHouse.length} in house`,
+              },
+              {
+                icon: <Ticket size={19} />,
+                title: `${noun} Booking`,
+                route: bookingRoute,
+                state: { fromSection: `${category}-management` },
+                description: `Create and review ${nounLower} bookings`,
+                color: "#4F46E5",
+                meta: `${stats.arrivalsToday.length} arrivals`,
+              },
+              {
+                icon: <Tag size={19} />,
+                title: "Resource & Pricing",
+                route: resourcePricingRoute,
+                state: { fromSection: `${category}-management` },
+                description: `${noun} inventory, nightly pricing, and packages`,
+                color: "#7C3AED",
+                meta: `${stats.totalRooms} ${nounPlural}`,
+              },
+              {
+                icon: <ShoppingCart size={19} />,
+                title: `${roomType === "Dorm" ? "Hostel" : "Co-living"} Architecture`,
+                route: `/department-accesses/sales-department/sales-architecture?vertical=${roomType === "Dorm" ? "hostel" : "coliving"}`,
+                state: { fromSection: `${category}-management` },
+                description: `${roomType === "Dorm" ? "Hostel" : "Co-living"} resource and space structure`,
+                color: "#F59E0B",
+                meta: `${stats.totalUnits} ${unitLabel}`,
+              },
+            ]}
+          />
         </div>
 
         {/* ───────────────────────── Charts ───────────────────────── */}

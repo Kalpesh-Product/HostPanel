@@ -16,13 +16,16 @@ import {
   WalletCards,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
-import { isModuleUsable, getModuleGridClass } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import hrBannerImage from "../../assets/hr-dashboard-banner.webp";
 import { DEFAULT_FISCAL_YEAR } from "../../features/finance/utils/fiscalYear";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
@@ -39,6 +42,9 @@ import {
 import { getLeaveRequests } from "../../services/leave-requests";
 import { getRecruitmentOverview } from "../../services/recruitment";
 import { getResignationRequests } from "../../services/resignation-management";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
+import { tagUnitRows } from "@/utils/unitScopeReads";
 
 type DataRecord = Record<string, any>;
 type HRDashboardData = {
@@ -223,48 +229,6 @@ function ChartCard({
     </section>
   );
 }
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string | number;
-  sub: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const tones = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[status]}`}
-      >
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
 function SummaryCard({
   title,
   icon,
@@ -362,42 +326,81 @@ export default function HRWorkspaceDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const { unitScope, setUnitScope, isFounder, reads, scopeParams } =
+    useHrUnitScope();
+  const unitCount = reads.length;
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
+    const unitParams = (read: { workspaceId?: string }) =>
+      read.workspaceId ? { workspaceId: String(read.workspaceId) } : undefined;
     Promise.allSettled([
-      getEmployeeManagementOverview(),
-      getRecruitmentOverview(),
-      getLeaveRequests(),
-      getHrAttendanceReview(),
-      getTeamAttendance({ date: new Date().toISOString().slice(0, 10) }),
-      getPayrollSnapshot(),
-      getResignationRequests(),
-      getEmployeeDocumentsVault(),
+      ...reads.map((read) => getEmployeeManagementOverview(unitParams(read))),
+      ...reads.map((read) => getRecruitmentOverview(unitParams(read))),
+      getLeaveRequests(scopeParams),
+      getHrAttendanceReview(scopeParams),
+      getTeamAttendance({
+        date: new Date().toISOString().slice(0, 10),
+        ...scopeParams,
+      }),
+      ...reads.map((read) => getPayrollSnapshot(unitParams(read))),
+      ...reads.map((read) => getResignationRequests(unitParams(read))),
+      ...reads.map((read) => getEmployeeDocumentsVault(unitParams(read))),
       getDepartmentFinanceData(DEFAULT_FISCAL_YEAR, "HR"),
     ]).then((results) => {
       if (cancelled) return;
-      const [
-        employeesResult,
-        recruitmentResult,
-        leavesResult,
-        attendanceResult,
-        teamAttendanceResult,
-        payrollResult,
-        resignationsResult,
-        documentsResult,
-        financeResult,
-      ] = results;
-      const employeePayload =
-        employeesResult.status === "fulfilled"
-          ? employeesResult.value?.data || {}
-          : {};
-      const recruitmentPayload =
-        recruitmentResult.status === "fulfilled"
-          ? recruitmentResult.value || {}
-          : {};
+      let cursor = 0;
+      const chunkReads = (
+        mapper: (value: any) => Record<string, DataRecord[]>,
+      ) => {
+        const chunk = results.slice(cursor, cursor + unitCount);
+        cursor += unitCount;
+        const merged: Record<string, DataRecord[]> = {};
+        chunk.forEach((result, index) => {
+          if (result.status !== "fulfilled") return;
+          Object.entries(mapper(result.value)).forEach(([key, rows]) => {
+            merged[key] = [
+              ...(merged[key] || []),
+              ...tagUnitRows(list(rows), reads[index]?.unitName),
+            ];
+          });
+        });
+        return merged;
+      };
+      const employeeChunk = chunkReads((value) => ({
+        employees: value?.data?.employees,
+      }));
+      const recruitmentChunk = chunkReads((value) => ({
+        candidates: value?.candidates,
+        jobOpenings: value?.jobOpenings,
+      }));
+      const leavesResult = results[cursor++];
+      const attendanceResult = results[cursor++];
+      const teamAttendanceResult = results[cursor++];
+      const payrollChunk = chunkReads((value) => ({
+        employees: value?.currentCycle?.employees,
+      }));
+      const resignationChunk = chunkReads((value) => ({
+        exitRequests: value?.exitRequests,
+        pendingRequests: value?.pendingRequests,
+        activeNoticeRequests: value?.activeNoticeRequests,
+      }));
+      const documentsChunk = chunkReads((value) => {
+        const payload = value?.data || {};
+        const documents = list(payload.documents).length
+          ? list(payload.documents)
+          : list(payload.employees).flatMap((employee) =>
+              list(employee.documents).map((document) => ({
+                ...document,
+                employeeName: employee.name || employee.fullName,
+                employeeId: employee.employeeId || employee.id,
+              })),
+            );
+        return { documents };
+      });
+      const financeResult = results[cursor++];
       const leavesPayload =
         leavesResult.status === "fulfilled" ? leavesResult.value || {} : {};
       const attendancePayload =
@@ -408,44 +411,26 @@ export default function HRWorkspaceDashboardPage() {
         teamAttendanceResult.status === "fulfilled"
           ? teamAttendanceResult.value || {}
           : {};
-      const payrollPayload =
-        payrollResult.status === "fulfilled" ? payrollResult.value || {} : {};
-      const resignationPayload =
-        resignationsResult.status === "fulfilled"
-          ? resignationsResult.value || {}
-          : {};
-      const documentsPayload =
-        documentsResult.status === "fulfilled"
-          ? documentsResult.value?.data || {}
-          : {};
       const financePayload =
         financeResult.status === "fulfilled"
           ? financeResult.value || null
           : null;
       setData({
-        employees: list(employeePayload.employees),
-        candidates: list(recruitmentPayload.candidates),
-        jobOpenings: list(recruitmentPayload.jobOpenings),
+        employees: employeeChunk.employees || [],
+        candidates: recruitmentChunk.candidates || [],
+        jobOpenings: recruitmentChunk.jobOpenings || [],
         leaveRequests: list(leavesPayload.leaveRequests),
         teamAttendance: list(teamAttendancePayload.records),
         corrections: list(
           attendancePayload.corrections || attendancePayload.correctionRequests,
         ),
-        payrollEmployees: list(payrollPayload.currentCycle?.employees),
+        payrollEmployees: payrollChunk.employees || [],
         resignations: [
-          ...list(resignationPayload.exitRequests),
-          ...list(resignationPayload.pendingRequests),
-          ...list(resignationPayload.activeNoticeRequests),
+          ...(resignationChunk.exitRequests || []),
+          ...(resignationChunk.pendingRequests || []),
+          ...(resignationChunk.activeNoticeRequests || []),
         ],
-        documents: list(documentsPayload.documents).length
-          ? list(documentsPayload.documents)
-          : list(documentsPayload.employees).flatMap((employee) =>
-              list(employee.documents).map((document) => ({
-                ...document,
-                employeeName: employee.name || employee.fullName,
-                employeeId: employee.employeeId || employee.id,
-              })),
-            ),
+        documents: documentsChunk.documents || [],
         departmentFinance:
           financePayload?.data?.data || financePayload?.data || financePayload,
       });
@@ -459,7 +444,7 @@ export default function HRWorkspaceDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, unitCount]);
 
   const enabledModules = useMemo(() => {
     if (access.isLoading) return [...HR_MODULES];
@@ -770,6 +755,91 @@ export default function HRWorkspaceDashboardPage() {
       y: { formatter: (value: number) => currency(value) },
     },
   };
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const hrMetricCards: MetricCard[] = [
+    {
+      label: "Total employees",
+      value: data.employees.length,
+      note: `${stats.present} present today`,
+      badge: "Headcount",
+      progress: data.employees.length ? 100 : 0,
+      icon: Users,
+      tone: "blue",
+    },
+    {
+      label: "Attendance rate",
+      value: `${stats.attendanceRate}%`,
+      note: `${stats.present} of ${data.employees.length} employees`,
+      badge: stats.attendanceRate >= 75 ? "On track" : "Watch",
+      progress: stats.attendanceRate,
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Pending leaves",
+      value: stats.pendingLeaves,
+      note: `${data.leaveRequests.length} total requests`,
+      badge: stats.pendingLeaves ? "Action" : "Clear",
+      progress: share(stats.pendingLeaves, data.leaveRequests.length),
+      icon: CalendarCheck,
+      tone: "amber",
+    },
+    {
+      label: "Open positions",
+      value: data.jobOpenings.length,
+      note: `${data.candidates.length} candidate records`,
+      badge: "Hiring",
+      progress: data.jobOpenings.length ? 100 : 0,
+      icon: Briefcase,
+      tone: "violet",
+    },
+    {
+      label: "Employee documents",
+      value: data.documents.length,
+      note: "Files available in the HR vault",
+      badge: "Vault",
+      progress: data.documents.length ? 100 : 0,
+      icon: FileText,
+      tone: "cyan",
+    },
+    {
+      label: "Corrections",
+      value: stats.pendingCorrections,
+      note: "Awaiting HR attendance review",
+      badge: stats.pendingCorrections ? "Review" : "Clear",
+      progress: share(stats.pendingCorrections, data.corrections.length),
+      icon: Clock3,
+      tone: "rose",
+    },
+    {
+      label: "Payroll payable",
+      value: currency(stats.payrollPayable),
+      note: `${stats.payrollPaid}/${data.payrollEmployees.length} employees paid`,
+      badge: "Payroll",
+      progress: share(stats.payrollPaid, data.payrollEmployees.length),
+      icon: Banknote,
+      tone: "blue",
+    },
+    {
+      label: "Exit attention",
+      value: stats.pendingResignations,
+      note: "Pending requests and notice periods",
+      badge: stats.pendingResignations ? "Attention" : "Clear",
+      progress: share(stats.pendingResignations, data.resignations.length),
+      icon: UserMinus,
+      tone: "slate",
+    },
+  ];
+  const hrModuleMeta: Record<string, number> = {
+    "employee-management": data.employees.length,
+    "hr-documents": data.documents.length,
+    recruitment: data.candidates.length,
+    "leave-request-processing": data.leaveRequests.length,
+    "attendance-review": data.teamAttendance.length,
+    "payroll-management": data.payrollEmployees.length,
+    "exit-management": data.resignations.length,
+  };
 
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
@@ -802,6 +872,18 @@ export default function HRWorkspaceDashboardPage() {
                   "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
+            {isFounder ? (
+              <div
+                className="absolute right-4 top-4 z-10"
+                data-tour="hr-dashboard-unit-scope"
+              >
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
               <h1 className="text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">HR</span>{" "}
@@ -842,58 +924,11 @@ export default function HRWorkspaceDashboardPage() {
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile
-              icon={<Users size={20} />}
-              label="Total employees"
-              value={data.employees.length}
-              sub={`${stats.present} present today`}
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Attendance rate"
-              value={`${stats.attendanceRate}%`}
-              sub={`${stats.present} of ${data.employees.length} employees`}
-              status={stats.attendanceRate >= 75 ? "success" : "attention"}
-            />
-            <StatTile
-              icon={<CalendarCheck size={20} />}
-              label="Pending leaves"
-              value={stats.pendingLeaves}
-              sub={`${data.leaveRequests.length} total leave requests`}
-              status={stats.pendingLeaves ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<Briefcase size={20} />}
-              label="Open positions"
-              value={data.jobOpenings.length}
-              sub={`${data.candidates.length} candidate records`}
-            />
-            <StatTile
-              icon={<FileText size={20} />}
-              label="Employee documents"
-              value={data.documents.length}
-              sub="Documents available in the HR vault"
-            />
-            <StatTile
-              icon={<Clock3 size={20} />}
-              label="Corrections"
-              value={stats.pendingCorrections}
-              sub="Awaiting HR attendance review"
-              status={stats.pendingCorrections ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<Banknote size={20} />}
-              label="Payroll payable"
-              value={currency(stats.payrollPayable)}
-              sub={`${stats.payrollPaid}/${data.payrollEmployees.length} employees paid`}
-            />
-            <StatTile
-              icon={<UserMinus size={20} />}
-              label="Exit attention"
-              value={stats.pendingResignations}
-              sub="Pending requests and notice periods"
-              status={stats.pendingResignations ? "attention" : "success"}
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="hr-dept-stats"
+              columns={4}
+              cards={hrMetricCards}
             />
           </div>
         )}
@@ -970,16 +1005,7 @@ export default function HRWorkspaceDashboardPage() {
           </section>
         ) : null}
         <section className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-pmedium text-slate-900">
-                Manage HR operations
-              </h2>
-              <p className="mt-1 text-[10px] text-slate-500">
-                Open the same enabled modules available in the HR Dashboard
-                dropdown.
-              </p>
-            </div>
+          <div className="mb-2 flex items-center justify-end">
             <button
               type="button"
               onClick={() => setRefreshKey((key) => key + 1)}
@@ -993,22 +1019,24 @@ export default function HRWorkspaceDashboardPage() {
               Refresh
             </button>
           </div>
-          <div className={getModuleGridClass(enabledModules.length)}>
-            {enabledModules.map((module) => {
+          <ModuleGridSection
+            tourId="hr-dept-modules"
+            title="Manage HR operations"
+            description="Open the same enabled modules available in the HR Dashboard dropdown."
+            columns={3}
+            items={enabledModules.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{ fromSection: "hr-department" }}
-                />
-              );
+              return {
+                icon: <Icon size={19} />,
+                title: module.label,
+                route: module.route,
+                description: module.description,
+                color: module.color,
+                meta: `${hrModuleMeta[module.id] || 0} records`,
+                state: { fromSection: "hr-department" },
+              };
             })}
-          </div>
+          />
         </section>
         {!isLoading ? (
           <>

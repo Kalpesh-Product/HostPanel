@@ -5,6 +5,8 @@ import PageFrame from '@/components/Pages/PageFrame';
 import BulkUploadModal from '@/components/BulkUploadModal';
 import { ResourceManagementSkeleton } from '@/components/ui/Skeleton';
 import { createResource, deleteResource, getResources, updateResource } from '@/services/resources';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderScopeRole } from '@/utils/unitScopeReads';
 import {
   AlertTriangle,
   Building2,
@@ -556,6 +558,10 @@ function ResourceManagementPageInner() {
   const workspacePreferences = useWorkspacePreferences();
   const wsMoney = (value: number) => formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 0 });
   const [resources, setResources] = useState<Resource[]>([]);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
+  const scopeParams = isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : {};
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All Categories');
   const [floorFilter, setFloorFilter] = useState('All Floors');
@@ -585,7 +591,7 @@ function ResourceManagementPageInner() {
 
     async function loadResources() {
       try {
-        const response = await getResources();
+        const response = await getResources(scopeParams);
         if (!active) return;
         const list = response?.data?.data?.resources || response?.data?.resources || [];
         setResources(list.map(normalizeResource));
@@ -598,7 +604,7 @@ function ResourceManagementPageInner() {
 
     loadResources();
     return () => { active = false; };
-  }, []);
+  }, [unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const availableLocations = useMemo(() => {
     return Array.from(new Set(resources.map((resource) => String(resource.location || '').trim()).filter(Boolean)));
@@ -998,6 +1004,11 @@ function ResourceManagementPageInner() {
                 <UploadCloud size={16} className="text-blue-500" />
                 <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
               </button> */}
+              {isFounder ? (
+                <div data-tour="admin-resource-page-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                </div>
+              ) : null}
               <ReportExportButton onClick={() => setShowExportModal(true)} />
             </div>
           </div>

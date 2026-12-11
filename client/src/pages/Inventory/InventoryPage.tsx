@@ -9,10 +9,9 @@ import { normalizeDepartmentKey } from '@/utils/user-helpers';
 import {
   Search, X, Package, ShieldCheck, ChevronDown, History, Eye, ArrowRightLeft, Building2,
   Filter, Plus, ArrowUpDown, ArrowUp, ArrowDown, Pencil, RefreshCw,
-  AlertTriangle, TrendingDown, TrendingUp, Wrench, UploadCloud, Download,
+  AlertTriangle, TrendingDown, TrendingUp, Wrench, UploadCloud, Warehouse,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import PageFrame from '@/components/Pages/PageFrame';
 import { toast } from 'sonner';
 import { createReport } from '@/services/reports';
 import { downloadReportFile } from '@/utils/report-download';
@@ -23,6 +22,11 @@ import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
 import BulkUploadModal from '@/components/BulkUploadModal';
 import UnitScopeSelector, { unitScopeQueryParam, useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable, { type DataColumn } from '@/components/page/DataTable';
+import { statusPillClass } from '@/lib/status-pill';
 
 interface InventoryItem {
   recordId?: string;
@@ -95,6 +99,10 @@ type SortField = 'name' | 'department' | 'availableQuantity' | 'totalQuantity' |
 type SortDir = 'asc' | 'desc';
 
 const LOW_STOCK_THRESHOLD = 10;
+
+const selectClass =
+  "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
 
 function getStockStatusKey(item: InventoryItem): 'out' | 'low' | 'ok' | 'other' {
   if (item.status === 'maintenance' || item.status === 'retired') return 'other';
@@ -899,385 +907,258 @@ export function InventoryPage() {
     }
   };
 
+  const metricCards: MetricCard[] = [
+    { label: "Total SKU types", value: stats.totalSku, note: "Inventory records in the current view", badge: "All", progress: 100, icon: Package, tone: "blue" },
+    { label: "Available units", value: stats.availableUnits, note: "Units currently ready for use", badge: stats.availableUnits ? "Ready" : "None", progress: shareOf(stats.availableUnits, stats.totalStock), icon: ShieldCheck, tone: "emerald" },
+    { label: "Departments", value: stats.departments, note: "Departments represented in this view", badge: "Scope", progress: 100, icon: Building2, tone: "amber" },
+    { label: "Total stock", value: stats.totalStock, note: "Total recorded units across inventory", badge: `${stats.totalStock} units`, progress: 100, icon: History, tone: "violet" },
+  ];
+
+  const inventoryColumns: DataColumn<InventoryItem>[] = [
+    {
+      key: "code",
+      header: "Item ID",
+      render: (item) => (
+        <span className="text-[11px] font-pmedium text-[#2563EB]">{item.inventoryCode || "—"}</span>
+      ),
+    },
+    {
+      key: "name",
+      header: "Item name",
+      render: (item) => (
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/60 bg-slate-100">
+            <Package className="text-slate-500" size={16} />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-[12px] font-pmedium text-[#0F172A]">{item.name}</p>
+            {item.unit ? <p className="mt-0.5 text-[10px] text-slate-400">{item.unit}</p> : null}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "category",
+      header: "Category",
+      render: (item) =>
+        item.category ? (
+          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider text-slate-600">
+            {item.category}
+          </span>
+        ) : (
+          <span className="text-slate-300">—</span>
+        ),
+    },
+    {
+      key: "department",
+      header: "Owning dept",
+      render: (item) => (
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-pmedium text-slate-700">
+          <Building2 size={12} className="text-slate-400" />
+          {item.department || "—"}
+        </span>
+      ),
+    },
+    ...(unitScope !== "current"
+      ? [{
+          key: "unit",
+          header: "Unit",
+          render: (item: InventoryItem) => <span className="text-[11px] font-pmedium text-slate-600">{item.unitName || "—"}</span>,
+        } as DataColumn<InventoryItem>]
+      : []),
+    {
+      key: "available",
+      header: "Available / Total",
+      render: (item) => {
+        const isLow = (item.availableQuantity || 0) <= LOW_STOCK_THRESHOLD && (item.availableQuantity || 0) > 0;
+        const isOut = (item.availableQuantity || 0) === 0;
+        return (
+          <div className="text-[12px] font-pmedium text-[#0F172A]">
+            <span className={isOut ? "text-red-600" : isLow ? "text-amber-700" : "text-slate-900"}>
+              {item.availableQuantity}
+            </span>
+            <span className="ml-1 text-[10px] text-slate-400">/ {item.totalQuantity}</span>
+          </div>
+        );
+      },
+    },
+    {
+      key: "value",
+      header: "Unit value",
+      render: (item) => <span className="text-[11px] font-pmedium text-slate-700">{formatCurrency(Number(item.unitPrice) || 0)}</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (item) => {
+        const status = getStockStatusKey(item) === "out" ? "Out of Stock" : getStockStatusKey(item) === "low" ? "Low Stock" : (item.status === "maintenance" ? "Maintenance" : item.status === "retired" ? "Retired" : "In Stock");
+        return <span className={statusPillClass(status)}>{status}</span>;
+      },
+    },
+  ];
+
   return (
     <>
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-
-          {/* HEADER */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {isFounder ? 'Overall Inventory' : 'Assigned Dept Inventory'}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {isFounder
-                  ? 'Founder View: monitor all inventory, create stock, and execute global reallocations.'
-                  : 'Admin View: manage and transfer inventory for departments assigned to you.'}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
+      <PageShell>
+        <ModuleHeader
+          tourId="inventory-header"
+          icon={Warehouse}
+          title={isFounder ? "Overall Inventory" : "Assigned Dept Inventory"}
+          subtitle={isFounder
+            ? "Monitor all inventory, create stock, and execute global reallocations."
+            : "Manage and transfer inventory for departments assigned to you."}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
               {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
               {canManageInventory && (
                 <button
                   type="button"
                   onClick={openBulkInventoryModal}
-                  className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                  title="Bulk Upload"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-pmedium text-slate-600 transition hover:bg-slate-50"
+                  title="Bulk upload"
                 >
-                  <UploadCloud size={16} className="text-blue-500" />
-                  <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
+                  <UploadCloud size={15} className="text-blue-500" /> Bulk upload
                 </button>
               )}
               <ReportExportButton onClick={() => setShowExportModal(true)} />
             </div>
+          }
+        />
+
+        {errorMessage && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600 flex items-center justify-between">
+            <span>{errorMessage}</span>
+            <button onClick={() => setErrorMessage('')} className="text-red-400 hover:text-red-600"><X size={14} /></button>
           </div>
+        )}
 
-          {errorMessage && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600 flex items-center justify-between">
-              <span>{errorMessage}</span>
-              <button onClick={() => setErrorMessage('')} className="text-red-400 hover:text-red-600"><X size={14} /></button>
-            </div>
-          )}
-
-          {successMessage && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12px] font-semibold text-emerald-700 flex items-center justify-between">
-              <span>{successMessage}</span>
-              <button onClick={() => setSuccessMessage('')} className="text-emerald-400 hover:text-emerald-600"><X size={14} /></button>
-            </div>
-          )}
-
-          {/* STAT CARDS */}
-          <div data-tour="inventory-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {[
-              { label: 'Total SKU Types', value: stats.totalSku, icon: Package, iconBg: 'bg-slate-50 text-slate-600', border: '', labelClass: 'text-slate-400' },
-              { label: 'Available Units', value: stats.availableUnits, icon: ShieldCheck, iconBg: 'bg-blue-50 text-blue-600', border: 'border-l-4 border-l-blue-500', labelClass: 'text-blue-600' },
-              { label: 'Departments', value: stats.departments, icon: Building2, iconBg: 'bg-amber-50 text-amber-600', border: 'border-l-4 border-l-amber-500', labelClass: 'text-amber-600' },
-              { label: 'Total Stock', value: stats.totalStock, icon: History, iconBg: 'bg-emerald-50 text-emerald-600', border: 'border-l-4 border-l-emerald-500', labelClass: 'text-emerald-600' },
-            ].map((card, idx) => {
-              const Icon = card.icon;
-              return (
-                <div key={idx} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.border}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${card.labelClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconBg} shrink-0`}><Icon size={16} /></div>
-                </div>
-              );
-            })}
+        {successMessage && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12px] font-pmedium text-emerald-700 flex items-center justify-between">
+            <span>{successMessage}</span>
+            <button onClick={() => setSuccessMessage('')} className="text-emerald-400 hover:text-emerald-600"><X size={14} /></button>
           </div>
+        )}
 
-          {/* DATA PANEL */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+        <MetricCardGrid tourId="inventory-summary" columns={4} cards={metricCards} />
 
-            {/* Toolbar */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              <div data-tour="inventory-status-filter" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {[
-                  { key: 'All', label: 'All Stock' },
-                  { key: 'ok', label: 'OK' },
-                  { key: 'low', label: 'Low Stock' },
-                  { key: 'out', label: 'Out of Stock' },
-                ].map(({ key, label }) => (
-                  <button
-                    key={key}
-                    onClick={() => setStockStatusFilter(key as typeof stockStatusFilter)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-pmedium whitespace-nowrap transition-all ${
-                      stockStatusFilter === key
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {label}
-                  </button>
+        <DataTable
+          tableTourId="inventory-table"
+          searchTourId="inventory-search"
+          rows={processedInventory}
+          rowKey={(item) => String(item.recordId || item.id || item.inventoryCode || item.name)}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search item name or code..."
+          emptyText="No inventory items found. Try adjusting your filters or add a new item."
+          emptyIcon={Package}
+          stickyFirstColumn
+          filters={
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                data-tour="inventory-status-filter"
+                value={stockStatusFilter}
+                onChange={(e) => setStockStatusFilter(e.target.value as typeof stockStatusFilter)}
+                aria-label="Filter by stock status"
+                className={selectClass}
+              >
+                <option value="All">All statuses</option>
+                <option value="ok">In stock</option>
+                <option value="low">Low stock</option>
+                <option value="out">Out of stock</option>
+              </select>
+              <select
+                data-tour="inventory-department-filter"
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+                aria-label="Filter by department"
+                className={selectClass}
+              >
+                <option value="All">All departments</option>
+                {availableDepartments.map((dept) => (
+                  <option key={dept} value={dept}>{dept}</option>
                 ))}
-              </div>
-
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <div className="relative">
-                  <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]" size={13} />
-                  <select
-                    data-tour="inventory-department-filter"
-                    className="pl-9 pr-8 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-xl text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[120px]"
-                    value={departmentFilter}
-                    onChange={(e) => setDepartmentFilter(e.target.value)}
-                  >
-                    <option value="All">All Departments</option>
-                    {availableDepartments.map((dept) => (
-                      <option key={dept} value={dept}>{dept}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none" size={12} />
-                </div>
-                {categories.length > 0 && (
-                  <div className="relative">
-                    <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]" size={13} />
-                    <select
-                      data-tour="inventory-category-filter"
-                      className="pl-9 pr-8 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-xl text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[120px]"
-                      value={categoryFilter}
-                      onChange={(e) => setCategoryFilter(e.target.value)}
-                    >
-                      <option value="All">All Categories</option>
-                      {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none" size={12} />
-                  </div>
-                )}
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    data-tour="inventory-search"
-                    type="text"
-                    placeholder="Search item name or code..."
-                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-xl text-[12px] font-semibold text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-                {canManageInventory && (
-                  <button
-                    data-tour="inventory-add-btn"
-                    onClick={() => {
-                      setEditingItem(null);
-                      setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '', targetUnitId: '', resourceId: '' });
-                      setFloorMode('select');
-                      setWingMode('select');
-                      setIsAddStockOpen(true);
-                    }}
-                    className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
-                  >
-                    <Plus size={13} strokeWidth={3} /> ADD INVENTORY
-                  </button>
-                )}
-              </div>
+              </select>
+              {categories.length > 0 && (
+                <select
+                  data-tour="inventory-category-filter"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  aria-label="Filter by category"
+                  className={selectClass}
+                >
+                  <option value="All">All categories</option>
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              )}
             </div>
-
-            {/* Desktop Table */}
-            <div className="overflow-x-auto flex-1">
-              <table data-tour="inventory-table" className="hidden lg:table w-full text-left">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-5 py-4">Item ID</th>
-                    <th className="px-5 py-4 cursor-pointer select-none hover:text-slate-700 transition-colors" onClick={() => handleSort('name')}>
-                      <span className="flex items-center gap-1.5">Item Name <SortIcon field="name" /></span>
-                    </th>
-                    <th className="px-5 py-4">Category</th>
-                    <th className="px-5 py-4 cursor-pointer select-none hover:text-slate-700 transition-colors" onClick={() => handleSort('department')}>
-                      <span className="flex items-center gap-1.5">Owning Dept <SortIcon field="department" /></span>
-                    </th>
-                    {unitScope !== 'current' && <th className="px-5 py-4">Unit</th>}
-                    <th className="px-5 py-4 text-center cursor-pointer select-none hover:text-slate-700 transition-colors" onClick={() => handleSort('availableQuantity')}>
-                      <span className="flex items-center gap-1.5 justify-center">Available / Total <SortIcon field="availableQuantity" /></span>
-                    </th>
-                    <th className="px-5 py-4 text-center">Status</th>
-                    <th className="px-5 py-4 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {processedInventory.map((item) => {
-                    const isLowStock = (item.availableQuantity || 0) <= LOW_STOCK_THRESHOLD && (item.availableQuantity || 0) > 0;
-                    const isOut = (item.availableQuantity || 0) === 0;
-                    return (
-                      <tr key={item.id || item.recordId} className={`hover:bg-slate-50/50 transition-all group ${isOut ? 'bg-red-50/30' : isLowStock ? 'bg-amber-50/20' : ''}`}>
-                        <td className="px-5 py-4">
-                          <p className="text-[12px] font-pmedium text-slate-500 whitespace-nowrap">{item.inventoryCode || '--'}</p>
-                        </td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center shrink-0 border border-slate-200/60">
-                              <Package className="text-slate-500" size={16} />
-                            </div>
-                            <p className="text-[12px] font-pmedium text-[#0F172A] truncate min-w-0">{item.name}</p>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4">
-                          {item.category ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-pmedium uppercase tracking-wider bg-slate-50 text-slate-600 border border-slate-100">
-                              {item.category}
-                            </span>
-                          ) : (
-                            <span className="text-slate-300 text-[12px]">--</span>
-                          )}
-                        </td>
-                        <td className="px-5 py-4">
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200/60 shadow-sm text-slate-600 rounded-lg text-[11px] font-pmedium tracking-wide">
-                            <Building2 size={11} className="text-slate-400" /> {item.department}
-                          </span>
-                        </td>
-                        {unitScope !== 'current' && (
-                          <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{item.unitName || '—'}</td>
-                        )}
-                        <td className="px-5 py-4 text-center">
-                          <p className="font-pmedium text-[#0F172A] text-sm">
-                            {item.availableQuantity} <span className="text-[10px] text-slate-400 font-pmedium ml-1">/ {item.totalQuantity}</span>
-                          </p>
-                        </td>
-                        <td className="px-5 py-4 text-center">
-                          <StockStatusBadge status={item.status} availableQuantity={item.availableQuantity} />
-                        </td>
-                        <td className="px-5 py-4 text-center">
-                          <div className="flex items-center justify-center gap-1.5">
-                            {canManageInventory && (
-                              <button
-                                onClick={() => {
-                                  setActiveInventoryItem(item);
-                                  setUpdateStockData({ actionType: 'increase', quantity: '', reason: '', resourceId: '' });
-                                  setIsUpdateStockModalOpen(true);
-                                }}
-                                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 rounded-lg transition-all"
-                                title="Update / Consume Stock"
-                              >
-                                <RefreshCw size={15} strokeWidth={2.5} />
-                              </button>
-                            )}
-                            {canManageInventory && item.availableQuantity > 0 && (
-                              <button
-                                onClick={() => {
-                                  setActiveInventoryItem(item);
-                                  setTransferData({ targetDepartment: '', quantity: '' });
-                                  setIsTransferStockOpen(true);
-                                }}
-                                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-indigo-100 hover:text-indigo-700 rounded-lg transition-all"
-                                title="Transfer"
-                              >
-                                <ArrowRightLeft size={15} strokeWidth={2.5} />
-                              </button>
-                            )}
-                            {canManageInventory && (
-                              <button
-                                onClick={() => openEditItem(item)}
-                                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all"
-                                title="Edit"
-                              >
-                                <Pencil size={15} strokeWidth={2.5} />
-                              </button>
-                            )}
-                            <button
-                              onClick={() => setViewingItem(item)}
-                              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                              title="View Details"
-                            >
-                              <Eye size={15} strokeWidth={2.5} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {processedInventory.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-20 text-center">
-                        <div className="flex flex-col items-center gap-3">
-                          <div className="w-16 h-16 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center">
-                            <Package className="text-slate-300" size={28} />
-                          </div>
-                          <p className="text-slate-500 font-semibold text-sm">No inventory items found</p>
-                          <p className="text-slate-400 text-[11px] max-w-xs">
-                            {searchQuery || departmentFilter !== 'All' || categoryFilter !== 'All'
-                              ? 'Try adjusting your filters or search query.'
-                              : 'Click "ADD INVENTORY" to create your first item.'}
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-
-              {/* Mobile Cards */}
-              <div data-tour="inventory-table" className="flex flex-col gap-3 lg:hidden p-3 sm:p-4 bg-slate-50/30">
-                {processedInventory.map((item) => {
-                  const isLowStock = (item.availableQuantity || 0) <= LOW_STOCK_THRESHOLD && (item.availableQuantity || 0) > 0;
-                  const isOut = (item.availableQuantity || 0) === 0;
-                  return (
-                    <div key={item.id || item.recordId} className={`bg-white border border-slate-200/60 shadow-sm rounded-[20px] p-4 sm:p-5 flex flex-col gap-3 ${isOut ? 'border-red-200' : isLowStock ? 'border-amber-200' : ''}`}>
-                      <div className="flex justify-between items-start">
-                        <div className="flex items-start gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-slate-50 flex items-center justify-center shrink-0 border border-slate-100">
-                            <Package className="text-[#2563EB]" size={16} />
-                          </div>
-                          <div className="min-w-0">
-                            {item.inventoryCode && (
-                              <p className="text-[9px] font-pmedium text-slate-400 mb-0.5">{item.inventoryCode}</p>
-                            )}
-                            <h3 className="text-[13px] font-pmedium text-[#0F172A] leading-tight truncate">{item.name}</h3>
-                            {item.category && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-pmedium uppercase tracking-wider bg-slate-50 text-slate-600 border border-slate-100 mt-1">
-                                {item.category}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <StockStatusBadge status={item.status} availableQuantity={item.availableQuantity} />
-                      </div>
-                      <div className="grid grid-cols-2 gap-3 bg-slate-50/80 rounded-xl p-3 border border-slate-100">
-                        <div>
-                          <p className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest mb-0.5">Owning Dept</p>
-                          <p className="text-[11px] font-bold text-[#0F172A] truncate flex items-center gap-1"><Building2 size={10} className="text-slate-400" /> {item.department}</p>
-                        </div>
-                        <div>
-                          <p className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest mb-0.5">Avail / Total</p>
-                          <p className="text-[11px] font-bold text-[#0F172A]">{item.availableQuantity} <span className="text-slate-500 font-medium">/ {item.totalQuantity}</span></p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2 pt-2 border-t border-slate-100">
-                        {canManageInventory && (
-                          <button
-                            onClick={() => {
-                              setActiveInventoryItem(item);
-                              setUpdateStockData({ actionType: 'increase', quantity: '', reason: '', resourceId: '' });
-                              setIsUpdateStockModalOpen(true);
-                            }}
-                            className="py-2 px-3 bg-white border border-slate-200 text-emerald-700 rounded-xl text-[11px] hover:bg-emerald-50 font-pmedium transition-all shadow-sm flex items-center justify-center"
-                          >
-                            <RefreshCw size={14} />
-                          </button>
-                        )}
-                        {canManageInventory && item.availableQuantity > 0 && (
-                          <button
-                            onClick={() => {
-                              setActiveInventoryItem(item);
-                              setTransferData({ targetDepartment: '', quantity: '' });
-                              setIsTransferStockOpen(true);
-                            }}
-                            className="flex-1 py-2 bg-white border border-[#2563EB] text-[#2563EB] rounded-xl text-[11px] hover:bg-blue-50 font-pmedium transition-all shadow-sm flex items-center justify-center gap-1.5"
-                          >
-                            <ArrowRightLeft size={13} /> Transfer
-                          </button>
-                        )}
-                        {canManageInventory && (
-                          <button
-                            onClick={() => openEditItem(item)}
-                            className="py-2 px-3 bg-white border border-slate-200 text-amber-700 rounded-xl text-[11px] hover:bg-amber-50 font-pmedium transition-all shadow-sm flex items-center justify-center"
-                          >
-                            <Pencil size={14} />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => setViewingItem(item)}
-                          className="flex-1 py-2 bg-slate-900 border border-slate-900 rounded-xl text-white font-pmedium hover:bg-slate-800 transition-all flex items-center justify-center gap-1.5 shadow-sm"
-                        >
-                          <Eye size={14} /> View
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-                {processedInventory.length === 0 && (
-                  <div className="p-10 text-center text-slate-500 font-semibold bg-white rounded-[20px] border border-slate-200/60 shadow-sm">
-                    <Package size={24} className="mx-auto text-slate-300 mb-2" />
-                    <p>No inventory items found</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Click "ADD INVENTORY" to get started.</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </PageFrame>
+          }
+          toolbarActions={
+            canManageInventory ? (
+              <button
+                type="button"
+                data-tour="inventory-add-btn"
+                onClick={() => {
+                  setEditingItem(null);
+                  setAddStockData({ name: '', category: 'Physical', department: defaultDepartment, quantity: '', unit: '', unitPrice: '', floor: '', wing: '', targetUnitId: '', resourceId: '' });
+                  setFloorMode('select');
+                  setWingMode('select');
+                  setIsAddStockOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
+              >
+                <Plus size={13} strokeWidth={3} /> Add inventory
+              </button>
+            ) : undefined
+          }
+          columns={inventoryColumns}
+          actions={(item) => (
+            <>
+              <button
+                onClick={() => setViewingItem(item)}
+                className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+                title="View Details"
+              >
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
+              {canManageInventory && (
+                <button
+                  onClick={() => openEditItem(item)}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-amber-100 hover:text-amber-700"
+                  title="Edit"
+                >
+                  <Pencil size={15} strokeWidth={2.5} />
+                </button>
+              )}
+              {canManageInventory && (item.availableQuantity || 0) > 0 && (
+                <button
+                  onClick={() => {
+                    setActiveInventoryItem(item);
+                    setTransferData({ targetDepartment: '', quantity: '' });
+                    setIsTransferStockOpen(true);
+                  }}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-indigo-100 hover:text-indigo-700"
+                  title="Transfer Stock"
+                >
+                  <ArrowRightLeft size={15} strokeWidth={2.5} />
+                </button>
+              )}
+              {canManageInventory && (
+                <button
+                  onClick={() => {
+                    setActiveInventoryItem(item);
+                    setUpdateStockData({ actionType: 'increase', quantity: '', reason: '', resourceId: '' });
+                    setIsUpdateStockModalOpen(true);
+                  }}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-emerald-100 hover:text-emerald-700"
+                  title="Update Stock"
+                >
+                  <RefreshCw size={15} strokeWidth={2.5} />
+                </button>
+              )}
+            </>
+          )}
+        />
+      </PageShell>
 
       <BulkUploadModal
         open={bulkInventoryModal}
@@ -1855,9 +1736,8 @@ export function InventoryPage() {
           </div>
         )}
       </AnimatePresence>
-    </div>
 
-    <ExportReportModal
+      <ExportReportModal
       isOpen={showExportModal}
       onClose={() => setShowExportModal(false)}
       title="Export Inventory Report"

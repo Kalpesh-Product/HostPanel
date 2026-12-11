@@ -19,7 +19,10 @@ import {
   XCircle,
 } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import meetingRoomBannerImage from "../../assets/meeting-room-banner.jpg";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
@@ -268,51 +271,6 @@ function RecordCountChip({ count }: { count: number }) {
     <span className="shrink-0 rounded-md bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium text-blue-700">
       {count} records
     </span>
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-        ) : null}
-      </div>
-    </div>
   );
 }
 
@@ -825,6 +783,81 @@ export default function MeetingRoomManagementPage() {
     (room) => room.bookings > 0,
   );
 
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Bookable rooms",
+      value: stats.totalRooms,
+      note: `${stats.meetingRooms} meeting rooms \u00b7 ${stats.conferenceRooms} conference rooms`,
+      badge: "Rooms",
+      progress: share(stats.totalRooms, stats.totalRooms),
+      icon: DoorOpen,
+      tone: "blue",
+    },
+    {
+      label: "Seat capacity",
+      value: stats.totalSeats,
+      note: `Average ${stats.averageSeats} seats per room`,
+      badge: "Seats",
+      icon: Users,
+      tone: "violet",
+    },
+    {
+      label: "Bookings today",
+      value: stats.todayBookings,
+      note: `${stats.inProgress} in progress \u00b7 ${stats.todaySchedule.length} on today's schedule`,
+      badge: "Today",
+      progress: share(stats.inProgress, stats.todayBookings),
+      icon: CalendarCheck,
+      tone: "emerald",
+    },
+    {
+      label: "Month-to-date utilisation",
+      value: `${stats.utilisation}%`,
+      note: `${stats.monthHours.toFixed(1)} booked hrs of ${stats.availableHours} available (${BOOKABLE_HOURS_PER_DAY}h/day)`,
+      badge: stats.utilisation ? "In use" : "Empty",
+      progress: stats.utilisation,
+      icon: CircleGauge,
+      tone: "cyan",
+    },
+    {
+      label: "Upcoming (7 days)",
+      value: stats.upcoming.length,
+      note: "Confirmed and pending future bookings",
+      badge: "Next 7 days",
+      icon: CalendarClock,
+      tone: "amber",
+    },
+    {
+      label: "Booked revenue",
+      value: currency(commercial.revenueFiscalYear),
+      note: `${fiscalYearLabel} \u00b7 ${commercial.paidBookings} paid bookings`,
+      badge: fiscalYearLabel,
+      icon: IndianRupee,
+      tone: "emerald",
+    },
+    {
+      label: "Pending payments",
+      value: currency(commercial.pendingPaymentAmount),
+      note: `${commercial.pendingPaymentCount} bookings awaiting payment`,
+      badge: commercial.pendingPaymentCount ? "To collect" : "Clear",
+      progress: share(commercial.pendingPaymentCount, scopedBookings.length),
+      icon: Wallet,
+      tone: "rose",
+    },
+    {
+      label: "Cancellation rate",
+      value: `${stats.cancellationRate}%`,
+      note: `${stats.cancelledCount} of ${scopedBookings.length} bookings cancelled`,
+      badge: stats.cancelledCount ? "Review" : "Clear",
+      progress: stats.cancellationRate,
+      icon: XCircle,
+      tone: "slate",
+    },
+  ];
+
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
@@ -916,90 +949,25 @@ export default function MeetingRoomManagementPage() {
           </div>
         ) : null}
 
-        {/* Banner above is header-only; every number lives here instead, once. */}
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, key) => (
               <div
                 key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile
-              icon={<DoorOpen size={20} />}
-              label="Bookable rooms"
-              value={stats.totalRooms}
-              sub={`${stats.meetingRooms} meeting rooms · ${stats.conferenceRooms} conference rooms`}
-            />
-            <StatTile
-              icon={<Users size={20} />}
-              label="Seat capacity"
-              value={stats.totalSeats}
-              sub={`Average ${stats.averageSeats} seats per room`}
-            />
-            <StatTile
-              icon={<CalendarCheck size={20} />}
-              label="Bookings today"
-              value={stats.todayBookings}
-              sub={`${stats.inProgress} in progress · ${stats.todaySchedule.length} on today's schedule`}
-            />
-            <StatTile
-              icon={<CircleGauge size={20} />}
-              label="Month-to-date utilisation"
-              value={`${stats.utilisation}%`}
-              sub={`${stats.monthHours.toFixed(1)} booked hrs of ${stats.availableHours} available (${BOOKABLE_HOURS_PER_DAY}h/day)`}
-              status="success"
-            />
-            <StatTile
-              icon={<CalendarClock size={20} />}
-              label="Upcoming (7 days)"
-              value={stats.upcoming.length}
-              sub="Confirmed and pending future bookings"
-            />
-            <StatTile
-              icon={<IndianRupee size={20} />}
-              label="Booked revenue"
-              value={currency(commercial.revenueFiscalYear)}
-              sub={`${fiscalYearLabel} · ${commercial.paidBookings} paid bookings`}
-            />
-            <StatTile
-              icon={<Wallet size={20} />}
-              label="Pending payments"
-              value={currency(commercial.pendingPaymentAmount)}
-              sub={`${commercial.pendingPaymentCount} bookings awaiting payment`}
-              status={
-                commercial.pendingPaymentCount > 0 ? "attention" : "success"
-              }
-            />
-            <StatTile
-              icon={<XCircle size={20} />}
-              label="Cancellation rate"
-              value={`${stats.cancellationRate}%`}
-              sub={`${stats.cancelledCount} of ${scopedBookings.length} bookings cancelled`}
-              status={stats.cancellationRate > 15 ? "attention" : "success"}
-            />
-          </div>
+          <MetricCardGrid
+            tourId="meeting-room-management-stats"
+            columns={4}
+            cards={metricCards}
+          />
         )}
 
         <div className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-sm font-pmedium text-slate-900">
-                Manage meeting room operations
-              </p>
-              <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-                Open the underlying records used by this dashboard.
-                {lastUpdated
-                  ? ` Last refreshed ${lastUpdated.toLocaleTimeString("en-IN", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}.`
-                  : ""}
-              </p>
-            </div>
+          <div className="mb-2 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={() => setRefreshKey((key) => key + 1)}
@@ -1009,40 +977,49 @@ export default function MeetingRoomManagementPage() {
               Refresh
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <DashboardModuleCard
-              icon={<CalendarCheck />}
-              title="Meeting Room Booking"
-              route="/meetings/meeting-rooms"
-              state={{ fromSection: "meeting-room-management" }}
-              description="Create and manage room bookings"
-              color="#2563EB"
-            />
-            <DashboardModuleCard
-              icon={<Ticket />}
-              title="All Bookings"
-              route="/department-accesses/administration-department/bookings"
-              state={{ fromSection: "meeting-room-management" }}
-              description="Review complete booking activity"
-              color="#4F46E5"
-            />
-            <DashboardModuleCard
-              icon={<Tag />}
-              title="Resource & Pricing"
-              route="/key-apps/meeting-room-management/resource-pricing"
-              state={{ fromSection: "meeting-room-management" }}
-              description="Rooms, availability, packages, and rates"
-              color="#7C3AED"
-            />
-            <DashboardModuleCard
-              icon={<ShoppingCart />}
-              title="Meeting Room Architecture"
-              route="/department-accesses/sales-department/sales-architecture?vertical=meeting-room"
-              state={{ fromSection: "meeting-room-management" }}
-              description="Meeting-room resource and space structure"
-              color="#F59E0B"
-            />
-          </div>
+          <ModuleGridSection
+            tourId="meeting-room-management-modules"
+            title="Manage meeting room operations"
+            description={`Open the underlying records used by this dashboard.${lastUpdated ? ` Last refreshed ${lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}.` : ""}`}
+            items={[
+              {
+                icon: <CalendarCheck size={19} />,
+                title: "Meeting Room Booking",
+                route: "/meetings/meeting-rooms",
+                state: { fromSection: "meeting-room-management" },
+                description: "Create and manage room bookings",
+                color: "#2563EB",
+                meta: `${stats.todayBookings} today`,
+              },
+              {
+                icon: <Ticket size={19} />,
+                title: "All Bookings",
+                route: "/department-accesses/administration-department/bookings",
+                state: { fromSection: "meeting-room-management" },
+                description: "Review complete booking activity",
+                color: "#4F46E5",
+                meta: `${stats.upcoming.length} upcoming`,
+              },
+              {
+                icon: <Tag size={19} />,
+                title: "Resource & Pricing",
+                route: "/key-apps/meeting-room-management/resource-pricing",
+                state: { fromSection: "meeting-room-management" },
+                description: "Rooms, availability, packages, and rates",
+                color: "#7C3AED",
+                meta: `${stats.totalSeats} seats`,
+              },
+              {
+                icon: <ShoppingCart size={19} />,
+                title: "Meeting Room Architecture",
+                route: "/department-accesses/sales-department/sales-architecture?vertical=meeting-room",
+                state: { fromSection: "meeting-room-management" },
+                description: "Meeting-room resource and space structure",
+                color: "#F59E0B",
+                meta: `${stats.totalRooms} rooms`,
+              },
+            ]}
+          />
         </div>
 
         {/* ───────────────────────── Charts — everything visual lives here ───────────────────────── */}

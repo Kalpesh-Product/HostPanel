@@ -15,7 +15,10 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
@@ -27,7 +30,7 @@ import { getWebsiteLeads } from "../../services/sales-leads";
 import { axiosPrivate } from "../../utils/axios";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
-import { isModuleUsable, getModuleGridClass } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 
 type Row = Record<string, any>;
 type DashboardData = { leads: Row[]; reviews: Row[]; finance: Row | null };
@@ -150,49 +153,6 @@ function Panel({
       </div>
       <div className={bodyClassName}>{children}</div>
     </section>
-  );
-}
-
-function Stat({
-  icon,
-  label,
-  value,
-  sub,
-  state = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: ReactNode;
-  sub: string;
-  state?: "default" | "success" | "attention";
-}) {
-  const styles = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[state]}`}>
-      <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${styles[state]}`}
-      >
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
   );
 }
 
@@ -486,11 +446,90 @@ export default function TechWorkspaceDashboardPage() {
     xaxis: { categories: monthlyLeads.map((row) => row.label) },
     colors: ["#2563EB"],
   };
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const metricCards: MetricCard[] = [
+    {
+      label: "Website leads",
+      value: data.leads.length,
+      note: "All captured website enquiries",
+      badge: "Leads",
+      progress: data.leads.length ? 100 : 0,
+      icon: NotebookText,
+      tone: "blue",
+    },
+    {
+      label: "New leads",
+      value: stats.newLeads,
+      note: "New enquiries awaiting action",
+      badge: stats.newLeads ? "Follow up" : "Clear",
+      progress: share(stats.newLeads, data.leads.length),
+      icon: Target,
+      tone: "amber",
+    },
+    {
+      label: "In follow-up",
+      value: stats.progressing,
+      note: "Contacted and qualified leads",
+      badge: "Pipeline",
+      progress: share(stats.progressing, data.leads.length),
+      icon: TrendingUp,
+      tone: "cyan",
+    },
+    {
+      label: "Converted leads",
+      value: stats.converted,
+      note: `${stats.conversion}% overall conversion`,
+      badge: "Converted",
+      progress: stats.conversion,
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Website reviews",
+      value: data.reviews.length,
+      note: `${stats.pendingReviews} awaiting moderation`,
+      badge: "Reviews",
+      progress: data.reviews.length ? 100 : 0,
+      icon: MessageSquareText,
+      tone: "violet",
+    },
+    {
+      label: "Published reviews",
+      value: stats.approvedReviews,
+      note: "Approved or visible on website",
+      badge: "Live",
+      progress: share(stats.approvedReviews, data.reviews.length),
+      icon: BadgeCheck,
+      tone: "emerald",
+    },
+    {
+      label: "Average rating",
+      value: stats.averageRating ? stats.averageRating.toFixed(1) : "—",
+      note: "Across submitted website reviews",
+      badge: "Out of 5",
+      progress: share(stats.averageRating, 5),
+      icon: Star,
+      tone: "amber",
+    },
+    {
+      label: "Actual spent",
+      value: money(budget.actual),
+      note: `${money(budget.remaining)} budget remaining`,
+      badge: "Technology",
+      progress: share(budget.actual, budget.projected),
+      icon: CircleGauge,
+      tone: "rose",
+    },
+  ];
 
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <div
+          data-tour="tech-dept-banner"
+          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
+        >
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={techBannerImage}
@@ -550,67 +589,20 @@ export default function TechWorkspaceDashboardPage() {
           </div>
         ) : null}
         {loading || access.isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, key) => (
               <div
                 key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat
-              icon={<NotebookText size={20} />}
-              label="Website leads"
-              value={data.leads.length}
-              sub="All captured website enquiries"
-            />
-            <Stat
-              icon={<Target size={20} />}
-              label="New leads"
-              value={stats.newLeads}
-              sub="New enquiries awaiting action"
-              state={stats.newLeads ? "attention" : "success"}
-            />
-            <Stat
-              icon={<TrendingUp size={20} />}
-              label="In follow-up"
-              value={stats.progressing}
-              sub="Contacted and qualified leads"
-            />
-            <Stat
-              icon={<CheckCircle2 size={20} />}
-              label="Converted leads"
-              value={stats.converted}
-              sub={`${stats.conversion}% overall conversion`}
-              state="success"
-            />
-            <Stat
-              icon={<MessageSquareText size={20} />}
-              label="Website reviews"
-              value={data.reviews.length}
-              sub={`${stats.pendingReviews} awaiting moderation`}
-            />
-            <Stat
-              icon={<BadgeCheck size={20} />}
-              label="Published reviews"
-              value={stats.approvedReviews}
-              sub="Approved or visible on website"
-              state="success"
-            />
-            <Stat
-              icon={<Star size={20} />}
-              label="Average rating"
-              value={stats.averageRating ? stats.averageRating.toFixed(1) : "—"}
-              sub="Across submitted website reviews"
-            />
-            <Stat
-              icon={<CircleGauge size={20} />}
-              label="Actual spent"
-              value={money(budget.actual)}
-              sub={`${money(budget.remaining)} budget remaining`}
-              state={budget.remaining ? "default" : "attention"}
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="tech-dept-stats"
+              columns={4}
+              cards={metricCards}
             />
           </div>
         )}
@@ -696,40 +688,40 @@ export default function TechWorkspaceDashboardPage() {
         ) : null}
 
         <section className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-pmedium text-slate-900">
-                Manage tech operations
-              </h2>
-              <p className="mt-1 text-[10px] text-slate-500">
-                Open the same enabled modules available in the Tech Dashboard
-                dropdown.
-              </p>
-            </div>
+          <div className="mb-2 flex items-center justify-end">
             <button
               type="button"
               onClick={() => setRefresh((value) => value + 1)}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-slate-600 hover:border-blue-200 hover:text-blue-700"
+              disabled={loading}
+              className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-slate-600 transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-50"
             >
-              <RefreshCw size={13} /> Refresh
+              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />{" "}
+              Refresh
             </button>
           </div>
-          <div className={getModuleGridClass(modules.length)}>
-            {modules.map((module) => {
+          <ModuleGridSection
+            tourId="tech-dept-modules"
+            title="Manage tech operations"
+            description="Open the same enabled modules available in the Tech Dashboard dropdown."
+            columns={3}
+            items={modules.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{ fromSection: "tech-department" }}
-                />
-              );
+              const meta: Record<string, string> = {
+                "tech-website-builder": "Website delivery",
+                "website-leads": `${data.leads.length} leads`,
+                "website-review": `${data.reviews.length} reviews`,
+              };
+              return {
+                icon: <Icon size={19} />,
+                title: module.label,
+                route: module.route,
+                description: module.description,
+                color: module.color,
+                meta: meta[module.id],
+                state: { fromSection: "tech-department" },
+              };
             })}
-          </div>
+          />
         </section>
 
         {!loading && !access.isLoading ? (

@@ -5,6 +5,7 @@ import WebsiteTemplate from "../models/website/WebsiteTemplate.js";
 import Workspace from "../models/Workspace.js";
 import WebsiteLead from "../models/WebsiteLead.js";
 import HostUser from "../models/HostUser.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 
 const sanitizeValue = (value) => String(value || "").trim();
 const NOMADS_API_BASE_URL = sanitizeValue(
@@ -126,9 +127,9 @@ export const getLeads = async (req, res, next) => {
     const search = sanitizeValue(req.query?.search);
     const limit = req.query?.limit;
     const isNomadsScope = leadScope === "nomads";
-    const requestedWorkspaceId =
-      sanitizeValue(req.query?.workspaceId) ||
-      sanitizeValue(req.workspaceMembership?.workspace);
+    const requestedWorkspaceId = sanitizeValue(req.query?.workspaceId)
+      ? sanitizeValue(await resolveRequestedWorkspaceId(req))
+      : sanitizeValue(req.workspaceMembership?.workspace);
     const requestedCompanyId = sanitizeValue(req.query?.companyId);
 
     // Website leads use workspace as the strongest tenant boundary. Nomads data,

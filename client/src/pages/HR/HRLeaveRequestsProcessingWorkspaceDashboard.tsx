@@ -13,7 +13,8 @@ import {
   XCircle,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
 import PageFrame from "@/components/Pages/PageFrame";
@@ -25,10 +26,11 @@ import {
   getLeaveTypes,
 } from "@/services/leave-requests";
 import { useActivityPeriods, type ActivityBand } from "@/hooks/useActivityPeriods";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 
 type LeaveRecord = Record<string, any>;
@@ -87,11 +89,13 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
   const [holidays, setHolidays] = useState<LeaveRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const { unitScope, setUnitScope, isFounder, scopeParams } = useHrUnitScope();
 
   useEffect(() => {
     let cancelled = false;
+    setIsLoading(true);
     Promise.allSettled([
-      getLeaveRequests(),
+      getLeaveRequests(scopeParams),
       getLeaveQuotas(),
       getLeaveTypes({ includeInactive: true }),
       getHolidays(),
@@ -129,7 +133,7 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, isFounder]);
 
   const stats = useMemo(() => {
     const today = new Date().toLocaleDateString("en-CA", {
@@ -292,6 +296,17 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
           description="A live HR view of leave requests, employees currently away, leave policies, quota coverage, and the company calendar."
           tags={["Requests", "Approvals", "Quotas", "Calendar"]}
           image={leaveBannerImage}
+          rightSlot={
+            isFounder ? (
+              <div data-tour="hr-leave-processing-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : undefined
+          }
           moduleCount={5}
         />
 
@@ -304,28 +319,38 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
             {Array.from({ length: 8 }, (_, index) => <div key={index} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />)}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile icon={<ListChecks size={20} />} label="Total Requests" value={stats.total} sub="Leave requests in the HR queue" tone="blue" />
-            <DashboardStatTile icon={<Clock3 size={20} />} label="Pending" value={stats.pending} sub="Requests awaiting HR action" tone="amber" />
-            <DashboardStatTile icon={<CheckCircle2 size={20} />} label="Approved" value={stats.approved} sub="Approved leave requests" tone="green" />
-            <DashboardStatTile icon={<XCircle size={20} />} label="Rejected" value={stats.rejected} sub="Rejected leave requests" tone="rose" />
-            <DashboardStatTile icon={<UserCheck size={20} />} label="Currently On Leave" value={stats.currentlyOnLeave} sub="Approved leave active today" tone="cyan" />
-            <DashboardStatTile icon={<Tags size={20} />} label="Leave Types" value={stats.activeLeaveTypes} sub="Active leave types in the master" tone="violet" />
-            <DashboardStatTile icon={<Users size={20} />} label="Quota Records" value={stats.quotas} sub="Employee leave quota records" tone="slate" />
-            <DashboardStatTile icon={<CalendarDays size={20} />} label="Upcoming Calendar" value={stats.upcomingCalendarEntries} sub="Upcoming holidays and events" tone="green" />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="hr-leave-processing-stats"
+              columns={4}
+              cards={[
+                { label: "Total Requests", value: stats.total, note: "Leave requests in the HR queue", badge: "Queue", progress: stats.total ? 100 : 0, icon: ListChecks, tone: "blue" },
+                { label: "Pending", value: stats.pending, note: "Requests awaiting HR action", badge: "Pending", progress: stats.total ? Math.round((stats.pending / stats.total) * 100) : 0, icon: Clock3, tone: "amber" },
+                { label: "Approved", value: stats.approved, note: "Approved leave requests", badge: "Approved", progress: stats.total ? Math.round((stats.approved / stats.total) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+                { label: "Rejected", value: stats.rejected, note: "Rejected leave requests", badge: "Rejected", progress: stats.total ? Math.round((stats.rejected / stats.total) * 100) : 0, icon: XCircle, tone: "rose" },
+                { label: "Currently On Leave", value: stats.currentlyOnLeave, note: "Approved leave active today", badge: "Away", progress: stats.total ? Math.round((stats.currentlyOnLeave / stats.total) * 100) : 0, icon: UserCheck, tone: "cyan" },
+                { label: "Leave Types", value: stats.activeLeaveTypes, note: "Active leave types in the master", badge: "Types", progress: stats.activeLeaveTypes ? 100 : 0, icon: Tags, tone: "violet" },
+                { label: "Quota Records", value: stats.quotas, note: "Employee leave quota records", badge: "Quotas", progress: stats.quotas ? 100 : 0, icon: Users, tone: "slate" },
+                { label: "Upcoming Calendar", value: stats.upcomingCalendarEntries, note: "Upcoming holidays and events", badge: "Calendar", progress: stats.upcomingCalendarEntries ? 100 : 0, icon: CalendarDays, tone: "emerald" },
+              ]}
+            />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Leave processing modules</p>
-          <p className="mt-1 text-[10px] text-slate-500">Open the exact leave-processing workspace required for the current task.</p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <DashboardModuleCard icon={<ListChecks size={19} />} title="Leave Requests" route="/department-accesses/hr-department/leave-request-processing/requests" description="Review, approve, reject, and export employee leave requests" color="#2563EB" />
-            <DashboardModuleCard icon={<UserCheck size={19} />} title="Currently On Leave" route="/department-accesses/hr-department/leave-request-processing/current" description="See employees whose approved leave is active today" color="#0D9488" />
-            <DashboardModuleCard icon={<ShieldCheck size={19} />} title="Leave Master" route="/department-accesses/hr-department/leave-request-processing/master" description="Configure leave types and leave-policy definitions" color="#7C3AED" />
-            <DashboardModuleCard icon={<CircleDashed size={19} />} title="Leave Quotas" route="/department-accesses/hr-department/leave-request-processing/quotas" description="Assign leave types, balances, cycles, and carry-forward rules" color="#EA580C" />
-            <DashboardModuleCard icon={<CalendarCheck size={19} />} title="Holidays & Events" route="/department-accesses/hr-department/leave-request-processing/holidays" description="Manage company holidays, public holidays, and calendar events" color="#0891B2" />
-          </div>
+          <ModuleGridSection
+            tourId="hr-leave-processing-modules"
+            title="Leave processing modules"
+            description="Open the exact leave-processing workspace required for the current task."
+            columns={3}
+            items={[
+              { icon: <ListChecks size={19} />, title: "Leave Requests", route: "/department-accesses/hr-department/leave-request-processing/requests", description: "Review, approve, reject, and export employee leave requests", color: "#2563EB", meta: `${stats.total} requests` },
+              { icon: <UserCheck size={19} />, title: "Currently On Leave", route: "/department-accesses/hr-department/leave-request-processing/current", description: "See employees whose approved leave is active today", color: "#0D9488", meta: `${stats.currentlyOnLeave} on leave` },
+              { icon: <ShieldCheck size={19} />, title: "Leave Master", route: "/department-accesses/hr-department/leave-request-processing/master", description: "Configure leave types and leave-policy definitions", color: "#7C3AED", meta: `${stats.activeLeaveTypes} types` },
+              { icon: <CircleDashed size={19} />, title: "Leave Quotas", route: "/department-accesses/hr-department/leave-request-processing/quotas", description: "Assign leave types, balances, cycles, and carry-forward rules", color: "#EA580C", meta: `${stats.quotas} records` },
+              { icon: <CalendarCheck size={19} />, title: "Holidays & Events", route: "/department-accesses/hr-department/leave-request-processing/holidays", description: "Manage company holidays, public holidays, and calendar events", color: "#0891B2", meta: `${stats.upcomingCalendarEntries} upcoming` },
+            ]}
+          />
         </div>
 
         {!isLoading ? (

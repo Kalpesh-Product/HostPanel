@@ -3,10 +3,10 @@ import { axiosPrivate } from "../utils/axios";
 const unwrap = <T = any>(response: any): T =>
   response?.data?.data ?? response?.data ?? response;
 
-export const getHousekeepingOverview = async () => {
+export const getHousekeepingOverview = async (params?: Record<string, any>) => {
   const [tasksRes, staffRes] = await Promise.allSettled([
-    axiosPrivate.get("/api/housekeeping/tasks", { params: { limit: 1000 } }),
-    axiosPrivate.get("/api/housekeeping/staff", { params: { limit: 1000 } }),
+    axiosPrivate.get("/api/housekeeping/tasks", { params: { limit: 1000, ...params } }),
+    axiosPrivate.get("/api/housekeeping/staff", { params: { limit: 1000, ...params } }),
   ]);
 
   const tasks = tasksRes.status === "fulfilled"
@@ -95,8 +95,8 @@ export const updateHousekeepingTaskRequirements = async (
   return unwrap(response);
 };
 
-export const getHousekeepingStaffPerformance = async () => {
-  const response = await axiosPrivate.get("/api/housekeeping/staff/performance");
+export const getHousekeepingStaffPerformance = async (params?: Record<string, any>) => {
+  const response = await axiosPrivate.get("/api/housekeeping/staff/performance", { params });
   return unwrap(response);
 };
 

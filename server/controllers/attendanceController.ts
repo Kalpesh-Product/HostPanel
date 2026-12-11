@@ -294,7 +294,15 @@ export async function reviewCorrectionRequest(request, response, next) {
 
 export async function getHrAttendanceReview(request, response, next) {
   try {
-    const result = await getTeamAttendanceSnapshot(request.user, request.query);
+    const workspaceIds = await resolveWorkspaceScopeIds(request);
+    const results = await Promise.all(workspaceIds.map((workspaceId) =>
+      getTeamAttendanceSnapshot(request.user, { ...request.query, workspaceId })
+    ));
+    const result = results.length === 1 ? results[0] : {
+      ...results[0],
+      records: results.flatMap((entry) => entry.records || []),
+      allRecords: results.flatMap((entry) => entry.allRecords || entry.records || []),
+    };
     response.status(200).json({
       success: true,
       message: "HR attendance review loaded successfully.",

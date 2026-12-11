@@ -22,6 +22,8 @@ import {
 } from '@/services/housekeeping';
 import { updateEmployeeRecord } from '@/services/hr';
 import { getResources } from '@/services/resources';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderScopeRole } from '@/utils/unitScopeReads';
 import {
   getProxyAttendanceToday,
   proxyCheckInAttendance,
@@ -645,13 +647,17 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
   const [isSubmittingCorrection, setIsSubmittingCorrection] = useState(false);
   const [shiftOptions, setShiftOptions] = useState<{ id: string; name: string }[]>([]);
   const [resources, setResources] = useState<HKResource[]>([]);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
+  const scopeParams = isFounder && unitScope !== 'current' ? { workspaceId: unitScope } : {};
   const [isApplyLeaveModalOpen, setIsApplyLeaveModalOpen] = useState(false);
   const [viewingLeaveRequest, setViewingLeaveRequest] = useState<(EmployeeLeaveRequest & { employeeName?: string }) | null>(null);
 
   async function refreshOverview(showSpinner = false): Promise<void> {
     if (showSpinner) setIsLoading(true);
     try {
-      const response = await getHousekeepingOverview();
+      const response = await getHousekeepingOverview(scopeParams);
       const data = response?.data || {};
       setTasks(Array.isArray(data.tasks) ? data.tasks : []);
       setStaff(Array.isArray(data.staff) ? data.staff : []);
@@ -670,7 +676,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
 
   useEffect(() => {
     refreshOverview(true);
-  }, []);
+  }, [unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   useEffect(() => {
     getAttendanceSettings()
@@ -682,13 +688,13 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
   }, []);
 
   useEffect(() => {
-    getResources()
+    getResources(scopeParams)
       .then((response: any) => {
         const list = response?.data?.data?.resources || response?.data?.resources || [];
         setResources(Array.isArray(list) ? list : []);
       })
       .catch(() => setResources([]));
-  }, []);
+  }, [unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   async function loadHousekeepingEmployees(): Promise<HousekeepingEmployee[]> {
     setIsEmployeesLoading(true);
@@ -815,7 +821,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
     (async () => {
       setIsPerformanceLoading(true);
       try {
-        const response = await getHousekeepingStaffPerformance();
+        const response = await getHousekeepingStaffPerformance(scopeParams);
         const rows = response?.data?.performance || response?.performance || [];
         if (isMounted) setPerformance(Array.isArray(rows) ? rows : []);
       } catch (error: any) {
@@ -825,7 +831,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
       }
     })();
     return () => { isMounted = false; };
-  }, [activeTab]);
+  }, [activeTab, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const manualTasks = useMemo(
     () =>
@@ -1392,6 +1398,11 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {isFounder ? (
+                <div data-tour="admin-housekeeping-page-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                </div>
+              ) : null}
               <ReportExportButton
                 onClick={() => setShowExportModal(true)}
                 aria-label="Export housekeeping report"

@@ -10,11 +10,12 @@ import {
   ShieldCheck,
   Wrench,
 } from "lucide-react";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import ActivityPeriodChart from "../../components/graphs/ActivityPeriodChart";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "../../components/page/PageShell";
+import HeroBanner from "../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import assetBannerImage from "../../assets/assets-management-banner.jpg";
 import { getStoredUser } from "../../lib/auth-session";
 import { statusPillClass } from "../../lib/status-pill";
@@ -26,7 +27,6 @@ import { useActivityPeriods, type ActivityBand } from "../../hooks/useActivityPe
 
 type AssetRecord = Record<string, any>;
 type RequestRecord = Record<string, any>;
-type Tone = "blue" | "green" | "amber" | "violet" | "rose" | "slate";
 
 type AssetActivityEvent = { kind: "registered" | "assigned"; date: string; qty: number };
 
@@ -101,6 +101,8 @@ const assetAssignee = (asset: AssetRecord) => {
   );
 };
 
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
+
 const topGroups = (groups: Map<string, number>, limit = 5) => {
   const entries = [...groups.entries()].sort((left, right) => right[1] - left[1]);
   if (entries.length <= limit) return entries;
@@ -141,68 +143,6 @@ function SectionCard({
       </div>
       <div className={bodyClassName}>{children}</div>
     </section>
-  );
-}
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub: string;
-  tone?: Tone;
-}) {
-  const tones: Record<Tone, { icon: string; hover: string }> = {
-    blue: {
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-      hover: "hover:border-blue-200 hover:border-l-blue-600",
-    },
-    green: {
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-      hover: "hover:border-emerald-200 hover:border-l-emerald-500",
-    },
-    amber: {
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-      hover: "hover:border-amber-200 hover:border-l-amber-500",
-    },
-    violet: {
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-      hover: "hover:border-violet-200 hover:border-l-violet-500",
-    },
-    rose: {
-      icon: "border-l-rose-500 bg-rose-50 text-rose-700",
-      hover: "hover:border-rose-200 hover:border-l-rose-500",
-    },
-    slate: {
-      icon: "border-l-slate-500 bg-slate-100 text-slate-700",
-      hover: "hover:border-slate-300 hover:border-l-slate-500",
-    },
-  };
-
-  return (
-    <div
-      className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${tones[tone].hover}`}
-    >
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
   );
 }
 
@@ -422,175 +362,75 @@ export default function AssetsWorkspaceDashboard() {
       maximumFractionDigits: 0,
     });
 
-  return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          {(band === "owner" || band === "super_admin") && (
-            <UnitScopeSelector
-              value={unitScope}
-              onChange={setUnitScope}
-              variant="banner"
-              className="absolute right-6 top-5 z-10"
-            />
-          )}
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={assetBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3B82F6]/25 to-[#60A5FA]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[76%]">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Assets</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-lg text-[11px] font-pmedium leading-5 text-slate-500">
-                Live inventory, allocation, maintenance, requests, and asset
-                value within your role scope.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Inventory", "Allocations", "Maintenance", "Requests"].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                    >
-                      {tag}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+  const metricCards: MetricCard[] = [
+    { label: "Total units", value: stats.totalUnits, note: "Asset units visible within your role scope", badge: "All", progress: 100, icon: Boxes, tone: "blue" },
+    { label: "Allocated", value: stats.allocatedUnits, note: "Units assigned to departments or people", badge: `${stats.utilisation}%`, progress: stats.utilisation, icon: PackageCheck, tone: "emerald" },
+    { label: "Available", value: stats.availableUnits, note: "Units currently ready for allocation", badge: stats.availableUnits ? "Ready" : "None", progress: shareOf(stats.availableUnits, stats.totalUnits), icon: PackageOpen, tone: "cyan" },
+    { label: "Utilisation", value: `${stats.utilisation}%`, note: "Share of inventory currently allocated", badge: "Share", progress: stats.utilisation, icon: ShieldCheck, tone: "violet" },
+    { label: "In maintenance", value: stats.maintenance, note: "Units requiring repair or maintenance", badge: stats.maintenance ? "Action" : "Clear", progress: shareOf(stats.maintenance, stats.totalUnits), icon: Wrench, tone: "amber" },
+    { label: "Decommissioned", value: stats.decommissioned, note: "Retired and disposed inventory units", badge: stats.decommissioned ? "Retired" : "None", progress: shareOf(stats.decommissioned, stats.totalUnits), icon: Archive, tone: "slate" },
+    { label: "Pending requests", value: stats.pendingRequests, note: "Asset requests awaiting a decision", badge: stats.pendingRequests ? "Pending" : "Clear", progress: shareOf(stats.pendingRequests, requests.length), icon: ClipboardList, tone: "rose" },
+    { label: "Recorded value", value: formatCurrency(stats.totalValue), note: "Total recorded value of visible inventory", badge: "Value", progress: 100, icon: CircleDollarSign, tone: "emerald" },
+  ];
 
-        {loadError && !isLoading ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
-            <AlertTriangle size={16} /> {loadError}
+  return (
+    <PageShell>
+      <div className="relative">
+        {(band === "owner" || band === "super_admin") ? (
+          <div data-tour="assets-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
           </div>
         ) : null}
+        <HeroBanner
+          tourId="assets-dashboard-banner"
+          image={assetBannerImage}
+          titlePrimary="Assets"
+          titleAccent="Dashboard"
+          description="Live inventory, allocation, maintenance, requests, and asset value within your role scope."
+          tags={["Inventory", "Allocations", "Maintenance", "Requests"]}
+        />
+      </div>
 
-        {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 8 }, (_, index) => (
-              <div
-                key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile
-              icon={<Boxes size={20} />}
-              label="Total units"
-              value={stats.totalUnits}
-              sub="Asset units visible within your role scope"
-            />
-            <StatTile
-              icon={<PackageCheck size={20} />}
-              label="Allocated"
-              value={stats.allocatedUnits}
-              sub="Units assigned to departments or people"
-              tone="green"
-            />
-            <StatTile
-              icon={<PackageOpen size={20} />}
-              label="Available"
-              value={stats.availableUnits}
-              sub="Units currently ready for allocation"
-              tone="blue"
-            />
-            <StatTile
-              icon={<ShieldCheck size={20} />}
-              label="Utilisation"
-              value={`${stats.utilisation}%`}
-              sub="Share of inventory currently allocated"
-              tone="violet"
-            />
-            <StatTile
-              icon={<Wrench size={20} />}
-              label="In maintenance"
-              value={stats.maintenance}
-              sub="Units requiring repair or maintenance"
-              tone="amber"
-            />
-            <StatTile
-              icon={<Archive size={20} />}
-              label="Decommissioned"
-              value={stats.decommissioned}
-              sub="Retired and disposed inventory units"
-              tone="slate"
-            />
-            <StatTile
-              icon={<ClipboardList size={20} />}
-              label="Pending requests"
-              value={stats.pendingRequests}
-              sub="Asset requests awaiting a decision"
-              tone="rose"
-            />
-            <StatTile
-              icon={<CircleDollarSign size={20} />}
-              label="Recorded value"
-              value={formatCurrency(stats.totalValue)}
-              sub="Total recorded value of visible inventory"
-              tone="green"
-            />
-          </div>
-        )}
-
-        <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Manage assets</p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the asset views available for your role and department scope.
-          </p>
-          <div className={getModuleGridClass(modules.length)}>
-            {modules.map((module) => {
-              const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.title}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{
-                    fromSection: "assets-dashboard",
-                    moduleTitle: module.title,
-                  }}
-                />
-              );
-            })}
-          </div>
+      {loadError && !isLoading ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <AlertTriangle size={16} /> {loadError}
         </div>
+      ) : null}
 
-        {!isLoading ? (
-          <>
-            <div className="mb-4">
-              <SectionCard
+      {isLoading ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div
+              key={index}
+              className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+            />
+          ))}
+        </div>
+      ) : (
+        <MetricCardGrid tourId="assets-dashboard-stats" columns={4} cards={metricCards} />
+      )}
+
+      <ModuleGridSection
+        tourId="assets-dashboard-modules"
+        title="Manage assets"
+        description="Open the asset views available for your role and department scope."
+        items={modules.map((module) => {
+          const Icon = module.icon;
+          return {
+            icon: <Icon size={19} />,
+            title: module.title,
+            route: module.route,
+            description: module.description,
+            color: module.color,
+            state: { fromSection: "assets-dashboard", moduleTitle: module.title },
+          };
+        })}
+      />
+
+      {!isLoading ? (
+        <>
+          <div>
+            <SectionCard
                 title="Asset activity"
                 subtitle="Switch between fiscal-year, month, and week views to see units registered versus assigned."
               >
@@ -617,7 +457,7 @@ export default function AssetsWorkspaceDashboard() {
               </SectionCard>
             </div>
 
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <SectionCard
                 title="Allocation availability"
                 subtitle="Assigned inventory compared with units still ready to allocate."
@@ -669,7 +509,7 @@ export default function AssetsWorkspaceDashboard() {
               </SectionCard>
             </div>
 
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <SectionCard
                 title="Department-wise assets"
                 subtitle="Visible asset units distributed across owning departments."
@@ -810,7 +650,6 @@ export default function AssetsWorkspaceDashboard() {
             </SectionCard>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }
