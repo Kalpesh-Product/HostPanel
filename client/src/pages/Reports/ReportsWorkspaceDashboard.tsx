@@ -305,7 +305,9 @@ export default function ReportsWorkspaceDashboard() {
           ))}
         </div>
       ) : (
-        <MetricCardGrid tourId="reports-dashboard-stats" columns={4} cards={metricCards} />
+        <div className="mb-6">
+          <MetricCardGrid tourId="reports-dashboard-stats" columns={4} cards={metricCards} />
+        </div>
       )}
 
       <ModuleGridSection

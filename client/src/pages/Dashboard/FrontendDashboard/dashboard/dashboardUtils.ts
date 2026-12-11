@@ -15,6 +15,19 @@ const VISITOR_EQUIVALENT_MODULE_IDS = [
   "visitors-management",
 ];
 
+// Some finance surfaces ship WITH an existing finance grant instead of
+// requiring a second module toggle (see FINANCE_CHILD_MODULE_IDS in
+// client/src/components/Sidebar.tsx and workspaceModuleCatalog.ts on the
+// server — keep all three in lockstep).
+const FINANCE_CHILD_MODULE_IDS: Record<string, string> = {
+  "landlord-payables": "billing-payments",
+  "statutory-payments": "billing-payments",
+  cashflow: "accounting",
+  vendors: "finance-budget",
+  "client-invoices": "billing-payments",
+  insights: "accounting",
+};
+
 /**
  * True when a module is both included in the plan/workspace (enabled) and
  * actually granted to the current member. This is the single axis every
@@ -27,9 +40,10 @@ export const hasModuleUse = (
   enabledIds: Set<string>,
   moduleId: string,
 ): boolean => {
-  if (moduleId === "landlord-payables") {
-    if (enabledIds.has("landlord-payables") && grantedIds.has("landlord-payables")) return true;
-    if (enabledIds.has("billing-payments") && grantedIds.has("billing-payments")) return true;
+  const financeParentId = FINANCE_CHILD_MODULE_IDS[moduleId];
+  if (financeParentId) {
+    if (enabledIds.has(moduleId) && grantedIds.has(moduleId)) return true;
+    if (enabledIds.has(financeParentId) && grantedIds.has(financeParentId)) return true;
     return false;
   }
   const candidates =
@@ -62,40 +76,17 @@ export const isModuleUsable = (
 };
 
 /**
- * Lets small module sets use the complete row instead of leaving the fixed
- * four/five-column gaps used by dense dashboards. Every returned Tailwind
- * class is literal so the production build can discover it safely.
+ * Module-card grids (per plan, per department, per role) wrap with flexbox
+ * instead of a fixed-column grid. A fixed `grid-cols-N` leaves a trailing
+ * row of 1-2 cards stranded at column width instead of spanning the line —
+ * picking a "nicer" N (the previous approach) only shrinks that gap, it
+ * can't remove it for every count. `grow` lets each row's own cards share
+ * out whatever width is left, so a short last row always fills the line.
  */
-export const getModuleGridClass = (count: number): string => {
-  if (count <= 1) return "grid grid-cols-1 gap-4";
-  if (count === 2) return "grid grid-cols-1 gap-4 sm:grid-cols-2";
-  if (count === 3) {
-    return "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
-  }
-  if (count === 4) {
-    return "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4";
-  }
-  if (
-    count === 5 ||
-    count === 9 ||
-    count === 10 ||
-    count === 13 ||
-    count === 14 ||
-    count === 15
-  ) {
-    return "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
-  }
-  if (
-    count === 7 ||
-    count === 8 ||
-    count === 11 ||
-    count === 12 ||
-    count >= 16
-  ) {
-    return "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
-  }
-  return "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
-};
+export const getModuleGridClass = (): string => "flex flex-wrap gap-4";
+
+/** Apply to each card rendered inside a getModuleGridClass container. */
+export const MODULE_CARD_ITEM_CLASS = "grow basis-[230px] max-w-full";
 
 export const resolveWorkspaceId = (storedUser: any): string =>
   String(

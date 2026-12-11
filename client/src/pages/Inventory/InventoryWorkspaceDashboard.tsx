@@ -375,7 +375,9 @@ export default function InventoryWorkspaceDashboard() {
           ))}
         </div>
       ) : (
-        <MetricCardGrid tourId="inventory-dashboard-stats" columns={4} cards={metricCards} />
+        <div className="mb-6">
+          <MetricCardGrid tourId="inventory-dashboard-stats" columns={4} cards={metricCards} />
+        </div>
       )}
 
       <ModuleGridSection

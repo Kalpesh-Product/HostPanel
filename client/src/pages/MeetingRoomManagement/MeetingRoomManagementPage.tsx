@@ -959,11 +959,13 @@ export default function MeetingRoomManagementPage() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="meeting-room-management-stats"
-            columns={4}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="meeting-room-management-stats"
+              columns={4}
+              cards={metricCards}
+            />
+          </div>
         )}
 
         <div className="mb-6">

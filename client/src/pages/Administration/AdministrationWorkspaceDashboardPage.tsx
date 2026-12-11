@@ -832,7 +832,7 @@ export default function AdministrationWorkspaceDashboardPage() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <header className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <header data-tour="administration-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={administrationBannerImage}
@@ -912,14 +912,16 @@ export default function AdministrationWorkspaceDashboardPage() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="administration-dept-stats"
-            columns={4}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="administration-dept-stats"
+              columns={4}
+              cards={metricCards}
+            />
+          </div>
         )}
         {!isLoading ? (
-          <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <section data-tour="administration-dept-activity" className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <TeamLiveStatusCard
               department="administration"
               viewAllRoute="/department-accesses/administration-department/bookings"
@@ -931,7 +933,7 @@ export default function AdministrationWorkspaceDashboardPage() {
           </section>
         ) : null}
         {!isLoading ? (
-          <section className="mb-6">
+          <section data-tour="administration-dept-overview" className="mb-6">
             <div className="mb-3">
               <h2 className="text-sm font-pmedium text-slate-900">
                 Administration operations overview
@@ -1029,7 +1031,7 @@ export default function AdministrationWorkspaceDashboardPage() {
         </section>
         {!isLoading ? (
           <>
-            <div className="mb-4">
+            <div data-tour="administration-dept-budget-chart" className="mb-4">
               <ChartCard
                 title="Administration Budget: Projected vs Actual Spent"
                 subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plan for Administration.`}
@@ -1066,7 +1068,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
             </div>
-            <div className="mb-4">
+            <div data-tour="administration-dept-booking-trend" className="mb-4">
               <ChartCard
                 title="Monthly Booking Activity"
                 subtitle="Meeting-room bookings recorded during the last 12 calendar months."
@@ -1077,7 +1079,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 />
               </ChartCard>
             </div>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="administration-dept-status-breakdown" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 title="Booking Status"
                 subtitle="Bookings grouped by their current workflow status."
@@ -1193,7 +1195,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
             </div>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="administration-dept-frontdesk-recent" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 title="Recent Visitors"
                 subtitle="Latest visitor activity at the front desk."
@@ -1308,7 +1310,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
             </div>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="administration-dept-tenant-booking-recent" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 title="Recent Tenant Companies"
                 subtitle="Latest tenant records and their current account status."
@@ -1399,7 +1401,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 />
               </ChartCard>
             </div>
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="administration-dept-resource-printout-recent" className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 title="Resource Directory"
                 subtitle="Recently added resources and current availability status."

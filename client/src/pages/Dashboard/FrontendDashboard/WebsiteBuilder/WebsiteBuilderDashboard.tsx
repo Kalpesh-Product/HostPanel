@@ -557,7 +557,9 @@ const WebsiteBuilderDashboard = () => {
           ))}
         </div>
       ) : (
-        <MetricCardGrid tourId="wb-dashboard-stats" columns={4} cards={metricCards} />
+        <div className="mb-6">
+          <MetricCardGrid tourId="wb-dashboard-stats" columns={4} cards={metricCards} />
+        </div>
       )}
 
       <ModuleGridSection

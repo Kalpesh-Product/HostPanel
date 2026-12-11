@@ -238,9 +238,12 @@ export default function TenantCompaniesWorkspaceDashboard() {
           description="Company occupancy, contract health, tenant workforce, allocated seats, credits, and monthly receivables."
           tags={["Companies", "Contracts", "Occupancy", "Billing"]}
           image={tenantBannerImage}
+          dataTour="admin-tenant-companies-dashboard-banner"
           rightSlot={
             isFounder ? (
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              <div data-tour="admin-tenant-companies-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              </div>
             ) : undefined
           }
         />
@@ -261,81 +264,83 @@ export default function TenantCompaniesWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="admin-tenant-companies-stats"
-            columns={4}
-            cards={[
-              {
-                label: "Tenant companies",
-                value: summary.totalTenants,
-                note: "Companies registered in the workspace",
-                badge: "Tenants",
-                icon: Building2,
-                tone: "blue",
-              },
-              {
-                label: "Active contracts",
-                value: summary.activeContracts,
-                note: "Contracts currently in force",
-                badge: "Active",
-                progress: summary.totalTenants
-                  ? Math.round(
-                      (summary.activeContracts / summary.totalTenants) * 100,
-                    )
-                  : 0,
-                icon: CheckCircle2,
-                tone: "emerald",
-              },
-              {
-                label: "Expiring soon",
-                value: summary.expiringSoon,
-                note: "Contracts ending within 30 days",
-                badge: summary.expiringSoon ? "Action" : "Clear",
-                icon: AlertTriangle,
-                tone: "amber",
-              },
-              {
-                label: "Expired",
-                value: summary.expired,
-                note: "Contracts requiring action",
-                badge: summary.expired ? "Review" : "Clear",
-                icon: XCircle,
-                tone: "rose",
-              },
-              {
-                label: "Tenant employees",
-                value: stats.employees,
-                note: "People attached to tenant companies",
-                badge: "People",
-                icon: Users,
-                tone: "violet",
-              },
-              {
-                label: "Allocated seats",
-                value: stats.seats,
-                note: "Seats committed across tenants",
-                badge: "Seats",
-                icon: Store,
-                tone: "cyan",
-              },
-              {
-                label: "Monthly rent",
-                value: money(stats.monthlyRent),
-                note: "Current monthly tenant receivables",
-                badge: "Monthly",
-                icon: CircleDollarSign,
-                tone: "emerald",
-              },
-              {
-                label: "Credits remaining",
-                value: stats.creditsRemaining,
-                note: "Available meeting credits",
-                badge: "Credits",
-                icon: CreditCard,
-                tone: "slate",
-              },
-            ]}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="admin-tenant-companies-stats"
+              columns={4}
+              cards={[
+                {
+                  label: "Tenant companies",
+                  value: summary.totalTenants,
+                  note: "Companies registered in the workspace",
+                  badge: "Tenants",
+                  icon: Building2,
+                  tone: "blue",
+                },
+                {
+                  label: "Active contracts",
+                  value: summary.activeContracts,
+                  note: "Contracts currently in force",
+                  badge: "Active",
+                  progress: summary.totalTenants
+                    ? Math.round(
+                        (summary.activeContracts / summary.totalTenants) * 100,
+                      )
+                    : 0,
+                  icon: CheckCircle2,
+                  tone: "emerald",
+                },
+                {
+                  label: "Expiring soon",
+                  value: summary.expiringSoon,
+                  note: "Contracts ending within 30 days",
+                  badge: summary.expiringSoon ? "Action" : "Clear",
+                  icon: AlertTriangle,
+                  tone: "amber",
+                },
+                {
+                  label: "Expired",
+                  value: summary.expired,
+                  note: "Contracts requiring action",
+                  badge: summary.expired ? "Review" : "Clear",
+                  icon: XCircle,
+                  tone: "rose",
+                },
+                {
+                  label: "Tenant employees",
+                  value: stats.employees,
+                  note: "People attached to tenant companies",
+                  badge: "People",
+                  icon: Users,
+                  tone: "violet",
+                },
+                {
+                  label: "Allocated seats",
+                  value: stats.seats,
+                  note: "Seats committed across tenants",
+                  badge: "Seats",
+                  icon: Store,
+                  tone: "cyan",
+                },
+                {
+                  label: "Monthly rent",
+                  value: money(stats.monthlyRent),
+                  note: "Current monthly tenant receivables",
+                  badge: "Monthly",
+                  icon: CircleDollarSign,
+                  tone: "emerald",
+                },
+                {
+                  label: "Credits remaining",
+                  value: stats.creditsRemaining,
+                  note: "Available meeting credits",
+                  badge: "Credits",
+                  icon: CreditCard,
+                  tone: "slate",
+                },
+              ]}
+            />
+          </div>
         )}
 
         <div className="mb-6">
@@ -363,6 +368,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
           <>
             <div className="mb-4">
               <DashboardSection
+                dataTour="admin-tenant-companies-rent-chart"
                 title="Monthly rent by tenant"
                 subtitle="Highest current monthly rent commitments across tenant companies."
               >
@@ -395,6 +401,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
 
             <div className="mb-4">
               <DashboardSection
+                dataTour="admin-tenant-companies-onboarding-chart"
                 title="Tenant onboarding activity"
                 subtitle="Switch between fiscal-year, month, and week views to see new tenant companies onboarded."
               >
@@ -420,6 +427,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="admin-tenant-companies-sector-chart"
                 title="Sector distribution"
                 subtitle="Tenant companies grouped by their business sector."
               >
@@ -448,6 +456,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="admin-tenant-companies-status-chart"
                 title="Contract status"
                 subtitle="Current tenant-company status across the workspace."
               >
@@ -477,6 +486,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
             </div>
 
             <DashboardSection
+              dataTour="admin-tenant-companies-recent"
               title="Recent tenant companies"
               subtitle="Latest tenant companies and their current operational position."
               bodyClassName="max-h-[420px] overflow-auto p-0"

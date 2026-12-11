@@ -896,7 +896,9 @@ const TasksDashboard = () => {
           ))}
         </div>
       ) : (
-        <MetricCardGrid cards={metricCards} columns={3} />
+        <div className="mb-6">
+          <MetricCardGrid cards={metricCards} columns={3} />
+        </div>
       )}
 
       <ModuleGridSection

@@ -476,7 +476,9 @@ const WonoNomad = () => {
             ))}
           </div>
         ) : (
-          <MetricCardGrid tourId="wono-nomad-stats" columns={4} cards={metricCards} />
+          <div className="mb-6">
+            <MetricCardGrid tourId="wono-nomad-stats" columns={4} cards={metricCards} />
+          </div>
         )}
 
         <ModuleGridSection

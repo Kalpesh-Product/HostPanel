@@ -593,11 +593,13 @@ export default function TicketsWorkspaceDashboard() {
           ))}
         </div>
       ) : (
-        <MetricCardGrid
-          tourId="tickets-dashboard-stats"
-          columns={4}
-          cards={metricCards}
-        />
+        <div className="mb-6">
+          <MetricCardGrid
+            tourId="tickets-dashboard-stats"
+            columns={4}
+            cards={metricCards}
+          />
+        </div>
       )}
 
       <ModuleGridSection

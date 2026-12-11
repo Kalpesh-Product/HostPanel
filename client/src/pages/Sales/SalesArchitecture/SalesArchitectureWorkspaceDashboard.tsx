@@ -747,11 +747,13 @@ export default function SalesArchitectureWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="sa-workspace-summary"
-            columns={4}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="sa-workspace-summary"
+              columns={4}
+              cards={metricCards}
+            />
+          </div>
         )}
 
         <div className="mb-6">

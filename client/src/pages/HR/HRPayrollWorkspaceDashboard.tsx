@@ -370,6 +370,7 @@ export default function HRPayrollWorkspaceDashboard() {
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
+          dataTour="hr-payroll-dashboard-header"
           title="Payroll Management"
           description="Track the live salary cycle, monthly disbursement, payment progress, and every cycle handed over to Finance."
           tags={["Salary Cycle", "Payouts", "Adjustments", "History"]}
@@ -503,6 +504,7 @@ export default function HRPayrollWorkspaceDashboard() {
           <>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
               <DashboardSection
+                dataTour="hr-payroll-disbursement-trend"
                 title="Disbursement trend"
                 subtitle="Amount handed to Finance for each of the latest processed cycles."
               >
@@ -525,6 +527,7 @@ export default function HRPayrollWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="hr-payroll-payment-progress"
                 title="Payment progress"
                 subtitle="Paid, processing, and pending employees in the current cycle."
               >
@@ -549,6 +552,7 @@ export default function HRPayrollWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="hr-payroll-department-headcount"
                 title="Headcount by department"
                 subtitle="Employees included in the current salary cycle."
               >
@@ -579,6 +583,7 @@ export default function HRPayrollWorkspaceDashboard() {
               </DashboardSection>
 
               <DashboardSection
+                dataTour="hr-payroll-department-payout"
                 title="Payout by department"
                 subtitle="Net salary and payment progress for each department."
                 bodyClassName="max-h-[360px] overflow-y-auto p-0"
@@ -624,6 +629,7 @@ export default function HRPayrollWorkspaceDashboard() {
             {isAllUnitsView && byUnit.length > 0 ? (
               <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
                 <DashboardSection
+                  dataTour="hr-payroll-unit-cost"
                   title="Payroll cost by unit"
                   subtitle="Net salary payout and headcount compared across every unit."
                 >
@@ -647,6 +653,7 @@ export default function HRPayrollWorkspaceDashboard() {
                   />
                 </DashboardSection>
                 <DashboardSection
+                  dataTour="hr-payroll-unit-share"
                   title="Payroll cost share by unit"
                   subtitle="Which units account for the most payroll spend."
                 >
@@ -663,6 +670,7 @@ export default function HRPayrollWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="hr-payroll-recent-cycles"
                 title="Recent payroll cycles"
                 subtitle="The latest cycles processed and sent to Finance."
                 bodyClassName="max-h-[360px] overflow-y-auto p-0"
@@ -716,6 +724,7 @@ export default function HRPayrollWorkspaceDashboard() {
               </DashboardSection>
 
               <DashboardSection
+                dataTour="hr-payroll-top-payouts"
                 title="Top net payouts"
                 subtitle="Highest net salaries in the current salary cycle."
                 bodyClassName="max-h-[360px] overflow-y-auto p-0"

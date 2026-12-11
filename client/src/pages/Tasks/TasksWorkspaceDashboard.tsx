@@ -399,11 +399,13 @@ export default function TasksWorkspaceDashboard() {
           ))}
         </div>
       ) : (
-        <MetricCardGrid
-          cards={metricCards}
-          columns={4}
-          tourId="tasks-dashboard-stats"
-        />
+        <div className="mb-6">
+          <MetricCardGrid
+            cards={metricCards}
+            columns={4}
+            tourId="tasks-dashboard-stats"
+          />
+        </div>
       )}
 
       <ModuleGridSection

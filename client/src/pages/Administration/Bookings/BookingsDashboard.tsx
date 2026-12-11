@@ -287,7 +287,7 @@ export default function BookingsDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <div data-tour="admin-bookings-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={administrationBanner}
@@ -352,28 +352,30 @@ export default function BookingsDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="admin-bookings-stats"
-            columns={4}
-            cards={kpiCards.map(
-              (card, index): MetricCard => ({
-                label: card.label,
-                value: card.value,
-                note: card.sub,
-                icon: card.icon,
-                tone: ([
-                  'blue',
-                  'emerald',
-                  'cyan',
-                  'slate',
-                  'rose',
-                  'amber',
-                  'violet',
-                  'blue',
-                ] as const)[index % 8],
-              }),
-            )}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="admin-bookings-stats"
+              columns={4}
+              cards={kpiCards.map(
+                (card, index): MetricCard => ({
+                  label: card.label,
+                  value: card.value,
+                  note: card.sub,
+                  icon: card.icon,
+                  tone: ([
+                    'blue',
+                    'emerald',
+                    'cyan',
+                    'slate',
+                    'rose',
+                    'amber',
+                    'violet',
+                    'blue',
+                  ] as const)[index % 8],
+                }),
+              )}
+            />
+          </div>
         )}
 
         <div className="mb-6">
@@ -404,7 +406,7 @@ export default function BookingsDashboard() {
         </div>
 
         {!isLoading && verticalLabels.length > 0 && (
-          <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div data-tour="admin-bookings-dashboard-vertical-charts" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               <div className="border-b border-slate-100 px-5 py-4">
                 <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Bookings by vertical</h2>
@@ -467,7 +469,7 @@ export default function BookingsDashboard() {
         )}
 
         {!isLoading && (
-          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <section data-tour="admin-bookings-dashboard-recent" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="border-b border-slate-100 px-5 py-4">
               <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Recent bookings</h2>
               <p className="mt-1 text-[11px] font-pmedium text-slate-500">Latest activity combined across every active vertical.</p>

@@ -524,11 +524,13 @@ export default function MeetingRoomBookingDashboard() {
           ))}
         </div>
       ) : (
-        <MetricCardGrid
-          tourId="meetings-dashboard-stats"
-          columns={4}
-          cards={metricCards}
-        />
+        <div className="mb-6">
+          <MetricCardGrid
+            tourId="meetings-dashboard-stats"
+            columns={4}
+            cards={metricCards}
+          />
+        </div>
       )}
 
       <ModuleGridSection

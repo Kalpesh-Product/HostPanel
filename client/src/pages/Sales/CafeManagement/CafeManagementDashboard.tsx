@@ -786,11 +786,13 @@ export default function CafeManagementDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="cafe-management-stats"
-            columns={4}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="cafe-management-stats"
+              columns={4}
+              cards={metricCards}
+            />
+          </div>
         )}
 
         <div className="mb-6">

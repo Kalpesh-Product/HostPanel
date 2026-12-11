@@ -301,11 +301,13 @@ export default function ResourcePricingDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="resource-pricing-dashboard-stats"
-            columns={3}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="resource-pricing-dashboard-stats"
+              columns={3}
+              cards={metricCards}
+            />
+          </div>
         )}
 
         <div className="mb-6">

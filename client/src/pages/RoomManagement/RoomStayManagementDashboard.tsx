@@ -990,11 +990,13 @@ export default function RoomStayManagementDashboard({
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId={`${category}-management-stats`}
-            columns={4}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId={`${category}-management-stats`}
+              columns={4}
+              cards={metricCards}
+            />
+          </div>
         )}
 
         <div className="mb-6">

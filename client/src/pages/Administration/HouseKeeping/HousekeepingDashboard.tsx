@@ -504,69 +504,71 @@ export default function HousekeepingDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="admin-housekeeping-dashboard-summary"
-            columns={3}
-            cards={[
-              {
-                label: "Total tasks",
-                value: stats.total,
-                note: "Every housekeeping task on record",
-                badge: "Tasks",
-                icon: ClipboardList,
-                tone: "blue",
-              },
-              {
-                label: "Pending",
-                value: stats.pending,
-                note: "Scheduled tasks waiting to start",
-                badge: stats.pending ? "To start" : "Clear",
-                progress: stats.total
-                  ? Math.round((stats.pending / stats.total) * 100)
-                  : 0,
-                icon: Hourglass,
-                tone: "amber",
-              },
-              {
-                label: "Active tasks",
-                value: stats.active,
-                note: "Assigned or in progress right now",
-                badge: "Live",
-                progress: stats.total
-                  ? Math.round((stats.active / stats.total) * 100)
-                  : 0,
-                icon: Clock3,
-                tone: "violet",
-              },
-              {
-                label: "Completed today",
-                value: stats.completedToday,
-                note: "Finished since midnight",
-                badge: "Today",
-                icon: CheckCircle2,
-                tone: "emerald",
-              },
-              {
-                label: "Booking tasks open",
-                value: stats.bookingTriggers,
-                note: "Auto-generated from bookings",
-                badge: "Bookings",
-                icon: Zap,
-                tone: "amber",
-              },
-              {
-                label: "Housekeeping staff",
-                value: stats.staff,
-                note: `${stats.activeStaff} currently active`,
-                badge: "Staff",
-                progress: stats.staff
-                  ? Math.round((stats.activeStaff / stats.staff) * 100)
-                  : 0,
-                icon: Users,
-                tone: "cyan",
-              },
-            ]}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="admin-housekeeping-dashboard-summary"
+              columns={3}
+              cards={[
+                {
+                  label: "Total tasks",
+                  value: stats.total,
+                  note: "Every housekeeping task on record",
+                  badge: "Tasks",
+                  icon: ClipboardList,
+                  tone: "blue",
+                },
+                {
+                  label: "Pending",
+                  value: stats.pending,
+                  note: "Scheduled tasks waiting to start",
+                  badge: stats.pending ? "To start" : "Clear",
+                  progress: stats.total
+                    ? Math.round((stats.pending / stats.total) * 100)
+                    : 0,
+                  icon: Hourglass,
+                  tone: "amber",
+                },
+                {
+                  label: "Active tasks",
+                  value: stats.active,
+                  note: "Assigned or in progress right now",
+                  badge: "Live",
+                  progress: stats.total
+                    ? Math.round((stats.active / stats.total) * 100)
+                    : 0,
+                  icon: Clock3,
+                  tone: "violet",
+                },
+                {
+                  label: "Completed today",
+                  value: stats.completedToday,
+                  note: "Finished since midnight",
+                  badge: "Today",
+                  icon: CheckCircle2,
+                  tone: "emerald",
+                },
+                {
+                  label: "Booking tasks open",
+                  value: stats.bookingTriggers,
+                  note: "Auto-generated from bookings",
+                  badge: "Bookings",
+                  icon: Zap,
+                  tone: "amber",
+                },
+                {
+                  label: "Housekeeping staff",
+                  value: stats.staff,
+                  note: `${stats.activeStaff} currently active`,
+                  badge: "Staff",
+                  progress: stats.staff
+                    ? Math.round((stats.activeStaff / stats.staff) * 100)
+                    : 0,
+                  icon: Users,
+                  tone: "cyan",
+                },
+              ]}
+            />
+          </div>
         )}
 
         <div className="mb-6">

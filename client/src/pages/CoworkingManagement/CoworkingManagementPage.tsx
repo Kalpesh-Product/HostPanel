@@ -776,11 +776,13 @@ export default function CoworkingManagementPage() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="coworking-management-stats"
-            columns={4}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="coworking-management-stats"
+              columns={4}
+              cards={metricCards}
+            />
+          </div>
         )}
 
         <div className="mb-6">

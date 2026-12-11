@@ -898,11 +898,13 @@ export default function SalesWorkspaceDashboardPage() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="sales-dept-stats"
-            columns={4}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="sales-dept-stats"
+              columns={4}
+              cards={metricCards}
+            />
+          </div>
         )}
 
         {!isLoading ? (

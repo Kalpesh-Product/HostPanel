@@ -365,6 +365,7 @@ export default function AttendanceDashboard() {
       description:
         "Clock in, manage breaks, and review your attendance history",
       color: "#2563EB",
+      meta: `${stats.checkedIn} clocked in now`,
     },
     {
       id: "team-attendance",
@@ -374,6 +375,7 @@ export default function AttendanceDashboard() {
       description:
         "Review attendance and availability across your managed team",
       color: "#059669",
+      meta: `${stats.present} present today`,
     },
     {
       id: "corrections",
@@ -382,6 +384,7 @@ export default function AttendanceDashboard() {
       route: "/common-modules/attendance/corrections",
       description: "Request and track corrections to attendance records",
       color: "#EA580C",
+      meta: `${stats.pendingCorrections} pending`,
     },
   ].filter((module) => module.id !== "team-attendance" || canManageAttendance);
 
@@ -430,7 +433,9 @@ export default function AttendanceDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid tourId="attendance-dashboard-stats" columns={4} cards={metricCards} />
+          <div className="mb-6">
+            <MetricCardGrid tourId="attendance-dashboard-stats" columns={4} cards={metricCards} />
+          </div>
         )}
 
         <ModuleGridSection
@@ -445,6 +450,7 @@ export default function AttendanceDashboard() {
               route: module.route,
               description: module.description,
               color: module.color,
+              meta: module.meta,
               state: { fromSection: "attendance-dashboard", moduleTitle: module.label },
             };
           })}

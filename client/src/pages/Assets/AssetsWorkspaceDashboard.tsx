@@ -407,7 +407,9 @@ export default function AssetsWorkspaceDashboard() {
           ))}
         </div>
       ) : (
-        <MetricCardGrid tourId="assets-dashboard-stats" columns={4} cards={metricCards} />
+        <div className="mb-6">
+          <MetricCardGrid tourId="assets-dashboard-stats" columns={4} cards={metricCards} />
+        </div>
       )}
 
       <ModuleGridSection

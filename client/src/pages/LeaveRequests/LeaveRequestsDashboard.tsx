@@ -512,11 +512,13 @@ export default function LeaveRequestsDashboard() {
           ))}
         </div>
       ) : (
-        <MetricCardGrid
-          tourId="leave-requests-dashboard-stats"
-          columns={4}
-          cards={metricCards}
-        />
+        <div className="mb-6">
+          <MetricCardGrid
+            tourId="leave-requests-dashboard-stats"
+            columns={4}
+            cards={metricCards}
+          />
+        </div>
       )}
 
       <ModuleGridSection

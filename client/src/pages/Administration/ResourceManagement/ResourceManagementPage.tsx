@@ -987,7 +987,7 @@ function ResourceManagementPageInner() {
         <PageFrame>
           <div className="flex flex-col gap-4">
 
-          <div className="mb-3 flex items-center justify-between">
+          <div data-tour="admin-resource-header" className="mb-3 flex items-center justify-between">
             <div>
               <h1 className="text-title font-pmedium text-primary uppercase">Resource Management</h1>
               <p className="text-xs font-pmedium text-slate-500 mt-1">

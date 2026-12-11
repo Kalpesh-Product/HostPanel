@@ -194,6 +194,7 @@ export default function ResourceManagementWorkspaceDashboard() {
           description="Resource availability, operational status, capacity, tenant allocation, locations, and maintenance visibility."
           tags={["Resources", "Capacity", "Allocation", "Maintenance"]}
           image={resourceBannerImage}
+          dataTour="admin-resource-management-dashboard-banner"
           rightSlot={
             isFounder ? (
               <div data-tour="admin-resource-management-unit-scope">
@@ -223,91 +224,93 @@ export default function ResourceManagementWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="admin-resource-management-stats"
-            columns={4}
-            cards={[
-              {
-                label: "Total resources",
-                value: stats.total,
-                note: "Resources registered in the workspace",
-                badge: "Register",
-                icon: LayoutGrid,
-                tone: "blue",
-              },
-              {
-                label: "Active",
-                value: stats.active,
-                note: "Resources currently available",
-                badge: "Available",
-                progress: stats.total
-                  ? Math.round((stats.active / stats.total) * 100)
-                  : 0,
-                icon: CheckCircle2,
-                tone: "emerald",
-              },
-              {
-                label: "Maintenance",
-                value: stats.maintenance,
-                note: "Resources requiring attention",
-                badge: stats.maintenance ? "Action" : "Clear",
-                progress: stats.total
-                  ? Math.round((stats.maintenance / stats.total) * 100)
-                  : 0,
-                icon: Wrench,
-                tone: "amber",
-              },
-              {
-                label: "Disabled",
-                value: stats.disabled,
-                note: "Resources unavailable for use",
-                badge: "Out of use",
-                progress: stats.total
-                  ? Math.round((stats.disabled / stats.total) * 100)
-                  : 0,
-                icon: ShieldAlert,
-                tone: "rose",
-              },
-              {
-                label: "Total capacity",
-                value: stats.capacity,
-                note: "Combined resource capacity",
-                badge: "Seats",
-                icon: Users,
-                tone: "violet",
-              },
-              {
-                label: "Currently booked",
-                value: stats.booked,
-                note: "Resources in active use",
-                badge: "In use",
-                progress: stats.total
-                  ? Math.round((stats.booked / stats.total) * 100)
-                  : 0,
-                icon: Building2,
-                tone: "cyan",
-              },
-              {
-                label: "Tenant assigned",
-                value: stats.assigned,
-                note: "Resources allocated to tenant companies",
-                badge: "Allocated",
-                progress: stats.total
-                  ? Math.round((stats.assigned / stats.total) * 100)
-                  : 0,
-                icon: Tags,
-                tone: "blue",
-              },
-              {
-                label: "Locations",
-                value: stats.locations,
-                note: "Distinct resource locations",
-                badge: "Sites",
-                icon: MapPinned,
-                tone: "slate",
-              },
-            ]}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="admin-resource-management-stats"
+              columns={4}
+              cards={[
+                {
+                  label: "Total resources",
+                  value: stats.total,
+                  note: "Resources registered in the workspace",
+                  badge: "Register",
+                  icon: LayoutGrid,
+                  tone: "blue",
+                },
+                {
+                  label: "Active",
+                  value: stats.active,
+                  note: "Resources currently available",
+                  badge: "Available",
+                  progress: stats.total
+                    ? Math.round((stats.active / stats.total) * 100)
+                    : 0,
+                  icon: CheckCircle2,
+                  tone: "emerald",
+                },
+                {
+                  label: "Maintenance",
+                  value: stats.maintenance,
+                  note: "Resources requiring attention",
+                  badge: stats.maintenance ? "Action" : "Clear",
+                  progress: stats.total
+                    ? Math.round((stats.maintenance / stats.total) * 100)
+                    : 0,
+                  icon: Wrench,
+                  tone: "amber",
+                },
+                {
+                  label: "Disabled",
+                  value: stats.disabled,
+                  note: "Resources unavailable for use",
+                  badge: "Out of use",
+                  progress: stats.total
+                    ? Math.round((stats.disabled / stats.total) * 100)
+                    : 0,
+                  icon: ShieldAlert,
+                  tone: "rose",
+                },
+                {
+                  label: "Total capacity",
+                  value: stats.capacity,
+                  note: "Combined resource capacity",
+                  badge: "Seats",
+                  icon: Users,
+                  tone: "violet",
+                },
+                {
+                  label: "Currently booked",
+                  value: stats.booked,
+                  note: "Resources in active use",
+                  badge: "In use",
+                  progress: stats.total
+                    ? Math.round((stats.booked / stats.total) * 100)
+                    : 0,
+                  icon: Building2,
+                  tone: "cyan",
+                },
+                {
+                  label: "Tenant assigned",
+                  value: stats.assigned,
+                  note: "Resources allocated to tenant companies",
+                  badge: "Allocated",
+                  progress: stats.total
+                    ? Math.round((stats.assigned / stats.total) * 100)
+                    : 0,
+                  icon: Tags,
+                  tone: "blue",
+                },
+                {
+                  label: "Locations",
+                  value: stats.locations,
+                  note: "Distinct resource locations",
+                  badge: "Sites",
+                  icon: MapPinned,
+                  tone: "slate",
+                },
+              ]}
+            />
+          </div>
         )}
 
         <div className="mb-6">
@@ -335,6 +338,7 @@ export default function ResourceManagementWorkspaceDashboard() {
           <>
             <div className="mb-4">
               <DashboardSection
+                dataTour="admin-resource-management-capacity-chart"
                 title="Capacity by resource category"
                 subtitle="Combined operational capacity available across each resource category."
               >
@@ -364,7 +368,7 @@ export default function ResourceManagementWorkspaceDashboard() {
               </DashboardSection>
             </div>
 
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="admin-resource-management-status-charts" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
                 title="Resource categories"
                 subtitle="Registered resources grouped by operational category."
@@ -423,6 +427,7 @@ export default function ResourceManagementWorkspaceDashboard() {
             </div>
 
             <DashboardSection
+              dataTour="admin-resource-management-recent"
               title="Recent resources"
               subtitle="Latest resources added to the workspace inventory."
               bodyClassName="max-h-[420px] overflow-auto p-0"

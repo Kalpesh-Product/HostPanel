@@ -403,11 +403,13 @@ export default function LeadsManagementDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="leads-dashboard-stats"
-            columns={3}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="leads-dashboard-stats"
+              columns={3}
+              cards={metricCards}
+            />
+          </div>
         )}
 
         <div className="mb-6">

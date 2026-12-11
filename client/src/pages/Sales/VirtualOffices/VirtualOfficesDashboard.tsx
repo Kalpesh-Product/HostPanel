@@ -358,11 +358,13 @@ export default function VirtualOfficesDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            tourId="vo-dashboard-stats"
-            columns={3}
-            cards={metricCards}
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="vo-dashboard-stats"
+              columns={3}
+              cards={metricCards}
+            />
+          </div>
         )}
 
         <div className="mb-6">
