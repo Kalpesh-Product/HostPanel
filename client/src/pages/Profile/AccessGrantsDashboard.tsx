@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -16,6 +16,7 @@ import PageFrame from "../../components/Pages/PageFrame";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { statusPillClass } from "../../lib/status-pill";
 import { getOrganizationOverview } from "../../services/organization";
+import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 
 type AccessMember = {
   id?: string;
@@ -136,13 +137,17 @@ function StatTile({
 
 const AccessGrantsDashboard = () => {
   const axiosPrivate = useAxiosPrivate();
+  // Founders who belong to more than one unit can view one unit's grant
+  // picture, or every unit merged, from the banner selector.
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const unitScopeParam = unitScope === "current" ? undefined : unitScope;
 
   // Same source and payload shape AccessGrantsPage/Organization Management use,
   // so grant counts here always agree with the underlying tables.
   const { data: overview, isPending, isError } = useQuery<OrganizationOverview>({
-    queryKey: ["organization-workspace-dashboard"],
+    queryKey: ["organization-workspace-dashboard", unitScope],
     queryFn: async () => {
-      const response = await getOrganizationOverview(axiosPrivate);
+      const response = await getOrganizationOverview(axiosPrivate, unitScopeParam);
       return response?.data?.data || response?.data || {};
     },
     retry: false,
@@ -275,6 +280,13 @@ const AccessGrantsDashboard = () => {
                   </span>
                 ))}
               </div>
+            </div>
+            <div data-tour="access-grants-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+              <UnitScopeSelector
+                value={unitScope}
+                onChange={setUnitScope}
+                variant="banner"
+              />
             </div>
           </div>
         </div>

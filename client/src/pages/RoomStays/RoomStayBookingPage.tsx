@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Bed,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   IdCard,
   LogIn,
   LogOut,
@@ -12,7 +13,6 @@ import {
   Phone,
   Plus,
   PlusCircle,
-  Search,
   ShieldCheck,
   TrendingUp,
   Upload,
@@ -21,10 +21,16 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "../../components/page/PageShell";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import DataTable from "../../components/page/DataTable";
+import DatePickerField from "../../components/ui/DatePickerField";
 import { useAppConfirm } from "../../components/app/AppConfirmProvider";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../lib/workspaceLocalization";
+import { getStoredUser } from "../../lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import { getCities, getCountries, getStates } from "../../utils/locationApi";
 import RoomReservationsPanel from "./RoomReservationsPanel";
 import {
@@ -84,22 +90,14 @@ const formatBedLabel = (booking: RoomStayBooking) => {
   return `Bed${beds.length > 1 ? "s" : ""} ${beds.join(", ")}`;
 };
 
-const baseCardClass =
-  "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md";
 const FIELD =
   "w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all";
 const LABEL =
   "mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-500";
-const SEARCH_INPUT =
-  "w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500";
 const PRIMARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-50";
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50";
-const TOOLBAR =
-  "p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50";
-const TH = "px-3.5 py-2";
-const TD = "px-3.5 py-2 text-[12px] font-pmedium text-slate-900";
 
 const STATUS_TONE: Record<
   RoomStayStatus,
@@ -133,60 +131,6 @@ const todayInput = (offsetDays = 0) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
-function EmptyRow({ colSpan, message }: { colSpan: number; message: string }) {
-  return (
-    <tr>
-      <td
-        colSpan={colSpan}
-        className="bg-slate-50/50 py-20 text-center text-slate-400"
-      >
-        <p className="text-sm font-pmedium">{message}</p>
-      </td>
-    </tr>
-  );
-}
-
-function SummaryCards({
-  cards,
-  dataTour,
-}: {
-  cards: Array<{
-    key: string;
-    icon: typeof Bed;
-    label: string;
-    value: string;
-    cardClass: string;
-    iconClass: string;
-  }>;
-  dataTour?: string;
-}) {
-  return (
-    <div
-      data-tour={dataTour}
-      className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4 shrink-0"
-    >
-      {cards.map((card) => {
-        const Icon = card.icon;
-        return (
-          <div key={card.key} className={card.cardClass}>
-            <div className="min-w-0">
-              <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">
-                {card.label}
-              </p>
-              <p className="text-[15px] font-pmedium text-slate-900">
-                {card.value}
-              </p>
-            </div>
-            <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>
-              <Icon size={16} />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 export default function RoomStayBookingPage({
   roomType,
   title,
@@ -213,6 +157,14 @@ export default function RoomStayBookingPage({
     checkInTime: "09:00",
     checkOutTime: "22:00",
   });
+  const storedUser = getStoredUser();
+  const role = String(storedUser?.workspaceMembership?.role || storedUser?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const isFounderScope = role === "owner" || role === "founder" || role === "super_admin";
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const requestParams = useMemo(
+    () => isFounderScope ? unitScopeQueryParam(unitScope) : {},
+    [isFounderScope, unitScope],
+  );
 
   useEffect(() => {
     const nextTab = ROOM_STAY_TABS.includes(requestedTab as Tab)
@@ -232,30 +184,28 @@ export default function RoomStayBookingPage({
   }, []);
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div
-          data-tour={stayTour(roomType, "header")}
-          className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end"
-        >
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-              {title}
-            </h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">
-              Check availability, book a stay, and manage guests.
-            </p>
+    <PageShell>
+      <ModuleHeader
+        tourId={stayTour(roomType, "header")}
+        icon={Bed}
+        title={title}
+        subtitle="Check availability, book a stay, and manage guests."
+        actions={isFounderScope ? (
+          <div data-tour={stayTour(roomType, "unit-scope")}>
+            <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
           </div>
-        </div>
+        ) : undefined}
+      />
 
-        {/* The open view is also the guide's tab scope, so replaying the tour walks only the view in front of the user. */}
-        <div data-active-tab={tab}>
+      {/* The open view is also the guide's tab scope, so replaying the tour walks only the view in front of the user. */}
+      <div data-active-tab={tab} className="flex flex-col gap-4">
           {tab === "availability" && (
             <AvailabilityTab
               roomType={roomType}
               noun={noun}
               formatCurrency={formatCurrency}
               checkTimes={checkTimes}
+              requestParams={requestParams}
             />
           )}
           {tab === "reservations" && (
@@ -263,6 +213,7 @@ export default function RoomStayBookingPage({
               roomType={roomType}
               noun={noun}
               formatCurrency={formatCurrency}
+              requestParams={requestParams}
             />
           )}
           {tab === "guests" && (
@@ -270,6 +221,7 @@ export default function RoomStayBookingPage({
               roomType={roomType}
               noun={noun}
               formatCurrency={formatCurrency}
+              requestParams={requestParams}
             />
           )}
           {tab === "history" && (
@@ -277,11 +229,11 @@ export default function RoomStayBookingPage({
               roomType={roomType}
               noun={noun}
               formatCurrency={formatCurrency}
+              requestParams={requestParams}
             />
           )}
-        </div>
-      </PageFrame>
-    </div>
+      </div>
+    </PageShell>
   );
 }
 
@@ -290,11 +242,13 @@ function AvailabilityTab({
   noun,
   formatCurrency,
   checkTimes,
+  requestParams,
 }: {
   roomType: GuestRoomType;
   noun: string;
   formatCurrency: (value?: number) => string;
   checkTimes: CheckTimes;
+  requestParams: Record<string, any>;
 }) {
   const checkIn = todayInput();
   const checkOut = todayInput(1);
@@ -308,7 +262,7 @@ function AvailabilityTab({
     if (!checkIn || !checkOut || checkOut <= checkIn) return;
     setIsLoading(true);
     try {
-      const res = await getRoomAvailability(roomType, checkIn, checkOut);
+      const res = await getRoomAvailability(roomType, checkIn, checkOut, requestParams);
       setRooms(
         Array.isArray(res?.data?.data?.rooms) ? res.data.data.rooms : [],
       );
@@ -322,7 +276,7 @@ function AvailabilityTab({
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomType]);
+  }, [requestParams, roomType]);
 
   const totalRooms = rooms.length;
   const totalInventory = rooms.reduce(
@@ -334,7 +288,6 @@ function AvailabilityTab({
     0,
   );
   const occupiedInventory = Math.max(0, totalInventory - availableInventory);
-  const inventoryColumnCount = roomType === "Dorm" ? 8 : 7;
   const avgRate = totalRooms
     ? rooms.reduce((sum, room) => sum + Number(room.pricePerNight || 0), 0) /
       totalRooms
@@ -348,183 +301,103 @@ function AvailabilityTab({
       .some((value) => String(value).toLowerCase().includes(query));
   });
 
+  const availabilityCards: MetricCard[] = [
+    { label: roomType === "Dorm" ? "Total Beds" : "Total Rooms", value: totalInventory, note: `Capacity across every ${noun.toLowerCase()}`, badge: `${totalRooms} ${noun.toLowerCase()}s`, progress: totalInventory ? 100 : 0, icon: Bed, tone: "blue" },
+    { label: "Available Now", value: availableInventory, note: "Ready for a new booking", badge: availableInventory ? "Open" : "Full", progress: totalInventory ? Math.round((availableInventory / totalInventory) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+    { label: "Occupied / Held", value: occupiedInventory, note: "Currently unavailable", badge: occupiedInventory ? "In use" : "Clear", progress: totalInventory ? Math.round((occupiedInventory / totalInventory) * 100) : 0, icon: Users, tone: "amber" },
+    { label: "Avg Nightly Rate", value: formatCurrency(avgRate), note: "Across active inventory", badge: totalRooms ? "Per night" : "No rate", progress: totalRooms ? 100 : 0, icon: TrendingUp, tone: "violet" },
+  ];
+
   return (
     <>
-      <SummaryCards
-        dataTour={stayTour(roomType, "availability-summary")}
-        cards={[
+      <MetricCardGrid tourId={stayTour(roomType, "availability-summary")} columns={4} cards={availabilityCards} />
+
+      <DataTable
+        tableTourId={stayTour(roomType, "availability-table")}
+        rows={filteredRooms}
+        rowKey={(room) => room._id}
+        loading={isLoading}
+        emptyText={rooms.length === 0 ? `No ${noun.toLowerCase()}s set up yet. Add them in Resource & Pricing first.` : "No inventory matches the selected availability filters."}
+        searchValue={inventorySearch}
+        onSearchChange={setInventorySearch}
+        searchPlaceholder={`Search ${noun.toLowerCase()}s...`}
+        searchTourId={stayTour(roomType, "availability-search")}
+        filters={
+          <div data-tour={stayTour(roomType, "availability-toolbar")} className="relative flex items-center">
+            <select
+              aria-label="Filter inventory by availability"
+              value={availableOnly ? "available" : "all"}
+              onChange={(event) => setAvailableOnly(event.target.value === "available")}
+              className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+            >
+              <option value="all">All availability</option>
+              <option value="available">Available only</option>
+            </select>
+            <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+          </div>
+        }
+        columns={[
           {
-            key: "total",
-            icon: Bed,
-            label: roomType === "Dorm" ? "Total Beds" : "Total Rooms",
-            value: String(totalInventory),
-            cardClass: `${baseCardClass} border-l-4 border-l-blue-500`,
-            iconClass: "bg-blue-50 text-blue-600",
+            key: "name",
+            header: noun,
+            render: (room) => (
+              <>
+                {room.name}
+                {room.chargesSecurityDeposit && (
+                  <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wide text-amber-700">
+                    <ShieldCheck size={10} /> Deposit {formatCurrency(room.securityDepositAmount)}
+                  </span>
+                )}
+              </>
+            ),
           },
+          ...(roomType === "Dorm"
+            ? [{
+                key: "beds",
+                header: "Beds",
+                render: (room: RoomAvailability) => (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wide text-emerald-700">
+                      {room.availableBeds} free
+                    </span>
+                    <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wide text-slate-600">
+                      {Math.max(0, room.totalBeds - room.availableBeds)} used
+                    </span>
+                  </div>
+                ),
+              }]
+            : []),
+          { key: "location", header: "Floor / Wing", render: (room) => [room.floor, room.wing].filter(Boolean).join(" · ") || "—" },
           {
-            key: "available",
-            icon: CheckCircle2,
-            label: "Available Now",
-            value: String(availableInventory),
-            cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`,
-            iconClass: "bg-emerald-50 text-emerald-600",
+            key: "amenities",
+            header: "Amenities",
+            render: (room) => room.amenities && room.amenities.length > 0 ? (
+              <span className="block max-w-[220px] truncate text-[11px]">{room.amenities.join(" · ")}</span>
+            ) : "—",
           },
+          { key: "rate", header: "Rate / Night", render: (room) => formatCurrency(room.pricePerNight) },
           {
-            key: "occupied",
-            icon: Users,
-            label: "Occupied / Held",
-            value: String(occupiedInventory),
-            cardClass: `${baseCardClass} border-l-4 border-l-amber-500`,
-            iconClass: "bg-amber-50 text-amber-600",
+            key: "status",
+            header: "Status",
+            render: (room) => (
+              <span className={pill(room.availableBeds > 0 ? "emerald" : "slate")}>
+                {room.availableBeds > 0 ? "Available" : "Booked"}
+              </span>
+            ),
           },
-          {
-            key: "rate",
-            icon: TrendingUp,
-            label: "Avg Nightly Rate",
-            value: formatCurrency(avgRate),
-            cardClass: `${baseCardClass} border-l-4 border-l-violet-500`,
-            iconClass: "bg-violet-50 text-violet-600",
-          },
+          { key: "freesUp", header: "Frees Up", render: (room) => room.availableBeds > 0 ? "—" : formatDateTime(room.nextAvailableAt) },
         ]}
+        actions={(room) => (
+          <button
+            type="button"
+            data-tour={stayTour(roomType, "availability-action")}
+            onClick={() => setSelected(room)}
+            className={SECONDARY_BUTTON}
+          >
+            Book
+          </button>
+        )}
       />
-
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div
-          data-tour={stayTour(roomType, "availability-toolbar")}
-          className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 p-4 lg:flex-row lg:items-center lg:justify-between"
-        >
-          <div>
-            <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
-              {roomType === "Dorm" ? "Dorm inventory" : "Room inventory"}
-            </p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-              Current availability is shown below. Select Book to choose dates, source, and payment details.
-            </p>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <label className="flex items-center gap-2 text-[10px] font-pmedium text-slate-500">
-              <input
-                type="checkbox"
-                checked={availableOnly}
-                onChange={(event) => setAvailableOnly(event.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-              />
-              Available only
-            </label>
-            <div className="relative min-w-56">
-              <Search
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                className={`${SEARCH_INPUT} py-2`}
-                value={inventorySearch}
-                onChange={(event) => setInventorySearch(event.target.value)}
-                placeholder={`Search ${noun.toLowerCase()}s...`}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div
-          data-tour={stayTour(roomType, "availability-table")}
-          className="min-h-0 flex-1 overflow-auto"
-        >
-          <table className="min-w-[900px] w-full text-left">
-            <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-              <tr>
-                <th className={TH}>{noun}</th>
-                {roomType === "Dorm" && <th className={TH}>Beds</th>}
-                <th className={TH}>Floor / Wing</th>
-                <th className={TH}>Amenities</th>
-                <th className={`${TH} text-right`}>Rate / Night</th>
-                <th className={`${TH} text-center`}>Status</th>
-                <th className={TH}>Frees Up</th>
-                <th className={`${TH} text-center`}>Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {isLoading ? (
-                <EmptyRow colSpan={inventoryColumnCount} message="Loading availability..." />
-              ) : rooms.length === 0 ? (
-                <EmptyRow
-                  colSpan={inventoryColumnCount}
-                  message={`No ${noun.toLowerCase()}s set up yet. Add them in Resource & Pricing first.`}
-                />
-              ) : filteredRooms.length === 0 ? (
-                <EmptyRow
-                  colSpan={inventoryColumnCount}
-                  message="No inventory matches the selected availability filters."
-                />
-              ) : (
-                filteredRooms.map((room) => {
-                  const free = room.availableBeds > 0;
-                  return (
-                    <tr
-                      key={room._id}
-                      className="transition-all hover:bg-blue-50/30"
-                    >
-                      <td className={TD}>
-                        {room.name}
-                        {room.chargesSecurityDeposit && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wide text-amber-700">
-                            <ShieldCheck size={10} /> Deposit {formatCurrency(room.securityDepositAmount)}
-                          </span>
-                        )}
-                      </td>
-                      {roomType === "Dorm" && (
-                        <td className={TD}>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wide text-emerald-700">
-                              {room.availableBeds} free
-                            </span>
-                            <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wide text-slate-600">
-                              {Math.max(0, room.totalBeds - room.availableBeds)} used
-                            </span>
-                          </div>
-                        </td>
-                      )}
-                      <td className={`${TD} text-slate-500`}>
-                        {[room.floor, room.wing].filter(Boolean).join(" · ") || "—"}
-                      </td>
-                      <td className={`${TD} text-slate-500`}>
-                        {room.amenities && room.amenities.length > 0 ? (
-                          <span className="block max-w-[220px] truncate text-[11px]">
-                            {room.amenities.join(" · ")}
-                          </span>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className={`${TD} text-right`}>
-                        {formatCurrency(room.pricePerNight)}
-                      </td>
-                      <td className="px-3.5 py-2 text-center">
-                        <span className={pill(free ? "emerald" : "slate")}>
-                          {free ? "Available" : "Booked"}
-                        </span>
-                      </td>
-                      <td className={`${TD} text-slate-500`}>
-                        {free ? "—" : formatDateTime(room.nextAvailableAt)}
-                      </td>
-                      <td className="px-3.5 py-2 text-center">
-                        <button
-                          type="button"
-                          data-tour={stayTour(roomType, "availability-action")}
-                          onClick={() => setSelected(room)}
-                          className={SECONDARY_BUTTON}
-                        >
-                          Book
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
 
       {selected && (
         <BookingDialog
@@ -1592,20 +1465,25 @@ function CurrentGuestsTab({
   roomType,
   noun,
   formatCurrency,
+  requestParams,
 }: {
   roomType: GuestRoomType;
   noun: string;
   formatCurrency: (value?: number) => string;
+  requestParams: Record<string, any>;
 }) {
   const { prompt } = useAppConfirm();
   const [bookings, setBookings] = useState<RoomStayBooking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"All" | "Booked" | "Checked-in">("All");
 
   const load = async () => {
     setIsLoading(true);
     try {
-      const res = await getRoomBookings({ scope: "open", roomType });
+      const res = await getRoomBookings({ scope: "open", roomType, ...requestParams });
       setBookings(Array.isArray(res?.data?.data) ? res.data.data : []);
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to load guests."));
@@ -1617,7 +1495,7 @@ function CurrentGuestsTab({
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomType]);
+  }, [requestParams, roomType]);
 
   const [extending, setExtending] = useState<RoomStayBooking | null>(null);
 
@@ -1673,159 +1551,130 @@ function CurrentGuestsTab({
     (sum, booking) => sum + Number(booking.total || 0),
     0,
   );
+  const filteredBookings = bookings.filter((booking) => {
+    if (statusFilter !== "All" && booking.status !== statusFilter) return false;
+    if (dateFilter && booking.checkIn.slice(0, 10) !== dateFilter) return false;
+    const needle = query.trim().toLowerCase();
+    if (!needle) return true;
+    return String(booking.bookingNumber).includes(needle) || booking.guestName.toLowerCase().includes(needle);
+  });
+
+  const guestsSummaryCards: MetricCard[] = [
+    { label: "Current Guests", value: bookings.length, note: "Booked and checked-in stays", badge: `${checkedIn} in house`, progress: bookings.length ? 100 : 0, icon: Users, tone: "blue" },
+    { label: "Checked-in", value: checkedIn, note: "Currently in-house", badge: checkedIn ? "Active" : "None", progress: bookings.length ? Math.round((checkedIn / bookings.length) * 100) : 0, icon: LogIn, tone: "emerald" },
+    { label: "Upcoming", value: upcoming, note: "Booked future stays", badge: upcoming ? "Arriving" : "Clear", progress: bookings.length ? Math.round((upcoming / bookings.length) * 100) : 0, icon: Calendar, tone: "cyan" },
+    { label: "Total Value", value: formatCurrency(totalValue), note: "Across these open bookings", badge: `${bookings.length} stays`, progress: bookings.length ? 100 : 0, icon: TrendingUp, tone: "violet" },
+  ];
 
   return (
     <>
-      <SummaryCards
-        dataTour={stayTour(roomType, "guests-summary")}
-        cards={[
+      <MetricCardGrid tourId={stayTour(roomType, "guests-summary")} columns={4} cards={guestsSummaryCards} />
+
+      <DataTable
+        tableTourId={stayTour(roomType, "guests-table")}
+        rows={filteredBookings}
+        rowKey={(booking) => booking._id}
+        loading={isLoading}
+        emptyText="No current guests."
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search booking # or guest..."
+        searchTourId={stayTour(roomType, "guests-search")}
+        filters={
+          <div data-tour={stayTour(roomType, "guests-toolbar")} className="flex items-center gap-2">
+            <DatePickerField value={dateFilter} onChange={setDateFilter} ariaLabel="Check-in date" placeholder="Check-in date" size="compact" className="w-[146px]" />
+            <div className="relative flex items-center">
+              <select
+                aria-label="Filter current guests by status"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+              >
+                <option value="All">All statuses</option>
+                <option value="Booked">Booked</option>
+                <option value="Checked-in">Checked-in</option>
+              </select>
+              <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+            </div>
+          </div>
+        }
+        columns={[
+          { key: "booking", header: "Booking", render: (booking) => `#${booking.bookingNumber}` },
           {
-            key: "total",
-            icon: Users,
-            label: "Current Guests",
-            value: String(bookings.length),
-            cardClass: baseCardClass,
-            iconClass: "bg-blue-50 text-blue-600",
+            key: "guest",
+            header: "Guest",
+            render: (booking) => (
+              <>
+                {booking.guestName}
+                {booking.guestPhone && (
+                  <span className="flex items-center gap-1 text-[10px] font-pmedium text-slate-400">
+                    <Phone size={10} /> {booking.guestPhone}
+                  </span>
+                )}
+              </>
+            ),
           },
+          { key: "noun", header: noun, render: (booking) => formatBedLabel(booking) },
+          { key: "dates", header: "Dates", render: (booking) => `${booking.checkIn.slice(0, 10)} → ${booking.checkOut.slice(0, 10)} (${booking.nights}n)` },
+          { key: "checkedInAt", header: "Checked-in At", render: (booking) => formatDateTime(booking.actualCheckInAt) },
+          { key: "total", header: "Total", render: (booking) => formatCurrency(booking.total) },
           {
-            key: "checkedin",
-            icon: LogIn,
-            label: "Checked-in",
-            value: String(checkedIn),
-            cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`,
-            iconClass: "bg-emerald-50 text-emerald-600",
-          },
-          {
-            key: "upcoming",
-            icon: Calendar,
-            label: "Upcoming",
-            value: String(upcoming),
-            cardClass: `${baseCardClass} border-l-4 border-l-sky-500`,
-            iconClass: "bg-sky-50 text-sky-600",
-          },
-          {
-            key: "value",
-            icon: TrendingUp,
-            label: "Total Value",
-            value: formatCurrency(totalValue),
-            cardClass: `${baseCardClass} border-l-4 border-l-indigo-500`,
-            iconClass: "bg-indigo-50 text-indigo-600",
+            key: "status",
+            header: "Status",
+            render: (booking) => <span className={pill(STATUS_TONE[booking.status])}>{booking.status}</span>,
           },
         ]}
+        actions={(booking) => (
+          <div
+            data-tour={stayTour(roomType, "guests-actions")}
+            className="flex items-center justify-center gap-2"
+          >
+            {booking.status === "Booked" && (
+              <button
+                type="button"
+                onClick={() => changeStatus(booking, "Checked-in")}
+                disabled={busyId === booking._id}
+                className={SECONDARY_BUTTON}
+                title="Check in"
+              >
+                <LogIn size={13} />
+              </button>
+            )}
+            {booking.status === "Checked-in" && (
+              <button
+                type="button"
+                onClick={() => changeStatus(booking, "Checked-out")}
+                disabled={busyId === booking._id}
+                className={SECONDARY_BUTTON}
+                title="Check out"
+              >
+                <LogOut size={13} />
+              </button>
+            )}
+            {booking.status === "Checked-in" && (
+              <button
+                type="button"
+                onClick={() => setExtending(booking)}
+                disabled={busyId === booking._id}
+                className={SECONDARY_BUTTON}
+                title="Extend stay"
+              >
+                <PlusCircle size={13} />
+              </button>
+            )}
+            {booking.status === "Booked" && (
+              <button
+                type="button"
+                onClick={() => cancelBooking(booking)}
+                disabled={busyId === booking._id}
+                className="rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 hover:bg-rose-50"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        )}
       />
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-        <div
-          data-tour={stayTour(roomType, "guests-table")}
-          className="min-h-0 flex-1 overflow-auto"
-        >
-          <table className="min-w-[900px] w-full text-left">
-            <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-              <tr>
-                <th className={TH}>Booking</th>
-                <th className={TH}>Guest</th>
-                <th className={TH}>{noun}</th>
-                <th className={TH}>Dates</th>
-                <th className={TH}>Checked-in At</th>
-                <th className={`${TH} text-right`}>Total</th>
-                <th className={`${TH} text-center`}>Status</th>
-                <th className={`${TH} text-center`}>Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {isLoading ? (
-                <EmptyRow colSpan={8} message="Loading..." />
-              ) : bookings.length === 0 ? (
-                <EmptyRow colSpan={8} message="No current guests." />
-              ) : (
-                bookings.map((booking) => (
-                  <tr
-                    key={booking._id}
-                    className="transition-all hover:bg-blue-50/30"
-                  >
-                    <td className={TD}>#{booking.bookingNumber}</td>
-                    <td className={TD}>
-                      {booking.guestName}
-                      {booking.guestPhone && (
-                        <span className="flex items-center gap-1 text-[10px] font-pmedium text-slate-400">
-                          <Phone size={10} /> {booking.guestPhone}
-                        </span>
-                      )}
-                    </td>
-                    <td className={`${TD} text-slate-600`}>
-                      {formatBedLabel(booking)}
-                    </td>
-                    <td className={`${TD} text-slate-500`}>
-                      {booking.checkIn.slice(0, 10)} →{" "}
-                      {booking.checkOut.slice(0, 10)} ({booking.nights}n)
-                    </td>
-                    <td className={`${TD} text-slate-500`}>
-                      {formatDateTime(booking.actualCheckInAt)}
-                    </td>
-                    <td className={`${TD} text-right`}>
-                      {formatCurrency(booking.total)}
-                    </td>
-                    <td className="px-3.5 py-2 text-center">
-                      <span className={pill(STATUS_TONE[booking.status])}>
-                        {booking.status}
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-2 text-center">
-                      <div
-                        data-tour={stayTour(roomType, "guests-actions")}
-                        className="flex items-center justify-center gap-2"
-                      >
-                        {booking.status === "Booked" && (
-                          <button
-                            type="button"
-                            onClick={() => changeStatus(booking, "Checked-in")}
-                            disabled={busyId === booking._id}
-                            className={SECONDARY_BUTTON}
-                            title="Check in"
-                          >
-                            <LogIn size={13} />
-                          </button>
-                        )}
-                        {booking.status === "Checked-in" && (
-                          <button
-                            type="button"
-                            onClick={() => changeStatus(booking, "Checked-out")}
-                            disabled={busyId === booking._id}
-                            className={SECONDARY_BUTTON}
-                            title="Check out"
-                          >
-                            <LogOut size={13} />
-                          </button>
-                        )}
-                        {booking.status === "Checked-in" && (
-                          <button
-                            type="button"
-                            onClick={() => setExtending(booking)}
-                            disabled={busyId === booking._id}
-                            className={SECONDARY_BUTTON}
-                            title="Extend stay"
-                          >
-                            <PlusCircle size={13} />
-                          </button>
-                        )}
-                        {booking.status === "Booked" && (
-                          <button
-                            type="button"
-                            onClick={() => cancelBooking(booking)}
-                            disabled={busyId === booking._id}
-                            className="rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 hover:bg-rose-50"
-                          >
-                            Cancel
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
 
       {extending && (
         <ExtendStayDialog
@@ -1918,16 +1767,19 @@ function HistoryTab({
   roomType,
   noun,
   formatCurrency,
+  requestParams,
 }: {
   roomType: GuestRoomType;
   noun: string;
   formatCurrency: (value?: number) => string;
+  requestParams: Record<string, any>;
 }) {
   const [bookings, setBookings] = useState<RoomStayBooking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"All" | "Checked-out" | "Cancelled">("All");
 
   useEffect(() => {
     let cancelled = false;
@@ -1937,6 +1789,7 @@ function HistoryTab({
       roomType,
       from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
       to: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
+      ...requestParams,
     })
       .then((res) => {
         if (!cancelled)
@@ -1952,9 +1805,10 @@ function HistoryTab({
     return () => {
       cancelled = true;
     };
-  }, [roomType, from, to]);
+  }, [from, requestParams, roomType, to]);
 
   const filtered = bookings.filter((booking) => {
+    if (statusFilter !== "All" && booking.status !== statusFilter) return false;
     if (!query.trim()) return true;
     const needle = query.trim().toLowerCase();
     return (
@@ -1973,146 +1827,84 @@ function HistoryTab({
     .filter((booking) => booking.status === "Checked-out")
     .reduce((sum, booking) => sum + Number(booking.total || 0), 0);
 
+  const historySummaryCards: MetricCard[] = [
+    { label: "Total Bookings", value: bookings.length, note: "Resolved stay records", badge: `${checkedOut} completed`, progress: bookings.length ? 100 : 0, icon: Bed, tone: "blue" },
+    { label: "Checked-out", value: checkedOut, note: "Completed stays", badge: checkedOut ? "Completed" : "None", progress: bookings.length ? Math.round((checkedOut / bookings.length) * 100) : 0, icon: LogOut, tone: "slate" },
+    { label: "Cancelled", value: cancelled, note: "Cancelled bookings", badge: cancelled ? "Cancelled" : "Clear", progress: bookings.length ? Math.round((cancelled / bookings.length) * 100) : 0, icon: XCircle, tone: "rose" },
+    { label: "Revenue", value: formatCurrency(revenue), note: "From checked-out stays", badge: `${checkedOut} stays`, progress: checkedOut ? 100 : 0, icon: TrendingUp, tone: "violet" },
+  ];
+
   return (
     <>
-      <SummaryCards
-        dataTour={stayTour(roomType, "history-summary")}
-        cards={[
+      <MetricCardGrid tourId={stayTour(roomType, "history-summary")} columns={4} cards={historySummaryCards} />
+
+      <DataTable
+        tableTourId={stayTour(roomType, "history-table")}
+        rows={filtered}
+        rowKey={(booking) => booking._id}
+        loading={isLoading}
+        emptyText="No bookings match these filters."
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search booking # or guest..."
+        searchTourId={stayTour(roomType, "history-search")}
+        filters={
+          <div data-tour={stayTour(roomType, "history-toolbar")} className="flex items-center gap-2">
+            <DatePickerField value={from} max={to || undefined} onChange={setFrom} ariaLabel="From date" placeholder="From date" size="compact" className="w-[146px]" />
+            <DatePickerField value={to} min={from || undefined} onChange={setTo} ariaLabel="To date" placeholder="To date" size="compact" className="w-[146px]" />
+            <div className="relative flex items-center">
+              <select
+                aria-label="Filter booking history by status"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+              >
+                <option value="All">All statuses</option>
+                <option value="Checked-out">Checked-out</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+              <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+            </div>
+          </div>
+        }
+        columns={[
+          { key: "booking", header: "Booking", render: (booking) => `#${booking.bookingNumber}` },
+          { key: "guest", header: "Guest", render: (booking) => booking.guestName },
+          { key: "noun", header: noun, render: (booking) => formatBedLabel(booking) },
+          { key: "dates", header: "Dates", render: (booking) => `${booking.checkIn.slice(0, 10)} → ${booking.checkOut.slice(0, 10)}` },
           {
-            key: "total",
-            icon: Bed,
-            label: "Total Bookings",
-            value: String(bookings.length),
-            cardClass: baseCardClass,
-            iconClass: "bg-blue-50 text-blue-600",
+            key: "actual",
+            header: "Actual Check-in / Out",
+            render: (booking) => (
+              <>
+                {formatDateTime(booking.actualCheckInAt)} → {formatDateTime(booking.actualCheckOutAt)}
+                {booking.lateFeeAmount > 0 && (
+                  <span className="block text-[10px] text-amber-600">
+                    Late fee: {formatCurrency(booking.lateFeeAmount)}
+                  </span>
+                )}
+              </>
+            ),
           },
+          { key: "total", header: "Total", render: (booking) => formatCurrency(booking.total) },
           {
-            key: "checkedout",
-            icon: LogOut,
-            label: "Checked-out",
-            value: String(checkedOut),
-            cardClass: `${baseCardClass} border-l-4 border-l-slate-400`,
-            iconClass: "bg-slate-100 text-slate-600",
-          },
-          {
-            key: "cancelled",
-            icon: XCircle,
-            label: "Cancelled",
-            value: String(cancelled),
-            cardClass: `${baseCardClass} border-l-4 border-l-rose-500`,
-            iconClass: "bg-rose-50 text-rose-600",
-          },
-          {
-            key: "revenue",
-            icon: TrendingUp,
-            label: "Revenue",
-            value: formatCurrency(revenue),
-            cardClass: `${baseCardClass} border-l-4 border-l-indigo-500`,
-            iconClass: "bg-indigo-50 text-indigo-600",
+            key: "status",
+            header: "Status",
+            render: (booking) => (
+              <span
+                className={pill(STATUS_TONE[booking.status])}
+                title={
+                  booking.status === "Cancelled" && booking.cancelReason
+                    ? `Reason: ${booking.cancelReason}`
+                    : undefined
+                }
+              >
+                {booking.status}
+              </span>
+            ),
           },
         ]}
       />
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-        <div data-tour={stayTour(roomType, "history-toolbar")} className={TOOLBAR}>
-          <div className="relative w-full xl:w-72">
-            <Search
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-              size={15}
-            />
-            <input
-              className={SEARCH_INPUT}
-              placeholder="Search booking # or guest..."
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              className={`${FIELD} w-auto`}
-              value={from}
-              onChange={(event) => setFrom(event.target.value)}
-              aria-label="From date"
-            />
-            <input
-              type="date"
-              className={`${FIELD} w-auto`}
-              value={to}
-              onChange={(event) => setTo(event.target.value)}
-              aria-label="To date"
-            />
-          </div>
-        </div>
-        <div
-          data-tour={stayTour(roomType, "history-table")}
-          className="min-h-0 flex-1 overflow-auto"
-        >
-          <table className="min-w-[900px] w-full text-left">
-            <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-              <tr>
-                <th className={TH}>Booking</th>
-                <th className={TH}>Guest</th>
-                <th className={TH}>{noun}</th>
-                <th className={TH}>Dates</th>
-                <th className={TH}>Actual Check-in / Out</th>
-                <th className={`${TH} text-right`}>Total</th>
-                <th className={`${TH} text-center`}>Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {isLoading ? (
-                <EmptyRow colSpan={7} message="Loading..." />
-              ) : filtered.length === 0 ? (
-                <EmptyRow
-                  colSpan={7}
-                  message="No bookings match these filters."
-                />
-              ) : (
-                filtered.map((booking) => (
-                  <tr
-                    key={booking._id}
-                    className="transition-all hover:bg-blue-50/30"
-                  >
-                    <td className={TD}>#{booking.bookingNumber}</td>
-                    <td className={TD}>{booking.guestName}</td>
-                    <td className={`${TD} text-slate-600`}>
-                      {formatBedLabel(booking)}
-                    </td>
-                    <td className={`${TD} text-slate-500`}>
-                      {booking.checkIn.slice(0, 10)} →{" "}
-                      {booking.checkOut.slice(0, 10)}
-                    </td>
-                    <td className={`${TD} text-slate-500`}>
-                      {formatDateTime(booking.actualCheckInAt)} →{" "}
-                      {formatDateTime(booking.actualCheckOutAt)}
-                      {booking.lateFeeAmount > 0 && (
-                        <span className="block text-[10px] text-amber-600">
-                          Late fee: {formatCurrency(booking.lateFeeAmount)}
-                        </span>
-                      )}
-                    </td>
-                    <td className={`${TD} text-right`}>
-                      {formatCurrency(booking.total)}
-                    </td>
-                    <td className="px-3.5 py-2 text-center">
-                      <span
-                        className={pill(STATUS_TONE[booking.status])}
-                        title={
-                          booking.status === "Cancelled" && booking.cancelReason
-                            ? `Reason: ${booking.cancelReason}`
-                            : undefined
-                        }
-                      >
-                        {booking.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </>
   );
 }

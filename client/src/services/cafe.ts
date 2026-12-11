@@ -115,7 +115,7 @@ export const createCafeCategory = async (name: string) =>
 export const deleteCafeCategory = async (categoryId: string) =>
   axiosPrivate.delete(`/api/v1/cafe/categories/${categoryId}`);
 
-export const getCafeTables = async () => axiosPrivate.get("/api/v1/cafe/tables");
+export const getCafeTables = async (params?: Record<string, any>) => axiosPrivate.get("/api/v1/cafe/tables", { params });
 
 export const createCafeTable = async (payload: { name: string; seats: number }) =>
   axiosPrivate.post("/api/v1/cafe/tables", payload);
@@ -126,15 +126,15 @@ export const updateCafeTable = async (tableId: string, payload: Partial<Pick<Caf
 export const deleteCafeTable = async (tableId: string) =>
   axiosPrivate.delete(`/api/v1/cafe/tables/${tableId}`);
 
-export const getCafeOrders = async (params: { scope?: "open" | "history"; from?: string; to?: string } = {}) =>
+export const getCafeOrders = async (params: { scope?: "open" | "history"; from?: string; to?: string; unitScope?: string } = {}) =>
   axiosPrivate.get("/api/v1/cafe/orders", { params });
 
 export const updateCafeOrderDetails = async (orderId: string, payload: { customerName?: string; notes?: string }) =>
   axiosPrivate.patch(`/api/v1/cafe/orders/${orderId}/details`, payload);
 
-export const getCafeAnalytics = async (days: number) =>
+export const getCafeAnalytics = async (days: number, params?: Record<string, any>) =>
   axiosPrivate.get("/api/v1/cafe/analytics", {
-    params: { days, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    params: { days, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...params },
   });
 
 export const getCafeSettings = async () => axiosPrivate.get("/api/v1/cafe/settings");
@@ -181,8 +181,8 @@ export type CafeReservation = {
   createdAt: string;
 };
 
-export const getCafeReservations = async (date: string) =>
-  axiosPrivate.get("/api/v1/cafe/reservations", { params: { date } });
+export const getCafeReservations = async (date: string, params?: Record<string, any>) =>
+  axiosPrivate.get("/api/v1/cafe/reservations", { params: { date, ...params } });
 
 export const createCafeReservation = async (payload: {
   guestName: string;

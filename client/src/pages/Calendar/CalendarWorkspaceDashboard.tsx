@@ -9,15 +9,19 @@ import {
   Ticket,
   Users,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import HeroBanner from "@/components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import useModuleAccessMap from "@/hooks/useModuleAccessMap";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { getWorkspaceDateKey } from "@/lib/workspaceLocalization";
 import { getMyCalendar } from "@/services/calendar";
 import calendarBannerImage from "@/assets/calendar-dashboard-banner.png";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 
 type EventType =
   | "booking"
@@ -46,8 +50,6 @@ type CalendarEvent = {
     roomName?: string;
   };
 };
-
-type Tone = "blue" | "green" | "amber" | "violet" | "rose" | "cyan";
 
 const normalize = (value: unknown) =>
   String(value || "")
@@ -111,77 +113,21 @@ function SectionCard({
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number;
-  sub: string;
-  tone: Tone;
-}) {
-  const styles = {
-    blue: {
-      hover: "hover:border-blue-200 hover:border-l-blue-600",
-      icon: "bg-blue-50 text-blue-700",
-    },
-    green: {
-      hover: "hover:border-emerald-200 hover:border-l-emerald-500",
-      icon: "bg-emerald-50 text-emerald-700",
-    },
-    amber: {
-      hover: "hover:border-amber-200 hover:border-l-amber-500",
-      icon: "bg-amber-50 text-amber-700",
-    },
-    violet: {
-      hover: "hover:border-violet-200 hover:border-l-violet-500",
-      icon: "bg-violet-50 text-violet-700",
-    },
-    rose: {
-      hover: "hover:border-rose-200 hover:border-l-rose-500",
-      icon: "bg-rose-50 text-rose-700",
-    },
-    cyan: {
-      hover: "hover:border-cyan-200 hover:border-l-cyan-500",
-      icon: "bg-cyan-50 text-cyan-700",
-    },
-  }[tone];
-
-  return (
-    <div
-      className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${styles.hover}`}
-    >
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${styles.icon}`}>
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
-
 export default function CalendarWorkspaceDashboard() {
   const { workspacePlan, isLoading: isPlanLoading } = useModuleAccessMap();
   const workspacePreferences = useWorkspacePreferences();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const user = useMemo(() => getStoredUser(), []);
+  const role = String(user?.workspaceMembership?.role || user?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const isFounderScope = role === "owner" || role === "founder" || role === "super_admin";
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    getMyCalendar()
+    getMyCalendar(isFounderScope ? unitScopeQueryParam(unitScope) : undefined)
       .then((response: any) => {
         if (cancelled) return;
         const payload = response?.data || response || {};
@@ -200,7 +146,7 @@ export default function CalendarWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   const visibleEvents = useMemo(() => {
     if (workspacePlan === "custom") return events;
@@ -312,58 +258,35 @@ export default function CalendarWorkspaceDashboard() {
   );
 
   const showLoading = isLoading || isPlanLoading;
+  const scheduleShare = (value: number) =>
+    stats.total ? Math.round((value / stats.total) * 100) : 0;
+  const metricCards: MetricCard[] = [
+    { label: "Total Schedule", value: stats.total, note: "Items visible in your calendar", badge: `${stats.today} today`, progress: stats.total ? 100 : 0, icon: CalendarRange, tone: "blue" },
+    { label: "Today", value: stats.today, note: "Commitments scheduled today", badge: stats.today ? "Active" : "Clear", progress: scheduleShare(stats.today), icon: CalendarCheck2, tone: "emerald" },
+    { label: "Next 7 Days", value: stats.nextSevenDays, note: "Upcoming schedule workload", badge: stats.nextSevenDays ? "Upcoming" : "Clear", progress: scheduleShare(stats.nextSevenDays), icon: CalendarDays, tone: "cyan" },
+    { label: "Awaiting Response", value: stats.awaitingResponse, note: "Invites or items still pending", badge: stats.awaitingResponse ? "Action needed" : "Up to date", progress: scheduleShare(stats.awaitingResponse), icon: Clock3, tone: "amber" },
+    { label: "Bookings", value: stats.bookings, note: "Meeting and room bookings", badge: `${scheduleShare(stats.bookings)}% of schedule`, progress: scheduleShare(stats.bookings), icon: CalendarDays, tone: "blue" },
+    { label: "Tasks", value: stats.tasks, note: "Task deadlines on the calendar", badge: `${scheduleShare(stats.tasks)}% of schedule`, progress: scheduleShare(stats.tasks), icon: CheckCircle2, tone: "emerald" },
+    { label: "Tickets", value: stats.tickets, note: "Ticket activity and due dates", badge: `${scheduleShare(stats.tickets)}% of schedule`, progress: scheduleShare(stats.tickets), icon: Ticket, tone: "violet" },
+    { label: "Collaborative", value: stats.withAttendees, note: "Items with invited attendees", badge: stats.withAttendees ? "Shared" : "None", progress: scheduleShare(stats.withAttendees), icon: Users, tone: "rose" },
+  ];
 
   return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <div
-          data-tour="calendar-dashboard-banner"
-          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
-        >
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={calendarBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[76%]">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Calendar</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-lg text-[11px] font-pmedium leading-5 text-slate-500">
-                Schedule activity, upcoming commitments, invitations, and event
-                workload within your plan and role scope.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Schedule", "Bookings", "Invitations", "Agenda"].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                    >
-                      {tag}
-                    </span>
-                  ),
-                )}
-              </div>
+    <PageShell>
+        <div className="relative">
+          {isFounderScope ? (
+            <div data-tour="calendar-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
             </div>
-          </div>
+          ) : null}
+          <HeroBanner
+            tourId="calendar-dashboard-banner"
+            image={calendarBannerImage}
+            titlePrimary="Calendar"
+            titleAccent="Dashboard"
+            description="Schedule activity, upcoming commitments, invitations, and event workload within your plan and role scope."
+            tags={["Schedule", "Bookings", "Invitations", "Agenda"]}
+          />
         </div>
 
         {loadError && !showLoading ? (
@@ -379,37 +302,23 @@ export default function CalendarWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <div
-            data-tour="calendar-dashboard-stats"
-            className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <StatTile icon={<CalendarRange size={20} />} label="Total Schedule" value={stats.total} sub="Items visible in your calendar" tone="blue" />
-            <StatTile icon={<CalendarCheck2 size={20} />} label="Today" value={stats.today} sub="Commitments scheduled today" tone="green" />
-            <StatTile icon={<CalendarDays size={20} />} label="Next 7 Days" value={stats.nextSevenDays} sub="Upcoming schedule workload" tone="cyan" />
-            <StatTile icon={<Clock3 size={20} />} label="Awaiting Response" value={stats.awaitingResponse} sub="Invites or items still pending" tone="amber" />
-            <StatTile icon={<CalendarDays size={20} />} label="Bookings" value={stats.bookings} sub="Meeting and room bookings" tone="blue" />
-            <StatTile icon={<CheckCircle2 size={20} />} label="Tasks" value={stats.tasks} sub="Task deadlines on the calendar" tone="green" />
-            <StatTile icon={<Ticket size={20} />} label="Tickets" value={stats.tickets} sub="Ticket activity and due dates" tone="violet" />
-            <StatTile icon={<Users size={20} />} label="Collaborative" value={stats.withAttendees} sub="Items with invited attendees" tone="rose" />
-          </div>
+          <MetricCardGrid tourId="calendar-dashboard-stats" columns={4} cards={metricCards} />
         )}
 
-        <div data-tour="calendar-dashboard-modules" className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Manage schedule</p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the complete monthly calendar to review details or create an event.
-          </p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4">
-            <DashboardModuleCard
-              icon={<LayoutList size={19} />}
-              title="Calendar"
-              route="/common-modules/calendar/manage"
-              description="Review the monthly schedule, filter events, and create calendar entries"
-              color="#2563EB"
-              state={{ fromSection: "calendar-dashboard", moduleTitle: "Calendar" }}
-            />
-          </div>
-        </div>
+        <ModuleGridSection
+          tourId="calendar-dashboard-modules"
+          title="Manage schedule"
+          description="Open the complete monthly calendar to review details or create an event."
+          items={[{
+            icon: <LayoutList size={19} />,
+            title: "Calendar",
+            route: "/common-modules/calendar/manage",
+            description: "Review the monthly schedule, filter events, and create calendar entries",
+            color: "#2563EB",
+            meta: `${stats.total} schedule items`,
+            state: { fromSection: "calendar-dashboard", moduleTitle: "Calendar" },
+          }]}
+        />
 
         {!showLoading ? (
           <>
@@ -531,7 +440,6 @@ export default function CalendarWorkspaceDashboard() {
             </SectionCard>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }

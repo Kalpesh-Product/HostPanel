@@ -11,6 +11,7 @@ import TenantEmployee from "../models/TenantEmployee.js";
 import { VISITOR_MEMBER_GRANT_ALIASES, VISITOR_PERMISSION_KEYS } from "../config/visitorPermissionMap.js";
 import { getZonedDateKey, normalizeTimeZone } from "../utils/workspaceLocalization.js";
 import { createNotification } from "../utils/notify.js";
+import { resolveRequestedWorkspaceId, resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
 const FRONTDESK_ROLES = new Set(["owner", "founder", "super_admin", "admin", "admin_manager", "manager"]);
 const MODULE_ADMIN_ROLES = new Set(["owner", "founder", "super_admin"]);
@@ -62,6 +63,24 @@ const getCurrentWorkspaceForRequest = async (req: any) => {
   }
 
   return Workspace.findOne({ owner: user._id, isActive: true }).sort({ createdAt: 1 }).exec();
+};
+
+// Visitor records belong to one unit. A founder/owner who belongs to more than
+// one unit can pass the unit id as `workspaceId` (query on reads, body on
+// writes) to work in another unit; resolveRequestedWorkspaceId rejects ids they
+// cannot reach and returns the active unit for everyone else. The caller still
+// re-checks membership of the resolved unit below, so a founder who is not a
+// member of that unit gets a 403 instead of reading it.
+const getScopedWorkspaceForRequest = async (req: any) => {
+  const activeWorkspace = await getCurrentWorkspaceForRequest(req);
+  const requestedWorkspaceId = await resolveRequestedWorkspaceId(req);
+  if (!requestedWorkspaceId) return activeWorkspace;
+  if (activeWorkspace && String(activeWorkspace._id) === String(requestedWorkspaceId)) {
+    return activeWorkspace;
+  }
+  const requestedWorkspace = await Workspace.findById(requestedWorkspaceId);
+  if (!requestedWorkspace || requestedWorkspace.isActive === false) return activeWorkspace;
+  return requestedWorkspace;
 };
 
 const getWorkspaceRole = async (workspaceId: string, userId: string) => {
@@ -298,15 +317,15 @@ const buildHostGroups = (employeeRoster = [], workspaceDepartments = []) => {
 
 export const getVisitorsOverview = async (req, res, next) => {
   try {
-    const workspace = await getCurrentWorkspaceForRequest(req);
-    if (!workspace) {
+    const activeWorkspace = await getCurrentWorkspaceForRequest(req);
+    if (!activeWorkspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
-    const membership = await getWorkspaceMembership(toId(workspace._id), toId(req.user));
+    const membership = await getWorkspaceMembership(toId(activeWorkspace._id), toId(req.user));
     if (!membership) return res.status(403).json({ message: "You do not have workspace access." });
     if (
       !hasVisitorAccess({
-        workspace,
+        workspace: activeWorkspace,
         membership,
         permissionKey: VISITOR_PERMISSION_KEYS.pages.manageVisitors,
       })
@@ -314,14 +333,49 @@ export const getVisitorsOverview = async (req, res, next) => {
       return res.status(403).json({ message: "You do not have permission to access Visitor Management." });
     }
 
-    const visitors = await VisitorLog.find({ workspace: workspace._id })
+    // Reads can cover one unit or every unit the caller belongs to
+    // (`unitScope=all`, founders/owners only — resolveWorkspaceScopeIds
+    // enforces that). Each unit is re-checked for visitor access so a unit the
+    // caller cannot open never leaks its records.
+    const scopeIds = await resolveWorkspaceScopeIds(req);
+    const candidateUnits = await Workspace.find({ _id: { $in: scopeIds } }).lean().exec();
+    const units = [];
+    for (const unit of candidateUnits) {
+      const unitMembership = await getWorkspaceMembership(toId(unit._id), toId(req.user));
+      if (
+        unitMembership &&
+        hasVisitorAccess({
+          workspace: unit,
+          membership: unitMembership,
+          permissionKey: VISITOR_PERMISSION_KEYS.pages.manageVisitors,
+        })
+      ) {
+        units.push(unit);
+      }
+    }
+    if (!units.length) {
+      return res.status(403).json({ message: "You do not have permission to access Visitor Management." });
+    }
+    const workspace =
+      units.find((unit) => String(unit._id) === String(activeWorkspace._id)) || units[0];
+    const workspaceIds = units.map((unit) => unit._id);
+    const unitById = new Map(units.map((unit) => [toId(unit._id), unit]));
+    const unitMetaFor = (visitor: any) => {
+      const unitId = toId(visitor?.workspace);
+      return {
+        unitId,
+        unitName: unitById.get(unitId)?.workspaceName || "",
+      };
+    };
+
+    const visitors = await VisitorLog.find({ workspace: { $in: workspaceIds } })
       .sort({ createdAt: -1 })
       .limit(50)
       .lean()
       .exec();
 
     const hostMembers = await WorkspaceMember.find({
-      workspace: workspace._id,
+      workspace: { $in: workspaceIds },
       isActive: true,
     })
       .populate("user", "name email")
@@ -342,11 +396,14 @@ export const getVisitorsOverview = async (req, res, next) => {
       isSelectable: true,
     }));
 
-    const formatted = visitors.map(formatVisitor);
+    const formatted = visitors.map((visitor) => ({
+      ...formatVisitor(visitor),
+      ...unitMetaFor(visitor),
+    }));
     const liveVisitors = formatted.filter((visitor) => String(visitor.status || "").toLowerCase() === "checked_in");
     const approvedVisitors = formatted.filter((visitor) => String(visitor.status || "").toLowerCase() === "approved");
     const pendingVisitors = formatted.filter((visitor) => String(visitor.status || "").toLowerCase() === "pending");
-    const departments = await Department.find({ workspaceId: workspace._id, isActive: true }).lean().exec();
+    const departments = await Department.find({ workspaceId: { $in: workspaceIds }, isActive: true }).lean().exec();
     const activeWorkspaceDepartments = departments.map((d) => ({
       _id: d._id,
       name: d.name,
@@ -356,7 +413,7 @@ export const getVisitorsOverview = async (req, res, next) => {
     const hostGroups = buildHostGroups(employeeRoster, activeWorkspaceDepartments);
 
     const tenantCompanyDocs = await TenantCompany.find({
-      workspaceId: workspace._id,
+      workspaceId: { $in: workspaceIds },
       status: { $in: ["Active", "Expiring Soon"] },
     })
       .select("companyName managerEmployeeId")
@@ -385,17 +442,26 @@ export const getVisitorsOverview = async (req, res, next) => {
 
     const workspaceTimeZone = normalizeTimeZone(workspace?.preferences?.timezone);
     const todayKey = getWorkspaceDateKey(new Date(), workspaceTimeZone);
-    const dailyVisitors = formatted.filter((visitor) => {
-      const createdKey = getWorkspaceDateKey(visitor.createdAt, workspaceTimeZone);
-      const checkInKey = getWorkspaceDateKey(visitor.checkInAt, workspaceTimeZone);
-      return createdKey === todayKey || checkInKey === todayKey;
-    });
+    // "Today" is decided in each visitor's own unit timezone, so a merged list
+    // never mixes one unit's date boundary into another's.
+    const dailyVisitorIds = new Set(
+      visitors
+        .filter((visitor) => {
+          const unitTimeZone = normalizeTimeZone(unitById.get(toId(visitor?.workspace))?.preferences?.timezone) || workspaceTimeZone;
+          const unitTodayKey = getWorkspaceDateKey(new Date(), unitTimeZone);
+          const createdKey = getWorkspaceDateKey(visitor.createdAt, unitTimeZone);
+          const checkInKey = getWorkspaceDateKey(visitor.checkInAt, unitTimeZone);
+          return createdKey === unitTodayKey || checkInKey === unitTodayKey;
+        })
+        .map((visitor) => toId(visitor._id)),
+    );
+    const dailyVisitors = formatted.filter((visitor) => dailyVisitorIds.has(toId(visitor.id)));
     const visitorHistory = formatted.filter((visitor) =>
       ["checked_out", "cancelled", "rejected"].includes(String(visitor.status || "").toLowerCase()),
     );
 
     // Fetch all clients for this workspace (external booking clients + visitor-converted clients)
-    const allClients = await Client.find({ workspaceId: workspace._id })
+    const allClients = await Client.find({ workspaceId: { $in: workspaceIds } })
       .sort({ createdAt: -1 })
       .lean()
       .exec();
@@ -416,6 +482,8 @@ export const getVisitorsOverview = async (req, res, next) => {
       notes: c.notes || "",
       createdAt: c.createdAt,
       updatedAt: c.updatedAt,
+      unitId: toId(c.workspaceId),
+      unitName: unitById.get(toId(c.workspaceId))?.workspaceName || "",
     }));
 
     return res.status(200).json({
@@ -434,6 +502,13 @@ export const getVisitorsOverview = async (req, res, next) => {
           workspaceName: workspace.workspaceName || "",
           selectedPlan: workspace.selectedPlan || "basic",
         },
+        unitScope: units.length > 1 ? "all" : "current",
+        units: units.map((unit) => ({
+          id: toId(unit._id),
+          workspaceName: unit.workspaceName || "",
+          location: [unit.city, unit.state, unit.country].filter(Boolean).join(", "),
+          isMain: String(unit._id) === String(workspace._id),
+        })),
         employeeRoster,
         hostGroups,
         tenantCompanies,
@@ -460,7 +535,7 @@ export const getVisitorsOverview = async (req, res, next) => {
 // isn't the same as operating the front desk.
 export const getMyVisitorRequests = async (req, res, next) => {
   try {
-    const workspace = await getCurrentWorkspaceForRequest(req);
+    const workspace = await getScopedWorkspaceForRequest(req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const membership = await getWorkspaceMembership(toId(workspace._id), toId(req.user));
     if (!membership) return res.status(403).json({ message: "You do not have workspace access." });
@@ -485,7 +560,7 @@ export const getMyVisitorRequests = async (req, res, next) => {
 
 export const listVisitors = async (req, res, next) => {
   try {
-    const workspace = await getCurrentWorkspaceForRequest(req);
+    const workspace = await getScopedWorkspaceForRequest(req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const membership = await getWorkspaceMembership(toId(workspace._id), toId(req.user));
     if (!membership) return res.status(403).json({ message: "You do not have workspace access." });
@@ -499,8 +574,18 @@ export const listVisitors = async (req, res, next) => {
       return res.status(403).json({ message: "You do not have permission to access Visitor Management." });
     }
 
+    // Same unit scope as the overview: one unit, or every unit the caller
+    // belongs to when `unitScope=all`.
+    const scopeIds = await resolveWorkspaceScopeIds(req);
+    const scopedUnits = await Workspace.find({ _id: { $in: scopeIds } })
+      .select("workspaceName")
+      .lean()
+      .exec();
+    const unitNameById = new Map(scopedUnits.map((unit) => [toId(unit._id), unit.workspaceName || ""]));
+    const scopedWorkspaceIds = (scopedUnits.length ? scopedUnits : [workspace]).map((unit) => unit._id);
+
     const limit = Math.min(Math.max(Number(req.query?.limit || 20), 1), 100);
-    const query: any = { workspace: workspace._id };
+    const query: any = { workspace: { $in: scopedWorkspaceIds } };
     const search = String(req.query?.search || "").trim().slice(0, 100);
     if (search) {
       const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -525,7 +610,11 @@ export const listVisitors = async (req, res, next) => {
     }
 
     const visitors = await VisitorLog.find(query).sort({ createdAt: -1 }).limit(limit).lean().exec();
-    const formatted = visitors.map(formatVisitor);
+    const formatted = visitors.map((visitor) => ({
+      ...formatVisitor(visitor),
+      unitId: toId(visitor?.workspace),
+      unitName: unitNameById.get(toId(visitor?.workspace)) || "",
+    }));
 
     return res.status(200).json({
       message: "Visitor logs loaded successfully.",
@@ -542,7 +631,7 @@ export const listVisitors = async (req, res, next) => {
 
 export const createVisitor = async (req, res, next) => {
   try {
-    const workspace = await getCurrentWorkspaceForRequest(req);
+    const workspace = await getScopedWorkspaceForRequest(req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const membership = await getWorkspaceMembership(toId(workspace._id), toId(req.user));
     if (!membership) return res.status(403).json({ message: "You do not have workspace access." });
@@ -661,7 +750,7 @@ export const createVisitor = async (req, res, next) => {
 
 export const reviewVisitorDecision = async (req, res, next) => {
   try {
-    const workspace = await getCurrentWorkspaceForRequest(req);
+    const workspace = await getScopedWorkspaceForRequest(req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const membership = await getWorkspaceMembership(toId(workspace._id), toId(req.user));
     if (!membership) return res.status(403).json({ message: "You do not have workspace access." });
@@ -736,7 +825,7 @@ export const reviewVisitorDecision = async (req, res, next) => {
 
 export const checkInVisitor = async (req, res, next) => {
   try {
-    const workspace = await getCurrentWorkspaceForRequest(req);
+    const workspace = await getScopedWorkspaceForRequest(req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const membership = await getWorkspaceMembership(toId(workspace._id), toId(req.user));
     if (!membership) return res.status(403).json({ message: "You do not have workspace access." });
@@ -784,7 +873,7 @@ export const checkInVisitor = async (req, res, next) => {
 
 export const checkOutVisitor = async (req, res, next) => {
   try {
-    const workspace = await getCurrentWorkspaceForRequest(req);
+    const workspace = await getScopedWorkspaceForRequest(req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const membership = await getWorkspaceMembership(toId(workspace._id), toId(req.user));
     if (!membership) return res.status(403).json({ message: "You do not have workspace access." });
@@ -881,7 +970,7 @@ export const checkOutVisitor = async (req, res, next) => {
 
 export const updateVisitorLeadStatus = async (req, res, next) => {
   try {
-    const workspace = await getCurrentWorkspaceForRequest(req);
+    const workspace = await getScopedWorkspaceForRequest(req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const membership = await getWorkspaceMembership(toId(workspace._id), toId(req.user));
     if (!membership) return res.status(403).json({ message: "You do not have workspace access." });

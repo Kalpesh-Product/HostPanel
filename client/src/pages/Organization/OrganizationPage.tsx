@@ -43,6 +43,7 @@ import {
 } from '../../lib/owner-access';
 import { getWorkspaceCount, isDepartmentAllowedForPlan } from '../../utils/workspacePlanAccess';
 import { statusPillClass } from '../../lib/status-pill';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '../../components/UnitScopeSelector';
 import type { PlanType } from '../../utils/inviteOnboarding';
 
 // sessionStorage only - see client/src/lib/auth-session.ts for why localStorage
@@ -320,6 +321,16 @@ export function OrganizationPage({ modulePage }: { modulePage?: OrganizationModu
   const [isDeletingDepartment, setIsDeletingDepartment] = useState(false);
   const [accessTogglePendingMemberId, setAccessTogglePendingMemberId] = useState('');
   const [cancelInvitePendingMemberId, setCancelInvitePendingMemberId] = useState('');
+  // Unit scope: a founder/super-admin who belongs to more than one unit can
+  // review another unit's users and departments without switching session.
+  // "All Units" is not offered — member and department records belong to one
+  // unit and merging them would double-count people who are in several units.
+  const { canSwitch: canSwitchUnits } = useUnitScopeOptions();
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  // "All Units" is a read-only combined view: rows show their unit, and the
+  // per-member actions stay off until one unit is picked again.
+  const isAllUnitsView = unitScope === 'all';
+  const unitTargetId = unitScope !== 'current' && unitScope !== 'all' ? unitScope : undefined;
   const organizationLoadRef = useRef<{ requestId: number; promise: Promise<void> | null }>({
     requestId: 0,
     promise: null,
@@ -374,7 +385,10 @@ export function OrganizationPage({ modulePage }: { modulePage?: OrganizationModu
 
     const loadPromise = (async () => {
       try {
-        const overviewResponse = await getOrganizationOverview(axiosPrivate);
+        const overviewResponse = await getOrganizationOverview(
+          axiosPrivate,
+          isAllUnitsView ? 'all' : unitTargetId,
+        );
         const payload = overviewResponse?.data?.data || overviewResponse?.data || {};
         if (organizationLoadRef.current.requestId !== requestId) {
           return;
@@ -526,7 +540,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
 
     organizationLoadRef.current.promise = loadPromise;
     return loadPromise;
-  }, [axiosPrivate, currentUser?._id, currentUser?.email, currentUser?.id, currentUser?.workspaceMembership?.role, currentUser?.role]);
+  }, [axiosPrivate, currentUser?._id, currentUser?.email, currentUser?.id, currentUser?.workspaceMembership?.role, currentUser?.role, unitTargetId, isAllUnitsView]);
 
   useEffect(() => {
     const syncCurrentUser = () => {
@@ -985,7 +999,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
           name: department.label,
           description: department.summary,
           isActive: isDepartmentEnabledInState(departmentAccessState, department.key),
-        });
+        }, unitTargetId);
       }
 
       const persistedAccessState = writeStoredOwnerAccessState(currentUser, departmentAccessState);
@@ -1044,7 +1058,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
         email: normalizedEmployeeEmail,
         role: 'employee',
         departments: [selectedDepartment.id || ''],
-      });
+      }, unitTargetId);
       const invitedEmployeeName = employeeFormData.name.trim();
       setEmployeeFormData({ name: '', email: '' });
       setShowEmployeeModal(false);
@@ -1170,7 +1184,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
           email: teamMemberFormData.email,
           role: normalizedRole,
           departments: teamMemberFormData.departments,
-        });
+        }, unitTargetId);
         const invitedEmail = teamMemberFormData.email;
         setShowTeamMemberModal(false);
         setTeamMemberFormData({ name: '', email: '', role: 'manager', departments: [] });
@@ -1199,7 +1213,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
     // message surfaces below if this particular reactivation would exceed it.
     setAccessTogglePendingMemberId(id);
     try {
-      await toggleOrganizationMemberStatus(axiosPrivate, id);
+      await toggleOrganizationMemberStatus(axiosPrivate, id, unitTargetId);
       toast.success(nextEnabled ? 'Access enabled' : 'Access disabled');
       await loadOrganization(selectedDepartment?.id || null);
     } catch (error) {
@@ -1222,7 +1236,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
   const handleCancelInvite = async (id: string) => {
     setCancelInvitePendingMemberId(id);
     try {
-      await cancelOrganizationInvite(axiosPrivate, id);
+      await cancelOrganizationInvite(axiosPrivate, id, unitTargetId);
       toast.success('Invite removed. This email can be invited again.');
       setInviteToRemove(null);
       await loadOrganization(selectedDepartment?.id || null);
@@ -1297,7 +1311,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
       await updateOrganizationMemberRole(axiosPrivate, memberId, {
         role: nextRole,
         departments: nextRole === 'super-admin' ? [] : nextDepartments,
-      });
+      }, unitTargetId);
       toast.success('Member role updated.');
       setRoleChangeTarget(null);
       await loadOrganization(selectedDepartment?.id || null);
@@ -1333,7 +1347,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
     }
     setIsAssigningManager(true);
     try {
-      await assignOrganizationDepartmentManager(axiosPrivate, selectedDepartment.id || '', managerId);
+      await assignOrganizationDepartmentManager(axiosPrivate, selectedDepartment.id || '', managerId, unitTargetId);
       await loadOrganization(selectedDepartment.id || '');
       setShowAssignManagerModal(false);
       setAssignManagerTargetId('');
@@ -1510,7 +1524,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
         description,
         moduleIds: newDepartmentForm.moduleIds,
         isActive: true,
-      });
+      }, unitTargetId);
       const savedDepartment = response?.data?.data?.department || {};
       const savedDepartmentId = String(savedDepartment.id || editingDepartmentId).trim();
       await loadOrganization(savedDepartmentId || null);
@@ -1553,7 +1567,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
 
     setIsDeletingDepartment(true);
     try {
-      await deleteOrganizationDepartment(axiosPrivate, departmentId);
+      await deleteOrganizationDepartment(axiosPrivate, departmentId, unitTargetId);
       toast.success('Custom department deleted.');
       setDeletingDepartment(null);
       if (String(selectedDepartment?.id || selectedDepartment?._id || '') === departmentId) {
@@ -1578,6 +1592,20 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   };
 
+  // Only a founder/super-admin with more than one accessible unit gets the
+  // Unit selector; everyone else always sees their own active unit.
+  const currentRoleValue = String(
+    currentUser?.workspaceMembership?.role || currentUser?.role || '',
+  )
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  const canSelectUnit =
+    canSwitchUnits &&
+    (currentRoleValue === 'owner' ||
+      currentRoleValue === 'founder' ||
+      currentRoleValue === 'super_admin');
+
   if (isLoading) {
     return <OrganizationSkeleton />;
   }
@@ -1599,6 +1627,14 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
             </h2>
             <p className="text-xs font-pmedium text-slate-500 mt-1">Manage platform users and organization access.</p>
           </div>
+          {canSelectUnit ? (
+            <div data-tour="organization-unit-scope">
+              <UnitScopeSelector
+                value={unitScope}
+                onChange={setUnitScope}
+              />
+            </div>
+          ) : null}
         </div>
 
         {/* 2. MAIN TABS (pill-style matching DESIGN.md) — hidden when opened from a module card */}
@@ -1765,9 +1801,13 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                 )}
                 <button
                   data-tour="organization-add-user"
-                  title={addUserHoverMessage}
                   onClick={handleOpenTeamMemberModal}
-                  disabled={!canAddUserOnCurrentPlan}
+                  disabled={!canAddUserOnCurrentPlan || isAllUnitsView}
+                  title={
+                    isAllUnitsView
+                      ? 'Pick one unit to add a user.'
+                      : addUserHoverMessage
+                  }
                   className={`bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap ${
                     !canAddUserOnCurrentPlan ? 'opacity-50 cursor-not-allowed' : ''
                   }`}>
@@ -1782,6 +1822,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
           <table data-tour="organization-members-table" className="w-full text-left">
             <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
               <tr>
+                {isAllUnitsView ? <th className="px-5 py-4 text-left">Unit</th> : null}
                 <th className="px-5 py-4 text-left w-[150px] whitespace-nowrap">Employee ID</th>
                 <th className="px-5 py-4 text-left">Platform User</th>
                 <th className="px-5 py-4 text-left">Email</th>
@@ -1789,7 +1830,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                 <th className="px-5 py-4 text-left">Department</th>
                 <th className="px-5 py-4 text-center">Status</th>
                 <th className="px-5 py-4 text-left">Access</th>
-                <th className="px-5 py-4 text-center">Action</th>
+                {isAllUnitsView ? null : <th className="px-5 py-4 text-center">Action</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100/60">
@@ -1820,6 +1861,11 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
 
                   return (
                   <tr key={member.id} className={`hover:bg-slate-50/50 transition-colors group ${normalizedRole === 'owner' ? 'bg-slate-50/50' : member.status === 'disabled' ? 'bg-slate-50/50 opacity-75' : ''}`}>
+                    {isAllUnitsView ? (
+                      <td className="px-5 py-4 whitespace-nowrap text-[11px] font-pmedium text-slate-600">
+                        {(member as TeamMember & { unitName?: string }).unitName || '—'}
+                      </td>
+                    ) : null}
                     <td className="px-5 py-4 whitespace-nowrap">
                       <span className="font-pmedium text-slate-800 text-[12px]">{member.employeeId || '-'}</span>
                     </td>
@@ -1888,6 +1934,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                         const isAccessEnabled = memberStatus === 'joined' && !isAccountDeleted;
                         const canToggle =
                           canToggleAccessByAccess &&
+                          !isAllUnitsView &&
                           !isProtectedSelf &&
                           !isOwner &&
                           ['joined', 'disabled'].includes(memberStatus) &&
@@ -1932,6 +1979,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                         );
                       })()}
                     </td>
+                    {isAllUnitsView ? null : (
                     <td className="px-5 py-4 text-center">
                       <div className="flex items-center justify-center gap-2">
                         <button
@@ -1977,6 +2025,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                         ) : null}
                       </div>
                     </td>
+                    )}
                   </tr>
                 )})}
                 {filteredTeamMembers.length === 0 && (

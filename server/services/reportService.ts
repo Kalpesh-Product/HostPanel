@@ -4,6 +4,8 @@ import { Report } from "../models/Report.js";
 import EmployeeProfile from "../models/EmployeeProfile.js";
 import { buildReportFileBuffer, safeMakeReportBaseName } from "../utils/reportGenerator.js";
 import { uploadFileToS3, getFileFromS3ByUrl } from "../config/s3config.js";
+import Workspace from "../models/Workspace.js";
+import { resolveWorkspaceScopeIds, resolveAllowedWorkspaceIds } from "../utils/workspaceScope.js";
 
 const normalizeText = (v, fallback = "") => String(v ?? fallback).trim();
 
@@ -171,8 +173,22 @@ export async function listReportsForCurrentUser(req, query = {}) {
     limit = 50,
   } = query;
 
+  // Reports belong to one unit. Founders/owners can read another unit (its id)
+  // or every unit at once (`unitScope=all`); everyone else always gets their
+  // own active unit.
+  const scopeIds = await resolveWorkspaceScopeIds(req);
+  const workspaceIds = Array.from(
+    new Set([...scopeIds, workspaceId].map((id) => String(id || "")).filter(Boolean)),
+  );
+  const scopeObjectIds = workspaceIds.map((id) => new mongoose.Types.ObjectId(id));
+  const unitDocs = workspaceIds.length
+    ? await Workspace.find({ _id: { $in: scopeObjectIds } }).select("workspaceName").lean().exec()
+    : [];
+  const unitNameById = new Map(unitDocs.map((unit) => [String(unit._id), unit.workspaceName || ""]));
+  const isAllUnits = workspaceIds.length > 1;
+
   const filter = {
-    workspaceId: new mongoose.Types.ObjectId(workspaceId),
+    workspaceId: isAllUnits ? { $in: scopeObjectIds } : scopeObjectIds[0],
   };
 
   const visibilityFilter = buildReportVisibilityFilter(req, userId);
@@ -203,7 +219,12 @@ export async function listReportsForCurrentUser(req, query = {}) {
   ]);
 
   return {
-    reports: reports.map(formatReportForResponse),
+    unitScope: isAllUnits ? "all" : "current",
+    reports: reports.map((report) => ({
+      ...formatReportForResponse(report),
+      unitId: String(report?.workspaceId || ""),
+      unitName: unitNameById.get(String(report?.workspaceId || "")) || "",
+    })),
     pagination: {
       total,
       page: pageNumber,
@@ -323,8 +344,14 @@ export async function downloadReportForCurrentUser(req, reportId, body = {}) {
     throw Object.assign(new Error("Invalid reportId"), { statusCode: 400 });
   }
 
-  const report = await Report.findOne({ _id: reportId, workspaceId }).exec();
+  // Download may target a report from another unit in All Units, so the report
+  // is loaded by id and then checked against every unit the caller may reach.
+  const report = await Report.findById(reportId).exec();
   if (!report) throw Object.assign(new Error("Report not found"), { statusCode: 404 });
+  const allowedWorkspaceIds = await resolveAllowedWorkspaceIds(req);
+  if (!allowedWorkspaceIds.includes(String(report.workspaceId || ""))) {
+    throw Object.assign(new Error("Report not found"), { statusCode: 404 });
+  }
   ensureReportVisibility(report, req, userId);
 
   const requestedFormat = body.format || report.format || "PDF";
@@ -375,8 +402,12 @@ export async function getReportFileForCurrentUser(req, res) {
     throw Object.assign(new Error("Invalid reportId"), { statusCode: 400 });
   }
 
-  const report = await Report.findOne({ _id: reportId, workspaceId }).exec();
+  const report = await Report.findById(reportId).exec();
   if (!report) throw Object.assign(new Error("Report not found"), { statusCode: 404 });
+  const allowedWorkspaceIds = await resolveAllowedWorkspaceIds(req);
+  if (!allowedWorkspaceIds.includes(String(report.workspaceId || ""))) {
+    throw Object.assign(new Error("Report not found"), { statusCode: 404 });
+  }
   ensureReportVisibility(report, req, userId);
   if (!report.fileUrl) throw Object.assign(new Error("Report file is not available"), { statusCode: 404 });
 

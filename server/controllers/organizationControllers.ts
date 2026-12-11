@@ -25,6 +25,7 @@ import {
   ORGANIZATION_PERMISSION_KEYS,
 } from "../config/organizationPermissionMap.js";
 import { resolveMembershipByWorkspace } from "../utils/resolveMembership.js";
+import { resolveRequestedWorkspaceId, resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 import {
   ensureEmployeeProfileForMember,
   copyPersonalDetailsAcrossUnits,
@@ -821,7 +822,7 @@ const ensureWorkspaceDepartments = async (workspace) => {
   return Department.find({ workspaceId: workspace._id });
 };
 
-const getCurrentWorkspace = async (userId) => {
+const getCurrentWorkspace = async (userId, req: any = null) => {
   const user = await HostUser.findById(userId);
   if (!user) {
     return { user: null, workspace: null };
@@ -849,6 +850,20 @@ const getCurrentWorkspace = async (userId) => {
       if (workspace && !user.primaryWorkspace) {
         user.primaryWorkspace = workspace._id;
         await user.save();
+      }
+    }
+  }
+
+  // Unit scope: a founder/super-admin who belongs to more than one unit can
+  // open another unit by sending its id as `workspaceId` (query or body).
+  // resolveRequestedWorkspaceId already rejects ids the caller cannot reach,
+  // and ignores the request for every other role.
+  if (req && workspace) {
+    const requestedWorkspaceId = await resolveRequestedWorkspaceId(req);
+    if (requestedWorkspaceId && String(requestedWorkspaceId) !== String(workspace._id)) {
+      const targetWorkspace = await Workspace.findById(requestedWorkspaceId);
+      if (targetWorkspace) {
+        workspace = targetWorkspace;
       }
     }
   }
@@ -929,12 +944,10 @@ const ensureUserMainUnit = async ({
   return toId(candidate.workspace);
 };
 
-export const getOrganizationOverview = async (req, res, next) => {
-  try {
-    const { user, workspace } = await getCurrentWorkspace(req.user);
-    if (!user || !workspace) {
-      return res.status(404).json({ message: "Workspace not found for this user." });
-    }
+// Builds the organization overview for exactly one unit. The exported
+// getOrganizationOverview below calls this once per selected unit so the
+// "All Units" scope can merge the results.
+const buildOrganizationOverviewForWorkspace = async (req, workspace) => {
     const actorMembership = await WorkspaceMember.findOne({
       workspace: workspace._id,
       user: req.user,
@@ -945,7 +958,19 @@ export const getOrganizationOverview = async (req, res, next) => {
       .lean()
       .exec();
     if (!actorMembership) {
-      return res.status(403).json({ message: "You do not have workspace access." });
+      return {
+        workspace: {
+          id: toId(workspace._id),
+          selectedPlan: workspace.selectedPlan || "basic",
+          enabledModuleIds: [],
+        },
+        departments: [],
+        teamMembers: [],
+        transferredTeamMembers: [],
+        linkedWorkspaces: [],
+        metrics: { totalMembers: 0, activeMembers: 0 },
+        accessRestricted: true,
+      };
     }
 
     const actorRoleBand = getRoleBand(actorMembership.role);
@@ -994,9 +1019,7 @@ export const getOrganizationOverview = async (req, res, next) => {
         }
         : null;
 
-      return res.status(200).json({
-        message: "Organization overview loaded successfully.",
-        data: {
+      return {
           workspace: {
             id: toId(workspace._id),
             selectedPlan: workspace.selectedPlan || "basic",
@@ -1011,8 +1034,7 @@ export const getOrganizationOverview = async (req, res, next) => {
           teamMembers: selfEntry ? [selfEntry] : [],
           linkedWorkspaces: [],
           accessRestricted: true,
-        },
-      });
+        };
     }
 
     const accountActiveUserLimit = getActiveUserLimitForPlan(workspace.selectedPlan);
@@ -1300,9 +1322,7 @@ export const getOrganizationOverview = async (req, res, next) => {
       joinedAt: member.createdAt,
     }));
 
-    return res.status(200).json({
-      message: "Organization overview loaded successfully.",
-      data: {
+    return {
         attendanceShifts: getConfiguredAttendanceShifts(workspace),
         workspace: {
           id: toId(workspace._id),
@@ -1364,7 +1384,85 @@ export const getOrganizationOverview = async (req, res, next) => {
           activeCount: accountActiveUserCount,
           canAddUser: !Number.isFinite(accountActiveUserLimit) || accountActiveUserCount < accountActiveUserLimit,
         },
+      };
+};
+
+// Reads the organization overview for the caller's active unit by default. A
+// founder/super-admin can ask for one other unit (unitScope=<workspaceId>) or
+// every unit they belong to (unitScope=all) with the shared Unit selector.
+// Multi-unit results are merged and each member/department is tagged with the
+// unit it came from, so the pages can show a Unit column instead of silently
+// mixing records. Writes stay single-unit: they still use workspaceId.
+export const getOrganizationOverview = async (req, res, next) => {
+  try {
+    const { workspace } = await getCurrentWorkspace(req.user, req);
+    if (!workspace) {
+      return res.status(404).json({ message: "Workspace not found for this user." });
+    }
+
+    const scopeIds = await resolveWorkspaceScopeIds(req);
+    const uniqueIds = Array.from(new Set(scopeIds.map((id) => toId(id)).filter(Boolean)));
+    const units = [];
+    for (const unitId of uniqueIds) {
+      if (unitId === toId(workspace._id)) {
+        units.push(workspace);
+        continue;
+      }
+      const otherUnit = await Workspace.findById(unitId);
+      if (otherUnit) units.push(otherUnit);
+    }
+    if (units.length === 0) units.push(workspace);
+
+    const results = [];
+    for (const unit of units) {
+      results.push({
+        unitId: toId(unit._id),
+        unitName: unit.workspaceName || unit.businessName || "",
+        data: await buildOrganizationOverviewForWorkspace(req, unit),
+      });
+    }
+
+    if (results.length === 1) {
+      return res.status(200).json({
+        message: "Organization overview loaded successfully.",
+        data: results[0].data,
+      });
+    }
+
+    const tagWithUnit = (key) =>
+      results.flatMap((result) =>
+        (Array.isArray(result.data?.[key]) ? result.data[key] : []).map((item) => ({
+          ...item,
+          unitId: result.unitId,
+          unitName: result.unitName,
+        })),
+      );
+
+    const base = results[0].data || {};
+    const teamMembers = tagWithUnit("teamMembers");
+    const merged = {
+      ...base,
+      departments: tagWithUnit("departments"),
+      teamMembers,
+      transferredTeamMembers: tagWithUnit("transferredTeamMembers"),
+      metrics: {
+        ...(base.metrics || {}),
+        totalMembers: teamMembers.length,
+        activeMembers: teamMembers.filter((member) => member.status === "joined").length,
       },
+      units: results.map((result) => ({
+        id: result.unitId,
+        name: result.unitName,
+        selectedPlan: result.data?.workspace?.selectedPlan || "basic",
+        memberCount: Array.isArray(result.data?.teamMembers) ? result.data.teamMembers.length : 0,
+        accessRestricted: Boolean(result.data?.accessRestricted),
+      })),
+      unitScope: "all",
+    };
+
+    return res.status(200).json({
+      message: "Organization overview loaded successfully.",
+      data: merged,
     });
   } catch (error) {
     next(error);
@@ -1373,7 +1471,7 @@ export const getOrganizationOverview = async (req, res, next) => {
 
 export const saveOrganizationDepartment = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspace(req.user);
+    const { workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
@@ -1581,7 +1679,7 @@ export const saveOrganizationDepartment = async (req, res, next) => {
 
 export const deleteOrganizationDepartment = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspace(req.user);
+    const { workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
@@ -1628,7 +1726,7 @@ export const deleteOrganizationDepartment = async (req, res, next) => {
 
 export const assignOrganizationDepartmentManager = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspace(req.user);
+    const { workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
@@ -1735,7 +1833,7 @@ export const assignOrganizationDepartmentManager = async (req, res, next) => {
 
 export const toggleOrganizationMemberStatus = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspace(req.user);
+    const { workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
@@ -1881,7 +1979,7 @@ export const toggleOrganizationMemberStatus = async (req, res, next) => {
 
 export const inviteOrganizationMember = async (req, res, next) => {
   try {
-    const { user, workspace } = await getCurrentWorkspace(req.user);
+    const { user, workspace } = await getCurrentWorkspace(req.user, req);
     if (!user || !workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
@@ -2260,7 +2358,7 @@ export const inviteOrganizationMember = async (req, res, next) => {
 
 export const cancelOrganizationInvite = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspace(req.user);
+    const { workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
@@ -2318,7 +2416,7 @@ export const cancelOrganizationInvite = async (req, res, next) => {
 
 export const assignOrganizationActingManager = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspace(req.user);
+    const { workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
@@ -2378,7 +2476,7 @@ export const assignOrganizationActingManager = async (req, res, next) => {
 
 export const removeOrganizationActingManager = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspace(req.user);
+    const { workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
@@ -2423,7 +2521,7 @@ export const removeOrganizationActingManager = async (req, res, next) => {
 
 export const updateOrganizationMemberRole = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspace(req.user);
+    const { workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const actorMembership = await WorkspaceMember.findOne({
       workspace: workspace._id,
@@ -2625,7 +2723,7 @@ export const updateOrganizationMemberRole = async (req, res, next) => {
 
 export const updateOrganizationMemberAccess = async (req, res, next) => {
   try {
-    const { workspace } = await getCurrentWorkspace(req.user);
+    const { workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
 
     const actorRoleBand = getRoleBand(req.workspaceMembership?.role || "");
@@ -2893,7 +2991,7 @@ export const updateOrganizationMemberAccess = async (req, res, next) => {
 
 export const updateOrganizationMemberShift = async (req, res, next) => {
   try {
-    const { user: actor, workspace } = await getCurrentWorkspace(req.user);
+    const { user: actor, workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace || !actor) return res.status(404).json({ message: "Workspace not found for this user." });
 
     const actorMembership = await WorkspaceMember.findOne({
@@ -2964,7 +3062,7 @@ export const updateOrganizationMemberShift = async (req, res, next) => {
 };
 export const transferOrganizationMember = async (req, res, next) => {
   try {
-    const { user: actor, workspace } = await getCurrentWorkspace(req.user);
+    const { user: actor, workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const actorMembership = await WorkspaceMember.findOne({
       workspace: workspace._id,
@@ -3168,7 +3266,7 @@ export const transferOrganizationMember = async (req, res, next) => {
 
 export const linkOrganizationMember = async (req, res, next) => {
   try {
-    const { user: actor, workspace } = await getCurrentWorkspace(req.user);
+    const { user: actor, workspace } = await getCurrentWorkspace(req.user, req);
     if (!workspace) return res.status(404).json({ message: "Workspace not found for this user." });
     const actorMembership = await WorkspaceMember.findOne({
       workspace: workspace._id,
@@ -3300,7 +3398,7 @@ export const linkOrganizationMember = async (req, res, next) => {
 
 export const removeOrganizationMemberWorkspaceAccess = async (req, res, next) => {
   try {
-    const { user: actor, workspace } = await getCurrentWorkspace(req.user);
+    const { user: actor, workspace } = await getCurrentWorkspace(req.user, req);
     if (!actor || !workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
@@ -3415,7 +3513,7 @@ export const removeOrganizationMemberWorkspaceAccess = async (req, res, next) =>
 };
 export const transferOrganizationOwnership = async (req, res, next) => {
   try {
-    const { user, workspace } = await getCurrentWorkspace(req.user);
+    const { user, workspace } = await getCurrentWorkspace(req.user, req);
     if (!user || !workspace) {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }

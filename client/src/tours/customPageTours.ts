@@ -19,12 +19,13 @@ const exact = (path: string) => (pathname: string) =>
 const CUSTOM_PAGE_TOURS: CustomTourRoute[] = [
   {
     id: "custom-organization",
-    version: 5,
+    version: 7,
     title: "Organization management",
     description: "Manage Custom-plan platform users and your workspace's full department structure.",
     introSelector: '[data-tour="organization-header"]',
     replayHint: true,
     steps: [
+      { selector: '[data-tour="organization-unit-scope"]', title: "Unit selector", description: "Appears when a founder or super admin belongs to more than one unit. Pick one unit to review and manage its users and departments without switching session, or All Units to read every unit together with a Unit column. In All Units the access switches and row actions stay off, and Add User is disabled, because a change must land on one unit." },
       { selector: '[data-tour="organization-tabs"]', title: "Platform users and departments", description: "Platform Users holds every member, invitation, role, and access control. Departments opens the full department structure for managers, members, and module assignments. The Custom plan has no fixed user cap — access is controlled by role permissions." },
       { selector: '[data-tour="organization-stats"]', title: "Totals for the open tab", description: "On Platform Users these cards count Total Platform Users, Enabled users, Disabled users, and Total Depts. On Departments the same row switches to Total Departments, Managers Assigned, Need Manager, and Total Members." },
       { selector: '[data-tour="organization-create-department"]', title: "Create a department", description: "Select Create Department to define a new workspace department — set its name, describe its responsibility, and pick the core modules its manager will receive alongside the common modules. This control appears while the Departments tab is open." },

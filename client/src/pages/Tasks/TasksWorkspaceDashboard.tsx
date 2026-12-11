@@ -31,6 +31,7 @@ import {
 import { statusPillClass } from "../../lib/status-pill";
 import { getTasks } from "../../services/tasks";
 import { useActivityPeriods, type ActivityBand } from "../../hooks/useActivityPeriods";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 
 type TaskRecord = Record<string, any>;
 
@@ -114,6 +115,8 @@ export default function TasksWorkspaceDashboard() {
   const role = normalize(user?.workspaceMembership?.role || user?.role);
   const isOwner = role === "owner" || role === "founder";
   const isSuperAdmin = role === "super_admin";
+  const isFounderScope = isOwner || isSuperAdmin;
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const isAdmin = canAccessAdminDashboard(user) || role === "admin";
   const isDepartmentManager =
     !isOwner &&
@@ -132,7 +135,7 @@ export default function TasksWorkspaceDashboard() {
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    getTasks({ page: 1, limit: 1000 })
+    getTasks({ page: 1, limit: 1000, ...(isFounderScope ? unitScopeQueryParam(unitScope) : {}) })
       .then((response) => {
         if (cancelled) return;
         setTasks(Array.isArray(response?.tasks) ? response.tasks : []);
@@ -151,7 +154,7 @@ export default function TasksWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   const now = useMemo(() => new Date(), []);
   const stats = useMemo(() => {
@@ -358,14 +361,27 @@ export default function TasksWorkspaceDashboard() {
 
   return (
     <PageShell>
-      <HeroBanner
-        tourId="tasks-dashboard-banner"
-        image={taskBannerImage}
-        titlePrimary="Tasks"
-        titleAccent="Dashboard"
-        description="Live workload, progress, priority, overdue tasks, and assignment coverage for your current role."
-        tags={["Workload", "Progress", "Priorities", "Assignments"]}
-      />
+      <div className="relative">
+        {isFounderScope && (
+          <div
+            data-tour="tasks-dashboard-unit-scope"
+            className="absolute right-6 top-5 z-10"
+          >
+            <UnitScopeSelector
+              value={unitScope}
+              onChange={setUnitScope}
+              variant="banner"
+            />
+          </div>
+        )}
+        <HeroBanner
+          tourId="tasks-dashboard-banner"
+          image={taskBannerImage}
+          titlePrimary="Tasks"
+          titleAccent="Dashboard"
+          description="Live workload, progress, priority, overdue tasks, and assignment coverage for your current role."
+          tags={["Workload", "Progress", "Priorities", "Assignments"]}
+        />
 
       {loadError && !isLoading ? (
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
@@ -583,6 +599,7 @@ export default function TasksWorkspaceDashboard() {
           </SectionCard>
         </>
       ) : null}
+      </div>
     </PageShell>
   );
 }

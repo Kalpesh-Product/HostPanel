@@ -15,6 +15,7 @@ import {
     RoomStayBooking,
     type RoomStayStatus,
 } from "../models/RoomStayBooking.js";
+import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
 interface AuthenticatedRequest extends Request {
     user?: string;
@@ -215,9 +216,9 @@ export async function updateRoomStayCheckTimes(req: AuthenticatedRequest, res: R
 
 export async function listGuestRooms(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceObjectId(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
         const type = String(req.query.type || "").trim();
-        const filter: Record<string, unknown> = { workspaceId, resourceCategory: { $in: ["room", "dorm"] } };
+        const filter: Record<string, unknown> = { workspaceId: { $in: workspaceIds }, resourceCategory: { $in: ["room", "dorm"] } };
         if (type === "Room" || type === "Dorm") filter.resourceCategory = roomResourceCategory(type);
         const rooms = await Resource.find(filter).sort({ sortOrder: 1, name: 1 }).lean();
         res.status(200).json({ success: true, message: "Rooms loaded successfully.", data: rooms });
@@ -228,19 +229,19 @@ export async function listGuestRooms(req: AuthenticatedRequest, res: Response, n
 
 export async function getRoomAvailability(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceObjectId(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
         const type = String(req.query.type || "").trim();
         const checkIn = parseDate(req.query.checkIn);
         const checkOut = parseDate(req.query.checkOut);
         if (!["Room", "Dorm"].includes(type)) throw badRequest("Choose a valid room type.");
         if (!checkIn || !checkOut || checkOut <= checkIn) throw badRequest("Enter a valid check-in/check-out range.");
 
-        const rooms = await Resource.find({ workspaceId, resourceCategory: roomResourceCategory(type), isActive: true, status: "Active" })
+        const rooms = await Resource.find({ workspaceId: { $in: workspaceIds }, resourceCategory: roomResourceCategory(type), isActive: true, status: "Active" })
             .sort({ sortOrder: 1, name: 1 })
             .lean();
 
         const bookings = await RoomStayBooking.find({
-            workspaceId,
+            workspaceId: { $in: workspaceIds },
             roomId: { $in: rooms.map((room) => room._id) },
             status: { $in: ROOM_STAY_OPEN_STATUSES },
             checkIn: { $lt: checkOut },
@@ -292,13 +293,13 @@ export async function getRoomAvailability(req: AuthenticatedRequest, res: Respon
 
 export async function listRoomBookings(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceObjectId(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
         const scope = String(req.query.scope || "").trim();
         const roomType = String(req.query.roomType || "").trim();
         const from = req.query.from ? parseDate(req.query.from) : null;
         const to = req.query.to ? parseDate(req.query.to) : null;
 
-        const filter: Record<string, unknown> = { workspaceId };
+        const filter: Record<string, unknown> = { workspaceId: { $in: workspaceIds } };
         if (roomType === "Room" || roomType === "Dorm") filter.roomType = roomType;
         if (scope === "open") filter.status = { $in: ROOM_STAY_OPEN_STATUSES };
         else if (scope === "history") filter.status = { $in: ["Checked-out", "Cancelled"] };
@@ -693,19 +694,19 @@ export async function extendRoomBooking(req: AuthenticatedRequest, res: Response
 
 export async function getRoomStayAnalytics(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceObjectId(req);
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
         const type = String(req.query.type || "").trim();
         if (!["Room", "Dorm"].includes(type)) throw badRequest("Choose a valid room type.");
         const days = Math.min(Math.max(Number(req.query.days) || 30, 1), 365);
         const now = new Date();
         const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
 
-        const rooms = await Resource.find({ workspaceId, resourceCategory: roomResourceCategory(type), isActive: true, status: "Active" }).select("capacity").lean();
+        const rooms = await Resource.find({ workspaceId: { $in: workspaceIds }, resourceCategory: roomResourceCategory(type), isActive: true, status: "Active" }).select("capacity").lean();
         const bedsPerDay = type === "Room" ? rooms.length : rooms.reduce((sum, room) => sum + (room.capacity || 0), 0);
         const availableRoomNights = bedsPerDay * days;
 
         const openBookings = await RoomStayBooking.find({
-            workspaceId,
+            workspaceId: { $in: workspaceIds },
             roomType: type,
             status: { $ne: "Cancelled" },
             checkIn: { $lt: now },
@@ -726,7 +727,7 @@ export async function getRoomStayAnalytics(req: AuthenticatedRequest, res: Respo
         const occupancyRate = availableRoomNights > 0 ? Math.round((occupiedRoomNights / availableRoomNights) * 1000) / 10 : 0;
 
         const checkedOutBookings = await RoomStayBooking.find({
-            workspaceId,
+            workspaceId: { $in: workspaceIds },
             roomType: type,
             status: "Checked-out",
             $or: [{ actualCheckOutAt: { $gte: since } }, { actualCheckOutAt: null, checkOut: { $gte: since } }],

@@ -71,7 +71,7 @@ export default function UnitScopeSelector({
     <div data-tour={tourId} className={`${badgeClass} ${className}`}>
       <MapPinned size={15} className={iconClass} />
       <div>
-        <p className={labelClass}></p>
+        {/* <p className={labelClass}>Unit</p> */} 
         <select value={value} onChange={(event) => onChange(event.target.value)} className={selectClass}>
           <option value="current">{activeUnit ? getUnitName(activeUnit) : "Current Unit"}</option>
           {allowAllUnits && <option value="all">All Units</option>}

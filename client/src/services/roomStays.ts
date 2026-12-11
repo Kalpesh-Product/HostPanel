@@ -101,17 +101,18 @@ export type RoomStayBooking = {
 // Inventory itself (add/edit/delete a Room/Dorm) is managed through the
 // shared Resource & Pricing endpoints (services/resources.ts) now — this stays
 // read-only, used by the room picker when creating a reservation/booking.
-export const getGuestRooms = async (type?: GuestRoomType) =>
-  axiosPrivate.get("/api/v1/room-stays/rooms", { params: type ? { type } : {} });
+export const getGuestRooms = async (type?: GuestRoomType, params?: Record<string, any>) =>
+  axiosPrivate.get("/api/v1/room-stays/rooms", { params: { ...(type ? { type } : {}), ...params } });
 
-export const getRoomAvailability = async (type: GuestRoomType, checkIn: string, checkOut: string) =>
-  axiosPrivate.get("/api/v1/room-stays/availability", { params: { type, checkIn, checkOut } });
+export const getRoomAvailability = async (type: GuestRoomType, checkIn: string, checkOut: string, params?: Record<string, any>) =>
+  axiosPrivate.get("/api/v1/room-stays/availability", { params: { type, checkIn, checkOut, ...params } });
 
 export const getRoomBookings = async (params: {
   scope?: "open" | "history";
   roomType?: GuestRoomType;
   from?: string;
   to?: string;
+  unitScope?: string;
 } = {}) => axiosPrivate.get("/api/v1/room-stays/bookings", { params });
 
 export const createRoomBooking = async (payload: {
@@ -176,5 +177,5 @@ export const getRoomStayCheckTimes = async () => axiosPrivate.get("/api/v1/room-
 export const updateRoomStayCheckTimes = async (payload: { checkInTime: string; checkOutTime: string }) =>
   axiosPrivate.put("/api/v1/room-stays/check-times", payload);
 
-export const getRoomStayAnalytics = async (type: GuestRoomType, days: number) =>
-  axiosPrivate.get("/api/v1/room-stays/analytics", { params: { type, days } });
+export const getRoomStayAnalytics = async (type: GuestRoomType, days: number, params?: Record<string, any>) =>
+  axiosPrivate.get("/api/v1/room-stays/analytics", { params: { type, days, ...params } });

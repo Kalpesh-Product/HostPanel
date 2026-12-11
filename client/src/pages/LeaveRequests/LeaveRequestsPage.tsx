@@ -31,6 +31,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "react-router-dom";
 import PageFrame from "@/components/Pages/PageFrame";
+import DatePickerField from "@/components/ui/DatePickerField";
 import {
   getLeaveRequests,
   updateLeaveRequest,
@@ -54,6 +55,7 @@ import { LeaveSkeleton } from "@/components/ui/Skeleton";
 import { statusPillClass } from "../../lib/status-pill";
 import { toast } from "sonner";
 import { getWorkspaceDateKey } from "@/lib/workspaceLocalization";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 
 interface LeaveRequest {
   recordId?: string;
@@ -376,6 +378,8 @@ export function LeaveRequestsPage() {
   const isOwnerProfile =
     membershipRole === "owner" || membershipRole === "founder";
   const isSuperAdminProfile = membershipRole === "super-admin";
+  const isFounderScope = isOwnerProfile || isSuperAdminProfile;
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const isAdminProfile =
     canAccessAdminDashboard(currentUser) ||
     membershipRole === "admin" ||
@@ -583,7 +587,7 @@ export function LeaveRequestsPage() {
     let isMounted = true;
     const loadLeaveRequests = async () => {
       try {
-        const response = await getLeaveRequests();
+        const response = await getLeaveRequests(isFounderScope ? unitScopeQueryParam(unitScope) : undefined);
         if (!isMounted) return;
         const data = response?.data || response || {};
         const entries = data.leaveRequests || [];
@@ -630,7 +634,7 @@ export function LeaveRequestsPage() {
       isMounted = false;
       window.clearInterval(intervalId);
     };
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   useEffect(() => {
     const years = Array.from(
@@ -1649,7 +1653,7 @@ export function LeaveRequestsPage() {
         {!isLoadingLeaveRequests && (
           <div className="flex flex-col gap-4">
             {/* 1. HEADER */}
-            <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+            <div data-tour="leaves-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
               <div>
                 <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
                   {fixedLeaveModule ? leaveModuleTitle : "Leave Management"}
@@ -1662,6 +1666,11 @@ export function LeaveRequestsPage() {
                       : "Review leave flow and apply for your own leave."}
                 </p>
               </div>
+              {isFounderScope ? (
+                <div data-tour="leaves-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+                </div>
+              ) : null}
             </div>
 
             {errorMessage ? (
@@ -2721,19 +2730,21 @@ export function LeaveRequestsPage() {
                             <label className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest">
                               Date *
                             </label>
-                            <input
-                              type="date"
+                            <DatePickerField
                               required
                               min={todayDateKey}
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/60 rounded-xl font-pmedium text-[#0F172A] text-[12px] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
                               value={formData.start}
-                              onChange={(e) =>
+                              onChange={(nextDate) =>
                                 setFormData({
                                   ...formData,
-                                  start: e.target.value,
-                                  end: e.target.value,
+                                  start: nextDate,
+                                  end: nextDate,
                                 })
                               }
+                              ariaLabel="Half-day leave date"
+                              placeholder="Select date"
+                              size="field"
+                              surface="muted"
                             />
                           </div>
                           <div className="space-y-1">
@@ -2771,19 +2782,21 @@ export function LeaveRequestsPage() {
                             <label className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest">
                               Date *
                             </label>
-                            <input
-                              type="date"
+                            <DatePickerField
                               required
                               min={todayDateKey}
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/60 rounded-xl font-pmedium text-[#0F172A] text-[12px] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
                               value={formData.start}
-                              onChange={(e) =>
+                              onChange={(nextDate) =>
                                 setFormData({
                                   ...formData,
-                                  start: e.target.value,
+                                  start: nextDate,
                                   end: "",
                                 })
                               }
+                              ariaLabel="Partial-day leave date"
+                              placeholder="Select date"
+                              size="field"
+                              surface="muted"
                             />
                           </div>
                           <div className="space-y-1">
@@ -2829,40 +2842,44 @@ export function LeaveRequestsPage() {
                             <label className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest">
                               From Date *
                             </label>
-                            <input
-                              type="date"
+                            <DatePickerField
                               required
                               min={todayDateKey}
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/60 rounded-xl font-pmedium text-[#0F172A] text-[12px] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
                               value={formData.start}
-                              onChange={(e) =>
+                              onChange={(nextDate) =>
                                 setFormData({
                                   ...formData,
-                                  start: e.target.value,
+                                  start: nextDate,
                                 })
                               }
+                              ariaLabel="Leave start date"
+                              placeholder="From date"
+                              size="field"
+                              surface="muted"
                             />
                           </div>
                           <div className="space-y-1">
                             <label className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest">
                               To Date *
                             </label>
-                            <input
-                              type="date"
+                            <DatePickerField
                               required
-                              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200/60 rounded-xl font-pmedium text-[#0F172A] text-[12px] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
                               min={
                                 formData.start && formData.start > todayDateKey
                                   ? formData.start
                                   : todayDateKey
                               }
                               value={formData.end}
-                              onChange={(e) =>
+                              onChange={(nextDate) =>
                                 setFormData({
                                   ...formData,
-                                  end: e.target.value,
+                                  end: nextDate,
                                 })
                               }
+                              ariaLabel="Leave end date"
+                              placeholder="To date"
+                              size="field"
+                              surface="muted"
                             />
                           </div>
                         </div>

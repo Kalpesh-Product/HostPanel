@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import BulkUploadModal from '@/components/BulkUploadModal';
+import DatePickerField from '@/components/ui/DatePickerField';
 
 interface Member {
   userId?: string;
@@ -1018,7 +1019,7 @@ export function DepartmentAssetsPage() {
                 </div>
                 <div className="space-y-2">
                   <label className="text-[10px] font-pmedium text-gray-400 uppercase tracking-widest">Purchase Date</label>
-                  <input type="date" className="w-full px-5 py-4 bg-gray-50 border-2 border-transparent rounded-2xl font-bold text-gray-900 focus:border-[#2563EB] outline-none" value={assetForm.purchaseDate} onChange={(e: ChangeEvent<HTMLInputElement>) => setAssetForm({ ...assetForm, purchaseDate: e.target.value })} />
+                  <DatePickerField value={assetForm.purchaseDate} onChange={(nextDate) => setAssetForm({ ...assetForm, purchaseDate: nextDate })} ariaLabel="Purchase date" placeholder="Select date" size="form" surface="muted" />
                 </div>
                 <div className="space-y-2">
                   <label className="text-[10px] font-pmedium text-gray-400 uppercase tracking-widest">Quantity</label>

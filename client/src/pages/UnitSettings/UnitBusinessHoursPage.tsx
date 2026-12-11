@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Clock, Loader2, Save } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
+import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 import TimePicker12h, { formatTime12hLabel } from "../../components/ui/TimePicker12h";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceSettings, updateWorkspaceSettings } from "../../services/unit-settings";
@@ -42,12 +43,14 @@ export default function UnitBusinessHoursPage() {
   const [is24Hours, setIs24Hours] = useState(false);
   const [workspaceTimezone, setWorkspaceTimezone] = useState("Asia/Kolkata");
   const [workspaceCurrency, setWorkspaceCurrency] = useState("INR");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const unitTargetId = unitScope === "current" ? undefined : unitScope;
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const res = await getWorkspaceSettings(axiosPrivate);
+        const res = await getWorkspaceSettings(axiosPrivate, unitTargetId);
         const preferences = res?.data?.data?.settings?.preferences;
         const bh = preferences?.businessHours;
         if (mounted && preferences) {
@@ -66,7 +69,7 @@ export default function UnitBusinessHoursPage() {
     return () => {
       mounted = false;
     };
-  }, [axiosPrivate]);
+  }, [axiosPrivate, unitTargetId]);
 
   const saveBusinessHours = async () => {
     if (!is24Hours) {
@@ -81,12 +84,16 @@ export default function UnitBusinessHoursPage() {
     }
     try {
       setIsSaving(true);
-      await updateWorkspaceSettings(axiosPrivate, {
-        preferences: {
-          timezone: workspaceTimezone,
-          businessHours: { start: businessStart, end: businessEnd, is24Hours },
+      await updateWorkspaceSettings(
+        axiosPrivate,
+        {
+          preferences: {
+            timezone: workspaceTimezone,
+            businessHours: { start: businessStart, end: businessEnd, is24Hours },
+          },
         },
-      });
+        unitTargetId,
+      );
       toast.success("Business hours updated successfully.");
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Failed to update business hours.");
@@ -108,8 +115,15 @@ export default function UnitBusinessHoursPage() {
                   Business Hours
                 </h2>
                 <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  Set operating hours and timezone for the active unit's resources.
+                  Set operating hours and timezone for the selected unit's resources.
                 </p>
+              </div>
+              <div data-tour="unit-business-hours-unit-scope" className="shrink-0">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  allowAllUnits={false}
+                />
               </div>
             </div>
 

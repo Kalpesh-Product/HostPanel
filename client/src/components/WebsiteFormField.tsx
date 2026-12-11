@@ -1,4 +1,5 @@
 import type { ChangeEvent, ReactNode } from "react";
+import DatePickerField from "./ui/DatePickerField";
 
 // Text input for the website builder's page tabs, styled to match the rest
 // of the dashboard (Attendance/Employee/Leave/Company pages use a plain
@@ -84,6 +85,16 @@ const WebsiteFormField = ({
         onBlur: field ? field.onBlur : onBlur,
       };
 
+  const currentValue = field ? field.value ?? "" : value ?? "";
+  const handleDateChange = (nextValue: string) => {
+    const handler = field?.onChange || registration?.onChange || onChange;
+    const fieldName = field?.name || registration?.name || name || "";
+    handler?.({
+      target: { name: fieldName, value: nextValue },
+      currentTarget: { name: fieldName, value: nextValue },
+    } as ChangeEvent<HTMLInputElement>);
+  };
+
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       {label ? (
@@ -92,7 +103,20 @@ const WebsiteFormField = ({
           {required ? <span className="text-red-400"> *</span> : null}
         </label>
       ) : null}
-      {select ? (
+      {type === "date" ? (
+        <DatePickerField
+          value={String(currentValue)}
+          onChange={handleDateChange}
+          onBlur={field?.onBlur || registration?.onBlur || onBlur}
+          disabled={disabled}
+          required={required}
+          min={min === undefined ? undefined : String(min)}
+          max={max === undefined ? undefined : String(max)}
+          placeholder={placeholder || "Select date"}
+          ariaLabel={label || placeholder || "Select date"}
+          className="mt-1 w-full"
+        />
+      ) : select ? (
         <select {...commonProps} disabled={disabled} className={`${inputClass} cursor-pointer`}>
           {children}
         </select>

@@ -23,6 +23,7 @@ import {
   requestAttendanceCorrectionForProfile,
 } from "../services/attendanceService.js";
 import { createNotification } from "../utils/notify.js";
+import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
 const resolveWorkspaceId = (request) =>
   request.workspaceMembership?.workspace ||
@@ -152,7 +153,14 @@ export async function endBreak(request, response, next) {
 
 export async function getMyAttendance(request, response, next) {
   try {
-    const result = await getMyAttendanceHistory(request.user, request.query);
+    const workspaceIds = await resolveWorkspaceScopeIds(request);
+    const results = await Promise.all(workspaceIds.map((workspaceId) =>
+      getMyAttendanceHistory(request.user, { ...request.query, workspaceId })
+    ));
+    const result = results.length === 1 ? results[0] : {
+      ...results[0],
+      records: results.flatMap((entry) => entry.records || []),
+    };
     response.status(200).json({
       success: true,
       message: "Attendance history loaded successfully.",
@@ -165,7 +173,15 @@ export async function getMyAttendance(request, response, next) {
 
 export async function getTeamAttendance(request, response, next) {
   try {
-    const result = await getTeamAttendanceSnapshot(request.user, request.query);
+    const workspaceIds = await resolveWorkspaceScopeIds(request);
+    const results = await Promise.all(workspaceIds.map((workspaceId) =>
+      getTeamAttendanceSnapshot(request.user, { ...request.query, workspaceId })
+    ));
+    const result = results.length === 1 ? results[0] : {
+      ...results[0],
+      records: results.flatMap((entry) => entry.records || []),
+      allRecords: results.flatMap((entry) => entry.allRecords || entry.records || []),
+    };
     response.status(200).json({
       success: true,
       message: "Team attendance loaded successfully.",

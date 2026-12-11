@@ -46,7 +46,7 @@ interface TourRoute extends BasicPageTour {
   matches: (pathname: string) => boolean;
 }
 
-const BASIC_TOUR_VERSION = 8;
+const BASIC_TOUR_VERSION = 9;
 
 const exact = (path: string) => (pathname: string) =>
   pathname === path || pathname === `${path}/`;
@@ -60,7 +60,7 @@ const nomadListingAction = (action: "add" | "edit" | "view") => (pathname: strin
 const BASIC_PAGE_TOURS: TourRoute[] = [
   {
     id: "basic-nomad-listing-add",
-    version: 3,
+    version: 4,
     title: "Add a Nomads listing",
     description: "Create a complete listing for one workspace location. This guide walks through the details visitors will see and the checks applied before submission.",
     introSelector: '[data-tour="nomad-listing-header"]',
@@ -80,7 +80,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-nomad-listing-edit",
-    version: 3,
+    version: 4,
     title: "Edit a Nomads listing",
     description: "Review the saved listing and update exactly what Nomads visitors should see for this workspace location.",
     introSelector: '[data-tour="nomad-listing-header"]',
@@ -100,7 +100,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-nomad-listing-view",
-    version: 3,
+    version: 4,
     title: "View a Nomads listing",
     description: "Inspect the complete saved listing in read-only mode before deciding whether any information needs to be edited.",
     introSelector: '[data-tour="nomad-listing-header"]',
@@ -119,13 +119,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-wono-nomad",
-    version: 9,
+    version: 10,
     title: "Nomads Listings dashboard",
     description: "One dashboard for your listings, guest reviews, verification, and enquiry pipeline across the Nomads network.",
     introSelector: '[data-tour="wono-nomad-banner"]',
     steps: [
-      { selector: '[data-tour="wono-nomad-stats"]', title: "Listing and lead summary", description: "Eight tiles cover the module: total Nomad listings against your plan slots, active listings, public listings, verified listings, Nomads leads, lead conversion rate, leads awaiting follow-up, and guest reviews with the approved count." },
-      { selector: '[data-tour="wono-nomad-modules"]', title: "Manage nomad listings", description: "These cards open the module areas: Listings for your co-working and co-living spaces, Reviews for visitor feedback on those listings, Leads for the enquiries they receive, and Verify Business for the verified badge. Verify Business stays locked until you have an active, public listing or an approved claim on your existing wono.co listings; once eligible, verification is free for the first three months." },
+      { selector: '[data-tour="wono-nomad-stats"]', title: "Listing and lead summary", description: "Eight shared KPI cards cover the module with status badges and progress bars: total Nomad listings against plan slots, active listings, public listings, verified listings, Nomads leads, lead conversion, leads awaiting follow-up, and guest reviews with the approved share." },
+      { selector: '[data-tour="wono-nomad-modules"]', title: "Manage nomad listings", description: "Shared module cards open Listings, Reviews, Leads, and Verify Business, with a live record count on each card. Verify Business stays locked until you have an active public listing or an approved claim on existing wono.co listings." },
       { selector: '[data-tour="wono-nomad-lead-trend"]', title: "Nomads leads trend", description: "This full-width bar chart counts the enquiries received from your Nomads listings in each bar, so you can see whether interest is growing." },
       { selector: '[data-tour="wono-nomad-lead-trend-period"]', title: "Zoom the leads trend", description: "Switch between Yearly (fiscal year), Monthly (day by day), and Weekly (Monday to Sunday) to change the bars. The badge shows the lead total for the selected period, and the arrows below the chart step one period back or forward." },
       { selector: '[data-tour="wono-nomad-pipeline"]', title: "Lead pipeline", description: "Groups every Nomads enquiry by its current stage. Pending leads have not been followed up yet; converted or closed leads appear in the success colour." },
@@ -137,16 +137,16 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-nomad-listings",
-    version: 3,
+    version: 4,
     title: "Listings",
     description: "Manage your co-working and co-living space listings across Nomads Listings. Create listings, track their status, and keep your workspace presence up to date.",
     recordsDescription: "Each listing shows your workspace name, type, city, publication status, and creation date.",
     introSelector: '[data-tour="nomad-header"]',
     steps: [
       { selector: '[data-tour="nomad-request-banner"]', title: "Request a public directory listing", description: "Shown while your listings are not part of the public Companies directory. Tick the product types you want activated within your plan limit, then choose Request to be listed. Once sent, the banner confirms the request is pending review." },
-      { selector: '[data-tour="nomad-summary"]', title: "Listing counts at a glance", description: "Five cards summarize the module: Total Listings, Active (live on Nomads), Inactive (hidden or paused), Product Types used against your plan limit (or unlimited), and Listings Left (or Unlimited)." },
-      { selector: '[data-tour="nomad-status-filter"]', title: "Filter by status", description: "Switch between All, Active, and Inactive listings. Active listings are live and visible to Nomads visitors; inactive ones are hidden but kept on your account." },
-      { selector: '[data-tour="nomad-search"]', title: "Search listings", description: "Find a listing by name, workspace type, or city. Results update as you type. The line beside the search box shows how many listings and product types you are using against your plan." },
+      { selector: '[data-tour="nomad-summary"]', title: "Listing counts at a glance", description: "Five shared KPI cards summarize Total Listings, Active, Inactive, Product Types used against the plan limit, and Listings Left. Badges and progress bars make capacity and attention states visible." },
+      { selector: '[data-tour="nomad-search"]', title: "Search listings", description: "The full-width search finds a listing by name, workspace type, or city. Results update as you type." },
+      { selector: '[data-tour="nomad-status-filter"]', title: "Filter listings", description: "After search, choose a creation date and use the status dropdown for All, Active, or Inactive listings. Active listings are approved by the team; visibility remains under the host's control." },
       { selector: '[data-tour="nomad-add-listing"]', title: "Add a new listing", description: "Opens the Add Product form for name, type, location, amenities, images, and reviews. At your plan limit the button is dimmed and explains which limit you have reached." },
       { selector: '[data-tour="nomad-claim-listings"]', title: "Bring in existing wono.co listings", description: "If your company already appears on wono.co, this opens the claim flow: find the company, verify its listings, and link them to this account so you can manage them here." },
       { selector: '[data-tour="nomad-verify-business"]', title: "Verify your business", description: "The verification badge is available once you have an active listing or an approved claim. Verification is free for the first three months; after that this button becomes Manage Verification." },
@@ -291,7 +291,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-website-careers",
-    version: 4,
+    version: 5,
     title: "Website careers",
     description: "Publish job openings to your website's careers page and manage the applications they receive. Switch to a tab, then select Guide — the walkthrough follows whichever tab is open.",
     introSelector: '[data-tour="hr-recruit-header"]',
@@ -299,19 +299,19 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="hr-recruit-tabs"]', title: "Openings and applications", description: "Job Openings manages the roles shown on your live careers page. Applications collects everything candidates submit against those openings." },
 
       // ── Job Openings tab ──
-      { tabPage: "jobs", selector: '[data-tour="hr-recruit-summary"]', title: "Openings at a glance", description: "Total Jobs counts every listing, Active shows currently open ones, Total Vacancies tallies all open slots, and Filled tracks slots closed by hiring." },
-      { tabPage: "jobs", selector: '[data-tour="hr-recruit-status-filters"]', title: "Filter job listings", description: "Switch between All, Active, and Inactive to focus on live roles or paused listings." },
+      { tabPage: "jobs", selector: '[data-tour="hr-recruit-summary"]', title: "Openings at a glance", description: "Total jobs counts every listing, Active shows currently open ones, Total vacancies tallies all open slots, and Filled tracks the slots already closed by hiring." },
+      { tabPage: "jobs", selector: '[data-tour="hr-recruit-status-filters"]', title: "Filter job listings", description: "Choose All, Active, or Inactive from the dropdown to focus on live roles or paused listings." },
       { tabPage: "jobs", selector: '[data-tour="hr-recruit-search"]', title: "Find a job opening", description: "Search by job title, department, or job code to locate a specific listing quickly." },
       { tabPage: "jobs", selector: '[data-tour="hr-recruit-add-btn"]', title: "Post a new opening", description: "Fill in role title, department, vacancies, and description, then toggle Publish to Website to make it appear on your live careers page.", side: "left" },
       { tabPage: "jobs", selector: '[data-tour="hr-recruit-bulk-upload"]', title: "Bulk upload jobs", description: "Import multiple openings at once using a CSV file — one job per row with title, department, employment type, and vacancy count.", side: "left" },
       { tabPage: "jobs", selector: '[data-tour="hr-recruit-export-btn"]', title: "Export listings", description: "Download the current job listings as a PDF or Excel file for offline review or sharing." },
-      { tabPage: "jobs", selector: '[data-tour="hr-recruit-table"]', title: "Published openings", description: "Each row shows the role, code, department, open slots versus filled, active/inactive toggle, and website posting status. Toggle Website Status to post or remove a listing from your live careers page.", side: "top" },
+      { tabPage: "jobs", selector: '[data-tour="hr-recruit-table"]', title: "Published openings", description: "Each row shows the role, code, department, open slots versus filled, status, and website posting status. The row actions open or edit the role, activate or deactivate it, and post it to or remove it from your live careers page.", side: "top" },
 
       // ── Applications tab ──
-      { tabPage: "candidates", selector: '[data-tour="hr-recruit-summary"]', title: "Application numbers", description: "Total counts every applicant from your careers page, Selected highlights hires awaiting conversion, Onboarded tracks completed conversions, and In Screening flags applicants not yet reviewed." },
-      { tabPage: "candidates", selector: '[data-tour="hr-recruit-status-filters"]', title: "Filter by stage", description: "Narrow applications to All, Screening, Interview Scheduled, Interviewed, or Selected to focus on one hiring stage." },
+      { tabPage: "candidates", selector: '[data-tour="hr-recruit-summary"]', title: "Application numbers", description: "Total counts every applicant from your careers page, Selected highlights hires awaiting conversion, Onboarded tracks completed conversions, and In screening flags applicants not yet reviewed." },
+      { tabPage: "candidates", selector: '[data-tour="hr-recruit-status-filters"]', title: "Filter by stage", description: "Choose a stage from the dropdown to narrow the applications to one part of the hiring pipeline." },
       { tabPage: "candidates", selector: '[data-tour="hr-recruit-search"]', title: "Find an applicant", description: "Search by applicant name or the position they applied for." },
-      { tabPage: "candidates", selector: '[data-tour="hr-recruit-table"]', title: "Applications and actions", description: "Each application shows the candidate, position applied for, source, and a status dropdown to advance them through the pipeline. Open full details with the eye action; the convert action appears once a candidate is Selected.", side: "top" },
+      { tabPage: "candidates", selector: '[data-tour="hr-recruit-table"]', title: "Applications and actions", description: "Each application shows the candidate, position applied for, source, and a status dropdown to advance them through the pipeline. The eye action opens full details; the convert action appears once a candidate is Selected.", side: "top" },
     ],
     matches: (path) => /^(\/key-apps|\/dashboard)\/website-builder\/dynamic\/careers\/?$/.test(path),
   },
@@ -480,7 +480,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-organization",
-    version: 9,
+    version: 11,
     title: "Organization management",
     description: "Manage the two people available on the Basic plan: the workspace Founder and one additional Super Admin.",
     formDescription: "Invite the one permitted Super Admin using a valid name and email address. Department management and other member roles are not included in Basic.",
@@ -488,6 +488,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
     introSelector: '[data-tour="organization-header"]',
     replayHint: true,
     steps: [
+      { selector: '[data-tour="organization-unit-scope"]', title: "Unit selector", description: "Appears for a founder or super admin who belongs to more than one unit. Pick one unit to review and manage its users and departments, or All Units to read every unit together with a Unit column. In All Units the access switches and row actions stay off, and Add User is disabled, because a change must land on one unit — pick a unit again to make changes. Basic workspaces normally have only one unit, so this control stays hidden." },
       { selector: '[data-tour="organization-tabs"]', title: "Platform users and departments", description: "Platform Users holds the member list, invitations, roles, and access controls. Departments holds the organization structure; on Basic it stays locked because department management belongs to higher plans." },
       { selector: '[data-tour="organization-stats"]', title: "Member totals", description: "On Platform Users these cards count Total Platform Users, Enabled users, Disabled users, and Total Depts. On Departments the same row switches to Total Departments, Managers Assigned, Need Manager, and Total Members." },
       { selector: '[data-tour="organization-status-filters"]', title: "Follow invitation and account status", description: "Switch between all, invited, registered, pending, joined, and disabled users to see where the additional user is in the onboarding process." },
@@ -501,11 +502,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-organization-dashboard",
-    version: 1,
+    version: 2,
     title: "Organization Management dashboard",
     description: "Workspace users, roles, department ownership, and access health in one view.",
     introSelector: '[data-tour="organization-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="organization-dashboard-unit-scope"]', title: "Unit selector", description: "Appears for a founder or super admin who belongs to more than one unit. Pick one unit to see its own totals and charts, or All Units to combine every unit you belong to. Every tile, chart, and member list on this dashboard follows the selection." },
       { selector: '[data-tour="organization-dashboard-stats"]', title: "Organization summary", description: "Eight tiles summarize the module: total users, active users against the account limit, disabled accounts, pending invites, departments, managers assigned, departments still needing a manager, and department-linked member assignments. Department figures show a dash on Basic because departments are a higher-plan module." },
       { selector: '[data-tour="organization-dashboard-modules"]', title: "Manage organization", description: "Platform Users opens the member list for invitations, roles, and account access. Departments opens the department cards for managers, members, and module assignments; on Basic it stays locked and states that it is available on Professional and eligible Custom plans." },
       { selector: '[data-tour="organization-dashboard-roles"]', title: "Users by role", description: "Splits workspace users by access role — Founder, Super Admin, Admin, Manager, and Employee — so you can see how responsibility is distributed." },
@@ -517,13 +519,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-access-grants",
-    version: 9,
+    version: 11,
     title: "Access grants",
     description: "Review the Basic modules available to the Founder and the one additional Super Admin, then control the Super Admin’s sidebar access.",
     recordsDescription: "The list shows the Basic workspace users, their role and account state, plus the access actions available for each account.",
     introSelector: '[data-tour="access-grants-header"]',
     replayHint: true,
     steps: [
+      { selector: '[data-tour="access-grants-unit-scope"]', title: "Unit selector", description: "Appears for a founder or super admin who belongs to more than one unit. Pick one unit to review its grants and members without switching session, or All Units to read every unit together with a Unit column. In All Units the row actions and Transfer Ownership stay off, because a change must land on one unit." },
       { selector: '[data-tour="access-grants-summary"]', title: "Basic member overview", description: "These cards summarize the workspace users by role. A Basic workspace normally has one Founder and up to one Super Admin; Admin, Manager, and Employee roles are not added on this plan, so those totals stay at zero." },
       { selector: '[data-tour="access-grants-status-filters"]', title: "Filter by access state", description: "All shows every workspace user. Active shows users who can enter the workspace, while Disabled shows accounts whose workspace access has been turned off." },
       { selector: '[data-tour="access-grants-search"]', title: "Find a user", description: "Search by name or email to locate the Founder or Super Admin. Department text is also searchable on plans that include departments." },
@@ -536,11 +539,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-access-grants-dashboard",
-    version: 1,
+    version: 3,
     title: "Access Grants dashboard",
     description: "Member roles, module grants, add-ons, and cross-unit permissions across the workspace in one view.",
     introSelector: '[data-tour="access-grants-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="access-grants-dashboard-unit-scope"]', title: "Unit selector", description: "Appears for a founder or super admin who belongs to more than one unit. Pick one unit to see its grant totals, role mix, and member list without switching session, or All Units to combine every unit you belong to. Every tile, chart, and member list on this dashboard follows the selection." },
       { selector: '[data-tour="access-grants-dashboard-stats"]', title: "Access summary", description: "Eight tiles summarize the workspace: total members, members with full access, members holding custom module grants, members with add-on grants, cross-unit access against the number of linked workspaces, pending invitations, members currently able to sign in, and how many distinct roles exist." },
       { selector: '[data-tour="access-grants-dashboard-modules"]', title: "Manage access grants", description: "The Access Grants card opens the member table where you review, grant, or revoke module, add-on, and workspace access for each person. Any plan or role limit is applied inside that table." },
       { selector: '[data-tour="access-grants-dashboard-roles"]', title: "Members by role", description: "Splits workspace members by their access role — Founder, Super Admin, Admin, Manager, and Employee — so you can see how responsibility is distributed." },
@@ -551,12 +555,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-dashboard",
-    version: 1,
+    version: 2,
     title: "Unit Settings dashboard",
     description: "Linked units, operating preferences, financial year, and tax and payment readiness across the founder account in one view.",
     introSelector: '[data-tour="unit-settings-dashboard-banner"]',
     steps: [
-      { selector: '[data-tour="unit-settings-dashboard-stats"]', title: "Unit settings at a glance", description: "Total units, Active units, Disabled units, and Employees summarize the branches linked to this account. Departments, Business hours, Timezone, and Payment methods then show the active unit's preferences, including whether tax collection is enabled." },
+      { selector: '[data-tour="unit-settings-dashboard-unit-scope"]', title: "Choose the unit", description: "The unit picker sits on the banner. Hours, timezone, and payment method tiles follow the unit you pick here, so you can check one branch without switching your whole session. Every other tile and table on this page still totals all linked units." },
+      { selector: '[data-tour="unit-settings-dashboard-stats"]', title: "Unit settings at a glance", description: "Total units, Active units, Disabled units, and Employees summarize the branches linked to this account. Departments, Business hours, Timezone, and Payment methods then show the chosen unit's preferences, including whether tax collection is enabled." },
       { selector: '[data-tour="unit-settings-dashboard-modules"]', title: "Manage Unit Settings", description: "Four cards open each settings workspace directly: Units & Profile for creating, renaming, switching, and managing units; Business Hours for operating hours and the active unit's timezone; Financial Year for the month your financial year starts; and Billing & Payments for tax rules and accepted payment methods." },
       { selector: '[data-tour="unit-settings-dashboard-status"]', title: "Unit status", description: "Groups every linked unit as Active, Disabled, or Deleted so unavailable units and units awaiting recovery are easy to spot." },
       { selector: '[data-tour="unit-settings-dashboard-employees"]', title: "Employees by unit", description: "Ranks the linked units by headcount, showing where the workforce is concentrated before you add or move people." },
@@ -618,26 +623,28 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-business-hours",
-    version: 1,
+    version: 2,
     title: "Business Hours",
     description: "Set the active unit's operating hours and timezone, and see the currency those preferences apply to.",
     introSelector: '[data-tour="unit-business-hours-header"]',
     replayHint: true,
     steps: [
+      { selector: '[data-tour="unit-business-hours-unit-scope"]', title: "Pick the unit first", description: "Business hours are stored per unit, so this picker loads and saves the hours of one unit at a time. Pick the unit at the top before you read or change anything below; the fields reload with that unit's saved values." },
       { selector: '[data-tour="unit-business-hours-fields"]', title: "Timezone and currency", description: "Workspace Timezone decides how times are recorded and displayed for this unit, and the live line under it shows the current time there. Workspace Currency is read-only here and comes from the unit's location setup." },
       { selector: '[data-tour="unit-business-hours-timings"]', title: "Opening and closing hours", description: "Tick Open 24 hours to ignore fixed times, or set Opening Time and Closing Time. The line underneath restates the saved schedule; the start time must be before the closing time." },
-      { selector: '[data-tour="unit-business-hours-save"]', title: "Save the hours", description: "Save Hours writes these preferences for the active unit. The hours govern meeting-room, walk-in, and booking availability for every resource in this unit." },
+      { selector: '[data-tour="unit-business-hours-save"]', title: "Save the hours", description: "Save Hours writes these preferences for the unit picked at the top of the page. The hours govern meeting-room, walk-in, and booking availability for every resource in this unit." },
     ],
     matches: exact("/core-modules/workspace-settings/business-hours"),
   },
   {
     id: "basic-unit-settings-fiscal-year",
-    version: 1,
+    version: 2,
     title: "Financial Year",
     description: "Choose the month the unit's financial year starts in, used by Finance, Accounting, budgets, and reports.",
     introSelector: '[data-tour="unit-fiscal-year-header"]',
     replayHint: true,
     steps: [
+      { selector: '[data-tour="unit-fiscal-year-unit-scope"]', title: "Pick the unit first", description: "The financial year is stored per unit. This picker loads and saves the setting for one unit at a time, so choose the unit at the top before you change the month below." },
       { selector: '[data-tour="unit-fiscal-year-select"]', title: "Financial Year Starts", description: "Pick a full span such as April to March rather than a single month. The chosen start month drives the periods shown in Finance, Accounting, budgets, and reports for this unit." },
       { selector: '[data-tour="unit-fiscal-year-save"]', title: "Save the financial year", description: "Save Financial Year stores the preference and re-reads it from the server so the page always shows what was really saved. The saved month is also remembered locally so Finance pages open on the right period." },
     ],
@@ -645,12 +652,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-billing",
-    version: 1,
+    version: 2,
     title: "Billing & Payments",
     description: "Configure the active unit's tax rules and accepted payment methods, which drive booking totals, payment evidence, and confirmation emails.",
     introSelector: '[data-tour="unit-billing-header"]',
     replayHint: true,
     steps: [
+      { selector: '[data-tour="unit-billing-unit-scope"]', title: "Pick the unit first", description: "Tax and payment rules are stored per unit. This picker loads and saves the rules of one unit at a time, so choose the unit at the top before you edit anything below." },
       { selector: '[data-tour="unit-billing-tax"]', title: "Tax rules", description: "Apply tax turns collection on or off for this location. Prices include tax extracts tax from the entered price instead of adding it on top, and Tax label with Tax rate (%) set the wording and percentage used on totals." },
       { selector: '[data-tour="unit-billing-methods"]', title: "Accepted payment methods", description: "Toggle each method this unit accepts. Methods marked Reference required or Proof required ask for that evidence at payment time. Cash stays enabled as the universal fallback, and local methods are preselected when a new location is created." },
       { selector: '[data-tour="unit-billing-save"]', title: "Save the preferences", description: "Save Preferences applies the tax and payment rules to this unit only, so branches with different tax or payment setups stay independent." },
@@ -744,12 +752,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-customer-support-dashboard",
-    version: 5,
+    version: 6,
     title: "Customer Support dashboard",
     description: "Your Customer Support dashboard card opens the page: the dashboard name, the support lifecycle tags (Raised, Accepted, In Progress, Resolved), and a one-line summary of what the page reports.",
     recordsDescription: "Summary tiles, charts, and the recent-ticket list summarize support activity across the workspace.",
     introSelector: '[data-tour="cs-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="cs-dashboard-unit-scope"]', title: "Choose a unit", description: "Professional and Custom founders with multiple units can switch this dashboard between the current unit, one linked unit, or all units. Basic workspaces keep the current-unit view." },
       { selector: '[data-tour="cs-dashboard-stats"]', title: "Your support summary card", description: "These totals summarize every ticket: Total tickets, Raised (awaiting support action), Accepted (acknowledged by the WoNo team), In progress, Escalated, and Resolved / closed. Each tile keeps its own colour, a status pill next to its one-line note, and a bar showing that status's share of all tickets." },
       { selector: '[data-tour="cs-dashboard-modules"]', title: "Open the ticket register", description: "Issues Raised opens the live register where you raise, edit, and track active tickets. Resolved Issues opens the history of resolved and closed tickets with its own search." },
       { selector: '[data-tour="cs-dashboard-activity"]', title: "Monthly ticket activity", description: "Compares raised and resolved tickets for each of the last 12 months so you can see whether support demand is rising and whether resolutions are keeping up." },
@@ -759,14 +768,36 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
     matches: exact("/common-modules/customer-support"),
   },
   {
+    id: "basic-meeting-room-bookings-dashboard",
+    version: 3,
+    title: "Meeting Room Bookings dashboard",
+    description: "Your Meeting Room Bookings dashboard card opens the page: live room demand, booking activity, completion, and booking-source visibility across internal, external, and tenant bookings.",
+    recordsDescription: "Summary tiles, charts, and the recent-bookings list summarize meeting-room activity across the workspace.",
+    introSelector: '[data-tour="meetings-dashboard-banner"]',
+    steps: [
+      { selector: '[data-tour="meetings-dashboard-unit-scope"]', title: "Choose a unit", description: "Owners and super admins with multiple units can switch this dashboard between the current unit, one linked unit, or all units. Basic workspaces keep the current-unit view." },
+      { selector: '[data-tour="meetings-dashboard-stats"]', title: "Your booking summary cards", description: "These shared KPI cards summarize Total bookings, Today, Upcoming, Completed, Cancelled, Internal, External, and Tenant with a note, status badge and progress bar." },
+      { selector: '[data-tour="meetings-dashboard-modules"]', title: "Open a booking module", description: "These shared module cards open My Bookings, Internal Booking, External Booking, and Tenant Bookings and show a compact booking-count pill. Modules outside your access stay locked with a reason." },
+      { selector: '[data-tour="meetings-dashboard-activity"]', title: "Booking activity", description: "Bookings created versus completed across the last 12 calendar months, so you can see whether room demand is growing." },
+      { selector: '[data-tour="meetings-dashboard-utilization"]', title: "Room utilization", description: "Booked hours by meeting room from active and completed bookings, highlighting the busiest rooms." },
+      { selector: '[data-tour="meetings-dashboard-busy-time"]', title: "Busy time during the week", description: "Booking demand by weekday and time of day, helping teams identify peak room usage." },
+      { selector: '[data-tour="meetings-dashboard-duration"]', title: "Meeting duration breakdown", description: "Distribution of bookings by reserved meeting length." },
+      { selector: '[data-tour="meetings-dashboard-sources"]', title: "Booking sources", description: "Current booking volume grouped by internal, external, and tenant activity." },
+      { selector: '[data-tour="meetings-dashboard-status"]', title: "Operational status", description: "Bookings grouped by their latest recorded status — upcoming, completed, or cancelled." },
+      { selector: '[data-tour="meetings-dashboard-recent"]', title: "Recent bookings", description: "The latest meeting-room bookings across the available booking modules, with room, booked-for, type, schedule, and status.", side: "top" },
+    ],
+    matches: exact("/common-modules/meeting-room-booking"),
+  },
+  {
     id: "basic-customer-support",
-    version: 5,
+    version: 6,
     title: "Customer support",
     description: "Raise a support request to the WoNo team, track each ticket's status, and review how previous issues were resolved.",
     formDescription: "Describe the issue clearly and attach useful evidence before submitting a support request.",
     recordsDescription: "Summary cards, status filters, and the ticket table show the progress and history of support issues raised by your workspace.",
     introSelector: '[data-tour="cs-header"]',
     steps: [
+      { selector: '[data-tour="cs-unit-scope"]', title: "Choose a unit", description: "Professional and Custom founders with multiple units can view the current unit, a linked unit, or all units. When one linked unit is selected, new issues are raised for that unit. Basic workspaces keep the current-unit view." },
       { selector: '[data-tour="cs-summary"]', title: "Summary cards", description: "Each tab has its own totals. On Issues Raised they count Total Raised (including a saved draft), Open (Raised), Accepted, and In Progress. On Issue Resolved they count Total Resolved, Resolved, Closed, and Resolved This Month." },
       { selector: '[data-tour="cs-tabs"]', title: "Raised and resolved", description: "Issues Raised holds the tickets still being handled, including a locally saved draft. Issue Resolved holds the resolved and closed ticket history and offers search only." },
       { selector: '[data-tour="cs-status-filters"]', title: "Filter open tickets", description: "The status menu narrows Issues Raised to all statuses, Draft, Raised — tickets the WoNo team has not accepted yet — or In Progress." },
@@ -852,11 +883,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-visitor-management",
-    version: 5,
+    version: 6,
     title: "Visitor management",
     description: "Register visitors, monitor expected arrivals, and open the records and reports reception needs. Each area is also its own module page, with its own guide.",
     introSelector: '[data-tour="visitors-header"]',
     steps: [
+      { selector: '[data-tour="visitors-unit-scope"]', title: "Choose the unit", description: "Visitor records belong to one unit, so this picker decides which unit this page reads. It appears only when your account has more than one unit. Pick one unit to check visitors in or out — a check-in always lands on the unit shown. All Units reads every unit together for review only, so pick one unit before you act." },
       { selector: '[data-tour="visitors-tabs"]', title: "Switch visitor views", description: "Daily Visitors holds today's arrivals with their pending, approved, checked-in, checked-out, and rejected states. Visitor History opens past records with month and year selectors, Bookings lists walk-in meeting-room reservations, and Clients holds client records. The same areas also open as separate module pages from the Visitor Management dashboard." },
       { selector: '[data-tour="visitors-stats"]', title: "Totals for the open tab", description: "These four cards follow the selected tab. Daily Visitors counts checked-in, pending, approved or upcoming, and checked-out guests. History totals the selected month by checked out, cancelled, and rejected. Bookings shows total, in progress, completed, and payments due. Clients shows total clients, walk-ins, converted visitors, and total booked value." },
       { selector: '[data-tour="visitors-filters"]', title: "Filter the open tab", description: "Each tab has its own filter dropdown: visitor status on Daily Visitors, month and year on Visitor History, booking status on Bookings, and client source on Clients. Every option shows how many records it holds." },
@@ -868,11 +900,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-visitor-daily",
-    version: 3,
+    version: 4,
     title: "Daily Visitors",
     description: "Today's arrivals in one place: who is waiting for approval, who is on site now, and who has already checked out.",
     introSelector: '[data-tour="visitors-header"]',
     steps: [
+      { selector: '[data-tour="visitors-unit-scope"]', title: "Choose the unit", description: "Today's arrivals belong to one unit. This picker switches the unit this page reads and appears only when your account has more than one unit. All Units groups today's arrivals from every unit for review. Pick one unit before you approve, check in, or check out anyone, because every action is saved to one unit." },
       { selector: '[data-tour="visitors-stats"]', title: "Today at the front desk", description: "Checked-In Now counts guests currently on the premises, Pending Approval holds requests waiting for a host or manager decision, Approved / Upcoming lists visits cleared for today, and Checked Out Today shows completed departures." },
       { selector: '[data-tour="visitors-filters"]', title: "Filter by visitor state", description: "Open the status dropdown to switch the list. All visitors groups every record, Pending and Approved follow the approval decision, Checked In marks guests inside the premises, Checked Out marks finished visits, and Rejected shows declined requests. Every option carries its record count." },
       { selector: '[data-tour="visitors-search"]', title: "Find today's visitor", description: "Search the open status view by badge ID, visitor name, company, host, or visitor type. Switch the status dropdown first to search a different group." },
@@ -883,11 +916,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-visitor-history",
-    version: 2,
+    version: 3,
     title: "Visitor History",
     description: "Completed and past visits for one month, with the period's totals and an export of exactly what is shown.",
     introSelector: '[data-tour="visitors-header"]',
     steps: [
+      { selector: '[data-tour="visitors-unit-scope"]', title: "Choose the unit", description: "Past visits are stored per unit. This picker switches the unit whose history you are reading and appears only when your account has more than one unit. All Units combines the history of every unit. Changing it reloads the month and totals." },
       { selector: '[data-tour="visitors-stats"]', title: "Month at a glance", description: "The Records card counts every visit in the selected month, while Checked Out, Cancelled, and Rejected break that month down by final state." },
       { selector: '[data-tour="visitors-filters"]', title: "Choose the period", description: "Pick the month and then the year to load that period's history. Export beside the page title saves the displayed month as a PDF or Excel report and also archives it under Reports." },
       { selector: '[data-tour="visitors-search"]', title: "Search the period", description: "Search the loaded month by badge ID, visitor name, company, host, or visitor type. Changing the month clears the search scope to the new period." },
@@ -898,11 +932,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-visitor-bookings",
-    version: 3,
+    version: 4,
     title: "Bookings",
     description: "Walk-in and online meeting-room bookings with their schedule, payment state, and live status.",
     introSelector: '[data-tour="visitors-header"]',
     steps: [
+      { selector: '[data-tour="visitors-unit-scope"]', title: "Choose the unit", description: "Bookings belong to one unit, so this picker decides whose meeting rooms and reservations this page shows. It appears only when your account has more than one unit. All Units lists visitor records from every unit; a walk-in booking is saved to the one unit you pick." },
       { selector: '[data-tour="visitors-stats"]', title: "Booking position", description: "Total Bookings counts every reservation, In Progress shows meetings running now, Completed shows finished bookings, and Payments Due flags bookings whose payment is still pending at the front desk." },
       { selector: '[data-tour="visitors-filters"]', title: "Filter by booking state", description: "Open the status dropdown to switch the list. All bookings lists every reservation, Upcoming and In Progress follow the clock, Completed shows finished meetings, and Cancelled shows bookings that were called off. Every option carries its record count. Export beside the page title saves the current view and archives it under Reports." },
       { selector: '[data-tour="visitors-search"]', title: "Find a booking", description: "Search the open status view by booking ID, client, company, meeting room, or source." },
@@ -913,11 +948,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-visitor-clients",
-    version: 3,
+    version: 4,
     title: "Clients",
     description: "Client records created at the front desk or converted from visitors, with their bookings and booked value.",
     introSelector: '[data-tour="visitors-header"]',
     steps: [
+      { selector: '[data-tour="visitors-unit-scope"]', title: "Choose the unit", description: "Client records belong to one unit. This picker switches the unit whose clients and booked value this page shows and appears only when your account has more than one unit. All Units combines the clients of every unit." },
       { selector: '[data-tour="visitors-stats"]', title: "Client totals", description: "Total Clients counts every client record, Walk-in Clients those created at the desk, Converted Visitors those that came from a completed visit, and Total Booked Value sums what the client list has spent." },
       { selector: '[data-tour="visitors-filters"]', title: "Filter by client source", description: "Open the source dropdown to switch the list. All clients shows everything, Walk-in narrows to clients created at the front desk, and Converted visitors narrows to visitors who became clients. Every option carries its record count. Export beside the page title saves the current view and archives it under Reports." },
       { selector: '[data-tour="visitors-search"]', title: "Find a client", description: "Search the open client-source view by client name, company, phone number, or email." },
@@ -928,11 +964,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-visitors-dashboard",
-    version: 3,
+    version: 4,
     title: "Visitor Management dashboard",
     description: "One dashboard for today's arrivals, approvals, walk-in bookings, and client activity at the front desk.",
     introSelector: '[data-tour="visitors-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="visitors-dashboard-unit-scope"]', title: "Choose the unit", description: "Visitor records are stored per unit, so this picker on the banner decides which unit the whole dashboard reads — visitors, approvals, history, clients, and bookings. It appears only when your account has more than one unit. All Units totals every unit together." },
       { selector: '[data-tour="visitors-dashboard-stats"]', title: "Front desk summary", description: "Eight colour-coded tiles summarize the module: live visitors currently checked in, pending approvals, approved upcoming visits, completed visitor history, external clients, mapped tenant companies, meeting bookings, and the hosts available for visits. Each tile carries a one-line note, a short status badge, and a slim bar sized against the largest of the eight figures." },
       { selector: '[data-tour="visitors-dashboard-modules"]', title: "Manage visitor operations", description: "These cards open the sections enabled for your plan and access: Daily Visitors for today's arrivals and check-ins, Visitor History for completed visits, Bookings for walk-in meeting-room reservations, and Clients for company records. Each card carries its current record count. Any section your plan or role does not include keeps the same card with a Lock pill and a one-line reason why." },
       { selector: '[data-tour="visitors-dashboard-trend"]', title: "Monthly visitor trend", description: "Counts every visitor log created in each of the last 12 months so you can compare footfall across the year." },
@@ -1032,12 +1069,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-tasks",
-    version: 2,
+    version: 3,
     autoStart: false,
     title: "Tasks dashboard",
     description: "One view of workload for your role: task counts, the queues you can open, activity, status mix, and work needing attention.",
     introSelector: '[data-tour="tasks-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="tasks-dashboard-unit-scope"]', title: "Choose a unit", description: "Owners and super admins with multiple units can switch this dashboard between the current unit, one linked unit, or all units. Basic workspaces keep the current-unit view." },
       { selector: '[data-tour="tasks-dashboard-stats"]', title: "Workload at a glance", description: "Eight colour-coded tiles count the tasks visible to you and break them into pending, in progress, completed, overdue, high priority, and unassigned work, plus the departments they span. Each tile carries a one-line note, a short badge, and a slim share bar." },
       { selector: '[data-tour="tasks-dashboard-modules"]', title: "Open a task queue", description: "These cards open the queues your role can use — Company Tasks, My Tasks, My Assigned Tasks, Assigned Department Tasks, and Department Tasks. The set changes with your role: owners see company work, admins see department work they assign, managers see their department queue, and employees see their own tasks." },
       { selector: '[data-tour="tasks-dashboard-activity"]', title: "Task activity", description: "Tasks created versus completed over the selected fiscal year, month, or week, so you can see whether the queue is keeping up." },
@@ -1049,11 +1087,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-tasks-page",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Task queues",
     description: "Track work routed between departments and people, assign new tasks when your role permits, and move each task through accept, progress, completion, and approval.",
     steps: [
+      { selector: '[data-tour="tasks-page-unit-scope"]', title: "Choose a unit", description: "Owners and super admins with multiple units can switch this task queue between the current unit, one linked unit, or all units. Basic workspaces keep the current-unit view." },
       { selector: '[data-tour="tasks-page-tabs"]', title: "Task queues", description: "My Tasks opens first with everything assigned to you personally. Department Tasks collects work routed to the departments you manage or belong to, and leadership roles also see the tasks they raised for others. Employees see the My Tasks queue only." },
       { selector: '[data-tour="tasks-page-summary"]', title: "Task counts at a glance", description: "These cards total the tasks in the active queue and break them down into Pending, In Progress, and Resolved / Done." },
       { selector: '[data-tour="tasks-page-status-filter"]', title: "Filter by status", description: "Focus the list on All, Pending, In Progress, Completed, or Approved tasks." },
@@ -1187,11 +1226,12 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-reports",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Reports",
     description: "Browse generated attendance, employee, task, ticket, and financial reports, preview their contents, and download them as PDF or Excel.",
     steps: [
+      { selector: '[data-tour="reports-unit-scope"]', title: "Choose the unit", description: "Reports are stored per unit. A founder or owner with more than one unit can switch the unit here, or pick All Units to read every unit's archive together. The list, the totals and the download picker all follow this choice." },
       { selector: '[data-tour="reports-summary"]', title: "Report totals", description: "Counts of stored reports broken down by their current state, so you can see coverage at a glance." },
       { selector: '[data-tour="reports-filters"]', title: "Filter reports", description: "Narrow the archive by category — attendance, employees, tasks, tickets, or financial — plus department, month, and data window such as monthly, quarterly, or annual." },
       { selector: '[data-tour="reports-search"]', title: "Search reports", description: "Find a report by its title or who generated it. Results update as you type." },
@@ -1201,17 +1241,18 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-team-management",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Team Management",
     description: "As a department manager, control which sidebar modules your members can use, and maintain your department's SOPs and policies.",
     steps: [
+      { selector: '[data-tour="team-management-unit-scope"]', title: "Choose the unit", description: "Team records belong to one unit. A founder or owner with more than one unit can switch the unit here, or pick All Units to read every unit at once. All Units is read-only for access grants, shifts, SOPs, and policies, so pick one unit before you change anything." },
       { selector: '[data-tour="team-mgmt-tabs"]', title: "Management areas", description: "Access Control lists your team and their module permissions. Department SOP and Department Policies tabs appear on workspaces that include them." },
       { selector: '[data-tour="team-mgmt-summary"]', title: "Team snapshot", description: "Headline counts for your team — total members and how many are currently active." },
       { selector: '[data-tour="team-mgmt-search"]', title: "Find a member", description: "Search your team by name, email, or employee ID. Results update as you type." },
       { selector: '[data-tour="team-mgmt-table"]', title: "Members and access", description: "Each row shows role, department, shift, and status. Open the action menu to manage that member's sidebar module access within what you can delegate.", side: "top" },
     ],
-    matches: exact("/extra-common-modules/team-management"),
+    matches: (path) => path.startsWith("/extra-common-modules/team-management"),
   },
   {
     id: "basic-hr-employee-management",
@@ -1326,7 +1367,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-hr-recruitment",
-    version: 3,
+    version: 4,
     autoStart: false,
     title: "Recruitment",
     description: "Publish job openings, collect applicants from your careers page, and move candidates through the hiring pipeline.",
@@ -1336,17 +1377,17 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="hr-recruit-tabs"]', title: "Switch between tabs", description: "Job Openings manages published roles and vacancy tracking. Candidates Tracking follows every applicant through the hiring pipeline." },
 
       // ── Job Openings tab ──
-      { tabPage: "jobs", selector: '[data-tour="hr-recruit-summary"]', title: "Job openings at a glance", description: "Total Jobs counts every listing, Active shows open ones, Total Vacancies tallies all open slots, and Filled tracks how many have been closed by converting candidates." },
-      { tabPage: "jobs", selector: '[data-tour="hr-recruit-status-filters"]', title: "Filter job listings", description: "Switch between All, Active, and Inactive to focus on currently open roles or review paused listings." },
+      { tabPage: "jobs", selector: '[data-tour="hr-recruit-summary"]', title: "Job openings at a glance", description: "Total jobs counts every listing, Active shows open ones, Total vacancies tallies all open slots, and Filled tracks how many have been closed by converting candidates." },
+      { tabPage: "jobs", selector: '[data-tour="hr-recruit-status-filters"]', title: "Filter job listings", description: "Choose All, Active, or Inactive from the dropdown to focus on currently open roles or review paused listings." },
       { tabPage: "jobs", selector: '[data-tour="hr-recruit-search"]', title: "Find a job opening", description: "Search by job title, department, or job code to locate a specific listing quickly." },
       { tabPage: "jobs", selector: '[data-tour="hr-recruit-add-btn"]', title: "Publish a new job", description: "Creates a job listing that can appear on your website's careers page. Fill in title, department, vacancies, and description.", side: "left" },
       { tabPage: "jobs", selector: '[data-tour="hr-recruit-bulk-upload"]', title: "Bulk upload jobs", description: "Import multiple job openings at once using a CSV file. Use the recruitment job template — one job per row with title, department, employment type, and vacancy count.", side: "left" },
       { tabPage: "jobs", selector: '[data-tour="hr-recruit-export-btn"]', title: "Export listings", description: "Download the current job listings as a PDF or Excel file for offline review or sharing with hiring managers." },
-      { tabPage: "jobs", selector: '[data-tour="hr-recruit-table"]', title: "Job listing rows", description: "Each row shows the job title, code, department, open slots versus filled, active/inactive toggle, website posting status, and an edit action. Toggle Website Status to post or remove a listing from your public careers page.", side: "top" },
+      { tabPage: "jobs", selector: '[data-tour="hr-recruit-table"]', title: "Job listing rows", description: "Each row shows the job title, code, department, open slots versus filled, status, and website posting status. The row actions open or edit the listing, activate or deactivate it, and post it to or remove it from your public careers page.", side: "top" },
 
       // ── Candidates Tracking tab ──
-      { tabPage: "candidates", selector: '[data-tour="hr-recruit-summary"]', title: "Candidate pipeline numbers", description: "Total Candidates counts all applicants, Selected shows hires awaiting conversion, Onboarded tracks those already converted to employees, and In Screening highlights applicants not yet reviewed." },
-      { tabPage: "candidates", selector: '[data-tour="hr-recruit-status-filters"]', title: "Filter by pipeline stage", description: "Narrow the list to All, Screening, Interview Scheduled, Interviewed, or Selected to focus on a specific hiring stage." },
+      { tabPage: "candidates", selector: '[data-tour="hr-recruit-summary"]', title: "Candidate pipeline numbers", description: "Total Candidates counts all applicants, Selected shows hires awaiting conversion, Onboarded tracks those already converted to employees, and In screening highlights applicants not yet reviewed." },
+      { tabPage: "candidates", selector: '[data-tour="hr-recruit-status-filters"]', title: "Filter by pipeline stage", description: "Choose a stage from the dropdown to narrow the list to a specific hiring stage." },
       { tabPage: "candidates", selector: '[data-tour="hr-recruit-search"]', title: "Find a candidate", description: "Search by candidate name or the position they applied for to locate applicants quickly." },
       { tabPage: "candidates", selector: '[data-tour="hr-recruit-add-btn"]', title: "Add a candidate manually", description: "Register walk-ins, referrals, or offline applicants. Enter their name, email, phone, and the position applied for.", side: "left" },
       { tabPage: "candidates", selector: '[data-tour="hr-recruit-table"]', title: "Candidate rows and actions", description: "Each row shows the candidate's name and email, position applied for, source, and a pipeline status dropdown to advance them through Screening, Interview Scheduled, Interviewed, or Selected. The eye button opens full details and the convert button appears once a candidate is marked Selected.", side: "top" },
@@ -1518,30 +1559,30 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-printouts",
-    version: 2,
+    version: 3,
     title: "Printouts",
     description: "Send a document to the front desk to be printed, then follow it from Pending through In Progress to Completed. Your own request can be edited or cancelled while it is still Pending.",
     recordsDescription: "Each request shows the print ID, document title, copies, priority, attachments, current status, submitted date, and the actions available for that state.",
     introSelector: '[data-tour="printouts-header"]',
     steps: [
-      { selector: '[data-tour="printouts-summary"]', title: "Your request counts", description: "Five cards summarize every printout request you can see: Total, Pending, In Progress, Rejected, and Completed, so the current queue is easy to scan." },
-      { selector: '[data-tour="printouts-status-filters"]', title: "Filter by status", description: "Switch between All, Pending, In Progress, Completed, Rejected, or Cancelled requests without leaving the page." },
+      { selector: '[data-tour="printouts-summary"]', title: "Your request counts", description: "These shared KPI cards summarize Total, Pending, In Progress, Rejected, and Completed with a note, status badge, and progress bar." },
+      { selector: '[data-tour="printouts-status-filters"]', title: "Filter by status", description: "The status menu narrows the list to All, Pending, In Progress, Completed, Rejected, or Cancelled requests without leaving the page." },
       { selector: '[data-tour="printouts-search"]', title: "Find a request", description: "Search by document title or print ID. Results update as you type." },
       { selector: '[data-tour="printouts-new-request"]', title: "Create a printout request", description: "Opens the request form: describe what needs printing, add instructions for the front desk, set copies, priority, colour, paper size and double-sided, then attach up to five documents (20MB each) and submit. The same form reopens for a pending request so it can be corrected." },
-      { selector: '[data-tour="printouts-table"]', title: "Request records", description: "Each row shows the print ID, request, copies, priority, attachments, status, and submitted date, plus a note naming who printed it or why it was rejected. On smaller screens the same records appear as cards.", side: "top" },
+      { selector: '[data-tour="printouts-table"]', title: "Request records", description: "Each row shows the print ID, request, copies, priority, attachments, status, and submitted date, plus a note naming who printed it or why it was rejected.", side: "top" },
       { text: "View", exactText: true, title: "Open, edit or cancel a request", description: "View opens the full request with its document links and status history. Edit and Cancel appear only while your own request is still Pending.", side: "left" },
     ],
     matches: exact("/common-modules/printouts/list"),
   },
   {
     id: "basic-printouts-dashboard",
-    version: 2,
+    version: 3,
     title: "Printouts dashboard",
     description: "Live visibility into printout requests sent to the front desk, from submission through to completion. This tour covers the totals, the request queue, the activity chart with its year, month, and week views, both breakdown charts, and the recent requests list.",
     introSelector: '[data-tour="printouts-dashboard-banner"]',
     steps: [
-      { selector: '[data-tour="printouts-dashboard-stats"]', title: "Request totals", description: "Five totals count every request in the workspace: Total requests, Pending and awaiting front-desk action, In progress and being printed, Rejected, and Completed ready for pickup." },
-      { selector: '[data-tour="printouts-dashboard-modules"]', title: "Manage printouts", description: "Printout Requests opens the queue where you submit a request, follow its status, and edit or cancel your own pending ones." },
+      { selector: '[data-tour="printouts-dashboard-stats"]', title: "Request totals", description: "These shared KPI cards summarize Total requests, Pending, In progress, Rejected, and Completed with a note, status badge, and progress bar." },
+      { selector: '[data-tour="printouts-dashboard-modules"]', title: "Manage printouts", description: "This shared module card opens the queue where you submit a request, follow its status, and edit or cancel your own pending ones." },
       { selector: '[data-tour="printouts-dashboard-activity"]', title: "Printout activity", description: "The full-width bar chart counts requests submitted per bar. Switch between Yearly (fiscal year), Monthly (day by day), and Weekly (Monday to Sunday) at the top, step back or forward one period with the arrows underneath, and the badge above the chart shows how many requests fall in the selected period." },
       { selector: '[data-tour="printouts-dashboard-status"]', title: "Request status breakdown", description: "Every request grouped by its current status — pending, in progress, completed, rejected, or cancelled." },
       { selector: '[data-tour="printouts-dashboard-priority"]', title: "Priority mix", description: "How those same requests are split across High, Medium, and Low priority, so urgent work is visible at a glance." },
@@ -1551,15 +1592,16 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-printout-management",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Printout Management",
     description: "A front-desk overview of every printout request from internal staff, tenant companies, and walk-in guests. Select Guide to replay the walkthrough for the current view.",
     replayHint: true,
     recordsDescription: "Tiles summarize the live queue by status and priority, while charts break down activity over time, priority mix, and where requests come from.",
+    introSelector: '[data-tour="printout-management-dashboard-banner"]',
     steps: [
-      { selector: '[data-tour="printout-management-dashboard-summary"]', title: "Queue totals", description: "Live counts of every request the front desk can see, including urgent open work and today's submissions." },
-      { selector: '[data-tour="printout-management-dashboard-modules"]', title: "Work the printout queue", description: "Open the front-desk console to accept, reject, print, and complete requests." },
+      { selector: '[data-tour="printout-management-dashboard-summary"]', title: "Queue totals", description: "These shared KPI cards summarize every request the front desk can see, including urgent open work and today's submissions, each with a note, status badge, and progress bar." },
+      { selector: '[data-tour="printout-management-dashboard-modules"]', title: "Work the printout queue", description: "This shared module card opens the front-desk console to accept, reject, print, and complete requests." },
       { selector: '[data-tour="printout-management-dashboard-activity"]', title: "Monthly activity and status", description: "The bar chart shows requests handled each month; the donut splits every request by its current status." },
       { selector: '[data-tour="printout-management-dashboard-priority"]', title: "Priority mix", description: "How the workload is spread across High, Medium, and Low priorities so urgent work stands out." },
       { selector: '[data-tour="printout-management-dashboard-source"]', title: "Request sources", description: "Compares internal staff requests, tenant company requests, and walk-in guests logged at the desk." },
@@ -1569,16 +1611,17 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-printout-management-console",
-    version: 1,
+    version: 2,
     autoStart: false,
     title: "Printout Management",
     description: "Manage every printout request submitted by internal staff and tenant companies. Switch between the active queue and history, then select Guide to replay the walkthrough for the current view.",
     replayHint: true,
     recordsDescription: "Rows show who requested the printout, whether it came from an internal user or tenant company, the current status, and the actions available to the front desk.",
+    introSelector: '[data-tour="printout-management-header"]',
     steps: [
       { selector: '[data-tour="printout-management-tabs"]', title: "Requests and history", description: "Printout Requests keeps open work plus anything resolved today. Printout History stores completed or rejected requests from previous days." },
-      { selector: '[data-tour="printout-management-summary"]', title: "Queue totals", description: "The summary changes with the tab: today's request workload on Requests, and all-time completed, rejected, recent, internal, and tenant totals on History." },
-      { selector: '[data-tour="printout-management-status-filters"]', title: "Filter by workflow state", description: "Narrow the current tab by status. History only shows Completed and Rejected filters because open requests stay in the Requests tab." },
+      { selector: '[data-tour="printout-management-summary"]', title: "Queue totals", description: "These shared KPI cards change with the tab: today's request workload on Requests, and all-time completed, rejected, recent, and internal/tenant totals on History, each with a note, status badge, and progress bar." },
+      { selector: '[data-tour="printout-management-status-filters"]', title: "Filter by workflow state", description: "The status menu narrows the current tab. History only offers Completed and Rejected because open requests stay in the Requests tab." },
       { selector: '[data-tour="printout-management-search"]', title: "Search requests", description: "Find a request by title, print ID, or requester name." },
       { selector: '[data-tour="printout-management-add-request"]', title: "Log a front-desk request", description: "Add Request opens the walk-in form. Pick an internal employee or tenant company employee from real records, then enter the printout details for someone who came directly to the desk.", side: "left" },
       { selector: '[data-tour="printout-management-table"]', title: "Work the queue", description: "Use View for full details. Pending requests can be accepted or rejected; In Progress requests can open uploaded documents for printing and then be marked completed. Resolved records move into History after today.", side: "top" },

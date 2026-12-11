@@ -3,6 +3,7 @@ import {
   Calendar as CalendarIcon,
   CalendarDays,
   CalendarPlus,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -18,8 +19,11 @@ import { getMyCalendar, createCalendarEvent as createCalendarEventRequest, respo
 import { respondToMeetingRoomInvite } from '@/services/meeting-room-bookings';
 import { getWorkspaceMembers } from '@/services/auth';
 import { getStoredUser } from '@/lib/auth-session';
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from '@/components/UnitScopeSelector';
 import Skeleton from '@/components/ui/Skeleton';
-import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard, type MetricTone } from '@/components/page/MetricCardGrid';
 import useModuleAccessMap from '@/hooks/useModuleAccessMap';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { getWorkspaceDateKey, getWorkspaceTime } from '@/lib/workspaceLocalization';
@@ -89,6 +93,7 @@ interface CalendarSummary {
   leaveRequests: number;
   bookings: number;
   holidays: number;
+  events?: number;
 }
 
 interface CalendarFeed {
@@ -457,11 +462,11 @@ function CalendarPageSkeleton() {
 }
 
 const summaryCards = [
-  { label: 'Holidays', key: 'holidays', icon: CalendarIcon, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-rose-500', iconClass: 'bg-rose-50 text-rose-600', labelClass: 'text-rose-600' },
-  { label: 'Bookings', key: 'bookings', icon: CalendarDays, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500', iconClass: 'bg-blue-50 text-blue-600', labelClass: 'text-blue-600' },
-  { label: 'Tasks', key: 'tasks', icon: CheckCircle2, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500', iconClass: 'bg-emerald-50 text-emerald-600', labelClass: 'text-emerald-600' },
-  { label: 'Tickets', key: 'tickets', icon: Ticket, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-purple-500', iconClass: 'bg-purple-50 text-purple-600', labelClass: 'text-purple-600' },
-  { label: 'Events', key: 'events', icon: CalendarDays, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-cyan-500', iconClass: 'bg-cyan-50 text-cyan-600', labelClass: 'text-cyan-600' },
+  { label: 'Holidays', key: 'holidays', icon: CalendarIcon, tone: 'rose' },
+  { label: 'Bookings', key: 'bookings', icon: CalendarDays, tone: 'blue' },
+  { label: 'Tasks', key: 'tasks', icon: CheckCircle2, tone: 'emerald' },
+  { label: 'Tickets', key: 'tickets', icon: Ticket, tone: 'violet' },
+  { label: 'Events', key: 'events', icon: CalendarDays, tone: 'cyan' },
 ] as const;
 
 function UnifiedCalendar() {
@@ -488,6 +493,10 @@ function UnifiedCalendar() {
   const [eventFormError, setEventFormError] = useState('');
   const [workspaceMembers, setWorkspaceMembers] = useState<Array<{ userId: string; name: string; email: string }>>([]);
   const currentUserId = String(getStoredUser()?.id || getStoredUser()?._id || '');
+  const storedUser = getStoredUser();
+  const role = String(storedUser?.workspaceMembership?.role || storedUser?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const isFounderScope = role === 'owner' || role === 'founder' || role === 'super_admin';
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
   const [isRespondingToInvite, setIsRespondingToInvite] = useState(false);
 
   useEffect(() => {
@@ -596,7 +605,7 @@ function UnifiedCalendar() {
   const refreshCalendar = useCallback(async (silent = false) => {
     try {
       if (!silent) setIsLoading(true);
-      const response = await getMyCalendar();
+      const response = await getMyCalendar(isFounderScope ? unitScopeQueryParam(unitScope) : undefined);
       setCalendarFeed(response?.data || response || { events: [], summary: { total: 0, tasks: 0, tickets: 0, leaveRequests: 0, bookings: 0, holidays: 0, events: 0 } });
       setLoadError('');
     } catch (error: any) {
@@ -604,7 +613,7 @@ function UnifiedCalendar() {
     } finally {
       if (!silent) setIsLoading(false);
     }
-  }, []);
+  }, [isFounderScope, unitScope]);
 
   useEffect(() => {
     refreshCalendar();
@@ -710,33 +719,50 @@ function UnifiedCalendar() {
     if (workspacePlan === 'custom') return true;
     return card.key === 'bookings' || card.key === 'tickets';
   });
+  const summaryTotal = visibleSummaryCards.reduce(
+    (total, card) => total + Number(summary?.[card.key as keyof CalendarSummary] || 0),
+    0,
+  );
+  const metricCards: MetricCard[] = visibleSummaryCards.map((card) => {
+    const value = Number(summary?.[card.key as keyof CalendarSummary] || 0);
+    return {
+      label: card.label,
+      value,
+      note: `${card.label} visible in this calendar`,
+      badge: value ? `${value} scheduled` : 'None',
+      progress: summaryTotal ? Math.round((value / summaryTotal) * 100) : 0,
+      icon: card.icon,
+      tone: card.tone as MetricTone,
+    };
+  });
 
   if (showLoadingState) {
     return (
       <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-        <PageFrame>
+        <PageShell>
           <CalendarPageSkeleton />
-        </PageFrame>
+        </PageShell>
       </div>
     );
   }
 
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
+      <PageShell>
         <div className="flex flex-col gap-4">
-          <div data-tour="calendar-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Calendar
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {workspacePlan === 'custom'
-                  ? 'Unified view of your bookings, tasks, tickets, holidays, and company events'
-                  : 'Unified view of your bookings and tickets'}
-              </p>
-            </div>
-          </div>
+          <ModuleHeader
+            tourId="calendar-header"
+            icon={CalendarIcon}
+            title="Calendar"
+            subtitle={workspacePlan === 'custom'
+              ? 'Unified view of your bookings, tasks, tickets, holidays, and company events.'
+              : 'Unified view of your bookings, tickets, and personal events.'}
+            actions={isFounderScope ? (
+              <div data-tour="calendar-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+              </div>
+            ) : undefined}
+          />
 
           {loadError && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">
@@ -744,93 +770,70 @@ function UnifiedCalendar() {
             </div>
           )}
 
-          <div
-            data-tour="calendar-summary"
-            className={`grid grid-cols-2 gap-3 mb-3 shrink-0 ${workspacePlan === 'custom' ? 'md:grid-cols-5' : 'md:grid-cols-2'}`}
-          >
-            {visibleSummaryCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div key={card.key} className={card.cardClass}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.labelClass}`}>{card.label}</p>
-                    {showLoadingState ? (
-                      <Skeleton className="h-5 w-10 rounded-lg" />
-                    ) : (
-                      <p className="text-[15px] font-pmedium text-slate-900">
-                        {summary?.[card.key as keyof CalendarSummary] || 0}
-                      </p>
-                    )}
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid
+            tourId="calendar-summary"
+            columns={workspacePlan === 'custom' ? 5 : 2}
+            cards={metricCards}
+          />
 
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-3">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-
-              <div data-tour="calendar-month-nav" className="flex items-center gap-3">
-                <button onClick={() => changeMonth('prev')} className="p-2 hover:bg-slate-100 rounded-xl transition-colors">
-                  <ChevronLeft size={18} className="text-slate-500" />
-                </button>
-                <div className="flex items-center gap-1.5">
-                  <select
-                    value={currentDate.getMonth()}
-                    onChange={(e) => jumpToMonth(Number(e.target.value))}
-                    className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-pmedium text-primary outline-none focus:ring-2 focus:ring-[#2563EB]/20"
-                  >
-                    {MONTH_NAMES.map((name, index) => (
-                      <option key={name} value={index}>{name}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={currentDate.getFullYear()}
-                    onChange={(e) => jumpToYear(Number(e.target.value))}
-                    className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-pmedium text-primary outline-none focus:ring-2 focus:ring-[#2563EB]/20"
-                  >
-                    {Array.from({ length: 11 }, (_, index) => currentDate.getFullYear() - 5 + index).map((year) => (
-                      <option key={year} value={year}>{year}</option>
-                    ))}
-                  </select>
-                </div>
-                <button onClick={() => changeMonth('next')} className="p-2 hover:bg-slate-100 rounded-xl transition-colors">
-                  <ChevronRight size={18} className="text-slate-500" />
-                </button>
-                <button onClick={() => setCurrentDate(new Date())} className="px-4 py-2 bg-[#2563EB] text-white rounded-2xl text-[10px] font-pmedium hover:bg-blue-700 transition-colors">
-                  Today
-                </button>
-              </div>
-
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <div data-tour="calendar-search" className="relative flex-1 min-w-[160px]">
+          <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white/80 shadow-sm backdrop-blur-md">
+            <div className="flex flex-col items-stretch gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:p-4 lg:p-5">
+                <div data-tour="calendar-search" className="relative min-w-[180px] flex-1">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                   <input
-                    type="text" placeholder="Search events..."
+                    type="search" placeholder="Search events..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
                   />
                 </div>
 
-                <div data-tour="calendar-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                  {visibleEventFilters.map(type => (
-                    <button
-                      key={type}
-                      onClick={() => setFilterType(type)}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${filterType === type
-                          ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                          : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
-                    >
-                      {type === 'all' ? 'All' : type === 'booking' ? 'Bookings' : type === 'task' ? 'Tasks' : type === 'ticket' ? 'Tickets' : type === 'event' ? 'Events' : type === 'personal' ? 'My Events' : 'Holiday'}
+                <div className="flex min-w-0 items-center justify-end gap-2 overflow-x-auto">
+                  <div data-tour="calendar-month-nav" className="flex items-center gap-1.5">
+                    <button type="button" aria-label="Previous month" onClick={() => changeMonth('prev')} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50">
+                      <ChevronLeft size={16} />
                     </button>
-                  ))}
+                    <select
+                      aria-label="Calendar month"
+                      value={currentDate.getMonth()}
+                      onChange={(e) => jumpToMonth(Number(e.target.value))}
+                      className="h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                    >
+                      {MONTH_NAMES.map((name, index) => <option key={name} value={index}>{name}</option>)}
+                    </select>
+                    <select
+                      aria-label="Calendar year"
+                      value={currentDate.getFullYear()}
+                      onChange={(e) => jumpToYear(Number(e.target.value))}
+                      className="h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                    >
+                      {Array.from({ length: 11 }, (_, index) => currentDate.getFullYear() - 5 + index).map((year) => <option key={year} value={year}>{year}</option>)}
+                    </select>
+                    <button type="button" aria-label="Next month" onClick={() => changeMonth('next')} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50">
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+
+                  <div data-tour="calendar-filters" className="relative flex items-center">
+                    <select
+                      aria-label="Filter calendar by event type"
+                      value={filterType}
+                      onChange={(event) => setFilterType(event.target.value)}
+                      className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                    >
+                      {visibleEventFilters.map((type) => (
+                        <option key={type} value={type}>
+                          {type === 'all' ? 'All event types' : type === 'booking' ? 'Bookings' : type === 'task' ? 'Tasks' : type === 'ticket' ? 'Tickets' : type === 'event' ? 'Events' : type === 'personal' ? 'My Events' : 'Holidays'}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+                  </div>
+
+                  <button type="button" onClick={() => setCurrentDate(new Date())} className="h-10 rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white transition hover:bg-blue-700">
+                    Today
+                  </button>
                 </div>
-              </div>
             </div>
           </div>
 
@@ -1049,7 +1052,7 @@ function UnifiedCalendar() {
             </div>
           </div>
         </div>
-      </PageFrame>
+      </PageShell>
 
       {showEventModal && selectedEvent && (
         <div

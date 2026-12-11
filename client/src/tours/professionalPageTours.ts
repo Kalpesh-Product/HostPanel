@@ -14,12 +14,13 @@ const startsWith = (path: string) => (pathname: string) =>
 const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   {
     id: "professional-organization",
-    version: 6,
+    version: 7,
     title: "Organization management",
     description: "Manage Professional-plan platform users and the Sales and Technology department structure.",
     introSelector: '[data-tour="organization-header"]',
     replayHint: true,
     steps: [
+      { selector: '[data-tour="organization-unit-scope"]', title: "Unit selector", description: "Appears when a founder or super admin belongs to more than one unit. Pick one unit to review and manage its users and departments without switching session, or All Units to read every unit together with a Unit column. In All Units the access switches and row actions stay off, and Add User is disabled, because a change must land on one unit." },
       { selector: '[data-tour="organization-tabs"]', title: "Platform users and departments", description: "Platform Users holds the member list, invitations, roles, and access controls. Departments opens the organization structure where managers, members, and core modules are assigned. Professional supports up to five workspace users." },
       { selector: '[data-tour="organization-stats"]', title: "Totals for the open tab", description: "On Platform Users these cards count Total Platform Users, Enabled users, Disabled users, and Total Depts. On Departments the same row switches to Total Departments, Managers Assigned, Need Manager, and Total Members." },
       { selector: '[data-tour="organization-create-department"]', title: "Create your own department", description: "Select Create Department to name your custom department, describe it, and choose the core modules it grants. Sales and Technology are fixed on Professional; after saving, invite its manager through Add User. This control appears while the Departments tab is open." },
@@ -34,12 +35,13 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-access-grants",
-    version: 5,
+    version: 8,
     title: "Access grants",
     description: "Review member roles and control access to the Professional modules available in this workspace.",
     introSelector: '[data-tour="access-grants-header"]',
     replayHint: true,
     steps: [
+      { selector: '[data-tour="access-grants-unit-scope"]', title: "Unit selector", description: "Appears when a founder or super admin belongs to more than one unit. Pick one unit to review its grants and members without switching session, or All Units to read every unit together with a Unit column. In All Units the row actions and Transfer Ownership stay off, because a change must land on one unit." },
       { selector: '[data-tour="access-grants-summary"]', title: "Role overview", description: "See the number of members assigned to each workspace role before reviewing individual permissions." },
       { selector: '[data-tour="access-grants-status-filters"]', title: "Filter by access state", description: "Switch between all, active, and disabled workspace members." },
       { selector: '[data-tour="access-grants-search"]', title: "Search access records", description: "Find a member by name, email address, or department." },
@@ -82,12 +84,13 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-tickets",
-    version: 4,
+    version: 5,
     title: "Tickets",
     description: "Raise, route, accept, track, and resolve workspace tickets. The view you open decides what this page lists — Company, Department, Assigned Department, Tenant Company, My Assigned, or My Raised — and the heading names the view you are in. Export beside it downloads the current view.",
     recordsDescription: "The ticket list shows each issue with the department it was raised to, who raised it, its status, and the actions your role allows.",
     introSelector: '[data-tour="tickets-header"]',
     steps: [
+      { selector: '[data-tour="tickets-unit-scope"]', title: "Choose a unit", description: "Founders and super admins with multiple units can switch the ticket register between the current unit, one linked unit, or all units. Other roles keep their assigned unit view." },
       { selector: '[data-tour="tickets-summary"]', title: "Counts for this view", description: "Five cards summarize the tickets in the open view: Total Tickets, Open (Raised) and waiting for someone to accept, In Progress, Resolved, and Closed. The numbers follow the view and the status filter you select." },
       { selector: '[data-tour="tickets-status-filter"]', title: "Filter by status", description: "The status menu keeps every ticket in the view by default. Raised shows new tickets nobody has accepted, In Progress shows work under way, Resolved shows completed work, and Closed shows archived tickets. Draft appears only in views where you can keep a draft." },
       { selector: '[data-tour="tickets-search-filter"]', title: "Search and department filter", description: "The status and department menus both sit here: the department menu limits the list to one queue — IT, Maintenance, or any other department you can see — and the search box beside them finds a ticket by its ticket ID, title, or the person who raised it." },
@@ -99,11 +102,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-tickets-dashboard",
-    version: 1,
+    version: 2,
     title: "Tickets dashboard",
     description: "The Tickets dashboard gives live visibility into the queues, ownership, progress, and resolution health of the tickets raised in this unit. This tour walks the totals, the views you can open, today's operations, and each trend and queue below.",
     introSelector: '[data-tour="tickets-dashboard-banner"]',
     steps: [
+      { selector: '[data-tour="tickets-dashboard-unit-scope"]', title: "Choose a unit", description: "Founders and super admins with multiple units can switch this dashboard between the current unit, one linked unit, or all units. Every total, chart, queue, and recent-ticket row follows that selection." },
       { selector: '[data-tour="tickets-dashboard-stats"]', title: "Ticket totals", description: "Eight totals summarize every ticket you can see: Total tickets, Open and awaiting action, In progress, Resolved, Closed, Unassigned with no owner yet, High priority for urgent or critical tickets, and the number of Departments represented." },
       { selector: '[data-tour="tickets-dashboard-modules"]', title: "Manage tickets", description: "Each card opens a ticket view for your role. The queue card is named for the queue you handle — Company Tickets, Department Tickets, Department Queue, or Assigned Departments — followed by Raised Tickets for issues you reported, Assigned Tickets for your own workload, and Tenant Company Tickets where tenant companies share the workspace. A locked Tenant Company card appears when no tenant company is linked or the view is outside your ticket chain." },
       { selector: '[data-tour="tickets-dashboard-today"]', title: "Today's ticket operations", description: "Three live groups for the current day: Priority today splits high, medium, and low tickets; Ticket flow counts raised, open, and completed; Ownership health shows assigned, unassigned, and in-progress work." },
@@ -120,11 +124,12 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-attendance",
-    version: PROFESSIONAL_TOUR_VERSION,
+    version: PROFESSIONAL_TOUR_VERSION + 1,
     autoStart: false,
     title: "Attendance",
     description: "Clock in and out with selfie verification, watch your hours build up live, review team attendance for the departments you manage, and resolve punch corrections. Switch to a tab, then select Guide — the walkthrough follows whichever tab is open.",
     steps: [
+      { selector: '[data-tour="attendance-dashboard-unit-scope"]', title: "Choose a unit", description: "Founders and super admins can switch between the current unit, every accessible unit, or one specific unit. Attendance records and totals refresh to match the selection." },
       { selector: '[data-tour="attendance-main-tabs"]', title: "Three areas, one guide", description: "My Attendance tracks your own day. Team Attendance appears for managers, HR, and admins to review members across the Sales and Technology departments, and Corrections lists punch fixes that were requested. The steps after this one always describe the tab you currently have open." },
       // ── My Attendance ──
       { tabPage: "my-attendance", selector: '[data-tour="attendance-summary"]', title: "Your month at a glance", description: "These cards count your present, absent, and late days for the selected month, plus your worked hours against the weekly target." },
@@ -153,12 +158,13 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-meeting-rooms",
-    version: 6,
+    version: 9,
     title: "Meeting Rooms",
     description: "Reserve meeting rooms, manage bookings, and track invitations. Each module you open has its own queue — My Bookings, Internal Booking, External Booking or Tenant Bookings — and Export beside the title downloads the open view.",
     recordsDescription: "Booking records show the room, host or client, schedule, invite state, and the actions your role allows.",
     introSelector: '[data-tour="meetings-header"]',
     steps: [
+      { selector: '[data-tour="meetings-unit-scope"]', title: "Choose a unit", description: "Founders and super admins can switch between the current unit and one linked unit. Room inventory, bookings, invitations, members, tenant companies, and availability refresh together; linked units open read-only so changes are never saved to the wrong unit." },
       { selector: '[data-tour="meetings-no-rooms"]', title: "Add a bookable room first", description: "Appears while this unit has no meeting or conference room that accepts bookings. Add Resources opens Sales → Resource & Pricing, where rooms are created; bookings cannot be accepted until at least one exists." },
       // ── My Bookings ──
       { tabPage: "my_bookings", selector: '[data-tour="meetings-scope-tabs"]', title: "Booking scopes", description: "My Bookings is the first tab and opens by default. Where your role allows it, Company or Department follows it, then Invites — whose badge counts the invitations still waiting for your answer. The steps below follow that same left-to-right order." },
@@ -178,12 +184,14 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
       { tabPage: "tenant_bookings", selector: '[data-tour="meetings-module-tabs"]', title: "Bookings and history", description: "Tenant Bookings has two tabs. Bookings is the first tab and opens by default; Booking History follows it and keeps the closed tenant-company bookings. The next steps walk them in that order." },
       { tabPage: "tenant_bookings", selector: '[data-tour="meetings-module-bookings"]', title: "Bookings", description: "The tab you land on: tenant-company bookings still being managed, with the tenant company as host, the schedule, status and the actions your role allows." },
       { tabPage: "tenant_bookings", selector: '[data-tour="meetings-module-history"]', title: "Booking History", description: "The second tab: tenant-company bookings that already completed or were cancelled, kept with their outcomes for billing and follow-up." },
-      { selector: '[data-tour="meetings-summary"]', title: "Counts for the open tab", description: "Four cards follow the view: Visible Bookings (Active Bookings on Bookings), Upcoming, In Progress and Completed. Invites swaps to Total Invites, Pending, Accepted and Rejected; Booking History shows History Records, Completed, Cancelled and Rescheduled." },
-      { tabPage: "my_bookings", selector: '[data-tour="meetings-status-filter"]', title: "Status and date filters", description: "All, Booked, In Progress, Completed, Cancelled and Rescheduled — plus Rejected on Assigned Department. On Invites the pills switch to Pending, Accepted and Rejected. The From and To dates beside them limit the list to one range." },
-      { tabPage: "internal_booking", selector: '[data-tour="meetings-status-filter"]', title: "Status and date filters", description: "Filter the member bookings by All, Booked, In Progress, Completed, Cancelled, Rescheduled or Rejected, and use From and To to keep only the bookings inside one date range." },
-      { tabPage: "tenant_bookings", selector: '[data-tour="meetings-status-filter"]', title: "Status and date filters", description: "Filter the tenant-company bookings by status and use the From and To dates to narrow them to one range." },
-      { tabPage: "external_booking", selector: '[data-tour="meetings-status-filter"]', title: "Limit by date", description: "The From and To dates narrow the client bookings to one date range. Each row then carries its own payment state and booking status." },
+      { selector: '[data-tour="meetings-summary"]', title: "Counts for the open tab", description: "Four shared KPI cards follow the view with a supporting note, status badge and progress bar. The values switch between active bookings, booking history, and invitation outcomes." },
       { selector: '[data-tour="meetings-search"]', title: "Search bookings", description: "Find a booking by room, host, purpose or booking code. On External Booking the search covers client name, room, purpose and booking code instead." },
+      { selector: '[data-tour="meetings-date-filter"]', title: "Choose a date range", description: "The From and To date pickers sit immediately after search and narrow the open booking or invitation list to that period." },
+      { tabPage: "my_bookings", selector: '[data-tour="meetings-status-filter"]', title: "Filter by status", description: "Use one status menu for All, Booked, In Progress, Completed, Cancelled and Rescheduled. Invites switches the same control to Pending, Accepted and Rejected." },
+      { tabPage: "internal_booking", selector: '[data-tour="meetings-status-filter"]', title: "Filter by status", description: "Use the status menu to narrow member bookings to All, Booked, In Progress, Completed, Cancelled, Rescheduled or Rejected where available." },
+      { tabPage: "tenant_bookings", selector: '[data-tour="meetings-status-filter"]', title: "Filter by status", description: "Use the status menu to narrow tenant-company bookings without taking space from the table toolbar." },
+      { tabPage: "external_booking", selector: '[data-tour="meetings-status-filter"]', title: "Filter by booking status", description: "Use the booking-status menu after the date range, then the payment menu to separate Paid and Pending client bookings." },
+      { tabPage: "external_booking", selector: '[data-tour="meetings-payment-filter"]', title: "Filter by payment", description: "Limit client bookings to all payments, Paid, or Pending before reviewing the records." },
       { tabPage: "my_bookings", selector: '[data-tour="meetings-action-btn"]', title: "Book a room", description: "Opens your booking form: choose the room, date, start and end time, attendees and purpose, then add invitees, notes or room requirements before submitting." },
       { tabPage: "internal_booking", selector: '[data-tour="meetings-action-btn"]', title: "Book for a member", description: "Opens the on-behalf form — pick the workspace member it is booked for, then the room, date, time slot, attendees, purpose and invitees. When no eligible member is available the button is disabled and Add Users opens Organization Management." },
       { tabPage: "external_booking", selector: '[data-tour="meetings-action-btn"]', title: "Create a walk-in booking", description: "Opens the client form: name, phone and optional email and company, the room, date, time and attendees, the purpose, and the payment method with its reference or proof before saving." },
@@ -199,13 +207,14 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-meeting-rooms-dashboard",
-    version: 1,
+    version: 5,
     title: "Meeting Room Booking dashboard",
     description: "Live room demand, booking activity, completion, and booking-source visibility for this unit. This tour covers the totals, the booking modules you can open, and each chart below.",
     introSelector: '[data-tour="meetings-dashboard-banner"]',
     steps: [
-      { selector: '[data-tour="meetings-dashboard-stats"]', title: "Booking totals", description: "Eight totals summarize the bookings you can see: total bookings, today, upcoming, completed, cancelled, and the split between internal, external and tenant bookings." },
-      { selector: '[data-tour="meetings-dashboard-modules"]', title: "Manage booking operations", description: "Each card opens one booking module with its own tabs, summary cards, filters and records: My Bookings, Internal Booking, External Booking, and Tenant Bookings. External and Tenant stay locked until this role has external and tenant booking access." },
+      { selector: '[data-tour="meetings-dashboard-unit-scope"]', title: "Choose a unit", description: "Switch the dashboard between the current unit, all accessible units, or one specific unit. The booking totals, charts, and recent records refresh together." },
+      { selector: '[data-tour="meetings-dashboard-stats"]', title: "Booking totals", description: "Eight shared KPI cards summarize total, today, upcoming, completed and cancelled bookings plus internal, external and tenant sources. Each card includes its supporting note, status badge and share bar." },
+      { selector: '[data-tour="meetings-dashboard-modules"]', title: "Manage booking operations", description: "Each shared module card opens My Bookings, Internal Booking, External Booking, or Tenant Bookings and shows a compact count pill. External and Tenant stay locked until this role has access." },
       { selector: '[data-tour="meetings-dashboard-activity"]', title: "Booking activity", description: "Bookings created against bookings completed across the last 12 calendar months, so demand and follow-through can be compared month by month." },
       { selector: '[data-tour="meetings-dashboard-utilization"]', title: "Room utilization", description: "Booked hours for the most-used meeting rooms from active and completed bookings, with the total hours recorded in the subtitle." },
       { selector: '[data-tour="meetings-dashboard-busy-time"]', title: "Busy time during the week", description: "A heatmap of booking demand by weekday and time of day, from morning to evening, so peak room hours are easy to spot." },
@@ -218,13 +227,14 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-cafe-orders-dashboard",
-    version: 2,
+    version: 4,
     title: "Cafe Orders dashboard",
     description: "Table service at a glance: how many tables are open, what the kitchen is working on, what is ready, and how the café is selling. This tour walks the totals, the café modules you can open, and each chart below.",
     introSelector: '[data-tour="cafe-orders-dashboard-banner"]',
     steps: [
-      { selector: '[data-tour="cafe-orders-dashboard-stats"]', title: "Service totals", description: "Eight tiles summarize the café right now: active tables with how many are occupied, open orders across live tables, orders in the kitchen (placed or preparing), orders ready for service, confirmed reservations for today, revenue and bills settled over the last 30 days, and the average settled bill." },
-      { selector: '[data-tour="cafe-orders-dashboard-modules"]', title: "Manage café order operations", description: "Each card opens the Café Orders page on its own view: Live Tables for taking orders by table, Reservations for today's arrivals, Insights for sales and demand, and Order History for settled and cancelled orders." },
+      { selector: '[data-tour="cafe-orders-dashboard-unit-scope"]', title: "Choose a unit", description: "Switch the café overview between the current unit, all accessible units, or one specific unit. Tables, orders, reservations, and analytics refresh to match." },
+      { selector: '[data-tour="cafe-orders-dashboard-stats"]', title: "Service totals", description: "These shared KPI cards summarize the café right now: active tables with how many are occupied, open orders across live tables, orders in the kitchen (placed or preparing), orders ready for service, confirmed reservations for today, revenue and bills settled over the last 30 days, and the average settled bill — each with a note, status badge, and progress bar." },
+      { selector: '[data-tour="cafe-orders-dashboard-modules"]', title: "Manage café order operations", description: "These shared module cards open the Café Orders page on its own view: Live Tables for taking orders by table, Reservations for today's arrivals, Insights for sales and demand, and Order History for settled and cancelled orders. Each card also carries its relevant live count beneath the description." },
       { selector: '[data-tour="cafe-orders-dashboard-order-trend"]', title: "Order trend", description: "How many café orders were settled on each of the last 30 days, so quiet days and busy days sit side by side." },
       { selector: '[data-tour="cafe-orders-dashboard-revenue-trend"]', title: "Revenue trend", description: "Revenue collected from settled café orders across the same 30 days. Read it beside the order trend to see whether more orders are actually earning more." },
       { selector: '[data-tour="cafe-orders-dashboard-status"]', title: "Order status", description: "Every live and historical order grouped by status — Placed, Preparing, Ready, Served, Paid and Cancelled — so open work in the kitchen is visible next to what is already closed." },
@@ -237,43 +247,47 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-cafe-orders",
-    version: 2,
+    version: 5,
     title: "Cafe Orders",
     description: "Take orders by table, seat today's reservations, review what sells, and check settled bills. This page has four views — Live Tables, Reservations, Insights and Order History — opened from the Café Orders dashboard cards. This walkthrough follows the view you are on, so open a view and replay Guide to learn that one.",
     introSelector: '[data-tour="cafe-orders-header"]',
     steps: [
+      { selector: '[data-tour="cafe-orders-unit-scope"]', title: "Choose a unit", description: "Switch Live Tables, Reservations, Insights, and Order History between the current unit, all accessible units, or one specific unit." },
       // ── Live Tables ──
-      { tabPage: "live", selector: '[data-tour="cafe-orders-live-summary"]', title: "Service at a glance", description: "Four cards follow the live floor: active tables, tables available right now, occupied tables out of the total, and the value of every open bill." },
-      { tabPage: "live", selector: '[data-tour="cafe-orders-live-toolbar"]', title: "Filter the floor", description: "The pills narrow the floor to All, Free, Occupied, Ready or Reserved tables. Ready orders and tables with an active kitchen order are always sorted first, so service never gets lost, and the search box finds a table by name." },
+      { tabPage: "live", selector: '[data-tour="cafe-orders-live-summary"]', title: "Service at a glance", description: "These shared KPI cards follow the live floor: active tables, tables available right now, occupied tables out of the total, and the value of every open bill. Each card includes a status badge and progress bar." },
+      { tabPage: "live", selector: '[data-tour="cafe-orders-live-toolbar"]', title: "Search and filter the floor", description: "Search for a table first, then use the single status menu to show All, Free, Occupied, Ready or Reserved tables. Ready orders and tables with an active kitchen order stay sorted first so service never gets lost." },
       { tabPage: "live", selector: '[data-tour="cafe-orders-live-grid"]', title: "Table cards", description: "Each card shows the table, its seat count and its state: Free in green, Placed in blue, Preparing in amber, Ready in violet, and Reserved in orange with the guest name and party size. An occupied card adds the order number, item count, bill value, service cue and how long the order has been open." },
       { tabPage: "live", textOnly: true, title: "Taking an order", description: "Select a free table card to open its order panel. Add the customer name and any notes, pick a menu category — Popular and Top Drinks list what sells most — then use plus and minus to set quantities and Review order before sending the round. Each round prints to the kitchen as its own ticket, and the same panel follows the order through Mark as served, Discount & settle, and the payment method that prints the bill. A reserved table stays locked until its reservation window passes, so no new order can be started on it." },
       // ── Reservations ──
-      { tabPage: "reservations", selector: '[data-tour="cafe-orders-reservations-summary"]', title: "Today's arrival counts", description: "Four cards count the reservations on the selected date: all reservations, upcoming ones still confirmed, guests already seated, and no-shows or cancellations." },
-      { tabPage: "reservations", selector: '[data-tour="cafe-orders-reservations-toolbar"]', title: "Pick the date", description: "Reservations open on today's date. Use the date field to check another day before service starts. New Reservation appears here only where reservations can be created; in Café Orders the list is for seating and working the arrivals." },
-      { tabPage: "reservations", selector: '[data-tour="cafe-orders-reservations-table"]', title: "The arrival list", description: "Each row shows the reservation time, the guest name with phone under it, the party size, the reserved table (or Any table), and the status — Confirmed, Seated, No-show or Cancelled. A cancelled row keeps its reason on the status pill.", side: "top" },
+      { tabPage: "reservations", selector: '[data-tour="cafe-orders-reservations-summary"]', title: "Today's arrival counts", description: "Four shared KPI cards count all reservations on the selected date, upcoming guests, seated guests, and closed no-shows or cancellations. Each card includes its note, badge and progress bar." },
+      { tabPage: "reservations", selector: '[data-tour="cafe-orders-reservations-search"]', title: "Search arrivals", description: "Search the selected date by guest name, phone number, table or reservation status." },
+      { tabPage: "reservations", selector: '[data-tour="cafe-orders-reservations-toolbar"]', title: "Date and status filters", description: "After search, choose the reservation date and one status from the shared filter menu. New Reservation follows the filters only where creating reservations is allowed." },
+      { tabPage: "reservations", selector: '[data-tour="cafe-orders-reservations-table"]', title: "The arrival list", description: "The shared table shows the reservation time, guest and phone, party size, reserved table and status, with pagination below and row actions held in the sticky Action column.", side: "top" },
       { tabPage: "reservations", selector: '[data-tour="cafe-orders-reservations-action"]', title: "Seat the guest", description: "Confirmed rows carry three actions. Take Order seats the party — asking for a table first when none was reserved — then opens the order panel already named for the guest. No-show frees the table for walk-ins, and Cancel closes the reservation with the reason you enter." },
       // ── Insights ──
-      { tabPage: "insights", selector: '[data-tour="cafe-orders-insights-summary"]', title: "Sales totals", description: "Revenue, bills settled, average bill and the busiest hour for the selected period — all built from settled bills only." },
-      { tabPage: "insights", selector: '[data-tour="cafe-orders-insights-period"]', title: "Choose the period", description: "Switch between the last 7, 30 or 90 days. Every total, ranking and table on this view follows the period you pick." },
+      { tabPage: "insights", selector: '[data-tour="cafe-orders-insights-summary"]', title: "Sales totals", description: "These shared KPI cards cover revenue, bills settled, average bill and the busiest hour for the selected period, with the same badge and progress treatment as other module pages." },
+      { tabPage: "insights", selector: '[data-tour="cafe-orders-insights-period"]', title: "Choose the period", description: "Use the period menu to switch between the last 7, 30 or 90 days. Every total, ranking and table follows that one selection." },
       { tabPage: "insights", selector: '[data-tour="cafe-orders-insights-most-ordered"]', title: "Most ordered", description: "Menu items ranked by quantity sold in the period, each with the units sold, the revenue it brought in, and a bar so the gap between the best and the rest is clear." },
       { tabPage: "insights", selector: '[data-tour="cafe-orders-insights-peak"]', title: "Peak hours", description: "All 24 hours of the day as columns of settled bills. The busiest hour is highlighted, which makes shift planning and prep timing easier." },
-      { tabPage: "insights", selector: '[data-tour="cafe-orders-insights-daily"]', title: "Day by day", description: "One row per day with the number of bills settled and the revenue collected, newest first, so a single weak afternoon can be traced.", side: "top" },
+      { tabPage: "insights", selector: '[data-tour="cafe-orders-insights-daily"]', title: "Day by day", description: "The shared table lists one row per day with bills settled and revenue collected, newest first, so a single weak afternoon can be traced.", side: "top" },
       // ── Order History ──
-      { tabPage: "history", selector: '[data-tour="cafe-orders-history-summary"]', title: "History totals", description: "Orders, Paid, Cancelled and Revenue for the rows currently matched by the filters, so the totals always describe what you are looking at." },
-      { tabPage: "history", selector: '[data-tour="cafe-orders-history-toolbar"]', title: "Filter the history", description: "Narrow the list to All, Paid or Cancelled orders, search by order number, customer or table, and set From and To dates to keep only one date range." },
+      { tabPage: "history", selector: '[data-tour="cafe-orders-history-summary"]', title: "History totals", description: "These shared KPI cards cover Orders, Paid, Cancelled and Revenue for the currently matched rows, with a note, status badge and progress bar on every card." },
+      { tabPage: "history", selector: '[data-tour="cafe-orders-history-search"]', title: "Search the history", description: "Search by order number, customer, or table. Results update as you type." },
+      { tabPage: "history", selector: '[data-tour="cafe-orders-history-toolbar"]', title: "Filter the history", description: "After search, set From and To dates and then choose All, Paid or Cancelled from the status menu." },
       { tabPage: "history", selector: '[data-tour="cafe-orders-history-table"]', title: "Settled and cancelled orders", description: "Each row shows the order number, table, customer, item count, date, total and status. View opens the order read-only with its rounds, discount, tax and print bill action, and a cancelled row keeps its void reason on the status pill.", side: "top" },
     ],
     matches: startsWith("/common-modules/cafe-orders/list"),
   },
   {
     id: "professional-hostel-booking-dashboard",
-    version: 1,
+    version: 4,
     title: "Hostel Booking dashboard",
     description: "Bed availability, guest movement, collections and stay history for every dorm in one place. This tour covers the totals, the hostel modules you can open, and each chart below.",
     introSelector: '[data-tour="hostel-booking-dashboard-banner"]',
     steps: [
-      { selector: '[data-tour="hostel-booking-dashboard-stats"]', title: "Hostel totals", description: "Eight tiles summarize the hostel: active dorms, total beds across them, beds available right now, upcoming booked stays, guests currently checked in, check-outs expected today, revenue over the last 30 days, and the outstanding balance across active stays." },
-      { selector: '[data-tour="hostel-booking-dashboard-modules"]', title: "Manage hostel booking", description: "Each card opens the Hostel Booking page on its own view: Availability to find free beds and create a booking, Reservations for upcoming stays, Current Guests to check in, extend and check out, and Booking History for completed and cancelled stays." },
+      { selector: '[data-tour="hostel-booking-dashboard-unit-scope"]', title: "Choose a unit", description: "Switch the hostel overview between the current unit, all accessible units, or one specific unit. Dorm inventory, stays, and analytics refresh together." },
+      { selector: '[data-tour="hostel-booking-dashboard-stats"]', title: "Hostel totals", description: "These shared KPI cards summarize the hostel: active dorms, total beds across them, beds available right now, upcoming booked stays, guests currently checked in, check-outs expected today, revenue over the last 30 days, and the outstanding balance across active stays." },
+      { selector: '[data-tour="hostel-booking-dashboard-modules"]', title: "Manage hostel booking", description: "These shared module cards open the Hostel Booking page on its own view: Availability to find free beds and create a booking, Reservations for upcoming stays, Current Guests to check in, extend and check out, and Booking History for completed and cancelled stays." },
       { selector: '[data-tour="hostel-booking-dashboard-booking-trend"]', title: "Booking trend", description: "How many hostel bookings were recorded on each of the last 30 days, so arrival patterns and quiet stretches are easy to see." },
       { selector: '[data-tour="hostel-booking-dashboard-revenue-trend"]', title: "Revenue trend", description: "Hostel revenue recorded across the same 30 days, read beside the booking trend to see whether busier days are earning more." },
       { selector: '[data-tour="hostel-booking-dashboard-status"]', title: "Booking status", description: "Every hostel booking grouped by stay status — Booked, Checked-in, Checked-out and Cancelled — so stays still to arrive sit next to the ones already closed." },
@@ -284,41 +298,48 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-hostel-booking",
-    version: 1,
+    version: 4,
     title: "Hostel Booking",
     description: "Check bed availability, book a stay, seat today's arrivals, and manage the guests in your dorms. This page has four views — Availability, Reservations, Current Guests and Booking History — opened from the Hostel Booking dashboard cards. This walkthrough follows the view you are on, so open a view and replay Guide to learn that one.",
     introSelector: '[data-tour="hostel-booking-header"]',
     steps: [
+      { selector: '[data-tour="hostel-booking-unit-scope"]', title: "Choose a unit", description: "Switch availability, reservations, current guests, and history between the current unit, all accessible units, or one specific unit." },
       // ── Availability ──
-      { tabPage: "availability", selector: '[data-tour="hostel-booking-availability-summary"]', title: "Bed availability at a glance", description: "Four cards summarize the dorms: total beds, beds available right now, beds occupied or held, and the average nightly rate across the dorms shown." },
-      { tabPage: "availability", selector: '[data-tour="hostel-booking-availability-toolbar"]', title: "Narrow the dorm list", description: "The Dorm inventory header explains the list below. Tick Available only to drop dorms with no free bed, and use the search box to find a dorm by name, floor, wing or amenity." },
+      { tabPage: "availability", selector: '[data-tour="hostel-booking-availability-summary"]', title: "Bed availability at a glance", description: "These shared KPI cards summarize the dorms: total beds, beds available right now, beds occupied or held, and the average nightly rate across the dorms shown." },
+      { tabPage: "availability", selector: '[data-tour="hostel-booking-availability-toolbar"]', title: "Narrow the dorm list", description: "Use the availability dropdown to show every dorm or only dorms with a free bed." },
+      { tabPage: "availability", selector: '[data-tour="hostel-booking-availability-search"]', title: "Search the dorms", description: "Find a dorm by name, floor, wing, or amenity. Results update as you type." },
       { tabPage: "availability", selector: '[data-tour="hostel-booking-availability-table"]', title: "Dorm inventory", description: "Each row is one dorm: its name and any security deposit, the free and used bed counts, floor and wing, amenities, rate per night, and whether it is Available or Booked. A booked dorm also shows when the next bed frees up.", side: "top" },
       { tabPage: "availability", selector: '[data-tour="hostel-booking-availability-action"]', title: "Book a bed", description: "Book opens a two-step form for that dorm. Step 1 takes the stay dates and shows live availability for them, the booking source, how many beds to hold (one additional guest per extra bed), the primary guest's contact and address, an emergency contact, ID proof with an upload, the payment method and transaction number, and any discount, tax or security deposit. Review then shows the nights, guests and amount due before the booking is created." },
       // ── Reservations ──
       { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-summary"]', title: "Reservation counts", description: "Four cards count the reservations: all of them, upcoming stays still booked, guests already checked in, and cancellations." },
-      { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-toolbar"]', title: "Filter and add reservations", description: "Search by booking number or guest, switch the status pills between All, Booked, Checked-in and Cancelled, and use New Reservation to take a booking for a specific dorm, dates, ID proof and payment." },
+      { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-search"]', title: "Search reservations", description: "Find a reservation by booking number or guest name. Results update as you type." },
+      { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-toolbar"]', title: "Date, status, and new reservation", description: "Choose a check-in date, use the status dropdown for All, Booked, Checked-in or Cancelled, then use New Reservation to take a booking for a specific dorm, dates, ID proof and payment." },
       { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-table"]', title: "Reservation list", description: "Each row shows the booking number, guest with phone, the bed held, the stay dates with the night count, the total, and the status. A cancelled row keeps its reason on the status pill.", side: "top" },
       { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-action"]', title: "Check the guest in", description: "Booked rows carry two actions: Check-in moves the guest into their bed and records the arrival time, and Cancel closes the reservation with the reason you enter." },
       // ── Current Guests ──
-      { tabPage: "guests", selector: '[data-tour="hostel-booking-guests-summary"]', title: "Who is in the hostel", description: "Four cards cover the open stays: current guests, how many are checked in, how many are still booked to arrive, and the total value of those stays." },
+      { tabPage: "guests", selector: '[data-tour="hostel-booking-guests-summary"]', title: "Who is in the hostel", description: "These shared KPI cards cover the open stays: current guests, how many are checked in, how many are still booked to arrive, and the total value of those stays." },
+      { tabPage: "guests", selector: '[data-tour="hostel-booking-guests-search"]', title: "Search open stays", description: "Find a current or arriving guest by booking number or guest name." },
+      { tabPage: "guests", selector: '[data-tour="hostel-booking-guests-toolbar"]', title: "Filter open stays", description: "Choose a check-in date, then narrow the table to all open stays, booked arrivals, or checked-in guests." },
       { tabPage: "guests", selector: '[data-tour="hostel-booking-guests-table"]', title: "Open stays", description: "Each row shows the booking number, guest and phone, the bed held, stay dates with nights, the actual check-in time, total and status. Booked guests appear here until they arrive, so arrivals and in-house guests share one list.", side: "top" },
       { tabPage: "guests", selector: '[data-tour="hostel-booking-guests-actions"]', title: "Move a guest along", description: "Booked rows can be checked in or cancelled. Checked-in rows can be checked out, which frees the bed and records the departure, or extended with Extend Stay — it shows the current check-out date and the nightly rate, then takes the new check-out date so the extra nights can be charged." },
       // ── Booking History ──
-      { tabPage: "history", selector: '[data-tour="hostel-booking-history-summary"]', title: "History totals", description: "Total bookings, checked-out stays, cancellations, and the revenue collected from checked-out stays." },
-      { tabPage: "history", selector: '[data-tour="hostel-booking-history-toolbar"]', title: "Search the history", description: "Find a stay by booking number or guest name, and set From and To dates to keep only the stays inside one range." },
+      { tabPage: "history", selector: '[data-tour="hostel-booking-history-summary"]', title: "History totals", description: "These shared KPI cards cover total bookings, checked-out stays, cancellations, and the revenue collected from checked-out stays." },
+      { tabPage: "history", selector: '[data-tour="hostel-booking-history-toolbar"]', title: "Filter the history", description: "Set From and To dates, then use the status dropdown to show every resolved stay, checked-out stays, or cancellations." },
+      { tabPage: "history", selector: '[data-tour="hostel-booking-history-search"]', title: "Search the history", description: "Find a stay by booking number or guest name. Results update as you type." },
       { tabPage: "history", selector: '[data-tour="hostel-booking-history-table"]', title: "Completed and cancelled stays", description: "Each row shows the booking, guest, bed, planned dates, the actual check-in and check-out with any late fee, total and status. A cancelled row keeps its reason on the status pill.", side: "top" },
     ],
     matches: startsWith("/common-modules/hostel-booking/list"),
   },
   {
     id: "professional-room-booking-dashboard",
-    version: 1,
+    version: 4,
     title: "Co-living Room Booking dashboard",
     description: "Room availability, resident movement, collections and stay history for every co-living room in one place. This tour covers the totals, the co-living modules you can open, and each chart below.",
     introSelector: '[data-tour="room-booking-dashboard-banner"]',
     steps: [
-      { selector: '[data-tour="room-booking-dashboard-stats"]', title: "Co-living totals", description: "Eight tiles summarize the rooms: active rooms, total rooms, rooms available right now, upcoming booked stays, residents currently checked in, check-outs expected today, revenue over the last 30 days, and the outstanding balance across active stays." },
-      { selector: '[data-tour="room-booking-dashboard-modules"]', title: "Manage co-living booking", description: "Each card opens the Co-living Room Booking page on its own view: Availability to find a free room and create a booking, Reservations for upcoming stays, Current Residents to check in, extend and check out, and Booking History for completed and cancelled stays." },
+      { selector: '[data-tour="room-booking-dashboard-unit-scope"]', title: "Choose a unit", description: "Switch the co-living overview between the current unit, all accessible units, or one specific unit. Room inventory, stays, and analytics refresh together." },
+      { selector: '[data-tour="room-booking-dashboard-stats"]', title: "Co-living totals", description: "These shared KPI cards summarize the rooms: active rooms, total rooms, rooms available right now, upcoming booked stays, residents currently checked in, check-outs expected today, revenue over the last 30 days, and the outstanding balance across active stays." },
+      { selector: '[data-tour="room-booking-dashboard-modules"]', title: "Manage co-living booking", description: "These shared module cards open the Co-living Room Booking page on its own view: Availability to find a free room and create a booking, Reservations for upcoming stays, Current Residents to check in, extend and check out, and Booking History for completed and cancelled stays." },
       { selector: '[data-tour="room-booking-dashboard-booking-trend"]', title: "Booking trend", description: "How many co-living bookings were recorded on each of the last 30 days, so move-in patterns and quiet stretches are easy to see." },
       { selector: '[data-tour="room-booking-dashboard-revenue-trend"]', title: "Revenue trend", description: "Revenue collected from co-living stays across the same 30 days, read beside the booking trend to see whether busier days are earning more." },
       { selector: '[data-tour="room-booking-dashboard-status"]', title: "Booking status", description: "Every co-living booking grouped by stay status — Booked, Checked-in, Checked-out and Cancelled — so residents still to arrive sit next to the stays already closed." },
@@ -329,28 +350,34 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-room-booking",
-    version: 1,
+    version: 4,
     title: "Co-living Room Booking",
     description: "Check room availability, book a stay, handle today's arrivals, and manage the residents in your rooms. This page has four views — Availability, Reservations, Current Residents and Booking History — opened from the Co-living Room Booking dashboard cards. This walkthrough follows the view you are on, so open a view and replay Guide to learn that one.",
     introSelector: '[data-tour="room-booking-header"]',
     steps: [
+      { selector: '[data-tour="room-booking-unit-scope"]', title: "Choose a unit", description: "Switch availability, reservations, current residents, and history between the current unit, all accessible units, or one specific unit." },
       // ── Availability ──
-      { tabPage: "availability", selector: '[data-tour="room-booking-availability-summary"]', title: "Room availability at a glance", description: "Four cards summarize the rooms: total rooms, rooms available right now, rooms occupied or held, and the average nightly rate across the rooms shown." },
-      { tabPage: "availability", selector: '[data-tour="room-booking-availability-toolbar"]', title: "Narrow the room list", description: "The Room inventory header explains the list below. Tick Available only to drop rooms that are not free, and use the search box to find a room by name, floor, wing or amenity." },
+      { tabPage: "availability", selector: '[data-tour="room-booking-availability-summary"]', title: "Room availability at a glance", description: "These shared KPI cards summarize the rooms: total rooms, rooms available right now, rooms occupied or held, and the average nightly rate across the rooms shown." },
+      { tabPage: "availability", selector: '[data-tour="room-booking-availability-toolbar"]', title: "Narrow the room list", description: "Use the availability dropdown to show every room or only rooms that are free." },
+      { tabPage: "availability", selector: '[data-tour="room-booking-availability-search"]', title: "Search the rooms", description: "Find a room by name, floor, wing, or amenity. Results update as you type." },
       { tabPage: "availability", selector: '[data-tour="room-booking-availability-table"]', title: "Room inventory", description: "Each row is one room: its name and any security deposit, floor and wing, amenities, rate per night, and whether it is Available or Booked. A booked room also shows when it next frees up.", side: "top" },
       { tabPage: "availability", selector: '[data-tour="room-booking-availability-action"]', title: "Book the room", description: "Book opens a two-step form for that room. Step 1 takes the stay dates with live availability for them, the booking source, the primary resident's contact and address, an emergency contact, ID proof with an upload, the payment method and transaction number, and any discount, tax or security deposit. Review then shows the nights and amount due before the booking is created. One room is held per booking." },
       // ── Reservations ──
       { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-summary"]', title: "Reservation counts", description: "Four cards count the reservations: all of them, upcoming stays still booked, residents already checked in, and cancellations." },
-      { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-toolbar"]', title: "Filter and add reservations", description: "Search by booking number or guest, switch the status pills between All, Booked, Checked-in and Cancelled, and use New Reservation to take a booking for a specific room, dates, ID proof and payment." },
+      { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-search"]', title: "Search reservations", description: "Find a reservation by booking number or guest name. Results update as you type." },
+      { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-toolbar"]', title: "Date, status, and new reservation", description: "Choose a check-in date, use the status dropdown for All, Booked, Checked-in or Cancelled, then use New Reservation to take a booking for a specific room, dates, ID proof and payment." },
       { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-table"]', title: "Reservation list", description: "Each row shows the booking number, guest with phone, the room held, the stay dates with the night count, the total, and the status. A cancelled row keeps its reason on the status pill.", side: "top" },
       { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-action"]', title: "Check the resident in", description: "Booked rows carry two actions: Check-in moves the resident into their room and records the arrival time, and Cancel closes the reservation with the reason you enter." },
       // ── Current Residents ──
-      { tabPage: "guests", selector: '[data-tour="room-booking-guests-summary"]', title: "Who is in the rooms", description: "Four cards cover the open stays: the guests on record, how many are checked in, how many are still booked to arrive, and the total value of those stays." },
+      { tabPage: "guests", selector: '[data-tour="room-booking-guests-summary"]', title: "Who is in the rooms", description: "These shared KPI cards cover the open stays: the guests on record, how many are checked in, how many are still booked to arrive, and the total value of those stays." },
+      { tabPage: "guests", selector: '[data-tour="room-booking-guests-search"]', title: "Search open stays", description: "Find a current or arriving resident by booking number or guest name." },
+      { tabPage: "guests", selector: '[data-tour="room-booking-guests-toolbar"]', title: "Filter open stays", description: "Choose a check-in date, then narrow the table to all open stays, booked arrivals, or checked-in residents." },
       { tabPage: "guests", selector: '[data-tour="room-booking-guests-table"]', title: "Open stays", description: "Each row shows the booking number, guest with phone, the room held, stay dates with nights, the actual check-in time, total and status. Booked residents appear here until they arrive, so arrivals and in-house residents share one list.", side: "top" },
       { tabPage: "guests", selector: '[data-tour="room-booking-guests-actions"]', title: "Move a resident along", description: "Booked rows can be checked in or cancelled. Checked-in rows can be checked out, which frees the room and records the departure, or extended with Extend Stay — it shows the current check-out date and the nightly rate, then takes the new check-out date so the extra nights can be charged." },
       // ── Booking History ──
-      { tabPage: "history", selector: '[data-tour="room-booking-history-summary"]', title: "History totals", description: "Total bookings, checked-out stays, cancellations, and the revenue collected from checked-out stays." },
-      { tabPage: "history", selector: '[data-tour="room-booking-history-toolbar"]', title: "Search the history", description: "Find a stay by booking number or guest name, and set From and To dates to keep only the stays inside one range." },
+      { tabPage: "history", selector: '[data-tour="room-booking-history-summary"]', title: "History totals", description: "These shared KPI cards cover total bookings, checked-out stays, cancellations, and the revenue collected from checked-out stays." },
+      { tabPage: "history", selector: '[data-tour="room-booking-history-toolbar"]', title: "Filter the history", description: "Set From and To dates, then use the status dropdown to show every resolved stay, checked-out stays, or cancellations." },
+      { tabPage: "history", selector: '[data-tour="room-booking-history-search"]', title: "Search the history", description: "Find a stay by booking number or guest name. Results update as you type." },
       { tabPage: "history", selector: '[data-tour="room-booking-history-table"]', title: "Completed and cancelled stays", description: "Each row shows the booking, guest, room, planned dates, the actual check-in and check-out with any late fee, total and status. A cancelled row keeps its reason on the status pill.", side: "top" },
     ],
     matches: startsWith("/common-modules/room-booking/list"),
@@ -381,13 +408,14 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-calendar-dashboard",
-    version: 1,
+    version: 3,
     title: "Calendar dashboard",
     description: "Your Calendar card opens this overview of everything scheduled in the workspace. This tour covers the schedule totals, the month view opened from here, and each breakdown below.",
     introSelector: '[data-tour="calendar-dashboard-banner"]',
     steps: [
-      { selector: '[data-tour="calendar-dashboard-stats"]', title: "Schedule totals", description: "Eight totals summarize the calendar items you can see: total schedule, today, the next seven days, invites awaiting your response, bookings, tasks, tickets, and collaborative items with attendees. Tasks only accumulate where the plan includes tasks." },
-      { selector: '[data-tour="calendar-dashboard-modules"]', title: "Open the monthly calendar", description: "The Calendar card opens the full month view, where events can be filtered, opened for their details, and created on any future date." },
+      { selector: '[data-tour="calendar-dashboard-unit-scope"]', title: "Choose a unit", description: "Switch the schedule overview between the current unit, all accessible units, or one specific unit. Totals, charts, and the upcoming agenda refresh together." },
+      { selector: '[data-tour="calendar-dashboard-stats"]', title: "Schedule totals", description: "Eight shared KPI cards summarize the calendar items you can see: total schedule, today, the next seven days, invites awaiting your response, bookings, tasks, tickets, and collaborative items with attendees. Badges and progress bars show how each group contributes to the visible schedule." },
+      { selector: '[data-tour="calendar-dashboard-modules"]', title: "Open the monthly calendar", description: "The shared Calendar module card shows the current schedule count and opens the full month view, where events can be filtered, opened for their details, and created on any future date." },
       { selector: '[data-tour="calendar-dashboard-trend"]', title: "Schedule trend", description: "How many calendar items were recorded in each of the last six months, so a filling schedule is easy to spot." },
       { selector: '[data-tour="calendar-dashboard-event-mix"]', title: "Event mix", description: "The visible calendar items grouped by their source — bookings, tickets, or personal events here, plus tasks, leave, holidays and company events where the plan includes them." },
       { selector: '[data-tour="calendar-dashboard-status"]', title: "Schedule status", description: "The same items grouped by their latest recorded status. Items with no status recorded are counted as Scheduled." },
@@ -397,15 +425,16 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-calendar",
-    version: 3,
+    version: 5,
     title: "Calendar",
     description: "The monthly calendar brings bookings, tickets and the events you create into one month view. This tour covers the summary cards, navigation, filters, the month grid, and the upcoming list.",
     introSelector: '[data-tour="calendar-header"]',
     steps: [
-      { selector: '[data-tour="calendar-summary"]', title: "Calendar summary", description: "Two cards count what is on the calendar for this plan — Bookings and Tickets. On workspaces with the full module set, the same row also counts holidays, tasks and company events." },
-      { selector: '[data-tour="calendar-month-nav"]', title: "Move between months", description: "Step through months with the arrows, or pick a month and year from the dropdowns. Today returns straight to the current month." },
+      { selector: '[data-tour="calendar-unit-scope"]', title: "Choose a unit", description: "Founders and super admins can switch the month view between the current unit, all accessible units, or one specific unit." },
+      { selector: '[data-tour="calendar-summary"]', title: "Calendar summary", description: "Shared KPI cards count what is on the calendar for this plan, with a status badge and progress bar on each card. Professional workspaces show Bookings and Tickets; workspaces with the full module set also show holidays, tasks and company events." },
       { selector: '[data-tour="calendar-search"]', title: "Search events", description: "Filter the visible events by title, description, location, room, department, status, priority, or the people involved." },
-      { selector: '[data-tour="calendar-filters"]', title: "Filter event types", description: "Show everything, or limit the month to Bookings, Tickets, or My Events — the entries you create yourself. A filter that this plan does not include resets to All." },
+      { selector: '[data-tour="calendar-month-nav"]', title: "Choose the calendar period", description: "After search, step through months with the arrows or choose a month and year from the compact selectors. Today returns straight to the current month." },
+      { selector: '[data-tour="calendar-filters"]', title: "Filter event types", description: "Use the event-type dropdown to show everything or limit the month to Bookings, Tickets, or My Events. The full module set also includes tasks, holidays and company events." },
       { selector: '[data-tour="calendar-legend"]', title: "Colour legend", description: "Every event type has its own colour on the calendar, and the legend names the ones currently in view." },
       { selector: '[data-tour="calendar-grid"]', title: "The month grid", description: "Each day shows up to two events, and +N more opens the full list for that day. Select a future date to create an event for it, or select an event to open its details. Today is highlighted, and past dates cannot be booked." },
       { selector: '[data-tour="calendar-upcoming"]', title: "Upcoming this month", description: "Everything still ahead in the visible month with its type, priority, time, date and location, plus each invitee's response on bookings. Select an item for the full details, where a pending booking or personal-event invitation can be accepted or declined." },
@@ -718,6 +747,24 @@ const cloneSharedStep = (step: BasicPageTourStep): BasicPageTourStep => ({
   description: professionalCopy(step.description),
 });
 
+const SHARED_UNIT_SCOPE_STEPS: Record<string, BasicPageTourStep> = {
+  "basic-leave-requests": {
+    selector: '[data-tour="leave-requests-dashboard-unit-scope"]',
+    title: "Choose a unit",
+    description: "Switch the leave overview between the current unit, all accessible units, or one specific unit. Balances, approval workload, and recent requests refresh together.",
+  },
+  "basic-printouts": {
+    selector: '[data-tour="printouts-unit-scope"]',
+    title: "Choose a unit",
+    description: "Founders and super admins can switch the request list between the current unit, all accessible units, or one specific unit.",
+  },
+  "basic-printouts-dashboard": {
+    selector: '[data-tour="printouts-dashboard-unit-scope"]',
+    title: "Choose a unit",
+    description: "Switch the printout overview between the current unit, all accessible units, or one specific unit. Totals, charts, and recent requests refresh together.",
+  },
+};
+
 export const getProfessionalPageTour = (pathname: string): BasicPageTour | null => {
   const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const professionalTour = PROFESSIONAL_PAGE_TOURS.find((tour) => tour.matches(normalizedPath));
@@ -728,9 +775,11 @@ export const getProfessionalPageTour = (pathname: string): BasicPageTour | null 
 
   const sharedTour = getBasicPageTour(normalizedPath);
   if (!sharedTour) return null;
+  const unitScopeStep = SHARED_UNIT_SCOPE_STEPS[sharedTour.id];
 
   return {
     ...sharedTour,
+    version: unitScopeStep ? sharedTour.version + 1 : sharedTour.version,
     id: sharedTour.id.replace(/^basic-/, "professional-"),
     title: professionalCopy(sharedTour.title),
     description: professionalCopy(sharedTour.description),
@@ -740,6 +789,9 @@ export const getProfessionalPageTour = (pathname: string): BasicPageTour | null 
     recordsDescription: sharedTour.recordsDescription
       ? professionalCopy(sharedTour.recordsDescription)
       : undefined,
-    steps: sharedTour.steps?.map(cloneSharedStep),
+    steps: [
+      ...(unitScopeStep ? [unitScopeStep] : []),
+      ...(sharedTour.steps?.map(cloneSharedStep) || []),
+    ],
   };
 };

@@ -6,6 +6,7 @@ import HostUser from "../models/HostUser.js";
 import WorkspaceMember from "../models/WorkspaceMember.js";
 import { createNotification, notifyMultipleRecipients } from "../utils/notify.js";
 import { uploadFileToS3 } from "../config/s3config.js";
+import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
 const getCurrentWorkspaceId = (req) => {
   return (
@@ -366,9 +367,10 @@ export async function listTasks(req, res, next) {
       limit = 20,
     } = req.query;
 
+    const workspaceIds = await resolveWorkspaceScopeIds(req);
     await ensureDailyRecurringTaskInstances(workspaceId);
 
-    const filter = { workspaceId };
+    const filter = { workspaceId: { $in: workspaceIds } };
     if (status) filter.status = status;
     if (type) filter.type = type;
     if (departmentId) filter.departmentId = departmentId;

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Printer, Plus, X, Paperclip, Building2, User as UserIcon, Clock, Eye, Check,
-  Search, ListChecks, Hourglass, XCircle, CheckCircle2, CheckCheck,
+  ChevronDown, ListChecks, Hourglass, XCircle, CheckCircle2, CheckCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import PageFrame from '@/components/Pages/PageFrame';
-import { CardsGridSkeleton } from '@/components/ui/Skeleton';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
 import { statusPillClass } from '@/lib/status-pill';
 import humanDate from '@/utils/humanDateForamt';
 import { axiosPrivate } from '@/utils/axios';
@@ -460,7 +462,7 @@ export default function PrintoutManagementPage() {
     // after it's Completed/Rejected in History (already done).
     const showPrint = request.status === 'In Progress';
     return (
-      <div className="flex items-center gap-1.5">
+      <>
         <button
           onClick={() => setViewingRequest(request)}
           className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
@@ -505,23 +507,27 @@ export default function PrintoutManagementPage() {
             <CheckCheck size={15} strokeWidth={2.5} />
           </button>
         )}
-      </div>
+      </>
     );
   };
 
-  const requestsTabCards = [
-    { key: 'todayTotal', label: "Today's Total", value: todayStats.total, icon: ListChecks, iconClass: 'bg-slate-50 text-slate-600', labelClass: 'text-slate-400', borderClass: '' },
-    { key: 'todayPending', label: "Today's Pending", value: todayStats.pending, icon: Hourglass, iconClass: 'bg-amber-50 text-amber-600', labelClass: 'text-amber-600', borderClass: 'border-l-4 border-l-amber-500' },
-    { key: 'todayInProgress', label: "Today's In Progress", value: todayStats.inProgress, icon: Printer, iconClass: 'bg-blue-50 text-blue-600', labelClass: 'text-blue-600', borderClass: 'border-l-4 border-l-blue-500' },
-    { key: 'todayRejected', label: "Today's Rejected", value: todayStats.rejected, icon: XCircle, iconClass: 'bg-rose-50 text-rose-600', labelClass: 'text-rose-600', borderClass: 'border-l-4 border-l-rose-500' },
-    { key: 'todayCompleted', label: "Today's Completed", value: todayStats.completed, icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-600', labelClass: 'text-emerald-600', borderClass: 'border-l-4 border-l-emerald-500' },
+  const todayShare = (value: number) => (todayStats.total ? Math.round((value / todayStats.total) * 100) : 0);
+  const historyShare = (value: number) => (historyStats.total ? Math.round((value / historyStats.total) * 100) : 0);
+
+  const requestsTabCards: MetricCard[] = [
+    { label: "Today's Total", value: todayStats.total, note: 'Requests submitted today', badge: todayStats.pending ? `${todayStats.pending} pending` : 'Up to date', progress: todayStats.total ? 100 : 0, icon: ListChecks, tone: 'blue' },
+    { label: "Today's Pending", value: todayStats.pending, note: 'Awaiting front-desk action', badge: todayStats.pending ? 'Waiting' : 'Clear', progress: todayShare(todayStats.pending), icon: Hourglass, tone: 'amber' },
+    { label: "Today's In Progress", value: todayStats.inProgress, note: 'Currently being printed', badge: todayStats.inProgress ? 'In progress' : 'None', progress: todayShare(todayStats.inProgress), icon: Printer, tone: 'cyan' },
+    { label: "Today's Rejected", value: todayStats.rejected, note: 'Declined by the front desk', badge: todayStats.rejected ? 'Declined' : 'None', progress: todayShare(todayStats.rejected), icon: XCircle, tone: 'rose' },
+    { label: "Today's Completed", value: todayStats.completed, note: 'Ready for pickup or delivered', badge: `${todayShare(todayStats.completed)}% done`, progress: todayShare(todayStats.completed), icon: CheckCircle2, tone: 'emerald' },
   ];
 
-  const historyTabCards = [
-    { key: 'histTotal', label: 'Total Requests', value: historyStats.total, icon: ListChecks, iconClass: 'bg-slate-50 text-slate-600', labelClass: 'text-slate-400', borderClass: '' },
-    { key: 'histCompleted', label: 'Total Completed', value: historyStats.completed, icon: CheckCircle2, iconClass: 'bg-emerald-50 text-emerald-600', labelClass: 'text-emerald-600', borderClass: 'border-l-4 border-l-emerald-500' },
-    { key: 'histRejected', label: 'Total Rejected', value: historyStats.rejected, icon: XCircle, iconClass: 'bg-rose-50 text-rose-600', labelClass: 'text-rose-600', borderClass: 'border-l-4 border-l-rose-500' },
-    { key: 'histLast30', label: 'Last 30 Days', value: historyStats.last30Days, icon: Hourglass, iconClass: 'bg-blue-50 text-blue-600', labelClass: 'text-blue-600', borderClass: 'border-l-4 border-l-blue-500' },
+  const historyTabCards: MetricCard[] = [
+    { label: 'Total Requests', value: historyStats.total, note: 'Resolved on a previous day', badge: 'History', progress: historyStats.total ? 100 : 0, icon: ListChecks, tone: 'blue' },
+    { label: 'Total Completed', value: historyStats.completed, note: 'Printed and ready for collection', badge: `${historyShare(historyStats.completed)}% done`, progress: historyShare(historyStats.completed), icon: CheckCircle2, tone: 'emerald' },
+    { label: 'Total Rejected', value: historyStats.rejected, note: 'Declined by the front desk', badge: historyStats.rejected ? 'Declined' : 'None', progress: historyShare(historyStats.rejected), icon: XCircle, tone: 'rose' },
+    { label: 'Last 30 Days', value: historyStats.last30Days, note: 'Resolved in the last 30 days', badge: 'Recent', progress: historyShare(historyStats.last30Days), icon: Hourglass, tone: 'cyan' },
+    { label: 'Completed By', value: historyStats.internalDone + historyStats.tenantDone, note: `${historyStats.internalDone} internal · ${historyStats.tenantDone} tenant`, badge: 'Split', progress: historyShare(historyStats.internalDone + historyStats.tenantDone), icon: UserIcon, tone: 'violet' },
   ];
 
   const internalEmployeeOptions = walkInForm.requestedByDepartment
@@ -533,204 +539,105 @@ export default function PrintoutManagementPage() {
   const tenantEmployeeOptions = tenantEmployees.filter((e) => e.status === 'Active');
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="printout-management-header"
+          icon={Printer}
+          title="Printout Management"
+          subtitle="Every printout request submitted by internal staff and tenant companies."
+        />
 
-          {/* HEADER */}
-          <div className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-3">
-            <div className="flex items-center gap-3">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase">Printout Management</h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  Every printout request submitted by internal staff and tenant companies.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* PILL TABS */}
-          <div data-tour="printout-management-tabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
-            {(['requests', 'history'] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => { setActiveTab(tab); setStatusFilter('All'); }}
-                className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
-                  activeTab === tab ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                {tab === 'requests' ? `Printout Requests (${activeRequests.length})` : `Printout History (${historyRequests.length})`}
-              </button>
-            ))}
-          </div>
-
-          {/* STAT CARDS */}
-          <div data-tour="printout-management-summary" className="grid grid-cols-2 md:grid-cols-5 gap-3 shrink-0">
-            {(activeTab === 'history' ? historyTabCards : requestsTabCards).map((card) => {
-              const Icon = card.icon;
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${card.labelClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}><Icon size={16} /></div>
-                </div>
-              );
-            })}
-            {activeTab === 'history' && (
-              <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col justify-center transition-all hover:shadow-md">
-                <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-2">Completed By</p>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <div className="p-1.5 rounded-xl bg-blue-50 text-blue-600 shrink-0"><UserIcon size={13} /></div>
-                    <div>
-                      <p className="text-[13px] font-pmedium text-slate-900 leading-none">{historyStats.internalDone}</p>
-                      <p className="text-[9px] font-pmedium text-slate-400 uppercase tracking-wide mt-0.5">Internal</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <div className="p-1.5 rounded-xl bg-violet-50 text-violet-600 shrink-0"><Building2 size={13} /></div>
-                    <div>
-                      <p className="text-[13px] font-pmedium text-slate-900 leading-none">{historyStats.tenantDone}</p>
-                      <p className="text-[9px] font-pmedium text-slate-400 uppercase tracking-wide mt-0.5">Tenant</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* DATA PANEL */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-
-            {/* Toolbar */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              <div data-tour="printout-management-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {/* History only ever holds Completed/Rejected — Pending/In
-                    Progress filters would just show nothing there. */}
-                {['All', ...(activeTab === 'history' ? ['Completed', 'Rejected'] : STATUS_OPTIONS)].map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === status
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <div data-tour="printout-management-search" className="relative flex-1 min-w-[180px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    type="text"
-                    placeholder="Search by title, code, or requester..."
-                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-                <button
-                  data-tour="printout-management-add-request"
-                  onClick={() => setShowWalkInModal(true)}
-                  className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-                >
-                  <Plus size={13} strokeWidth={3} /> ADD REQUEST
-                </button>
-              </div>
-            </div>
-
-            {loading ? (
-              <div className="p-4"><CardsGridSkeleton /></div>
-            ) : (
-              <div className="overflow-x-auto flex-1 [&::-webkit-scrollbar]:hidden bg-white/20">
-                {/* DESKTOP TABLE */}
-                <table data-tour="printout-management-table" className="hidden lg:table w-full text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-4 py-3">Print ID</th>
-                      <th className="px-4 py-3">Request</th>
-                      <th className="px-4 py-3">Requested By</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {displayedRequests.map((request) => (
-                      <tr key={request._id} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-slate-500">{request.requestCode}</td>
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-[#0F172A]">{request.title}</td>
-                        <td className="px-4 py-3">
-                          <p className="text-[12px] font-pmedium text-slate-800">{request.requestedByName}</p>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            {requesterTypeBadge(request)}
-                            <span className="text-[10px] font-pmedium text-slate-400">
-                              {request.requestedByType === 'tenant' ? request.tenantCompanyName : request.requestedByDepartment}
-                              {request.sourceType === 'walk-in' ? ' · Walk-in' : ''}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className={statusPillClass(request.status)}>{request.status}</span>
-                          {statusFootnote(request)}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end">{rowActions(request)}</div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {/* MOBILE CARD VIEW */}
-                <div data-tour="printout-management-table" className="flex flex-col gap-3 lg:hidden p-3 sm:p-4 bg-slate-50/30">
-                  {displayedRequests.map((request) => (
-                    <div key={request._id} className="bg-white border border-slate-200/60 p-4 sm:p-5 rounded-[20px] shadow-sm flex flex-col gap-3">
-                      <div className="flex justify-between items-start gap-3">
-                        <div className="min-w-0">
-                          <h3 className="font-pmedium text-[#0F172A] text-[13px] sm:text-[14px] truncate">{request.title}</h3>
-                          <p className="text-[10px] font-pmedium text-slate-400">{request.requestCode}</p>
-                        </div>
-                        <span className={statusPillClass(request.status)}>{request.status}</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                        <div className="col-span-2">
-                          <span className="text-[9px] text-slate-400 uppercase font-pmedium tracking-widest block">Requested By</span>
-                          <span className="text-[11px] font-pmedium text-[#0F172A] truncate block">{request.requestedByName}</span>
-                          <div className="flex items-center gap-1.5 mt-1">
-                            {requesterTypeBadge(request)}
-                            <span className="text-[10px] font-pmedium text-slate-400">
-                              {request.requestedByType === 'tenant' ? request.tenantCompanyName : request.requestedByDepartment}
-                              {request.sourceType === 'walk-in' ? ' · Walk-in' : ''}
-                            </span>
-                          </div>
-                        </div>
-                        {statusFootnote(request) ? (
-                          <div className="col-span-2">{statusFootnote(request)}</div>
-                        ) : null}
-                      </div>
-                      <div className="flex justify-between items-center border-t border-slate-100/60 pt-3">
-                        <span className="font-pmedium text-slate-500 text-[11px] flex items-center gap-1.5"><Clock size={12} /> {humanDate(request.createdAt)}</span>
-                        {rowActions(request)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {displayedRequests.length === 0 && (
-                  <div className="text-center py-20 text-slate-400 font-pmedium">
-                    No printout requests found.
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+        {/* PILL TABS */}
+        <div data-tour="printout-management-tabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          {(['requests', 'history'] as const).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => { setActiveTab(tab); setStatusFilter('All'); }}
+              className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                activeTab === tab ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {tab === 'requests' ? `Printout Requests (${activeRequests.length})` : `Printout History (${historyRequests.length})`}
+            </button>
+          ))}
         </div>
-      </PageFrame>
+
+        <MetricCardGrid
+          tourId="printout-management-summary"
+          columns={5}
+          cards={activeTab === 'history' ? historyTabCards : requestsTabCards}
+        />
+
+        <DataTable
+          tableTourId="printout-management-table"
+          rows={displayedRequests}
+          rowKey={(request) => request._id}
+          loading={loading}
+          emptyText="No printout requests found."
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search by title, code, or requester..."
+          searchTourId="printout-management-search"
+          filters={
+            // History only ever holds Completed/Rejected — Pending/In
+            // Progress filters would just show nothing there.
+            <div data-tour="printout-management-status-filters" className="relative flex items-center">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="Filter requests by status"
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+              >
+                {['All', ...(activeTab === 'history' ? ['Completed', 'Rejected'] : STATUS_OPTIONS)].map((status) => (
+                  <option key={status} value={status}>{status}</option>
+                ))}
+              </select>
+              <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+            </div>
+          }
+          toolbarActions={
+            <button
+              data-tour="printout-management-add-request"
+              onClick={() => setShowWalkInModal(true)}
+              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
+            >
+              <Plus size={13} strokeWidth={3} /> ADD REQUEST
+            </button>
+          }
+          columns={[
+            { key: 'requestCode', header: 'Print ID', render: (request) => <span className="text-slate-500">{request.requestCode}</span> },
+            { key: 'title', header: 'Request', render: (request) => <span className="text-[#0F172A]">{request.title}</span> },
+            {
+              key: 'requestedBy',
+              header: 'Requested By',
+              render: (request) => (
+                <>
+                  <p className="text-[12px] font-pmedium text-slate-800">{request.requestedByName}</p>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    {requesterTypeBadge(request)}
+                    <span className="text-[10px] font-pmedium text-slate-400">
+                      {request.requestedByType === 'tenant' ? request.tenantCompanyName : request.requestedByDepartment}
+                      {request.sourceType === 'walk-in' ? ' · Walk-in' : ''}
+                    </span>
+                  </div>
+                </>
+              ),
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              render: (request) => (
+                <>
+                  <span className={statusPillClass(request.status)}>{request.status}</span>
+                  {statusFootnote(request)}
+                </>
+              ),
+            },
+          ]}
+          actions={(request) => rowActions(request)}
+        />
+      </PageShell>
 
       {showWalkInModal && (
         <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3" onClick={() => setShowWalkInModal(false)}>
@@ -1001,7 +908,7 @@ export default function PrintoutManagementPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

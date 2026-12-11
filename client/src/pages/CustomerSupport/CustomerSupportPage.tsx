@@ -43,6 +43,11 @@ import {
   LocalAttachmentList,
   StoredAttachmentList,
 } from "../../components/AttachmentPreview";
+import UnitScopeSelector, {
+  unitScopeQueryParam,
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
 
 type TicketStatus =
   | "Open"
@@ -96,9 +101,10 @@ const SUPPORT_DRAFT_KEY_PREFIX = "hostpanel_support_ticket_draft";
 const SUPPORT_DRAFT_DB_NAME = "hostpanel-support-ticket-drafts";
 const SUPPORT_DRAFT_DB_STORE = "attachments";
 
-const getSupportDraftKey = () => {
+const getSupportDraftKey = (workspaceOverride?: string) => {
   const user = getStoredUser();
   const workspaceId =
+    workspaceOverride ||
     user?.workspaceMembership?.workspace ||
     user?.primaryWorkspace ||
     user?.workspaceId ||
@@ -189,9 +195,15 @@ export default function CustomerSupportPage({
 } = {}) {
   const axios = useAxiosPrivate();
   const location = useLocation();
-  const { plan } = useDashboardAccess();
+  const { plan, roleBand } = useDashboardAccess();
+  const { canSwitch: canSwitchUnits } = useUnitScopeOptions();
   const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const showReportExports = canExportReports(plan);
+  const canSelectUnit =
+    plan !== "basic" &&
+    (roleBand === "owner" || roleBand === "super_admin") &&
+    canSwitchUnits;
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const [activeTab, setActiveTab] = useState<"raised" | "resolved">(
     () => modulePage || (location.state?.tab === "resolved" ? "resolved" : "raised"),
   );
@@ -230,7 +242,13 @@ export default function CustomerSupportPage({
   const [statusFilter, setStatusFilter] = useState("All");
   const [isExportingReport, setIsExportingReport] = useState("");
   const [showExportModal, setShowExportModal] = useState(false);
-  const draftStorageKey = useMemo(getSupportDraftKey, []);
+  const draftStorageKey = useMemo(
+    () =>
+      getSupportDraftKey(
+        unitScope !== "current" && unitScope !== "all" ? unitScope : undefined,
+      ),
+    [unitScope],
+  );
 
   const draftTicket = useMemo<SupportTicket | null>(
     () =>
@@ -335,7 +353,9 @@ export default function CustomerSupportPage({
   const loadTickets = useCallback(async () => {
     try {
       setIsLoading(true);
-      const response = await axios.get(SUPPORT_TICKETS_API);
+      const response = await axios.get(SUPPORT_TICKETS_API, {
+        params: canSelectUnit ? unitScopeQueryParam(unitScope) : undefined,
+      });
       const payload = response?.data?.data || {};
       setSupportData({
         raised: Array.isArray(payload?.raised) ? payload.raised : [],
@@ -348,7 +368,7 @@ export default function CustomerSupportPage({
     } finally {
       setIsLoading(false);
     }
-  }, [axios]);
+  }, [axios, canSelectUnit, unitScope]);
 
   useEffect(() => {
     void loadTickets();
@@ -512,6 +532,9 @@ export default function CustomerSupportPage({
       formData.append("title", title.trim());
       formData.append("description", description.trim());
       if (pageUrl.trim()) formData.append("pageUrl", pageUrl.trim());
+      if (canSelectUnit && unitScope !== "current" && unitScope !== "all") {
+        formData.append("workspaceId", unitScope);
+      }
       imageFiles.forEach((file) => formData.append("images", file));
 
       await axios.post(SUPPORT_TICKETS_API, formData, {
@@ -837,12 +860,24 @@ export default function CustomerSupportPage({
             : "Review resolved and closed ticket history."
         }
         actions={
-          showReportExports ? (
-            <ReportExportButton
-              onClick={() => setShowExportModal(true)}
-              isExporting={Boolean(isExportingReport)}
-              aria-label="Export support issues"
-            />
+          canSelectUnit || showReportExports ? (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {canSelectUnit ? (
+                <div data-tour="cs-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                  />
+                </div>
+              ) : null}
+              {showReportExports ? (
+                <ReportExportButton
+                  onClick={() => setShowExportModal(true)}
+                  isExporting={Boolean(isExportingReport)}
+                  aria-label="Export support issues"
+                />
+              ) : null}
+            </div>
           ) : undefined
         }
       />
@@ -947,6 +982,16 @@ export default function CustomerSupportPage({
               </div>
             ),
           },
+          ...(unitScope !== "current"
+            ? [
+                {
+                  key: "workspaceName",
+                  header: "Unit",
+                  render: (ticket: SupportTicket) =>
+                    ticket.workspaceName || "Current unit",
+                },
+              ]
+            : []),
           {
             key: "requestedAt",
             header: "Requested At",

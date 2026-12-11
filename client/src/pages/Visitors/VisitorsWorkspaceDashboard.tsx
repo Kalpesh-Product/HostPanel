@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
@@ -19,6 +19,7 @@ import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDon
 import ActivityPeriodChart from "../../components/graphs/ActivityPeriodChart";
 import useAuth from "../../hooks/useAuth";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
+import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 import {
   getMeetingRoomBookings,
 } from "../../services/meeting-room-bookings";
@@ -203,11 +204,16 @@ export default function VisitorsWorkspaceDashboard() {
     (module) => module.id === "visitor-bookings",
   );
 
+  // Visitor records are per unit, so this picker decides which unit the whole
+  // dashboard reads. It stays hidden for users who can reach only one unit.
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const unitTargetId = unitScope === "current" ? undefined : unitScope;
+
   // Overview endpoint — same source the frontdesk terminal polls, so the
   // live/pending/approved/history lists always agree with it.
   const { data: overview, isPending: isOverviewPending, isError: isOverviewError } = useQuery({
-    queryKey: ["visitor-overview-dashboard"],
-    queryFn: getVisitorManagementOverview,
+    queryKey: ["visitor-overview-dashboard", unitScope],
+    queryFn: () => getVisitorManagementOverview(unitScope),
     retry: false,
   });
 
@@ -219,11 +225,12 @@ export default function VisitorsWorkspaceDashboard() {
       user?.workspaceId ||
       "",
   );
+  const scopedWorkspaceId = unitTargetId || workspaceId;
   const { data: bookings = [], isPending: isBookingsPending } = useQuery({
-    queryKey: ["visitor-bookings-dashboard", workspaceId],
-    enabled: Boolean(workspaceId) && !access.isLoading && canUseBookings,
+    queryKey: ["visitor-bookings-dashboard", scopedWorkspaceId],
+    enabled: Boolean(scopedWorkspaceId) && !access.isLoading && canUseBookings,
     queryFn: async () => {
-      const result = await getMeetingRoomBookings(workspaceId);
+      const result = await getMeetingRoomBookings(scopedWorkspaceId);
       const data = result?.data || result || {};
       return Array.isArray(data.bookings) ? data.bookings : [];
     },
@@ -415,14 +422,26 @@ export default function VisitorsWorkspaceDashboard() {
 
   return (
     <PageShell>
-      <HeroBanner
-        tourId="visitors-dashboard-banner"
-        image={visitorBannerImage}
-        titlePrimary="Visitor Management"
-        titleAccent="Dashboard"
-        description="Live check-ins, approvals, visitor history, bookings, and client activity across the front desk workspace."
-        tags={["Daily Visitors", "History", "Bookings", "Clients"]}
-      />
+      <div className="relative">
+        <div
+          data-tour="visitors-dashboard-unit-scope"
+          className="absolute right-6 top-5 z-10"
+        >
+          <UnitScopeSelector
+            value={unitScope}
+            onChange={setUnitScope}
+            variant="banner"
+          />
+        </div>
+        <HeroBanner
+          tourId="visitors-dashboard-banner"
+          image={visitorBannerImage}
+          titlePrimary="Visitor Management"
+          titleAccent="Dashboard"
+          description="Live check-ins, approvals, visitor history, bookings, and client activity across the front desk workspace."
+          tags={["Daily Visitors", "History", "Bookings", "Clients"]}
+        />
+      </div>
         {isError && !isLoading ? (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
             <AlertTriangle size={16} />

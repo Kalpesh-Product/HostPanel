@@ -12,13 +12,14 @@ import {
   Clock,
   Globe,
   Layers3,
-  Lock,
   Magnet,
   Star,
   Target,
 } from "lucide-react";
-import PageFrame from "../../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../../components/DashboardModuleCard";
+import PageShell from "../../../components/page/PageShell";
+import HeroBanner from "../../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import coworkingBannerImage from "../../../assets/coworking-banner.jpg";
@@ -118,52 +119,6 @@ function RecordCountChip({ count }: { count: number }) {
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 const statusTone = (status?: string) => {
   const value = normalize(status);
   if (value.includes("convert") || value.includes("won") || value === "closed")
@@ -174,55 +129,6 @@ const statusTone = (status?: string) => {
     return "bg-blue-50 text-blue-700";
   return "bg-amber-50 text-amber-700";
 };
-
-// Read-only, locked variant of DashboardModuleCard — mirrors its layout so
-// the Verify Business card never looks like a different component family.
-function LockedModuleCard({
-  icon,
-  title,
-  description,
-  color,
-  onClick,
-}: {
-  icon: ReactNode;
-  title: string;
-  description?: string;
-  color: string;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group relative flex min-h-[154px] min-w-0 cursor-not-allowed flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white px-4 py-5 text-center opacity-80 shadow-[0_2px_8px_rgba(15,23,42,0.06)]"
-      title={VERIFY_LOCKED_REASON}
-    >
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-1 opacity-80"
-        style={{ backgroundColor: color }}
-      />
-      <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[9px] font-pmedium text-amber-700">
-        <Lock size={11} />
-        Locked
-      </span>
-      <span
-        className="mb-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-        style={{ backgroundColor: `${color}12`, color }}
-      >
-        {icon}
-      </span>
-      <span className="max-w-full text-[13px] font-pmedium leading-[1.35] text-slate-900 [overflow-wrap:anywhere]">
-        {title}
-      </span>
-      {description ? (
-        <span className="mt-1.5 line-clamp-2 max-w-[190px] text-[9px] font-pmedium leading-4 text-slate-400">
-          {description}
-        </span>
-      ) : null}
-    </button>
-  );
-}
 
 const WonoNomad = () => {
   const axiosPrivate = useAxiosPrivate();
@@ -526,65 +432,31 @@ const WonoNomad = () => {
   };
 
   const isLoading = isPending || isLeadsPending || isReviewsPending;
+  const listingShare = (value: number) =>
+    stats.totalListings ? Math.round((value / stats.totalListings) * 100) : 0;
+  const leadShare = (value: number) =>
+    leads.length ? Math.round((value / leads.length) * 100) : 0;
+  const metricCards: MetricCard[] = [
+    { label: "Nomad listings", value: stats.totalListings, note: capacity.limit === null ? "Unlimited plan capacity" : `${capacity.used}/${capacity.limit} plan slots used`, badge: capacity.limit === null ? "Unlimited" : `${capacity.remaining ?? 0} left`, progress: capacity.limit ? Math.round((capacity.used / capacity.limit) * 100) : stats.totalListings ? 100 : 0, icon: Layers3, tone: "blue" },
+    { label: "Active listings", value: stats.activeListings, note: `${stats.inactiveListings} not currently active`, badge: stats.activeListings ? "Live" : "None", progress: listingShare(stats.activeListings), icon: CheckCircle2, tone: "emerald" },
+    { label: "Public listings", value: stats.publicListings, note: "Visible on the Nomads website", badge: stats.publicListings ? "Published" : "Hidden", progress: listingShare(stats.publicListings), icon: Globe, tone: "cyan" },
+    { label: "Verified listings", value: stats.verifiedListings, note: "Verified badge showing on wono.co", badge: stats.verifiedListings ? "Verified" : "Not verified", progress: listingShare(stats.verifiedListings), icon: BadgeCheck, tone: "violet" },
+    { label: "Nomads leads", value: leads.length, note: "Enquiries from your listings", badge: `${stats.pendingLeads} pending`, progress: leads.length ? 100 : 0, icon: Magnet, tone: "blue" },
+    { label: "Lead conversion", value: `${stats.conversionRate}%`, note: `${stats.convertedLeads} leads converted`, badge: stats.convertedLeads ? "Converted" : "No conversions", progress: stats.conversionRate, icon: Target, tone: "emerald" },
+    { label: "Awaiting follow-up", value: stats.pendingLeads, note: "Leads with no action recorded yet", badge: stats.pendingLeads ? "Action needed" : "Up to date", progress: leadShare(stats.pendingLeads), icon: Clock, tone: "amber" },
+    { label: "Guest reviews", value: reviews.length, note: `${approvedReviews} approved reviews`, badge: reviews.length ? `${approvedReviews} approved` : "No reviews", progress: reviews.length ? Math.round((approvedReviews / reviews.length) * 100) : 0, icon: Star, tone: "rose" },
+  ];
 
   return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <div
-          data-tour="wono-nomad-banner"
-          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
-        >
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={coworkingBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[68%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Nomads Listings</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Listing visibility, guest reviews, verification, and enquiry
-                pipeline across your co-working and co-living listings.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Listings", "Reviews", "Leads", "Verification"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+    <PageShell>
+        <HeroBanner
+          tourId="wono-nomad-banner"
+          image={coworkingBannerImage}
+          titlePrimary="Nomads Listings"
+          titleAccent="Dashboard"
+          description="Listing visibility, guest reviews, verification, and enquiry pipeline across your co-working and co-living listings."
+          tags={["Listings", "Reviews", "Leads", "Verification"]}
+        />
 
         {isError && !isLoading ? (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
@@ -604,133 +476,31 @@ const WonoNomad = () => {
             ))}
           </div>
         ) : (
-          <div
-            data-tour="wono-nomad-stats"
-            className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <StatTile
-              icon={<Layers3 size={20} />}
-              label="Nomad listings"
-              value={stats.totalListings}
-              sub={
-                capacity.limit === null
-                  ? "Unlimited plan slot"
-                  : `${capacity.used}/${capacity.limit} plan slots used`
-              }
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Active listings"
-              value={stats.activeListings}
-              sub={`${stats.inactiveListings} not currently active`}
-              status={stats.activeListings ? "success" : "default"}
-            />
-            <StatTile
-              icon={<Globe size={20} />}
-              label="Public listings"
-              value={stats.publicListings}
-              sub="Visible on the Nomads website"
-            />
-            <StatTile
-              icon={<BadgeCheck size={20} />}
-              label="Verified listings"
-              value={stats.verifiedListings}
-              sub="Verified badge showing on wono.co"
-              status={stats.verifiedListings ? "success" : "default"}
-            />
-            <StatTile
-              icon={<Magnet size={20} />}
-              label="Nomads leads"
-              value={leads.length}
-              sub="Enquiries from your listings"
-            />
-            <StatTile
-              icon={<Target size={20} />}
-              label="Lead conversion"
-              value={`${stats.conversionRate}%`}
-              sub={`${stats.convertedLeads} leads converted`}
-              status={stats.convertedLeads ? "success" : "default"}
-            />
-            <StatTile
-              icon={<Clock size={20} />}
-              label="Awaiting follow-up"
-              value={stats.pendingLeads}
-              sub="Leads with no action recorded yet"
-              status={
-                stats.pendingLeads > 0 ? "attention" : "success"
-              }
-            />
-            <StatTile
-              icon={<Star size={20} />}
-              label="Guest reviews"
-              value={reviews.length}
-              sub={`${approvedReviews} approved reviews`}
-              status={reviews.length ? "success" : "default"}
-            />
-          </div>
+          <MetricCardGrid tourId="wono-nomad-stats" columns={4} cards={metricCards} />
         )}
 
-        <div data-tour="wono-nomad-modules" className="mb-6">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">
-              Manage nomad listings
-            </p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-              Open the modules available across listings, reviews, leads, and
-              verification — the same workspace as the Nomads dropdown.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {NOMAD_DASHBOARD_MODULES.map((module) => {
-              const locked =
-                module.id === "nomad-verify-business" && verifyLocked;
-              const Icon = module.icon;
-              if (locked) {
-                return (
-                  <div
-                    key={module.id}
-                    data-tour="wono-nomad-verify-business"
-                    className="grid"
-                  >
-                    <LockedModuleCard
-                      icon={<Icon size={19} />}
-                      title={module.label}
-                      description={module.description}
-                      color={module.color}
-                      onClick={() => toast(VERIFY_LOCKED_REASON)}
-                    />
-                  </div>
-                );
-              }
-              return (
-                <div
-                  key={module.id}
-                  data-tour={
-                    module.id === "nomad-listings"
-                      ? "wono-nomad-listings"
-                      : module.id === "nomad-reviews"
-                        ? "wono-nomad-reviews"
-                        : module.id === "nomads-leads"
-                          ? "wono-nomad-leads"
-                          : module.id === "nomad-verify-business"
-                            ? "wono-nomad-verify-business"
-                            : undefined
-                  }
-                  className="grid"
-                >
-                  <DashboardModuleCard
-                    icon={<Icon size={19} />}
-                    title={module.label}
-                    route={module.route}
-                    description={module.description}
-                    color={module.color}
-                    state={{ fromSection: "wono-nomad" }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <ModuleGridSection
+          tourId="wono-nomad-modules"
+          title="Manage nomad listings"
+          description="Open the modules available across listings, reviews, leads, and verification."
+          items={NOMAD_DASHBOARD_MODULES.map((module) => {
+            const Icon = module.icon;
+            const locked = module.id === "nomad-verify-business" && verifyLocked;
+            return {
+              icon: <Icon size={19} />,
+              title: module.label,
+              route: module.route,
+              description: module.description,
+              color: module.color,
+              meta: module.id === "nomad-listings" ? `${stats.totalListings} listings` : module.id === "nomad-reviews" ? `${reviews.length} reviews` : module.id === "nomads-leads" ? `${leads.length} leads` : stats.verifiedListings ? `${stats.verifiedListings} verified` : "Verification",
+              locked,
+              lockedReason: locked ? VERIFY_LOCKED_REASON : undefined,
+              onClick: locked ? () => toast(VERIFY_LOCKED_REASON) : undefined,
+              state: { fromSection: "wono-nomad" },
+              tourId: module.id === "nomad-listings" ? "wono-nomad-listings" : module.id === "nomad-reviews" ? "wono-nomad-reviews" : module.id === "nomads-leads" ? "wono-nomad-leads" : "wono-nomad-verify-business",
+            };
+          })}
+        />
 
         {!isLoading ? (
           <>
@@ -964,8 +734,7 @@ const WonoNomad = () => {
             </div>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 };
 

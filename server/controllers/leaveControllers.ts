@@ -18,6 +18,7 @@ import {
   uploadLeaveCertificateForUser,
   attachLeaveCertificateForUser,
 } from "../services/core/leave.service.js";
+import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
 interface AuthenticatedRequest extends Request {
   user?: string;
@@ -76,7 +77,28 @@ export async function createLeaveRequest(req: AuthenticatedRequest, res: Respons
 
 export async function listLeaveRequests(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   try {
-    const result = await listLeaveRequestsForUser(req.user as string, req.query as Record<string, any>, getWorkspaceId(req));
+    const workspaceIds = await resolveWorkspaceScopeIds(req);
+    const results = await Promise.all(workspaceIds.map((workspaceId) =>
+      listLeaveRequestsForUser(req.user as string, req.query as Record<string, any>, String(workspaceId))
+    ));
+    const result = results.length === 1 ? results[0] : {
+      leaveRequests: results.flatMap((entry) => entry.leaveRequests || []),
+      leaveBalances: {
+        ...(results[0]?.leaveBalances || {}),
+        balances: results.reduce((combined, entry) => {
+          Object.entries(entry.leaveBalances?.balances || {}).forEach(([key, value]: [string, any]) => {
+            const current = combined[key] || { total: 0, used: 0, remaining: 0 };
+            combined[key] = {
+              total: Number(current.total || 0) + Number(value?.total || 0),
+              used: Number(current.used || 0) + Number(value?.used || 0),
+              remaining: Number(current.remaining || 0) + Number(value?.remaining || 0),
+            };
+          });
+          return combined;
+        }, {} as Record<string, { total: number; used: number; remaining: number }>),
+      },
+      accessLevel: "all",
+    };
     res.status(200).json({ success: true, message: "Leave requests loaded successfully.", data: result });
   } catch (error) {
     next(error);

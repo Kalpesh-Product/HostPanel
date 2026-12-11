@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock3, Loader2, Search, Shield, UserCheck, Users, UserX, X } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +9,7 @@ import useManagedDepartment from "@/hooks/useManagedDepartment";
 import { TeamManagementContentSkeleton } from "@/components/ui/Skeleton";
 import { formatTime12h } from "@/utils/time";
 import { getOrganizationOverview } from "@/services/organization";
+import type { UnitScope } from "@/components/UnitScopeSelector";
 import ManageSidebarAccessDialog, {
   type ManageSidebarAccessMember,
   type ManageSidebarAccessModuleGroup,
@@ -63,6 +65,9 @@ const formatDepartmentLabel = (departmentNames?: string[]): string =>
 
 const TeamManagementTab = () => {
   const axiosPrivate = useAxiosPrivate();
+  const outletContext = useOutletContext<{ unitScope?: UnitScope; isAllUnits?: boolean } | null>();
+  const unitScope = outletContext?.unitScope || "current";
+  const isAllUnits = Boolean(outletContext?.isAllUnits);
   const { isOwnerOrSuperAdmin, managedDepartment } = useManagedDepartment();
   const {
     moduleMap,
@@ -82,9 +87,9 @@ const TeamManagementTab = () => {
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
 
   const { data, isLoading } = useQuery({
-    queryKey: ["team-management-overview"],
+    queryKey: ["team-management-overview", unitScope],
     queryFn: async () => {
-      const response = await getOrganizationOverview(axiosPrivate);
+      const response = await getOrganizationOverview(axiosPrivate, unitScope);
       return response?.data?.data ?? response?.data ?? {};
     },
     staleTime: 60 * 1000,
@@ -222,6 +227,10 @@ const TeamManagementTab = () => {
   }, [employees, statusFilter, searchQuery]);
 
   const saveEmployeeShift = async () => {
+    if (isAllUnits) {
+      toast.error("Pick one unit before changing a shift.");
+      return;
+    }
     if (!shiftMember || !selectedShiftId || isShiftSaving) return;
     setIsShiftSaving(true);
     try {
@@ -384,6 +393,7 @@ const TeamManagementTab = () => {
                         <div className="flex items-center justify-center gap-2">
                           <button
                             type="button"
+                            disabled={isAllUnits}
                             onClick={() =>
                               setSelectedMember({
                                 id: member.id,
@@ -391,21 +401,22 @@ const TeamManagementTab = () => {
                                 grantedModules: Array.isArray(member.grantedModules) ? member.grantedModules : [],
                               })
                             }
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label={`Manage sidebar access for ${member.name}`}
-                            title="Manage Sidebar Access"
+                            title={isAllUnits ? "Pick one unit to manage access" : "Manage Sidebar Access"}
                           >
                             <Shield size={15} strokeWidth={2.5} />
                           </button>
                           <button
                             type="button"
+                            disabled={isAllUnits}
                             onClick={() => {
                               setShiftMember({ id: member.id, name: member.name, shiftId: String(member.shiftId || "") });
                               setSelectedShiftId(String(member.shiftId || ""));
                             }}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-amber-100 hover:text-amber-700"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-amber-100 hover:text-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label={`Change shift for ${member.name}`}
-                            title="Change Shift"
+                            title={isAllUnits ? "Pick one unit to change a shift" : "Change Shift"}
                           >
                             <Clock3 size={15} strokeWidth={2.5} />
                           </button>

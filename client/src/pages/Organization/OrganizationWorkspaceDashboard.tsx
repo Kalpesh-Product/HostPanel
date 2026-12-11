@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import organizationBannerImage from "../../assets/WONO_images/img/website-builder/emerald-studio-professional-team.png";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
+import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
@@ -203,10 +204,15 @@ export default function OrganizationWorkspaceDashboard() {
     permissions?: { permissions?: string[] };
   } | null;
 
+  // Founders/super-admins who belong to more than one unit can view one unit
+  // or every unit together from the banner.
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const unitScopeParam = unitScope === "current" ? undefined : unitScope;
+
   const { data: overview, isPending, isError } = useQuery<OrganizationOverview>({
-    queryKey: ["organization-workspace-dashboard"],
+    queryKey: ["organization-workspace-dashboard", unitScope],
     queryFn: async () => {
-      const response = await getOrganizationOverview(axiosPrivate);
+      const response = await getOrganizationOverview(axiosPrivate, unitScopeParam);
       return response?.data?.data || response?.data || {};
     },
     retry: false,
@@ -377,6 +383,9 @@ export default function OrganizationWorkspaceDashboard() {
                   </span>
                 ))}
               </div>
+            </div>
+            <div data-tour="organization-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
             </div>
           </div>
         </div>

@@ -33,6 +33,7 @@ import {
   updateOrganizationMemberRole,
 } from '../../services/organization';
 import { statusPillClass } from '../../lib/status-pill';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '../../components/UnitScopeSelector';
 import { getWorkspacePlan, isDepartmentAllowedForPlan } from '../../utils/workspacePlanAccess';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -538,13 +539,28 @@ export default function AccessGrantsPage() {
     return childIds.some((childId) => Boolean(draft?.[childId]));
   };
 
+  // Unit scope: founders who belong to more than one unit can review another
+  // unit's grants without switching session. "All Units" is not offered
+  // because a member record belongs to exactly one unit.
+  const { canSwitch: canSwitchUnits } = useUnitScopeOptions();
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  // "All Units" is a read-only combined view: rows show their unit, and the
+  // per-member actions (plus ownership transfer) stay off until one unit is
+  // picked again, so a save can never land on the wrong unit.
+  const isAllUnitsView = unitScope === 'all';
+  const unitTargetId = unitScope !== 'current' && unitScope !== 'all' ? unitScope : undefined;
+  const canSelectUnit = canSwitchUnits && (isFounderRole || isSuperAdminRole);
+
   const loadAccessGrants = useCallback(async (showLoading = false) => {
     if (showLoading) {
       setIsLoading(true);
     }
 
     try {
-      const response = await getOrganizationOverview(axiosPrivate);
+      const response = await getOrganizationOverview(
+        axiosPrivate,
+        isAllUnitsView ? 'all' : unitTargetId,
+      );
       const payload = response?.data?.data || {};
       const nextMembers = Array.isArray(payload.teamMembers) ? payload.teamMembers : [];
 
@@ -562,7 +578,7 @@ export default function AccessGrantsPage() {
         setIsLoading(false);
       }
     }
-  }, [axiosPrivate]);
+  }, [axiosPrivate, unitTargetId, isAllUnitsView]);
 
   useEffect(() => {
     void loadAccessGrants(true);
@@ -1138,6 +1154,7 @@ export default function AccessGrantsPage() {
         accessModules: effectiveModules,
         addOnModules: addOnCheckedModules,
         accessFeatures: [],
+        ...(unitTargetId ? { workspaceId: unitTargetId } : {}),
       });
       toast.success(`Sidebar access updated for ${memberAccessTarget.name}.`);
       setShowMemberAccessDialog(false);
@@ -1283,7 +1300,7 @@ export default function AccessGrantsPage() {
       const response = await transferOrganizationOwnership(axiosPrivate, {
         memberId: targetMemberId,
         workspaceIds,
-      });
+      }, unitTargetId);
       await reloadFromResponse(response);
       setAuth((previous) => {
         const previousUser = (previous.user || {}) as Record<string, any>;
@@ -1343,7 +1360,7 @@ export default function AccessGrantsPage() {
             ? []
             : workspaceTransferForm.departmentIds,
         note: workspaceTransferForm.note,
-      });
+      }, unitTargetId);
       await reloadFromResponse(response);
       setShowWorkspaceTransferDialog(false);
       setShowDetailPanel(false);
@@ -1379,7 +1396,7 @@ export default function AccessGrantsPage() {
           await linkOrganizationMember(axiosPrivate, selectedUser.id, {
             targetWorkspaceId,
             note: workspaceLinkForm.note,
-          });
+          }, unitTargetId);
           addedCount += 1;
         } catch (error) {
           lastError = error;
@@ -1433,6 +1450,7 @@ export default function AccessGrantsPage() {
             axiosPrivate,
             selectedUser.id,
             workspaceRemoveTargetId,
+            unitTargetId,
           );
           removedCount += 1;
         } catch (error) {
@@ -1517,6 +1535,14 @@ export default function AccessGrantsPage() {
                 Manage user roles and module access for {workspace?.workspaceName || 'this unit'}.
               </p>
             </div>
+            {canSelectUnit ? (
+              <div data-tour="access-grants-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                />
+              </div>
+            ) : null}
           </div>
 
           {/* 3. STAT CARDS — 5-col grid matching DESIGN.md pattern */}
@@ -1604,11 +1630,13 @@ export default function AccessGrantsPage() {
                       setShowTransferWarning(false);
                       setShowTransferDialog(true);
                     }}
-                    disabled={!isMainUnitWorkspace}
+                    disabled={!isMainUnitWorkspace || isAllUnitsView}
                     title={
-                      isMainUnitWorkspace
-                        ? undefined
-                        : 'Ownership can only be transferred from your main unit.'
+                      isAllUnitsView
+                        ? 'Pick one unit to change ownership.'
+                        : isMainUnitWorkspace
+                          ? undefined
+                          : 'Ownership can only be transferred from your main unit.'
                     }
                     className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#2563EB]"
                   >
@@ -1624,13 +1652,14 @@ export default function AccessGrantsPage() {
               <table data-tour="access-grants-table" className="w-full text-left">
                 <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                   <tr>
+                    {isAllUnitsView ? <th className="px-5 py-4 text-left">Unit</th> : null}
                     <th className="px-5 py-4 text-left">Employee ID</th>
                     <th className="px-5 py-4 text-left">Platform User</th>
                     <th className="px-5 py-4 text-left">Email</th>
                     <th className="px-5 py-4 text-left">Access Role</th>
                     <th className="px-5 py-4 text-left">Department</th>
                     <th className="px-5 py-4 text-center">Status</th>
-                    <th className="px-5 py-4 text-right">Actions</th>
+                    {isAllUnitsView ? null : <th className="px-5 py-4 text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100/60">
@@ -1663,6 +1692,11 @@ export default function AccessGrantsPage() {
 
                       return (
                         <tr key={user.id} className="hover:bg-slate-50/50 transition-colors group">
+                          {isAllUnitsView ? (
+                            <td className="px-5 py-4 whitespace-nowrap text-[11px] font-pmedium text-slate-600">
+                              {(user as unknown as { unitName?: string }).unitName || '—'}
+                            </td>
+                          ) : null}
                           <td className="px-5 py-4">
                             <span className="font-pmedium text-slate-800 text-[12px]">{user.employeeId || '—'}</span>
                           </td>
@@ -1686,6 +1720,7 @@ export default function AccessGrantsPage() {
                           <td className="px-5 py-4 text-center">
                             {getStatusBadge(user.status)}
                           </td>
+                          {isAllUnitsView ? null : (
                           <td className="px-5 py-4">
                             <div data-tour="access-grants-row-actions" className="flex items-center justify-end gap-2">
                               {user.roleGroup === 'Founder' ? (
@@ -1745,6 +1780,7 @@ export default function AccessGrantsPage() {
                               )}
                             </div>
                           </td>
+                          )}
                         </tr>
                       );
                     })

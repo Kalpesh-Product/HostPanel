@@ -8,6 +8,7 @@ import {
   ReceiptIndianRupee, Briefcase, Coins, Plus,
 } from 'lucide-react';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
+import DatePickerField from '@/components/ui/DatePickerField';
 import { createReport } from '@/services/reports';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import useReadOnlySession from '@/hooks/useReadOnlySession';
@@ -2571,7 +2572,7 @@ export function BillingPaymentsPage() {
                 )}
                 <div className="space-y-1">
                   <label className="block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Revenue Date <span className="text-red-400">*</span></label>
-                  <input type="date" value={addRevenueForm.revenueDate} onChange={(e) => setAddRevenueForm((prev) => ({ ...prev, revenueDate: e.target.value }))} className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-900 focus:bg-white focus:border-[#2563EB] outline-none transition-all" />
+                  <DatePickerField value={addRevenueForm.revenueDate} onChange={(nextDate) => setAddRevenueForm((prev) => ({ ...prev, revenueDate: nextDate }))} ariaLabel="Revenue date" placeholder="Select date" size="field" surface="muted" required />
                 </div>
                 <div className="space-y-1">
                   <label className="block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Payment Status</label>

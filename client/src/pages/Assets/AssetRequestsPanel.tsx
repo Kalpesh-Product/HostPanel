@@ -27,6 +27,7 @@ import {
   updateAssetRequestStatus,
 } from "@/services/assets";
 import PageFrame from "../../components/Pages/PageFrame";
+import DatePickerField from "../../components/ui/DatePickerField";
 import useReadOnlySession from "../../hooks/useReadOnlySession";
 
 interface DepartmentOption {
@@ -1184,16 +1185,18 @@ export function AssetRequestsPanel({
                       <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
                         Needed By
                       </label>
-                      <input
-                        type="date"
+                      <DatePickerField
                         value={form.neededBy}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                        onChange={(nextDate) =>
                           setForm((current) => ({
                             ...current,
-                            neededBy: e.target.value,
+                            neededBy: nextDate,
                           }))
                         }
-                        className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+                        ariaLabel="Needed by date"
+                        placeholder="Select date"
+                        size="field"
+                        className="w-full"
                       />
                     </div>
                     <div className="flex flex-col gap-1">

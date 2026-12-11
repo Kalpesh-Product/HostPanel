@@ -11,13 +11,17 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Country } from "country-state-city";
 import { toast } from "sonner";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
 import { HRRecruitmentSkeleton } from "@/components/ui/Skeleton";
 import { createReport } from "@/services/reports";
 import { downloadReportFile } from "@/utils/report-download";
 import ExportReportModal, { type ExportParams } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
 import BulkUploadModal from "@/components/BulkUploadModal";
+import DatePickerField from "@/components/ui/DatePickerField";
 import useReadOnlySession from "../../hooks/useReadOnlySession";
 import {
   createRecruitmentCandidate,
@@ -538,7 +542,7 @@ function AddCandidateModal({
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Date of Birth</label>
-                <input type="date" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} />
+                <DatePickerField value={form.dob} onChange={(nextDate) => setForm({ ...form, dob: nextDate })} ariaLabel="Date of birth" placeholder="Select date" size="field" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Mobile Number <span className="text-red-400">*</span></label>
@@ -621,7 +625,7 @@ function AddCandidateModal({
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Earliest Start Date</label>
-                <input type="date" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" value={form.earliestStartDate} onChange={(e) => setForm({ ...form, earliestStartDate: e.target.value })} />
+                <DatePickerField value={form.earliestStartDate} onChange={(nextDate) => setForm({ ...form, earliestStartDate: nextDate })} ariaLabel="Earliest start date" placeholder="Select date" size="field" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Salary Expectations</label>
@@ -1466,7 +1470,10 @@ export default function HRRecruitmentPage({
     });
   };
 
-  const statCards = useMemo(() => {
+  const statCards: MetricCard[] = useMemo(() => {
+    const share = (value: number, total: number) =>
+      total ? Math.round((value / total) * 100) : 0;
+
     if (activeTab === "jobs") {
       const totalJobs = jobOpenings.length;
       const activeJobs = jobOpenings.filter((job) => job.isActive).length;
@@ -1474,128 +1481,297 @@ export default function HRRecruitmentPage({
       const filledVacancies = jobOpenings.reduce((sum, j) => sum + (j.vacancyFilled || 0), 0);
       return [
         {
-          key: "total-jobs", label: "Total Jobs",
-          value: totalJobs, icon: Briefcase,
-          class: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md",
-          iconClass: "bg-blue-50 text-blue-600",
+          label: "Total jobs",
+          value: totalJobs,
+          note: "Roles in this workspace",
+          badge: "All listings",
+          progress: totalJobs ? 100 : 0,
+          icon: Briefcase,
+          tone: "blue",
         },
         {
-          key: "active-jobs", label: "Active",
-          value: activeJobs, icon: CheckCircle2,
-          class: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500",
-          iconClass: "bg-emerald-50 text-emerald-600",
-          labelClass: "text-emerald-600",
+          label: "Active",
+          value: activeJobs,
+          note: "Currently accepting applications",
+          badge: `${share(activeJobs, totalJobs)}%`,
+          progress: share(activeJobs, totalJobs),
+          icon: CheckCircle2,
+          tone: "emerald",
         },
         {
-          key: "vacancies", label: "Total Vacancies",
-          value: totalVacancies, icon: Users,
-          class: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500",
-          iconClass: "bg-amber-50 text-amber-500",
-          labelClass: "text-amber-600",
+          label: "Total vacancies",
+          value: totalVacancies,
+          note: `${filledVacancies} filled so far`,
+          badge: "Open slots",
+          progress: share(filledVacancies, totalVacancies),
+          icon: Users,
+          tone: "amber",
         },
         {
-          key: "filled", label: "Filled",
-          value: filledVacancies, icon: UserCheck,
-          class: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500",
-          iconClass: "bg-blue-50 text-blue-600",
-          labelClass: "text-blue-600",
+          label: "Filled",
+          value: filledVacancies,
+          note: "Slots closed by hiring",
+          badge: `${share(filledVacancies, totalVacancies)}%`,
+          progress: share(filledVacancies, totalVacancies),
+          icon: UserCheck,
+          tone: "cyan",
         },
       ];
     }
     return [
       {
-        key: "total-candidates", label: "Total Candidates",
-        value: recruitmentSummary.totalCandidates || candidates.filter((c) => c.status !== "Converted to Employee").length,
-        icon: Users, class: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md",
-        iconClass: "bg-blue-50 text-blue-600",
+        label: "Total candidates",
+        value:
+          recruitmentSummary.totalCandidates ||
+          candidates.filter((c) => c.status !== "Converted to Employee").length,
+        note: "Applications received",
+        badge: "All sources",
+        progress: 100,
+        icon: Users,
+        tone: "blue",
       },
       {
-        key: "selected", label: "Selected",
-        value: recruitmentSummary.selectedCount || candidates.filter((c) => c.status === "Selected").length,
-        icon: UserCheck, class: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-green-500",
-        iconClass: "bg-green-50 text-green-500",
-        labelClass: "text-green-600",
+        label: "Selected",
+        value:
+          recruitmentSummary.selectedCount ||
+          candidates.filter((c) => c.status === "Selected").length,
+        note: "Awaiting conversion",
+        badge: "Ready",
+        progress: share(
+          recruitmentSummary.selectedCount ||
+            candidates.filter((c) => c.status === "Selected").length,
+          candidates.length,
+        ),
+        icon: UserCheck,
+        tone: "emerald",
       },
       {
-        key: "onboarded", label: "Onboarded",
-        value: recruitmentSummary.onboardedCount || candidates.filter((c) => c.status === "Converted to Employee").length,
-        icon: UserPlus, class: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-teal-500",
-        iconClass: "bg-teal-50 text-teal-600",
-        labelClass: "text-teal-600",
+        label: "Onboarded",
+        value:
+          recruitmentSummary.onboardedCount ||
+          candidates.filter((c) => c.status === "Converted to Employee").length,
+        note: "Converted to employees",
+        badge: "Done",
+        progress: share(
+          recruitmentSummary.onboardedCount ||
+            candidates.filter((c) => c.status === "Converted to Employee").length,
+          candidates.length,
+        ),
+        icon: UserPlus,
+        tone: "violet",
       },
       {
-        key: "screening", label: "In Screening",
+        label: "In screening",
         value: candidates.filter((c) => c.status === "Screening").length,
-        icon: Clock, class: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500",
-        iconClass: "bg-amber-50 text-amber-500",
-        labelClass: "text-amber-600",
+        note: "Not reviewed yet",
+        badge: "Pending",
+        progress: share(
+          candidates.filter((c) => c.status === "Screening").length,
+          candidates.length,
+        ),
+        icon: Clock,
+        tone: "amber",
       },
     ];
   }, [recruitmentSummary, candidates, jobOpenings, activeTab]);
 
+  const candidateColumns: DataColumn<CandidateRaw>[] = [
+    {
+      key: "candidate",
+      header: "Candidate Info",
+      render: (can) => (
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[12px] text-slate-800">
+            <UserCheck size={14} className="text-slate-400" />
+            <span>{can.name}</span>
+          </div>
+          {can.email ? (
+            <p className="mt-0.5 text-[10px] text-slate-400">{can.email}</p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "position",
+      header: "Position Applied",
+      render: (can) => <span className="text-slate-800">{can.position}</span>,
+    },
+    {
+      key: "source",
+      header: "Source",
+      className: "text-center",
+      render: (can) => (
+        <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] uppercase tracking-wider text-slate-500">
+          {can.source}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Pipeline Status",
+      render: (can) =>
+        can.status === "Applied" ||
+        can.status === "Converted to Employee" ||
+        can.status === "Rejected" ? (
+          <span
+            className={`inline-flex items-center rounded-md border px-2.5 py-1 text-[10px] uppercase tracking-wider ${getStatusStyle(can.status || "")}`}
+          >
+            {can.status === "Applied" ? "Needs Screening" : can.status}
+          </span>
+        ) : (
+          <div className="relative w-40">
+            <select
+              className={`w-full cursor-pointer appearance-none rounded-md border py-1.5 pl-3 pr-7 text-[10px] uppercase tracking-wider outline-none transition-all ${getStatusStyle(can.status || "")}`}
+              value={can.status}
+              onChange={(event) => can.id && updateCandidateStatus(can.id, event.target.value)}
+            >
+              <option value="Screening">Screening</option>
+              <option value="Interview Scheduled">Interview Scheduled</option>
+              <option value="Interviewed">Interviewed</option>
+              <option value="Selected">Selected</option>
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 opacity-50" />
+          </div>
+        ),
+    },
+  ];
+
+  const jobColumns: DataColumn<JobOpening>[] = [
+    {
+      key: "job",
+      header: "Job Title & ID",
+      render: (job) => (
+        <div className="min-w-0">
+          <p className={job.isActive ? "text-slate-800" : "text-slate-500"}>
+            {job.designation || job.title}
+          </p>
+          <p className="mt-0.5 text-[9px] uppercase tracking-wider text-slate-400">
+            {job.jobCode || job.id} | {job.employmentTypeLabel || "Full Time"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "department",
+      header: "Department",
+      render: (job) => (
+        <div>
+          <p className="text-[11px] text-slate-700">{job.department}</p>
+          <p className="mt-0.5 text-[9px] text-slate-400">
+            {job.isPaid ? "Paid role" : "Unpaid internship"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "applications",
+      header: "Application Stats",
+      className: "text-center",
+      render: (job) => (
+        <div>
+          <p className="text-xl text-blue-600">{job.remainingVacancies ?? 0}</p>
+          <p className="mt-0.5 text-[9px] uppercase tracking-wider text-slate-400">Open Slots</p>
+          <p className="mt-0.5 text-[8px] uppercase tracking-wider text-slate-500">
+            Filled {job.vacancyFilled || 0} / {job.vacancyTotal || 0}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      className: "text-center",
+      render: (job) => (
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[10px] uppercase tracking-wider ${
+            job.isActive
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+              : "border-slate-200 bg-slate-100 text-slate-500"
+          }`}
+        >
+          {job.isActive ? <ToggleRight size={12} /> : <ToggleLeft size={12} />}
+          {job.isActive ? "Active" : "Inactive"}
+        </span>
+      ),
+    },
+    {
+      key: "website",
+      header: "Website Status",
+      className: "text-center",
+      render: (job) => (
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[10px] uppercase tracking-wider ${
+            job.isPostedOnWebsite
+              ? "border-blue-200 bg-blue-50 text-blue-700"
+              : "border-slate-200 bg-slate-100 text-slate-500"
+          }`}
+        >
+          <Globe size={12} className={job.isPostedOnWebsite ? "" : "opacity-50"} />
+          {job.isPostedOnWebsite ? "Posted" : "Not Posted"}
+        </span>
+      ),
+    },
+  ];
+
+
   if (isLoading) return <HRRecruitmentSkeleton />;
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4" data-active-tab={activeTab}>
+    <>
+        <PageShell>
+        <div data-active-tab={activeTab} className="flex flex-col gap-4">
+          <ModuleHeader
+            tourId="hr-recruit-header"
+            icon={mode === "careers" ? Globe : Briefcase}
+            title={
+              mode === "careers"
+                ? "Careers"
+                : modulePage
+                  ? activeTab === "jobs"
+                    ? "Job Openings"
+                    : "Candidates Tracking"
+                  : "Recruitment Management"
+            }
+            subtitle={
+              mode === "careers"
+                ? "Job openings & applications from your website."
+                : activeTab === "jobs"
+                  ? "Publish roles, manage vacancies, and control careers-page visibility."
+                  : "Review applicants, update hiring stages, and convert selected candidates."
+            }
+            actions={
+              activeTab === "jobs" ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-tour="hr-recruit-bulk-upload"
+                    onClick={handleOpenBulkUploadMenu}
+                    disabled={isBulkUploading}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-60"
+                    title="Bulk Upload"
+                  >
+                    {isBulkUploading ? (
+                      <Loader2 size={14} className="animate-spin text-blue-500" />
+                    ) : (
+                      <UploadCloud size={14} className="text-blue-500" />
+                    )}
+                    Bulk upload
+                  </button>
+                  <ReportExportButton
+                    data-tour="hr-recruit-export-btn"
+                    onClick={() => setShowExportModal(true)}
+                  />
+                </div>
+              ) : null
+            }
+          />
 
-          {/* ── Header ── */}
-          <div
-            data-tour="hr-recruit-header"
-            className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5"
-          >
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {mode === "careers"
-                  ? "Careers"
-                  : modulePage
-                    ? activeTab === "jobs"
-                      ? "Job Openings"
-                      : "Candidates Tracking"
-                    : "Recruitment Management"}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {mode === "careers"
-                  ? "Job openings & applications from your website."
-                  : activeTab === "jobs"
-                    ? "Publish roles, manage vacancies, and control careers-page visibility."
-                    : "Review applicants, update hiring stages, and convert selected candidates."}
-              </p>
-            </div>
-            {activeTab === "jobs" && (
-              <div className="flex items-center gap-2 mt-2 md:mt-0">
-                <button
-                  type="button"
-                  data-tour="hr-recruit-bulk-upload"
-                  onClick={handleOpenBulkUploadMenu}
-                  disabled={isBulkUploading}
-                  className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm disabled:opacity-60"
-                  title="Bulk Upload"
-                >
-                  {isBulkUploading ? <Loader2 size={16} className="animate-spin text-blue-500" /> : <UploadCloud size={16} className="text-blue-500" />}
-                  <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">
-                    BULK UPLOAD
-                  </span>
-                </button>
-                
-                <ReportExportButton
-                  data-tour="hr-recruit-export-btn"
-                  onClick={() => setShowExportModal(true)}
-                />
-                
-              </div>
-            )}
-          </div>
-
-          {/* Error message */}
           {errorMessage && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-xs font-pmedium text-rose-700 shadow-sm">
+            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] font-pmedium text-rose-700">
               {errorMessage}
             </div>
           )}
 
-          {/* ── Main Pill Tabs ── */}
           {!modulePage ? (
           <div data-tour="hr-recruit-tabs" data-active-tab={activeTab} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             <button
@@ -1621,23 +1797,7 @@ export default function HRRecruitmentPage({
           </div>
           ) : null}
 
-          {/* ── Stat Cards ── */}
-          <div data-tour="hr-recruit-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {statCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div key={card.key} className={card.class}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${(card as any).labelClass || "text-slate-400"}`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid tourId="hr-recruit-summary" columns={4} cards={statCards} />
 
           {/* ── Data Panel ── */}
           <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
@@ -1892,8 +2052,8 @@ export default function HRRecruitmentPage({
                               <button
                                 type="button"
                                 onClick={() => handleToggleJobStatus(job)}
-                                disabled={isReadOnly || togglingActiveJobCode === job.jobCode}
-                                title={isReadOnly ? readOnlyTooltip : (job.isActive ? "Deactivate" : "Activate")}
+                                disabled={togglingActiveJobCode === job.jobCode}
+                                title={job.isActive ? "Deactivate" : "Activate"}
                                 className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                                   job.isActive
                                     ? "bg-emerald-100 text-emerald-600 hover:bg-rose-100 hover:text-rose-600"
@@ -1911,8 +2071,8 @@ export default function HRRecruitmentPage({
                               <button
                                 type="button"
                                 onClick={() => handleToggleWebsitePost(job)}
-                                disabled={isReadOnly || togglingWebsiteJobCode === job.jobCode}
-                                title={isReadOnly ? readOnlyTooltip : (job.isPostedOnWebsite ? "Remove from website" : "Post to website")}
+                                disabled={togglingWebsiteJobCode === job.jobCode}
+                                title={job.isPostedOnWebsite ? "Remove from website" : "Post to website"}
                                 className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                                   job.isPostedOnWebsite
                                     ? "bg-blue-100 text-blue-600 hover:bg-rose-100 hover:text-rose-600"
@@ -1933,7 +2093,7 @@ export default function HRRecruitmentPage({
 
           </div>
         </div>
-      </PageFrame>
+      </PageShell>
 
       {isBulkUploadMenuOpen && createPortal(
         <BulkUploadModal
@@ -2031,6 +2191,6 @@ export default function HRRecruitmentPage({
         defaultDataWindow="Annual"
         onExport={handleExportRecruitment}
       />
-    </div>
+    </>
   );
 }
