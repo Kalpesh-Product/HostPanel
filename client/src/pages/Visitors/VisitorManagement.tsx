@@ -17,6 +17,7 @@ import {
   checkInVisitorLog,
   checkOutVisitorLog,
   getVisitorManagementOverview,
+  reviewVisitorDecision,
 } from '../../services/visitors';
 import UnitScopeSelector, { type UnitScope } from '../../components/UnitScopeSelector';
 import { PERMISSIONS } from '../../constants/permissions';
@@ -87,6 +88,8 @@ const metricToneFromAccent = (accent?: string): MetricTone => {
   return key as MetricTone;
 };
 import ReportExportButton from '@/components/ReportExportButton';
+import DayPassBookingModal from '../../components/DayPassBookingModal';
+import { Ticket } from 'lucide-react';
 
 function formatTimeLabel(value, timeZone = DEFAULT_WORKSPACE_TIMEZONE) {
   if (!value) return '';
@@ -148,6 +151,9 @@ function getFlagUrl(isoCode = '') {
 
 function getDefaultVisitorForm() {
   return {
+    // Set only when the form was opened from a lead's "Schedule a Visit", so
+    // the issued pass can be stamped back on that lead.
+    leadId: '',
     firstName: '',
     lastName: '',
     gender: '',
@@ -394,6 +400,7 @@ function normalizeVisitorTrackingEntry(visitor = {}, timeZone = DEFAULT_WORKSPAC
   const hasCheckOutTime = hasMeaningfulTimeValue(visitor?.checkOutAt) || hasMeaningfulTimeValue(visitor?.checkOut);
   const isCheckedOut = hasCheckOutTime || rawStatus === 'checked out';
   const isCheckedIn = !isCheckedOut && (hasCheckInTime || rawStatus === 'checked in');
+  const isWebsiteTour = normalizeText(visitor?.source) === 'website_tour';
 
   const statusKey = isCheckedOut
     ? 'checked_out'
@@ -410,7 +417,7 @@ function normalizeVisitorTrackingEntry(visitor = {}, timeZone = DEFAULT_WORKSPAC
     : isCheckedIn
       ? 'Checked In'
       : approvalStatus === 'approved'
-        ? 'Approved'
+        ? (isWebsiteTour ? 'Expected (website tour)' : 'Approved')
         : approvalStatus === 'rejected'
           ? 'Rejected'
           : 'Pending Approval';
@@ -425,6 +432,7 @@ function normalizeVisitorTrackingEntry(visitor = {}, timeZone = DEFAULT_WORKSPAC
   const monthYearSource =
     visitor?.checkOutAt ||
     visitor?.checkInAt ||
+    visitor?.visitDate ||
     visitor?.createdAt ||
     (visitor?.date ? new Date(visitor.date) : null);
   const derivedMonthYear = getMonthYearFromValue(monthYearSource, timeZone);
@@ -434,7 +442,9 @@ function normalizeVisitorTrackingEntry(visitor = {}, timeZone = DEFAULT_WORKSPAC
     name: visitor?.name || visitor?.fullName || [visitor?.firstName, visitor?.lastName].filter(Boolean).join(' ').trim(),
     company: visitor?.company || visitor?.visitorCompany || '',
     host: visitor?.host || visitor?.hostName || 'Front Desk',
-    date: formatDisplayDate(visitor?.checkInAt || visitor?.createdAt || visitor?.date) || '',
+    // A website tour is pre-registered for a future slot — show the day the
+    // guest is expected, not the day Sales accepted the lead.
+    date: formatDisplayDate(visitor?.checkInAt || visitor?.scheduledDate || visitor?.visitDate || visitor?.createdAt || visitor?.date) || '',
     month: visitor?.month || derivedMonthYear.month,
     year: visitor?.year || derivedMonthYear.year,
     status,
@@ -996,6 +1006,8 @@ function normalizeVerifiedBooking(booking) {
     attendees: Number(booking.attendees || 0),
     source: booking.bookingSource || 'Frontdesk',
     bookingType: booking.bookingType || 'External',
+    bookingKind: booking.bookingKind || 'meeting-room',
+    canCheckInToday: booking.canCheckInToday !== false,
   };
 }
 
@@ -1420,6 +1432,12 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
   const [extendingBooking, setExtendingBooking] = useState(null);
 
   const [visitorMode, setVisitorMode] = useState('standard');
+  // Website Booking: a paid+accepted website lead, opened here via
+  // ?leadId=... from the lead's "Create Booking" action. Prefetched read-only
+  // — payment is already settled on the lead, so this tab never collects it.
+  const [websiteBookingLead, setWebsiteBookingLead] = useState(null);
+  const [websiteBookingLoadError, setWebsiteBookingLoadError] = useState('');
+  const [isLoadingWebsiteBooking, setIsLoadingWebsiteBooking] = useState(false);
   const lockedTopTabs = useMemo(
     () =>
       new Set(
@@ -1447,6 +1465,8 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     visitorAccess.standardTypes.department ||
     visitorAccess.standardTypes.tenant;
 
+  // Runs once per arrival at the page (not on every URL tweak below), so it
+  // never fights the leadId cleanup in the next effect or a manual tab click.
   useEffect(() => {
     if (modulePage) {
       setActiveTab(modulePage);
@@ -1462,9 +1482,15 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
 
   useEffect(() => {
     if (!isFrontdeskPage) return;
-    setVisitorMode('standard');
+    const params = new URLSearchParams(location.search);
+    const leadIdFromUrl = params.get('leadId');
+    // A lead with an already-finalized booking skips straight to Verify
+    // Booking (checking in against the real MeetingRoomBooking code) instead
+    // of Website Booking (which creates that booking in the first place).
+    const bookingCodeFromUrl = params.get('bookingCode');
+    setVisitorMode(bookingCodeFromUrl ? 'verify_booking' : leadIdFromUrl ? 'website_booking' : 'standard');
     setWalkInStep(1);
-    setForm(getDefaultVisitorForm());
+    setForm({ ...getDefaultVisitorForm(), bookingId: bookingCodeFromUrl || '' });
     setLastSelectedExistingVisitor(null);
     setStandardVisitorTouched({});
     setStandardVisitorSubmitAttempted(false);
@@ -1475,7 +1501,55 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     setVerifiedBooking(null);
     setBookingConfirmation(null);
     setShowBookingConfirmationPopup(false);
+    setWebsiteBookingLead(null);
+    setWebsiteBookingLoadError('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFrontdeskPage]);
+
+  const websiteBookingLeadIdParam = isFrontdeskPage
+    ? new URLSearchParams(location.search).get('leadId')
+    : null;
+
+  useEffect(() => {
+    if (!websiteBookingLeadIdParam) return;
+    let cancelled = false;
+    setIsLoadingWebsiteBooking(true);
+    setWebsiteBookingLoadError('');
+    axiosPrivate
+      .get('/api/leads/booking-prefill', { params: { leadId: websiteBookingLeadIdParam } })
+      .then((res) => {
+        if (cancelled) return;
+        setWebsiteBookingLead(res.data);
+        // Prefilled but editable — front desk can correct these before
+        // confirming (e.g. a mistyped phone number on the website form).
+        setForm((prev) => ({
+          ...prev,
+          name: res.data?.fullName || '',
+          phone: res.data?.phone || '',
+          email: res.data?.email || '',
+          company: res.data?.companyName || '',
+          attendees: res.data?.attendees ? String(res.data.attendees) : prev.attendees,
+          purpose: res.data?.purpose || 'Meeting',
+        }));
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setWebsiteBookingLoadError(
+            error?.response?.data?.message || 'Could not load this booking.',
+          );
+        }
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setIsLoadingWebsiteBooking(false);
+        // Strip leadId from the address bar now it's consumed — otherwise it
+        // lingers in the breadcrumb as a raw id and re-triggers this fetch on
+        // refresh/back. visitorMode isn't watched by the reset effect above,
+        // so this doesn't bounce the tab back to Standard Visitor.
+        navigate(location.pathname, { replace: true });
+      });
+    return () => { cancelled = true; };
+  }, [websiteBookingLeadIdParam, axiosPrivate, navigate, location.pathname]);
 
   const [walkInStep, setWalkInStep] = useState(1);
   const [availabilityStatus, setAvailabilityStatus] = useState('idle');
@@ -1484,6 +1558,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
   const [hasLoadedVisitorOverview, setHasLoadedVisitorOverview] = useState(false);
   const [visitorOverviewError, setVisitorOverviewError] = useState('');
   const [isSubmittingVisitor, setIsSubmittingVisitor] = useState(false);
+  const [isSendingInvoiceToWono, setIsSendingInvoiceToWono] = useState(false);
   const [bookingConfirmation, setBookingConfirmation] = useState(null);
   const [showBookingConfirmationPopup, setShowBookingConfirmationPopup] = useState(false);
   const [visitorHostGroups, setVisitorHostGroups] = useState([]);
@@ -1558,6 +1633,90 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
   const [visitorHistory, setVisitorHistory] = useState([]);
   const [visitorOverviewRefreshToken, setVisitorOverviewRefreshToken] = useState(0);
 
+  // ── Coworking Day Pass (Daily Flexi Desk) walk-in issuance ──────────────────
+  const [showDayPassModal, setShowDayPassModal] = useState(false);
+  // { name, phone, email, company, sourceVisitorId } | null — pre-filled from
+  // the visitor row when issuing from "Issue Day Pass", empty for the header
+  // "+ Walk-in Day Pass" action.
+  const [dayPassInitialData, setDayPassInitialData] = useState(null);
+
+  // markCheckedIn was removed: the walk-in endpoint ALWAYS issues the pass as
+  // "Checked-in" (the guest is standing at the desk), so there is nothing to
+  // toggle. Opening the modal is the only decision the front desk makes.
+  const openDayPassModal = ({ visitor = null } = {}) => {
+    setDayPassInitialData(
+      visitor
+        ? {
+            name: visitor?.name || visitor?.fullName || '',
+            phone: visitor?.phone || visitor?.pocPhone || '',
+            email: visitor?.email || visitor?.pocEmail || '',
+            company: visitor?.company || '',
+            sourceVisitorId: String(visitor?.recordId || visitor?.id || ''),
+          }
+        : null,
+    );
+    setShowDayPassModal(true);
+  };
+
+  // Arriving from the Visitor Dashboard "Day Pass Walk-in" card: the dashboard
+  // never hosts the creation form itself — it routes here with a state flag so
+  // the walk-in day-pass modal opens inside this page. The flag is cleared so
+  // a refresh or back-navigation doesn't pop the modal again.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const action = params.get('action');
+    if (location.state?.openDayPassWalkIn || action === 'day-pass') {
+      openDayPassModal({ visitor: null });
+      if (location.state?.openDayPassWalkIn) {
+        navigate(location.pathname + (location.search ? `?${location.search.replace(/^[?&]/, '').replace(/(?:^|&)action=day-pass/, '')}` : ''), { replace: true, state: null });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search, location.state]);
+
+  // Arriving from a lead's "Schedule a Visit": open the visitor form with the
+  // lead's contact details already filled in, so the front desk only decides
+  // how the visit is logged instead of re-keying a guest we already know. The
+  // flag is cleared so a refresh or back-navigation doesn't reopen the form.
+  useEffect(() => {
+    const prefill = location.state?.prefillVisitor;
+    if (!prefill) return;
+    const canRunTour = visitorAccess?.modes?.tour !== false;
+    setVisitorMode(canRunTour ? 'tour' : 'standard');
+    setTourTouched({});
+    setTourSubmitAttempted(false);
+    setForm({ ...getDefaultVisitorForm(), ...prefill });
+    setIsLoggingVisitor(true);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
+
+  // After a pass is issued: refresh the roster, attach the DP- code to the
+  // visitor log, and check the guest in (approve first if still pending —
+  // a walk-in day-pass guest never waits in the approval queue).
+  const handleDayPassIssued = async (booking) => {
+    setVisitorOverviewRefreshToken((value) => value + 1);
+    const visitorId = String(dayPassInitialData?.sourceVisitorId || '');
+    if (!visitorId) return;
+    const noteText = `Day Pass ${booking?.bookingCode || ''} issued`;
+    const checkInWithNote = async () => {
+      await checkInVisitorLog(visitorId, { notes: noteText });
+      return true;
+    };
+    try {
+      await checkInWithNote();
+    } catch (checkInError) {
+      // Only approved visitors can check in — flip the approval then retry.
+      try {
+        await reviewVisitorDecision(visitorId, { decision: 'approved' });
+        await checkInWithNote();
+      } catch (retryError) {
+        console.warn('Day pass issued, but visitor check-in failed:', retryError?.response?.data?.message || retryError?.message || retryError);
+        toast.info(`Day pass issued (${booking?.bookingCode || ''}). Check-in the visitor manually from the register.`);
+      }
+    }
+  };
+
   const selectedHostEmployee = useMemo(
     () => {
       if (!form.hostGroupType || !form.hostGroupValue) {
@@ -1614,6 +1773,23 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     });
     return Array.from(mergedById.values());
   }, [liveVisitors, approvedVisitors, pendingVisitors]);
+
+  // Deep link from an accepted website tour (Sales → Company Leads): open the
+  // pre-registered pass for that visitor code instead of leaving the host to
+  // search the roster by hand.
+  useEffect(() => {
+    const code = String(
+      new URLSearchParams(location.search).get('visitorCode') || '',
+    ).trim().toUpperCase();
+    if (!code) return;
+    const match = trackedVisitors.find(
+      (visitor) => String(visitor?.visitorCode || '').trim().toUpperCase() === code,
+    );
+    if (!match) return;
+    setViewingVisitor(match);
+    setActiveTab('daily');
+    navigate(location.pathname, { replace: true });
+  }, [location.search, location.pathname, trackedVisitors, navigate]);
 
   useEffect(() => {
     const searchRecord = location.state?.globalSearchRecord;
@@ -3261,7 +3437,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     workspacePreferences.timezone,
   ]);
 
-  const isCompactMode = visitorMode === 'standard' || visitorMode === 'walkin_booking' || visitorMode === 'verify_booking' || visitorMode === 'tour';
+  const isCompactMode = visitorMode === 'standard' || visitorMode === 'walkin_booking' || visitorMode === 'verify_booking' || visitorMode === 'tour' || visitorMode === 'website_booking';
   const isStandardVisitorType = form.standardVisitorType === 'standard';
   const isDepartmentVisitorType = form.standardVisitorType === 'department';
   const isTenantVisitorType = form.standardVisitorType === 'tenant';
@@ -3454,7 +3630,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     }
   }, [deskSeatOptions, form.attendees, form.seatNumber, isDeskAreaSeatBooking, selectedWalkInRoom]);
 
-  const handleVerifySearch = () => {
+  const handleVerifySearch = async () => {
     const normalizedId = String(form.bookingId || '').trim().toUpperCase();
     // Match every identifier a visitor might quote — the confirmation email
     // carries bookingCode (MRB-...), while internal views may show the record id.
@@ -3476,6 +3652,43 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
 
     setVerifiedBooking(null);
     setBookingConfirmation(null);
+    if (normalizedId.startsWith('RS-')) {
+      try {
+        const response = await getRoomBookings({ scope: 'open' });
+        const stays = response?.data?.data || [];
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const stay = stays.find(matchesEnteredId);
+        if (stay) {
+          const checkInDay = new Date(stay.checkIn);
+          const checkOutDay = new Date(stay.checkOut);
+          checkInDay.setHours(0, 0, 0, 0);
+          checkOutDay.setHours(0, 0, 0, 0);
+          const paid = Number(stay.amountPaid || 0) >= Number(stay.total || 0);
+          setVerifiedBooking(normalizeVerifiedBooking({
+            ...stay,
+            bookingKind: 'room-stay',
+            roomName: stay.roomName || (stay.roomType === 'Dorm' ? 'Hostel Dorm' : 'Co-living Room'),
+            date: stay.checkIn,
+            endDate: stay.checkOut,
+            time: `${new Date(stay.checkIn).toLocaleDateString()} - ${new Date(stay.checkOut).toLocaleDateString()}`,
+            clientName: stay.guestName,
+            clientPhone: stay.guestPhone,
+            clientEmail: stay.guestEmail,
+            totalAmount: stay.total,
+            paymentStatus: paid ? 'Paid' : 'Pending Payment',
+            paymentMode: stay.paymentMethod,
+            canCheckInToday: checkInDay <= today && today < checkOutDay,
+          }));
+          setBookingConfirmation(null);
+          return;
+        }
+      } catch (error) {
+        toast.error(error.message || 'Unable to verify this stay booking.');
+        return;
+      }
+    }
+
     alert('Booking ID not found for today.');
   };
 
@@ -3648,6 +3861,26 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     });
     setWalkInTouched({});
     setWalkInSubmitAttempted(false);
+  };
+
+  // Host requests payout from WONO for this finalized, paid booking — a
+  // separate backend-only step for now (no Master Panel UI reads it yet).
+  // Idempotent server-side, but guard the click here too so a slow network
+  // doesn't let the host fire it twice.
+  const handleSendInvoiceToWono = async () => {
+    if (!websiteBookingLead || isSendingInvoiceToWono) return;
+    setIsSendingInvoiceToWono(true);
+    try {
+      const res = await axiosPrivate.post('/api/leads/send-invoice-to-wono', {
+        leadId: websiteBookingLead.leadId,
+      });
+      setWebsiteBookingLead((prev) => (prev ? { ...prev, invoiceSentToWono: true } : prev));
+      toast.success(res?.data?.message || 'Invoice sent to WONO.');
+    } catch (error) {
+      toast.error(error?.response?.data?.message || error.message || 'Unable to send invoice to WONO.');
+    } finally {
+      setIsSendingInvoiceToWono(false);
+    }
   };
 
   const handleProcessAction = async () => {
@@ -3903,6 +4136,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
 
       try {
         const result = await createVisitorLog({
+          leadId: form.leadId || undefined,
           fullName: visitorName,
           phone: contactPhone,
           email: contactEmail,
@@ -4234,18 +4468,24 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
       return;
     }
     else if (visitorMode === 'verify_booking' && verifiedBooking) {
+      if (verifiedBooking.bookingKind === 'room-stay' && !verifiedBooking.canCheckInToday) {
+        toast.error('This stay cannot be checked in today. Please check the booking dates.');
+        return;
+      }
       const needsPayment = !verifiedBooking.isPaid;
       if (needsPayment && !form.paymentMode) {
         toast.error('Select how the visitor is paying before confirming entry.');
         return;
       }
       try {
-        const response = await updateMeetingRoomBooking(verifiedBooking.recordId || verifiedBooking.id, {
-          status: 'in progress',
-          // Unpaid booking → the front desk is collecting payment now, so
-          // record it as Paid with the chosen mode. Paid bookings pass through.
-          ...(needsPayment ? { paymentStatus: 'Paid', paymentMode: form.paymentMode } : {}),
-        });
+        const response = verifiedBooking.bookingKind === 'room-stay'
+          ? await updateRoomBookingStatus(verifiedBooking.recordId || verifiedBooking.id, 'Checked-in')
+          : await updateMeetingRoomBooking(verifiedBooking.recordId || verifiedBooking.id, {
+              status: 'in progress',
+              // Unpaid booking → the front desk is collecting payment now, so
+              // record it as Paid with the chosen mode. Paid bookings pass through.
+              ...(needsPayment ? { paymentStatus: 'Paid', paymentMode: form.paymentMode } : {}),
+            });
         const updatedBooking = response?.data?.booking || response?.booking || null;
         if (updatedBooking) {
           syncDailyBookingState(updatedBooking);
@@ -4262,6 +4502,38 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
       };
       setLiveVisitors([finalRecord, ...liveVisitors]);
       toast.success(needsPayment ? `Payment collected and entry confirmed for ${verifiedBooking.bookedBy}.` : `Entry confirmed for ${verifiedBooking.bookedBy}.`);
+    }
+    else if (visitorMode === 'website_booking' && websiteBookingLead) {
+      // The booking itself is created automatically the instant payment is
+      // confirmed (the payment webhook finalizes it — see HostPanel's
+      // handlePaymentWebhook), not here. This button no longer creates or
+      // finalizes anything — it's purely the "Booking Confirmed" badge/code
+      // display for the front desk, same popup Walk-in Booking uses.
+      if (!websiteBookingLead.bookingCode) {
+        toast.error('This booking has not been finalized yet — payment may still be processing. Try again shortly or finalize manually from the lead.');
+        return;
+      }
+      setIsSubmittingVisitor(true);
+      try {
+        setBookingConfirmation({
+          bookingId: websiteBookingLead.bookingCode,
+          email: form.email.trim() || websiteBookingLead.email,
+          paymentMode: websiteBookingLead.paymentMode || 'Online (Stripe)',
+          totalAmount: websiteBookingLead.amount,
+          roomName: websiteBookingLead.resourceName || 'Meeting Room',
+          transactionId: websiteBookingLead.transactionId || '',
+          emailSent: true,
+        });
+        setShowBookingConfirmationPopup(true);
+        toast.success(`Booking confirmed for ${form.name.trim() || websiteBookingLead.fullName}.`);
+      } catch (error) {
+        toast.error(error?.response?.data?.message || error.message || 'Unable to confirm this booking.');
+        setIsSubmittingVisitor(false);
+        return;
+      }
+      setIsSubmittingVisitor(false);
+      setForm(getDefaultVisitorForm());
+      return;
     }
 
     setIsLoggingVisitor(false);
@@ -4741,26 +5013,37 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
     </div>
   );
   const visitorActionNode = (
-    <button
-      data-tour="visitors-new-action"
-      type="button"
-      disabled={!canOpenFrontdeskAction || isAllUnits}
-      title={
-        isAllUnits
-          ? 'Pick one unit to start a frontdesk action.'
-          : !canOpenFrontdeskAction
-            ? 'You do not have permission for frontdesk action tabs.'
-            : undefined
-      }
-      onClick={() => navigate('/visitors/visitor-management/frontdesk-action', { state: { unitScope } })}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-[10px] font-pmedium shadow-sm transition-all whitespace-nowrap ${
-        canOpenFrontdeskAction && !isAllUnits
-          ? 'bg-[#2563EB] text-white hover:bg-blue-700 active:scale-95'
-          : 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
-      }`}
-    >
-      <UserPlus size={13} strokeWidth={3} /> NEW FRONTDESK ACTION
-    </button>
+    <div className="flex items-center gap-2">
+      <button
+        data-tour="visitors-day-pass-action"
+        type="button"
+        title="Issue a coworking day pass (daily flexi desk) at the front desk"
+        onClick={() => openDayPassModal({ visitor: null })}
+        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-[10px] font-pmedium text-blue-700 shadow-sm transition-all hover:bg-blue-100 active:scale-95"
+      >
+        <Ticket size={13} strokeWidth={3} /> + WALK-IN DAY PASS
+      </button>
+      <button
+        data-tour="visitors-new-action"
+        type="button"
+        disabled={!canOpenFrontdeskAction || isAllUnits}
+        title={
+          isAllUnits
+            ? 'Pick one unit to start a frontdesk action.'
+            : !canOpenFrontdeskAction
+              ? 'You do not have permission for frontdesk action tabs.'
+              : undefined
+        }
+        onClick={() => navigate('/visitors/visitor-management/frontdesk-action', { state: { unitScope } })}
+        className={`inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-[10px] font-pmedium shadow-sm transition-all whitespace-nowrap ${
+          canOpenFrontdeskAction && !isAllUnits
+            ? 'bg-[#2563EB] text-white hover:bg-blue-700 active:scale-95'
+            : 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+        }`}
+      >
+        <UserPlus size={13} strokeWidth={3} /> NEW FRONTDESK ACTION
+      </button>
+    </div>
   );
 
   return (
@@ -4812,6 +5095,11 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                 onClick={() => { setVisitorMode('walkin_booking'); setWalkInTouched({}); setWalkInSubmitAttempted(false); }}
                 className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${visitorMode === 'walkin_booking' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'} ${!visitorAccess.modes.walkin_booking ? 'cursor-not-allowed opacity-60' : ''}`}
               >{!visitorAccess.modes.walkin_booking ? <Lock size={14} /> : <CalendarDays size={14} />}Walk-in Booking</button>
+              {/* Deprecated/Removed: Website Booking tab — website bookings now show
+                  their badge in place on the Company Leads lead modal, and the host
+                  verifies arrivals via the Verify Booking tab below. The underlying
+                  website_booking mode/state stays (still reached via the
+                  ?leadId= deep link for a lead whose booking isn't created yet). */}
               <button
                 type="button"
                 disabled={!visitorAccess.modes.verify_booking}
@@ -4821,12 +5109,16 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
               >{!visitorAccess.modes.verify_booking ? <Lock size={14} /> : <ShieldCheck size={14} />}Verify Booking</button>
             </div>
 
+            {/* stat cards — 4 per active tab (tenant-company style). Skipped
+                for Website Booking: a single-lead flow, not a list to summarize. */}
+            {visitorMode !== 'website_booking' && (
             <div data-tour="frontdesk-stats">
               <MetricCardGrid
                 cards={metricCardsFor(frontdeskStatCards[visitorMode] || frontdeskStatCards.standard)}
                 columns={4}
               />
             </div>
+            )}
           </div>
         )}
 
@@ -5078,6 +5370,16 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                       <UserCheck size={11} /> Convert to Client
                     </button>
                   ) : null}
+                  {!isCheckedOut ? (
+                    <button
+                      type="button"
+                      title="Issue a coworking day pass (daily flexi desk) pre-filled with this visitor's details."
+                      onClick={() => openDayPassModal({ visitor: vis })}
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[9px] font-pmedium uppercase text-teal-700 shadow-sm transition-all hover:bg-teal-100"
+                    >
+                      <Ticket size={11} /> Issue Day Pass
+                    </button>
+                  ) : null}
                 </div>
               );
             }}
@@ -5196,6 +5498,11 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                   {bkg.invoiceFileUrl && (
                     <button type="button" title="Download invoice" onClick={() => window.open(bkg.invoiceFileUrl, '_blank', 'noopener,noreferrer')} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-emerald-100 hover:text-emerald-700">
                       <Download size={15} strokeWidth={2.5} />
+                    </button>
+                  )}
+                  {bkg.invoiceFileUrl && (
+                    <button type="button" title="Print invoice" onClick={() => { const win = window.open(bkg.invoiceFileUrl, '_blank', 'noopener,noreferrer'); if (win) window.setTimeout(() => win.print?.(), 800); }} className="rounded-lg bg-white p-1.5 text-slate-600 shadow-sm transition-all hover:bg-slate-50">
+                      <Printer size={15} strokeWidth={2.5} />
                     </button>
                   )}
                   {bkg.status === 'In Progress' && (
@@ -7274,6 +7581,152 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                     </div>
                   )}
 
+                  {visitorMode === 'website_booking' && (
+                    <div data-tour="frontdesk-form-website-booking" className="space-y-2.5 animate-in fade-in h-full flex flex-col bg-gray-50 rounded-lg border border-gray-200 p-2.5 text-[10px]">
+                      <h3 className="text-xs font-pmedium text-blue-600 uppercase tracking-widest border-b border-blue-200 pb-2 mb-2 flex items-center gap-2"><Globe size={16} /> Website Booking</h3>
+                      <p className="text-[11px] font-pmedium text-slate-500 -mt-1">Opened from an accepted, paid website lead — already paid, just confirm to check the visitor in.</p>
+
+                      {isLoadingWebsiteBooking && (
+                        <div className="flex-1 flex items-center justify-center text-slate-400 text-[11px]">Loading booking…</div>
+                      )}
+
+                      {!isLoadingWebsiteBooking && websiteBookingLoadError && (
+                        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-[11px] font-pmedium text-red-700">{websiteBookingLoadError}</div>
+                      )}
+
+                      {!isLoadingWebsiteBooking && !websiteBookingLoadError && !websiteBookingLead && (
+                        <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 text-slate-400 p-6">
+                          <Globe size={28} className="text-slate-300" />
+                          <p className="text-[11px] font-pmedium text-slate-500">No lead selected yet.</p>
+                          <p className="text-[10px] font-pmedium text-slate-400 max-w-[22rem]">Open this from an accepted, paid website lead's "Create Booking" action in Website Leads — it'll load here automatically.</p>
+                        </div>
+                      )}
+
+                      {!isLoadingWebsiteBooking && websiteBookingLead && (
+                        <div className="flex-1 space-y-4 animate-in slide-in-from-bottom-2 overflow-y-auto">
+                          {/* CLIENT INFORMATION — prefilled from the lead, editable (e.g. a typo
+                              the visitor made). Same section styling as Walk-in Booking. */}
+                          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+                            <h4 className="flex items-center gap-2.5 border-b border-slate-200/80 pb-2">
+                              <span className="p-1.5 rounded-lg bg-blue-100 text-blue-700 shrink-0"><UserPlus size={16} /></span>
+                              <span className="text-[12px] font-pmedium text-primary uppercase tracking-[0.16em]">Client Information</span>
+                              <span className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-pmedium uppercase tracking-wider border bg-emerald-50 text-emerald-700 border-emerald-200">
+                                <CheckCircle2 size={12} /> Paid
+                              </span>
+                            </h4>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                              <div className="flex flex-col gap-1">
+                                <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Name</label>
+                                <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+                                  className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" />
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Phone</label>
+                                <input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                                  className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" />
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Email</label>
+                                <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+                                  className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" />
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Company</label>
+                                <input type="text" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })}
+                                  className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" placeholder="Optional" />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* LOCATION & CAPACITY — locked to the room/booking the lead actually
+                              paid for, so these stay disabled unlike Walk-in's pickers. */}
+                          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+                            <h4 className="flex items-center gap-2.5 border-b border-slate-200/80 pb-2">
+                              <span className="p-1.5 rounded-lg bg-blue-100 text-blue-700 shrink-0"><LayoutGrid size={16} /></span>
+                              <span className="text-[12px] font-pmedium text-primary uppercase tracking-[0.16em]">Location &amp; Capacity</span>
+                            </h4>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                              <div className="flex flex-col gap-1">
+                                <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Space Type</label>
+                                <input type="text" disabled value={websiteBookingLead.spaceType || 'Meeting Room'}
+                                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-500 outline-none disabled:cursor-not-allowed" />
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Specific Room</label>
+                                <input type="text" disabled value={websiteBookingLead.resourceName || 'Meeting Room'}
+                                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-500 outline-none disabled:cursor-not-allowed" />
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Attendees</label>
+                                <input type="number" min="1" value={form.attendees} onChange={(e) => setForm({ ...form, attendees: e.target.value })}
+                                  className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* SCHEDULE & AVAILABILITY — date/time locked to the real paid slot;
+                              "availability" here is the payment confirmation, not a free-time check. */}
+                          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+                            <h4 className="flex items-center gap-2.5 border-b border-slate-200/80 pb-2">
+                              <span className="p-1.5 rounded-lg bg-blue-100 text-blue-700 shrink-0"><FileText size={16} /></span>
+                              <span className="text-[12px] font-pmedium text-primary uppercase tracking-[0.16em]">Schedule &amp; Availability</span>
+                            </h4>
+
+                            <div className="flex flex-col gap-1">
+                              <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Booking Note / Purpose</label>
+                              <input type="text" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })}
+                                className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]" />
+                            </div>
+
+                            {(() => {
+                              const isStayBooking = ['Room', 'Dorm'].includes(websiteBookingLead.spaceType || '');
+                              return (
+                                <>
+                                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <div className="flex flex-col gap-1">
+                                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{isStayBooking ? 'Check-In Date' : 'Booking Date'}</label>
+                                      <input type="date" disabled
+                                        value={websiteBookingLead.startDate ? websiteBookingLead.startDate.slice(0, 10) : ''}
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-500 outline-none disabled:cursor-not-allowed" />
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Booking Code</label>
+                                      <input type="text" disabled value={websiteBookingLead.bookingCode || 'Not finalized yet'}
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-500 outline-none disabled:cursor-not-allowed" />
+                                    </div>
+                                  </div>
+
+                                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4 sm:flex sm:items-start sm:justify-between sm:gap-6">
+                                    <div className="min-w-0">
+                                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Payment</label>
+                                      <p className="mt-1 text-[12px] font-semibold text-emerald-700">
+                                        Already received — {formatCurrency(websiteBookingLead.amount)} via {websiteBookingLead.paymentMode || 'Online (Stripe)'} — not editable here.
+                                      </p>
+                                    </div>
+                                    <div className="mt-3 shrink-0 border-t border-emerald-100 pt-3 text-left sm:mt-0 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 sm:text-right">
+                                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{isStayBooking ? 'Check-Out Date' : 'Time'}</label>
+                                      <p className="mt-1 whitespace-nowrap text-[12px] font-pmedium text-emerald-800">
+                                        {isStayBooking
+                                          ? (websiteBookingLead.endDate ? websiteBookingLead.endDate.slice(0, 10) : '--')
+                                          : (
+                                            <>
+                                              {websiteBookingLead.startDate ? new Date(websiteBookingLead.startDate).toTimeString().slice(0, 5) : '--:--'}
+                                              {' – '}
+                                              {websiteBookingLead.endDate ? new Date(websiteBookingLead.endDate).toTimeString().slice(0, 5) : '--:--'}
+                                            </>
+                                          )}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </>
+                              );
+                            })()}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                 </div>
               </div>
 
@@ -7308,6 +7761,17 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                     <CheckCircle2 size={18} /> {verifiedBooking && !verifiedBooking.isPaid ? 'COLLECT PAYMENT & CONFIRM ENTRY' : 'CONFIRM ENTRY'}
                   </button>
                 )}
+                {visitorMode === 'website_booking' && (
+                  <>
+
+                    <button disabled={!websiteBookingLead || isSubmittingVisitor || !visitorAccess.modes.walkin_booking || isReadOnlySession} title={isReadOnlySession ? 'Read-only staff view - changes are disabled' : !visitorAccess.modes.walkin_booking ? 'You do not have access to this tab.' : undefined} onClick={handleProcessAction} className="rounded-2xl font-pmedium text-[10px] uppercase tracking-wider flex-1 py-3 bg-green-600 text-white shadow-md shadow-green-200 disabled:bg-gray-300 disabled:shadow-none hover:bg-green-700 transition-all flex items-center justify-center gap-1.5">
+                      <CheckCircle2 size={18} /> {isSubmittingVisitor ? 'CONFIRMING...' : 'CONFIRM ENTRY'}
+                    </button>
+                                        <button disabled={!websiteBookingLead || isSendingInvoiceToWono || websiteBookingLead?.invoiceSentToWono || isReadOnlySession} title={isReadOnlySession ? 'Read-only staff view - changes are disabled' : websiteBookingLead?.invoiceSentToWono ? 'Already sent.' : 'Request payout from WONO for this booking.'} onClick={handleSendInvoiceToWono} className="rounded-2xl font-pmedium text-[10px] uppercase tracking-wider flex-1 py-3 bg-white border border-amber-300 text-amber-700 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-amber-50 transition-all flex items-center justify-center gap-1.5">
+                      <Wallet size={18} /> {isSendingInvoiceToWono ? 'SENDING...' : websiteBookingLead?.invoiceSentToWono ? 'INVOICE SENT' : 'SEND INVOICE TO WONO'}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -7323,8 +7787,12 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                   </div>
                   <div>
                     <p className="text-[10px] font-pmedium uppercase tracking-widest text-emerald-600">Booking Confirmed</p>
-                    <h3 className="mt-0.5 text-lg font-pmedium text-emerald-950">Walk-in booking saved</h3>
-                    <p className="mt-0.5 text-[12px] font-pmedium text-emerald-900/70">A confirmation email with this booking ID has been sent to the visitor.</p>
+                    <h3 className="mt-0.5 text-lg font-pmedium text-emerald-950">{visitorMode === 'website_booking' ? 'Website booking confirmed' : 'Walk-in booking saved'}</h3>
+                    <p className="mt-0.5 text-[12px] font-pmedium text-emerald-900/70">
+                      {bookingConfirmation.emailSent === false
+                        ? 'The booking was created, but its confirmation email could not be sent.'
+                        : 'A confirmation email with this booking ID has been sent to the visitor.'}
+                    </p>
                   </div>
                 </div>
                 <button
@@ -8596,6 +9064,17 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
             </div>
           </div>
         )}
+      {/* MODAL: COWORKING DAY PASS (Daily Flexi Desk) — header "+ Walk-in Day
+          Pass" (blank form) and the per-row "Issue Day Pass" action (pre-filled
+          from the visitor) both land here. On success the pass's DP- badge
+          print preview pops up automatically (inside the modal). */}
+      <DayPassBookingModal
+        isOpen={showDayPassModal}
+        onClose={() => setShowDayPassModal(false)}
+        workspaceId={workspaceId}
+        initialData={dayPassInitialData || undefined}
+        onSuccess={handleDayPassIssued}
+      />
       <ExportReportModal
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}

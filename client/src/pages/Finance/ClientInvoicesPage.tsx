@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ import {
   updateClientInvoice,
   voidClientInvoicePayment,
 } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Client invoices (accounts receivable).
@@ -184,6 +186,10 @@ function Modal({
 const INVOICE_STATUSES = ["All", "Draft", "Issued", "Partially Paid", "Paid", "Overdue", "Cancelled"];
 
 export default function ClientInvoicesPage() {
+  return <FinanceWorkingPageScope>{(scope) => <ClientInvoicesPageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -236,7 +242,7 @@ export default function ClientInvoicesPage() {
     setIsLoading(true);
     setError("");
     try {
-      const data: any = await getClientInvoices({ status, periodKey: period });
+      const data: any = await getClientInvoices({ status, periodKey: period }, workspaceId);
       setInvoices(Array.isArray(data?.invoices) ? data.invoices : []);
       setSummary(data?.summary || {});
     } catch (loadError: any) {
@@ -244,7 +250,7 @@ export default function ClientInvoicesPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [status, period]);
+  }, [status, period, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -289,7 +295,7 @@ export default function ClientInvoicesPage() {
 
   const openEdit = async (invoice: any) => {
     try {
-      const data: any = await getClientInvoice(invoice.id);
+      const data: any = await getClientInvoice(invoice.id, workspaceId);
       const record = data?.invoice;
       setForm({
         id: record.id,
@@ -357,10 +363,10 @@ export default function ClientInvoicesPage() {
         })),
       };
       if (form.id) {
-        await updateClientInvoice(form.id, payload);
+        await updateClientInvoice(form.id, payload, workspaceId);
         toast.success("Invoice updated.");
       } else {
-        await createClientInvoice({ ...payload, status: form.issueNow ? "Issued" : "Draft" });
+        await createClientInvoice({ ...payload, status: form.issueNow ? "Issued" : "Draft" }, workspaceId);
         toast.success(form.issueNow ? "Invoice created and issued." : "Draft invoice saved.");
       }
       setForm(null);
@@ -374,7 +380,7 @@ export default function ClientInvoicesPage() {
 
   const submitIssue = async (invoice: any) => {
     try {
-      await issueClientInvoice(invoice.id);
+      await issueClientInvoice(invoice.id, workspaceId);
       toast.success("Invoice issued.");
       setDetail(null);
       await load();
@@ -398,7 +404,7 @@ export default function ClientInvoicesPage() {
         method: payForm.method,
         reference: payForm.reference,
         note: payForm.note,
-      });
+      }, workspaceId);
       toast.success("Payment recorded and posted to the income ledger.");
       setPayFor(null);
       setDetail(null);
@@ -418,7 +424,7 @@ export default function ClientInvoicesPage() {
     }
     setIsSaving(true);
     try {
-      await voidClientInvoicePayment(voidTarget.invoiceId, voidTarget.paymentId, voidReason.trim());
+      await voidClientInvoicePayment(voidTarget.invoiceId, voidTarget.paymentId, voidReason.trim(), workspaceId);
       toast.success("Payment voided and revenue reversed.");
       setVoidTarget(null);
       setVoidReason("");
@@ -439,7 +445,7 @@ export default function ClientInvoicesPage() {
     }
     setIsSaving(true);
     try {
-      await cancelClientInvoice(cancelFor.id, cancelReason.trim());
+      await cancelClientInvoice(cancelFor.id, cancelReason.trim(), workspaceId);
       toast.success("Invoice cancelled. The record stays for audit.");
       setCancelFor(null);
       setCancelReason("");
@@ -506,26 +512,13 @@ export default function ClientInvoicesPage() {
       <PageFrame>
         <div className="flex flex-col gap-4">
           <ModuleHeader
+            tourId="finance-invoices-page-header"
             icon={Receipt}
             title="Client Invoices"
             subtitle="Core Module | Numbered receivables with tax, ageing and a collections ledger that posts to the books"
             actions={
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-xl shadow-sm">
-                <Receipt size={18} className="text-[#2563EB]" />
-                <select
-                  value={period}
-                  onChange={(event) => setPeriod(event.target.value)}
-                  className="bg-transparent font-pmedium text-[#0F172A] outline-none cursor-pointer border-none text-xs"
-                >
-                  <option value="All">All months</option>
-                  {periodOptions.map((key) => (
-                    <option key={key} value={key}>
-                      {periodLabel(key)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {unitSelector}
               <button
                 type="button"
                 onClick={() => {
@@ -550,6 +543,7 @@ export default function ClientInvoicesPage() {
                     invoices as unknown as Record<string, any>[],
                   );
                 }}
+                data-tour="finance-export"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
               >
                 <Download size={14} /> Export
@@ -573,6 +567,7 @@ export default function ClientInvoicesPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-invoices-page-stats"
             columns={4}
             cards={statCards.map((card) => ({
               label: card.label,
@@ -587,6 +582,8 @@ export default function ClientInvoicesPage() {
 
           {/* ── Invoice table ── */}
           <DataTable
+            tableTourId="finance-invoices-page-records"
+            searchTourId="finance-invoices-page-search"
             rows={visibleInvoices}
             rowKey={(invoice) => String(invoice.id)}
             pageSize={15}
@@ -594,19 +591,34 @@ export default function ClientInvoicesPage() {
             searchValue={search}
             onSearchChange={setSearch}
             searchPlaceholder="Search invoice no., customer, GSTIN"
+            toolbarTourId="finance-invoices-page-filters"
             filters={
-              <select
-                value={status}
-                onChange={(event) => changeStatus(event.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-                aria-label="Filter invoices by status"
-              >
-                {INVOICE_STATUSES.map((option) => (
-                  <option key={option} value={option}>
-                    {option === "All" ? "All statuses" : option}
-                  </option>
-                ))}
-              </select>
+              <>
+                <FilterSelect
+                  aria-label="Filter by month"
+                  value={period}
+                  onChange={(event) => setPeriod(event.target.value)}
+                  leadingIcon={<Receipt size={13} />}
+                >
+                  <option value="All">All months</option>
+                  {periodOptions.map((key) => (
+                    <option key={key} value={key}>
+                      {periodLabel(key)}
+                    </option>
+                  ))}
+                </FilterSelect>
+                <FilterSelect
+                  value={status}
+                  onChange={(event) => changeStatus(event.target.value)}
+                  aria-label="Filter invoices by status"
+                >
+                  {INVOICE_STATUSES.map((option) => (
+                    <option key={option} value={option}>
+                      {option === "All" ? "All statuses" : option}
+                    </option>
+                  ))}
+                </FilterSelect>
+              </>
             }
             toolbarActions={
               <button
@@ -663,7 +675,7 @@ export default function ClientInvoicesPage() {
                   type="button"
                   onClick={async () => {
                     try {
-                      const data: any = await getClientInvoice(invoice.id);
+                      const data: any = await getClientInvoice(invoice.id, workspaceId);
                       setDetail(data?.invoice || null);
                     } catch (detailError: any) {
                       toast.error(errorMessage(detailError, "Could not open this invoice."));
@@ -971,7 +983,7 @@ export default function ClientInvoicesPage() {
                 type="button"
                 onClick={async () => {
                   try {
-                    await downloadClientInvoicePdf(detail.id, `${detail.invoiceNumber || "invoice"}.pdf`);
+                    await downloadClientInvoicePdf(detail.id, `${detail.invoiceNumber || "invoice"}.pdf`, workspaceId);
                   } catch (pdfError: any) {
                     toast.error(errorMessage(pdfError, "Could not generate the invoice PDF."));
                   }

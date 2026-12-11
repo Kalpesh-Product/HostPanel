@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -41,6 +42,7 @@ import {
   voidLandlordRentPayment,
 } from "@/services/finance";
 import { applyFinanceLandlordEscalation, uploadLandlordAgreement } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Landlord Payables — the rent the workspace OWES to the owners of the spaces
@@ -226,6 +228,10 @@ function Modal({
 }
 
 export default function LandlordPayablesPage() {
+  return <FinanceWorkingPageScope>{(scope) => <LandlordPayablesPageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function LandlordPayablesPageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, {
@@ -285,8 +291,8 @@ export default function LandlordPayablesPage() {
     if (period !== "All") query.periodKey = period;
 
     const [payablesResult, landlordsResult] = await Promise.allSettled([
-      getLandlordRentRecords(query),
-      getFinanceLandlords({ status: "All" }),
+      getLandlordRentRecords(query, workspaceId),
+      getFinanceLandlords({ status: "All" }, workspaceId),
     ]);
 
     if (payablesResult.status === "fulfilled") {
@@ -312,7 +318,7 @@ export default function LandlordPayablesPage() {
     }
 
     setIsLoading(false);
-  }, [period]);
+  }, [period, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -390,23 +396,23 @@ export default function LandlordPayablesPage() {
         ...(landlordForm.editingId ? { status: landlordForm.status } : {}),
       };
       if (landlordForm.editingId) {
-        await updateFinanceLandlord(landlordForm.editingId, payload);
+        await updateFinanceLandlord(landlordForm.editingId, payload, workspaceId);
         // The signed copy is uploaded after the record exists, so a failed
         // upload can never leave a landlord row pointing at a dead key.
         if (agreementFile) {
           try {
-            await uploadLandlordAgreement(landlordForm.editingId, agreementFile);
+            await uploadLandlordAgreement(landlordForm.editingId, agreementFile, workspaceId);
           } catch (uploadError: any) {
             toast.error(errorMessage(uploadError, "Landlord saved, but the agreement file did not upload."));
           }
         }
         toast.success("Landlord updated.");
       } else {
-        const created: any = await createFinanceLandlord(payload);
+        const created: any = await createFinanceLandlord(payload, workspaceId);
         const newLandlordId = created?.landlord?.id || created?.landlord?._id || created?.id;
         if (agreementFile && newLandlordId) {
           try {
-            await uploadLandlordAgreement(String(newLandlordId), agreementFile);
+            await uploadLandlordAgreement(String(newLandlordId), agreementFile, workspaceId);
           } catch (uploadError: any) {
             toast.error(errorMessage(uploadError, "Landlord saved, but the agreement file did not upload."));
           }
@@ -427,7 +433,7 @@ export default function LandlordPayablesPage() {
     const archived = landlord.status !== "Archived";
     setIsSaving(true);
     try {
-      await archiveFinanceLandlord(landlord.id, archived);
+      await archiveFinanceLandlord(landlord.id, archived, workspaceId);
       toast.success(archived ? "Landlord archived." : "Landlord reactivated.");
       await load();
     } catch (error: any) {
@@ -452,7 +458,7 @@ export default function LandlordPayablesPage() {
         taxPercent: Number(rentForm.taxPercent || 0),
         dueDate: rentForm.dueDate || undefined,
         notes: rentForm.notes,
-      });
+      }, workspaceId);
       toast.success("Rent payable raised.");
       setRentForm(null);
       await load();
@@ -466,7 +472,7 @@ export default function LandlordPayablesPage() {
   const generateMonth = async () => {
     setIsSaving(true);
     try {
-      const result: any = await generateLandlordRentMonth(period === "All" ? currentPeriodKey() : period);
+      const result: any = await generateLandlordRentMonth(period === "All" ? currentPeriodKey() : period, workspaceId);
       toast.success(result?.message || "Month raised.");
       await load();
     } catch (error: any) {
@@ -486,7 +492,7 @@ export default function LandlordPayablesPage() {
         method: paymentForm.method,
         reference: paymentForm.reference,
         note: paymentForm.note,
-      });
+      }, workspaceId);
       toast.success("Payment recorded.");
       setPaymentFor(null);
       setPaymentForm(EMPTY_PAYMENT_FORM);
@@ -507,7 +513,7 @@ export default function LandlordPayablesPage() {
         amount: Number(editRentForm.amount || 0),
         dueDate: editRentForm.dueDate || undefined,
         notes: editRentForm.notes,
-      });
+      }, workspaceId);
       toast.success("Rent payable updated.");
       setEditRentFor(null);
       setDetail(null);
@@ -527,7 +533,7 @@ export default function LandlordPayablesPage() {
     }
     setIsSaving(true);
     try {
-      await voidLandlordRentPayment(voidTarget.rentId, voidTarget.paymentId, voidReason.trim());
+      await voidLandlordRentPayment(voidTarget.rentId, voidTarget.paymentId, voidReason.trim(), workspaceId);
       toast.success("Payment voided. The balance is open again.");
       setVoidTarget(null);
       setVoidReason("");
@@ -586,7 +592,7 @@ export default function LandlordPayablesPage() {
   const applyEscalation = async (landlordId: string) => {
     setIsSaving(true);
     try {
-      const result: any = await applyFinanceLandlordEscalation(landlordId);
+      const result: any = await applyFinanceLandlordEscalation(landlordId, workspaceId);
       toast.success(`Rent escalated to ${result?.newRent ?? "the new amount"}.`);
       setLandlordForm(null);
       await load();
@@ -717,14 +723,20 @@ export default function LandlordPayablesPage() {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={tab} className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           <ModuleHeader
+            tourId="finance-landlord-page-header"
             icon={CreditCard}
             title="Landlord Payables"
             subtitle="Core Module | Rent payable to property owners, with a lease register and an append-only payment ledger"
-            actions={<ReportExportButton onClick={handleExport} />}
+            actions={
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                {unitSelector}
+                <ReportExportButton data-tour="finance-export" onClick={handleExport} />
+              </div>
+            }
           />
 
           {error ? (
@@ -742,6 +754,7 @@ export default function LandlordPayablesPage() {
 
           {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
           <div
+            data-tour="finance-landlord-page-tabs"
             className={
               isDedicatedRoute
                 ? "hidden"
@@ -781,6 +794,7 @@ export default function LandlordPayablesPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-landlord-page-stats"
             columns={4}
             cards={statCards.map((card) => ({
               label: card.label,
@@ -796,6 +810,8 @@ export default function LandlordPayablesPage() {
           {/* ── Payables table ── */}
           {tab === "payables" ? (
             <DataTable
+              tableTourId="finance-landlord-page-records"
+              searchTourId="finance-landlord-page-search"
               rows={visiblePayables}
               rowKey={(record) => String(record.id || record.recordId)}
               pageSize={15}
@@ -803,12 +819,13 @@ export default function LandlordPayablesPage() {
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search landlord, property, unit, reference"
+              toolbarTourId="finance-landlord-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by month"
                     value={period}
                     onChange={(event) => setPeriod(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All months</option>
                     {periodOptions.map((key) => (
@@ -816,18 +833,18 @@ export default function LandlordPayablesPage() {
                         {periodLabel(key)}
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={status}
                     onChange={(event) => setStatus(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All statuses</option>
                     <option value="Due">Due</option>
                     <option value="Partial">Partially paid</option>
                     <option value="Paid">Paid</option>
                     <option value="Overdue">Overdue</option>
-                  </select>
+                  </FilterSelect>
                 </>
               }
               toolbarActions={
@@ -921,6 +938,8 @@ export default function LandlordPayablesPage() {
           ) : (
             /* ── Landlords table ── */
             <DataTable
+              tableTourId="finance-landlord-page-records"
+              searchTourId="finance-landlord-page-search"
               rows={visibleLandlords}
               rowKey={(landlord) => String(landlord.id)}
               pageSize={15}
@@ -928,12 +947,13 @@ export default function LandlordPayablesPage() {
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search name, property, agreement no."
+              toolbarTourId="finance-landlord-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by month"
                     value={period}
                     onChange={(event) => setPeriod(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All months</option>
                     {periodOptions.map((key) => (
@@ -941,17 +961,17 @@ export default function LandlordPayablesPage() {
                         {periodLabel(key)}
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={status}
                     onChange={(event) => setStatus(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All statuses</option>
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                     <option value="Archived">Archived</option>
-                  </select>
+                  </FilterSelect>
                 </>
               }
               toolbarActions={

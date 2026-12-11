@@ -42,18 +42,33 @@ export type RoomStayAdditionalGuest = {
   gender: string;
 };
 
+export type RoomStayBookingRoom = {
+  _id: string;
+  name: string;
+  capacity: number;
+  pricePerNight: number;
+  floor: string;
+  wing: string;
+  chargesSecurityDeposit: boolean;
+  securityDepositAmount: number;
+};
+
 export type RoomStayBooking = {
   _id: string;
   bookingNumber: number;
-  roomId: string;
+  bookingCode?: string;
+  // Populated by listRoomBookings — a plain id string only if that room was
+  // since deleted (Mongoose leaves the raw ObjectId when populate finds nothing).
+  roomId: RoomStayBookingRoom | string;
   roomType: GuestRoomType;
   bookingSource: RoomStayBookingSource;
   bedNumber: number | null;
   bedCount: number;
   bedNumbers: number[];
   guestName: string;
-  guestPhone: string;
   guestEmail: string;
+  guestPhone: string;
+  attendees: number;
   guestAge: number | null;
   guestCountry: string;
   guestState: string;
@@ -90,8 +105,13 @@ export type RoomStayBooking = {
   securityDepositAmount: number;
   securityDepositCollected: number;
   securityDepositPaymentMethod: string;
+  securityDepositTxn: string;
   securityDepositProof: RoomStayFileAttachment | null;
-  securityDepositRefunded: boolean;
+  securityDepositDeductions: number;
+  securityDepositDeductionReason: string;
+  securityDepositRefunded: number;
+  securityDepositRefundMethod: string;
+  securityDepositRefundTxn: string;
   actualCheckInAt: string | null;
   actualCheckOutAt: string | null;
   lateFeeAmount: number;
@@ -169,8 +189,65 @@ export const createRoomBooking = async (payload: {
 export const updateRoomBookingStatus = async (bookingId: string, status: RoomStayStatus, reason?: string) =>
   axiosPrivate.patch(`/api/v1/room-stays/bookings/${bookingId}/status`, { status, reason });
 
+export const checkInRoomStayBooking = async (
+  bookingId: string,
+  payload: {
+    // Front desk can correct/complete the primary guest's contact details at
+    // check-in (a website booking arrives with minimal data).
+    guestName: string;
+    guestPhone: string;
+    guestEmail?: string;
+    additionalGuests?: RoomStayAdditionalGuest[];
+    notes?: string;
+    idProofType: string;
+    idProofNumber: string;
+    // Optional when the booking already has an ID proof file on record
+    // (a walk-in booking collects it at creation) — only a website booking
+    // needs one uploaded here.
+    idProofFile?: File | null;
+    guestAge: number;
+    guestGender: string;
+    guestCountry: string;
+    guestState: string;
+    guestCity: string;
+    guestAddress: string;
+    emergencyContactName?: string;
+    emergencyContactPhone?: string;
+    securityDepositCollected?: number;
+    securityDepositPaymentMethod?: string;
+    securityDepositTxn?: string;
+    securityDepositProof?: File | null;
+  },
+) => {
+  const formData = new FormData();
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value === undefined || value === null) return;
+    if (value instanceof File) formData.append(key, value);
+    // Multipart carries no structured types — arrays (additionalGuests) go
+    // through as stringified JSON, the same way createRoomBooking sends them.
+    else if (Array.isArray(value) || typeof value === "object") formData.append(key, JSON.stringify(value));
+    else formData.append(key, String(value));
+  });
+  return axiosPrivate.patch(`/api/v1/room-stays/bookings/${bookingId}/check-in`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+};
+
+export const checkOutRoomStayBooking = async (
+  bookingId: string,
+  payload: {
+    deductions?: number;
+    deductionReason?: string;
+    refundMethod?: string;
+    refundTxn?: string;
+  },
+) => axiosPrivate.patch(`/api/v1/room-stays/bookings/${bookingId}/check-out`, payload);
+
 export const extendRoomBooking = async (bookingId: string, checkOut: string) =>
   axiosPrivate.patch(`/api/v1/room-stays/bookings/${bookingId}/extend`, { checkOut });
+
+export const sendRoomStayConfirmationEmail = async (bookingId: string) =>
+  axiosPrivate.post(`/api/v1/room-stays/bookings/${bookingId}/send-confirmation`);
 
 export const getRoomStayCheckTimes = async () => axiosPrivate.get("/api/v1/room-stays/check-times");
 

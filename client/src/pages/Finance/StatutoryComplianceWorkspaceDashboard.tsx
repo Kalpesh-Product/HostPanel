@@ -259,6 +259,7 @@ export default function StatutoryComplianceWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-statutory-banner"
         title="Statutory & Compliance"
         description="Track statutory filings, signed agreements, and audit activity."
         tags={[
@@ -269,6 +270,7 @@ export default function StatutoryComplianceWorkspaceDashboard() {
         image={complianceBannerImage}
         rightSlot={
           <UnitScopeSelector
+            tourId="finance-unit-scope"
             value={unitScope}
             onChange={setUnitScope}
             variant="banner"
@@ -280,6 +282,7 @@ export default function StatutoryComplianceWorkspaceDashboard() {
       ) : (
         <div className="mb-6">
           <MetricCardGrid
+            tourId="finance-statutory-stats"
             columns={4}
             cards={[
               {
@@ -377,6 +380,7 @@ export default function StatutoryComplianceWorkspaceDashboard() {
 
       <div className="mb-6">
         <ModuleGridSection
+          tourId="finance-statutory-modules"
           title="Statutory & Compliance modules"
           description="Every register behind this module is one click away."
           items={[
@@ -420,6 +424,7 @@ export default function StatutoryComplianceWorkspaceDashboard() {
         <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-statutory-outflow"
               title="Statutory outflow by type"
               subtitle="Settled filings against obligations still open, per statutory head."
             >
@@ -444,6 +449,7 @@ export default function StatutoryComplianceWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-statutory-status"
               title="Filing compliance status"
               subtitle="Every obligation grouped by where it stands today."
             >
@@ -474,6 +480,7 @@ export default function StatutoryComplianceWorkspaceDashboard() {
             </DashboardSection>
           </div>
           <DashboardSection
+            dataTour="finance-statutory-deadlines"
             title="Upcoming and overdue statutory deadlines"
             subtitle="Open filings ordered by due date, so nothing lapses into a penalty."
             bodyClassName="max-h-[420px] overflow-y-auto p-0"

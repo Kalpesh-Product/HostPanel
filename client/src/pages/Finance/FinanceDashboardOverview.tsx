@@ -292,7 +292,7 @@ export function FinanceDashboardWidgets() {
               </h3>
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <MetricTile icon={Wallet} label="Net Payable" value={fmtINR(netPayable, workspacePreferences.currency)} sub={`${employeesPaid}/${payrollEmployees.length} employees paid`} route="/department-accesses/finance-department/billing-payments" color="#7c3aed" />
             <MetricTile icon={UserCheck} label="Employees Paid" value={`${employeesPaid}/${payrollEmployees.length}`} sub={`${employeesPending} pending`} route="/department-accesses/finance-department/billing-payments" color="#22c55e" />
             <MetricTile icon={CreditCard} label="Security Deposits" value={`${depositsPaid}/${billing.length}`} sub={`${depositsPending} pending`} route="/department-accesses/finance-department/billing-payments" color="#1E3D73" />
@@ -464,7 +464,9 @@ export function FinanceDashboardWidgets() {
         </ActivityPanel>
       </div>
 
-      <DepartmentBudgetPanel department="Finance" title="Finance Budget vs Spend" />
+      <div data-tour="finance-budget">
+        <DepartmentBudgetPanel department="Finance" title="Finance Budget vs Spend" />
+      </div>
     </div>
   );
 }

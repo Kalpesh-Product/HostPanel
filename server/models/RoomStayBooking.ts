@@ -9,6 +9,7 @@ export type RoomStayBookingSource = (typeof ROOM_STAY_BOOKING_SOURCES)[number];
 export interface IRoomStayBooking extends Document {
     workspaceId: mongoose.Types.ObjectId;
     bookingNumber: number;
+    bookingCode?: string;
     roomId: mongoose.Types.ObjectId;
     roomType: "Room" | "Dorm";
     bookingSource: RoomStayBookingSource;
@@ -16,8 +17,9 @@ export interface IRoomStayBooking extends Document {
     bedCount: number;
     bedNumbers: number[];
     guestName: string;
-    guestPhone: string;
     guestEmail: string;
+    guestPhone: string;
+    attendees: number;
     guestAge?: number | null;
     guestCountry: string;
     guestState: string;
@@ -46,6 +48,7 @@ export interface IRoomStayBooking extends Document {
     taxRatePercent: number;
     taxAmount: number;
     total: number;
+    currency: string;
     status: RoomStayStatus;
     notes: string;
     cancelReason: string;
@@ -63,12 +66,19 @@ export interface IRoomStayBooking extends Document {
     securityDepositAmount: number;
     securityDepositCollected: number;
     securityDepositPaymentMethod: string;
+    securityDepositTxn: string;
     securityDepositProof?: {
         fileName: string;
         fileUrl: string;
         publicId: string;
     } | null;
-    securityDepositRefunded: boolean;
+    // Check-out settlement — how much of securityDepositCollected actually
+    // went back to the guest, after any damage/penalty deduction.
+    securityDepositDeductions: number;
+    securityDepositDeductionReason: string;
+    securityDepositRefunded: number;
+    securityDepositRefundMethod: string;
+    securityDepositRefundTxn: string;
     actualCheckInAt?: Date | null;
     actualCheckOutAt?: Date | null;
     lateFeeAmount: number;
@@ -86,6 +96,9 @@ const roomStayBookingSchema = new Schema<IRoomStayBooking>(
             index: true,
         },
         bookingNumber: { type: Number, required: true, index: true },
+        // New bookings always receive a code. Keep this optional so legacy stay
+        // records can still be updated (check-in, checkout, cancellation).
+        bookingCode: { type: String, trim: true, unique: true, sparse: true },
         roomId: { type: Schema.Types.ObjectId, ref: "Resource", required: true, index: true },
         roomType: { type: String, required: true, enum: ["Room", "Dorm"] },
         bookingSource: { type: String, enum: ROOM_STAY_BOOKING_SOURCES, default: "Walk-in", index: true },
@@ -96,8 +109,9 @@ const roomStayBookingSchema = new Schema<IRoomStayBooking>(
         bedCount: { type: Number, default: 1, min: 1 },
         bedNumbers: { type: [Number], default: [] },
         guestName: { type: String, required: true, trim: true, maxlength: 160 },
+        guestEmail: { type: String, trim: true, lowercase: true, default: "", maxlength: 160, index: true },
         guestPhone: { type: String, trim: true, default: "", maxlength: 40 },
-        guestEmail: { type: String, trim: true, lowercase: true, default: "", maxlength: 160 },
+        attendees: { type: Number, required: true, min: 1, default: 1 },
         guestAge: { type: Number, min: 1, max: 120, default: null },
         guestCountry: { type: String, trim: true, default: "", maxlength: 100 },
         guestState: { type: String, trim: true, default: "", maxlength: 100 },
@@ -138,6 +152,7 @@ const roomStayBookingSchema = new Schema<IRoomStayBooking>(
         taxRatePercent: { type: Number, min: 0, max: 100, default: 0 },
         taxAmount: { type: Number, min: 0, default: 0 },
         total: { type: Number, required: true, min: 0 },
+        currency: { type: String, trim: true, uppercase: true, default: "INR", maxlength: 3 },
         status: { type: String, enum: ROOM_STAY_STATUSES, default: "Booked", index: true },
         notes: { type: String, trim: true, default: "", maxlength: 500 },
         cancelReason: { type: String, trim: true, default: "", maxlength: 500 },
@@ -164,6 +179,7 @@ const roomStayBookingSchema = new Schema<IRoomStayBooking>(
         securityDepositAmount: { type: Number, min: 0, default: 0 },
         securityDepositCollected: { type: Number, min: 0, default: 0 },
         securityDepositPaymentMethod: { type: String, trim: true, default: "", maxlength: 40 },
+        securityDepositTxn: { type: String, trim: true, default: "", maxlength: 120 },
         securityDepositProof: {
             type: new Schema(
                 {
@@ -175,7 +191,11 @@ const roomStayBookingSchema = new Schema<IRoomStayBooking>(
             ),
             default: null,
         },
-        securityDepositRefunded: { type: Boolean, default: false },
+        securityDepositDeductions: { type: Number, min: 0, default: 0 },
+        securityDepositDeductionReason: { type: String, trim: true, default: "", maxlength: 300 },
+        securityDepositRefunded: { type: Number, min: 0, default: 0 },
+        securityDepositRefundMethod: { type: String, trim: true, default: "", maxlength: 40 },
+        securityDepositRefundTxn: { type: String, trim: true, default: "", maxlength: 120 },
         actualCheckInAt: { type: Date, default: null },
         actualCheckOutAt: { type: Date, default: null },
         lateFeeAmount: { type: Number, min: 0, default: 0 },

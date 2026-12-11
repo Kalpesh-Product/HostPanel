@@ -148,6 +148,26 @@ const visitorLogSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+    visitDate: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    leadId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "WebsiteLead",
+      default: null,
+      index: true,
+    },
+    approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "HostUser",
+      default: null,
+    },
+    approvedAt: {
+      type: Date,
+      default: null,
+    },
     approvalStatus: {
       type: String,
       enum: ["pending", "approved", "rejected"],
@@ -207,6 +227,17 @@ const visitorLogSchema = new mongoose.Schema(
       type: String,
       default: "frontdesk",
       trim: true,
+    },
+    // Pre-registered visit slot for a website "Schedule a Visit" / tour lead.
+    // Without these a tour accepted today would look like it was expected
+    // today, no matter which day the guest actually picked.
+    scheduledDate: { type: Date, default: null, index: true },
+    scheduledTime: { type: String, default: "", trim: true },
+    leadId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "WebsiteLead",
+      default: null,
+      index: true,
     },
   },
   { timestamps: true },

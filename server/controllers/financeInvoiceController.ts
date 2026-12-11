@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { Request, Response, NextFunction } from "express";
+import { resolveFinanceWorkspaceId } from "../utils/workspaceScope.js";
 import {
   listClientInvoices,
   getClientInvoiceDetail,
@@ -12,20 +13,14 @@ import {
   buildClientInvoicePdf,
 } from "../services/financeInvoiceService.js";
 
-function getWorkspaceId(req: Request) {
-  return (req as any)?.workspaceMembership?.workspace
-    ? (req as any).workspaceMembership.workspace
-    : null;
-}
-
 function getUserId(req: Request) {
   const user = (req as any).user;
   if (!user) return null;
   return user.id || user._id || user;
 }
 
-function requireScope(req: Request, res: Response): { workspaceId: any; userId: any } | null {
-  const workspaceId = getWorkspaceId(req);
+async function requireScope(req: Request, res: Response): Promise<{ workspaceId: any; userId: any } | null> {
+  const workspaceId = await resolveFinanceWorkspaceId(req);
   const userId = getUserId(req);
   if (!workspaceId) {
     res.status(401).json({ message: "Unauthorized: workspace not resolved." });
@@ -40,7 +35,7 @@ function requireScope(req: Request, res: Response): { workspaceId: any; userId: 
 
 export async function getClientInvoices(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await listClientInvoices(scope.workspaceId, scope.userId, req.query || {});
@@ -57,7 +52,7 @@ export async function getClientInvoices(req: Request, res: Response, next: NextF
 
 export async function getClientInvoice(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const invoiceId = String(req.params.invoiceId || "").trim();
@@ -77,7 +72,7 @@ export async function getClientInvoice(req: Request, res: Response, next: NextFu
 
 export async function createClientInvoiceHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const result = await createClientInvoice({
@@ -98,7 +93,7 @@ export async function createClientInvoiceHandler(req: Request, res: Response, ne
 
 export async function updateClientInvoiceHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const invoiceId = String(req.params.invoiceId || "").trim();
@@ -123,7 +118,7 @@ export async function updateClientInvoiceHandler(req: Request, res: Response, ne
 
 export async function issueClientInvoiceHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const invoiceId = String(req.params.invoiceId || "").trim();
@@ -147,7 +142,7 @@ export async function issueClientInvoiceHandler(req: Request, res: Response, nex
 
 export async function recordClientInvoicePaymentHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const invoiceId = String(req.params.invoiceId || "").trim();
@@ -172,7 +167,7 @@ export async function recordClientInvoicePaymentHandler(req: Request, res: Respo
 
 export async function voidClientInvoicePaymentHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const invoiceId = String(req.params.invoiceId || "").trim();
@@ -200,7 +195,7 @@ export async function voidClientInvoicePaymentHandler(req: Request, res: Respons
 
 export async function downloadClientInvoicePdf(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const invoiceId = String(req.params.invoiceId || "").trim();
@@ -223,7 +218,7 @@ export async function downloadClientInvoicePdf(req: Request, res: Response, next
 
 export async function cancelClientInvoiceHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const scope = requireScope(req, res);
+    const scope = await requireScope(req, res);
     if (!scope) return;
 
     const invoiceId = String(req.params.invoiceId || "").trim();

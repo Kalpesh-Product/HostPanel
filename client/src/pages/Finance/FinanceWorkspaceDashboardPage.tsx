@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  AlertTriangle,
   Banknote,
   Calculator,
   CheckCircle2,
@@ -17,14 +16,16 @@ import {
   WalletCards,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
-import PageFrame from "../../components/Pages/PageFrame";
+import UnitScopeSelector, { type UnitOption, type UnitScope } from "../../components/UnitScopeSelector";
 import financeBannerImage from "../../assets/finance-dashboard-banner.webp";
 import { DEFAULT_FISCAL_YEAR } from "../../features/finance/utils/fiscalYear";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
+import useAuth from "../../hooks/useAuth";
+import { getStoredUser } from "../../lib/auth-session";
 import {
   getFinanceIncomeLedger,
   getFinanceRevenueEntries,
@@ -37,6 +38,9 @@ import {
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
 import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
+import { DashboardBanner } from "../Administration/AdministrationModuleDashboardShared";
+import { FinanceDashboardFrame, FinanceDashboardLoading, financeShare, mergeFinanceSnapshotsAcrossUnits } from "./FinanceModuleDashboardShared";
 
 type Row = Record<string, any>;
 type DashboardData = {
@@ -213,16 +217,21 @@ function Panel({
   subtitle,
   action,
   bodyClassName = "p-5",
+  dataTour,
   children,
 }: {
   title: string;
   subtitle?: string;
   action?: ReactNode;
   bodyClassName?: string;
+  dataTour?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section
+      data-tour={dataTour}
+      className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
@@ -236,48 +245,6 @@ function Panel({
       </div>
       <div className={bodyClassName}>{children}</div>
     </section>
-  );
-}
-function Stat({
-  icon,
-  label: title,
-  value,
-  sub,
-  state = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: ReactNode;
-  sub: string;
-  state?: "default" | "success" | "attention";
-}) {
-  const styles = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[state]}`}>
-      <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${styles[state]}`}
-      >
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {title}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
   );
 }
 function Table({
@@ -323,25 +290,37 @@ function Table({
 
 export default function FinanceWorkspaceDashboardPage() {
   const access = useDashboardAccess();
+  const { auth } = useAuth();
+  const user = useMemo(() => (getStoredUser() ?? auth?.user) as {
+    workspaceMembership?: { role?: string };
+    role?: string;
+    primaryWorkspace?: string;
+    accessibleWorkspaces?: UnitOption[];
+  } | null, [auth?.user]);
+  const isFounder = isFounderFinanceRole(user?.workspaceMembership?.role || user?.role || "");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
   const [data, setData] = useState<DashboardData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const refreshDashboard = () => setRefresh((value) => value + 1);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError("");
-    Promise.allSettled([
-      getFinanceSnapshot(DEFAULT_FISCAL_YEAR),
-      getTenantBillingSnapshot({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getTenantRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getVirtualOfficeRentRecords({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getFinanceIncomeLedger({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getFinanceRevenueEntries({ fiscalYear: DEFAULT_FISCAL_YEAR }),
-      getPayrollSnapshot(),
-    ]).then((results) => {
-      if (cancelled) return;
+    const loadUnit = async (workspaceId?: string) => {
+      const unitParams = workspaceId ? { workspaceId } : undefined;
+      const params = { fiscalYear: DEFAULT_FISCAL_YEAR, ...unitParams };
+      const results = await Promise.allSettled([
+        getFinanceSnapshot(DEFAULT_FISCAL_YEAR, workspaceId),
+        getTenantBillingSnapshot(params),
+        getTenantRentRecords(params),
+        getVirtualOfficeRentRecords(params),
+        getFinanceIncomeLedger(params),
+        getFinanceRevenueEntries(params),
+        getPayrollSnapshot(unitParams),
+      ]);
       const get = (index: number) =>
         results[index].status === "fulfilled"
           ? (results[index] as PromiseFulfilledResult<any>).value || {}
@@ -349,7 +328,7 @@ export default function FinanceWorkspaceDashboardPage() {
       const rent = get(2);
       const virtualRent = get(3);
       const payroll = get(6);
-      setData({
+      const data: DashboardData = {
         snapshot: get(0),
         billing: list(get(1)?.records || get(1)?.billing || get(1)),
         rents: [
@@ -359,9 +338,37 @@ export default function FinanceWorkspaceDashboardPage() {
         income: list(get(4)?.entries || get(4)?.records || get(4)),
         revenue: list(get(5)?.entries || get(5)?.records || get(5)),
         payroll: list(payroll?.currentCycle?.employees || payroll?.employees),
-      });
+      };
+      return { data, failed: results.some((result) => result.status === "rejected") };
+    };
+
+    const units = user?.accessibleWorkspaces ?? [];
+    const selectedUnit = isFounder ? units.find((unit) => unit.id === unitScope) : undefined;
+    const combinedUnits = isFounder && unitScope === "all" && units.length > 1 ? units : [];
+    const requests = combinedUnits.length
+      ? combinedUnits.map((unit) => loadUnit(unit.id))
+      : [loadUnit(selectedUnit?.id)];
+
+    Promise.all(requests).then((results) => {
+      if (cancelled) return;
+      if (combinedUnits.length) {
+        setData({
+          snapshot: mergeFinanceSnapshotsAcrossUnits(combinedUnits.map((unit, index) => ({
+            unitId: unit.id,
+            unitName: unit.workspaceName,
+            snapshot: results[index].data.snapshot,
+          }))),
+          billing: results.flatMap(({ data }) => data.billing),
+          rents: results.flatMap(({ data }) => data.rents),
+          income: results.flatMap(({ data }) => data.income),
+          revenue: results.flatMap(({ data }) => data.revenue),
+          payroll: results.flatMap(({ data }) => data.payroll),
+        });
+      } else {
+        setData(results[0].data);
+      }
       setError(
-        results.some((result) => result.status === "rejected")
+        results.some(({ failed }) => failed)
           ? "Some budget, billing, revenue, or payroll data could not be refreshed."
           : "",
       );
@@ -370,7 +377,7 @@ export default function FinanceWorkspaceDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [refresh]);
+  }, [isFounder, refresh, unitScope, user]);
 
   const modules = useMemo(() => {
     if (access.isLoading) return [...MODULES];
@@ -467,6 +474,12 @@ export default function FinanceWorkspaceDashboardPage() {
     const paid = data.payroll.filter((row) => isPaid(status(row))).length;
     return { total, paid, pending: Math.max(0, data.payroll.length - paid) };
   }, [data.payroll]);
+  const totalRequestsCount = useMemo(
+    () =>
+      list(data.snapshot.annualRequests).length +
+      list(data.snapshot.extraRequests).length,
+    [data.snapshot],
+  );
   const pendingApprovals = useMemo(
     () =>
       [
@@ -475,6 +488,10 @@ export default function FinanceWorkspaceDashboardPage() {
       ].filter((row) => /pending|discuss|review/i.test(row.status || "Pending"))
         .length,
     [data.snapshot],
+  );
+  const paidRentCount = useMemo(
+    () => data.rents.filter((row) => isPaid(status(row))).length,
+    [data.rents],
   );
   const monthlyRevenue = useMemo(() => {
     const now = new Date();
@@ -541,192 +558,157 @@ export default function FinanceWorkspaceDashboardPage() {
   };
 
   return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={financeBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
+    <FinanceDashboardFrame
+      loadError={error ? `${error} Existing values may be incomplete.` : ""}
+      onRefresh={refreshDashboard}
+    >
+        <DashboardBanner
+          dataTour="finance-dept-banner"
+          title="Finance"
+          description="Budget control, collections, payroll, accounting, and approval visibility across the workspace."
+          tags={["Budgets", "Collections", "Payroll", "Accounting"]}
+          image={financeBannerImage}
+          rightSlot={isFounder ? (
+            <UnitScopeSelector
+              tourId="finance-unit-scope"
+              value={unitScope}
+              onChange={(scope) => {
+                setLoading(true);
+                setUnitScope(scope);
               }}
+              variant="banner"
             />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
-              <h1 className="text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Finance</span>{" "}
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-md text-[11px] font-pmedium leading-5 text-slate-500">
-                Budget control, collections, payroll, accounting, and approval
-                visibility across the workspace.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Budgets", "Collections", "Payroll", "Accounting"].map(
-                  (item) => (
-                    <span
-                      key={item}
-                      className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                    >
-                      {item}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-        {error ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
-            <AlertTriangle size={16} />
-            {error} Existing values may be incomplete.
-          </div>
-        ) : null}
+          ) : undefined}
+        />
         {loading || access.isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 8 }, (_, key) => (
-              <div
-                key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
-              />
-            ))}
-          </div>
+          <FinanceDashboardLoading />
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat
-              icon={<PiggyBank size={20} />}
-              label="Projected budget"
-              value={money(budget.projected)}
-              sub={`${DEFAULT_FISCAL_YEAR} department plans`}
-            />
-            <Stat
-              icon={<TrendingDown size={20} />}
-              label="Actual spent"
-              value={money(budget.actual)}
-              sub={`${budget.utilization}% of projected budget used`}
-              state={budget.utilization > 90 ? "attention" : "default"}
-            />
-            <Stat
-              icon={<WalletCards size={20} />}
-              label="Budget remaining"
-              value={money(budget.remaining)}
-              sub="Projected less actual spend"
-              state={budget.remaining ? "success" : "attention"}
-            />
-            <Stat
-              icon={<IndianRupee size={20} />}
-              label="Revenue collected"
-              value={money(collected)}
-              sub={`${ledger.length} finance entries`}
-              state="success"
-            />
-            <Stat
-              icon={<Clock3 size={20} />}
-              label="Receivables pending"
-              value={money(pendingRent)}
-              sub={`${data.rents.length} current rent records`}
-              state={pendingRent ? "attention" : "success"}
-            />
-            <Stat
-              icon={<CreditCard size={20} />}
-              label="Deposits received"
-              value={money(depositAmount)}
-              sub={`${paidDeposits.length}/${data.billing.length} deposits paid`}
-              state={
-                paidDeposits.length < data.billing.length
-                  ? "attention"
-                  : "success"
-              }
-            />
-            <Stat
-              icon={<Banknote size={20} />}
-              label="Payroll payable"
-              value={money(payroll.total)}
-              sub={`${payroll.paid}/${data.payroll.length} employees processed`}
-              state={payroll.pending ? "attention" : "success"}
-            />
-            <Stat
-              icon={<CircleDollarSign size={20} />}
-              label="Approval queue"
-              value={pendingApprovals}
-              sub="Annual and extra-budget requests"
-              state={pendingApprovals ? "attention" : "success"}
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="finance-dept-stats"
+              columns={4}
+              cards={[
+                {
+                  label: "Projected budget",
+                  value: money(budget.projected),
+                  note: `${DEFAULT_FISCAL_YEAR} department plans`,
+                  icon: PiggyBank,
+                  tone: "blue",
+                  badge: `${plans.length} Plans`,
+                  progress: 100,
+                },
+                {
+                  label: "Actual spent",
+                  value: money(budget.actual),
+                  note: `${budget.utilization}% of projected budget used`,
+                  icon: TrendingDown,
+                  tone: budget.utilization > 90 ? "amber" : "blue",
+                  badge: `${budget.utilization}% used`,
+                  progress: budget.utilization,
+                },
+                {
+                  label: "Budget remaining",
+                  value: money(budget.remaining),
+                  note: "Projected less actual spend",
+                  icon: WalletCards,
+                  tone: budget.remaining ? "emerald" : "amber",
+                  badge: budget.remaining ? "Left" : "Spent",
+                  progress: Math.max(0, 100 - budget.utilization),
+                },
+                {
+                  label: "Revenue collected",
+                  value: money(collected),
+                  note: `${ledger.length} finance entries`,
+                  icon: IndianRupee,
+                  tone: "emerald",
+                  badge: `${ledger.length} Entries`,
+                  progress: 100,
+                },
+                {
+                  label: "Receivables pending",
+                  value: money(pendingRent),
+                  note: `${data.rents.length} current rent records`,
+                  icon: Clock3,
+                  tone: pendingRent ? "amber" : "emerald",
+                  badge: pendingRent ? "Pending" : "Clear",
+                  progress: data.rents.length ? financeShare(paidRentCount, data.rents.length) : 100,
+                },
+                {
+                  label: "Deposits received",
+                  value: money(depositAmount),
+                  note: `${paidDeposits.length}/${data.billing.length} deposits paid`,
+                  icon: CreditCard,
+                  tone: paidDeposits.length < data.billing.length ? "amber" : "emerald",
+                  badge: `${paidDeposits.length}/${data.billing.length}`,
+                  progress: data.billing.length ? financeShare(paidDeposits.length, data.billing.length) : 100,
+                },
+                {
+                  label: "Payroll payable",
+                  value: money(payroll.total),
+                  note: `${payroll.paid}/${data.payroll.length} employees processed`,
+                  icon: Banknote,
+                  tone: payroll.pending ? "amber" : "emerald",
+                  badge: `${payroll.paid}/${data.payroll.length}`,
+                  progress: data.payroll.length ? financeShare(payroll.paid, data.payroll.length) : 100,
+                },
+                {
+                  label: "Approval queue",
+                  value: pendingApprovals,
+                  note: "Annual and extra-budget requests",
+                  icon: CircleDollarSign,
+                  tone: pendingApprovals ? "amber" : "emerald",
+                  badge: pendingApprovals ? "Action" : "Clear",
+                  progress: totalRequestsCount ? financeShare(pendingApprovals, totalRequestsCount) : 0,
+                },
+              ]}
             />
           </div>
         )}
         {!loading ? (
           <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <TeamLiveStatusCard
-              department="finance"
-              viewAllRoute="/common-modules/attendance"
-            />
-            <DepartmentVisitorsCard
-              department="finance"
-              title="Finance Visitors"
-            />
+            <div data-tour="finance-dept-team">
+              <TeamLiveStatusCard
+                department="finance"
+                viewAllRoute="/common-modules/attendance"
+              />
+            </div>
+            <div data-tour="finance-dept-visitors">
+              <DepartmentVisitorsCard
+                department="finance"
+                title="Finance Visitors"
+              />
+            </div>
           </section>
         ) : null}
         <div className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-sm font-pmedium text-slate-900">
-                Manage finance operations
-              </p>
-              <p className="mt-1 text-[10px] text-slate-500">
-                Open the same enabled modules available in the Finance Dashboard
-                dropdown.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setRefresh((value) => value + 1)}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-slate-600 hover:border-blue-200 hover:text-blue-700"
-            >
-              <RefreshCw size={13} /> Refresh
-            </button>
-          </div>
-          <div className={getModuleGridClass(modules.length)}>
-            {modules.map((module) => {
-              const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{ fromSection: "finance-department" }}
-                />
-              );
-            })}
-          </div>
+          <ModuleGridSection
+            tourId="finance-dept-modules"
+            title="Manage finance operations"
+            description="Open the same enabled modules available in the Finance Dashboard dropdown."
+            headerActions={
+              <button
+                type="button"
+                onClick={refreshDashboard}
+                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-slate-600 hover:border-blue-200 hover:text-blue-700"
+              >
+                <RefreshCw size={13} /> Refresh
+              </button>
+            }
+            items={modules.map(({ icon: Icon, label, route, description, color }) => ({
+              icon: <Icon size={19} />,
+              title: label,
+              route,
+              description,
+              color,
+              state: { fromSection: "finance-department" },
+            }))}
+          />
         </div>
         {!loading && !access.isLoading ? (
           <>
             <div className="mb-4">
               <Panel
+                dataTour="finance-dept-budget"
                 title="Workspace Budget: Projected vs Actual Spent"
                 subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plans across all departments.`}
                 action={
@@ -762,6 +744,7 @@ export default function FinanceWorkspaceDashboardPage() {
             </div>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <Panel
+                dataTour="finance-dept-revenue-trend"
                 title="Revenue Collection Trend"
                 subtitle="Finance ledger and confirmed revenue posted during the last 12 months."
               >
@@ -776,6 +759,7 @@ export default function FinanceWorkspaceDashboardPage() {
                 />
               </Panel>
               <Panel
+                dataTour="finance-dept-revenue-sources"
                 title="Revenue Sources"
                 subtitle="Collected finance entries grouped by source."
               >
@@ -798,6 +782,7 @@ export default function FinanceWorkspaceDashboardPage() {
             </div>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <Panel
+                dataTour="finance-dept-rent-status"
                 title="Rent Collection Status"
                 subtitle="Tenant and virtual-office rent records by payment state."
               >
@@ -818,6 +803,7 @@ export default function FinanceWorkspaceDashboardPage() {
                 )}
               </Panel>
               <Panel
+                dataTour="finance-dept-payroll-status"
                 title="Payroll Status"
                 subtitle="Current payroll cycle grouped by processing state."
               >
@@ -840,6 +826,7 @@ export default function FinanceWorkspaceDashboardPage() {
             </div>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <Panel
+                dataTour="finance-dept-recent-revenue"
                 title="Recent Revenue Entries"
                 subtitle="Latest ledger and manual revenue activity."
                 bodyClassName=""
@@ -878,6 +865,7 @@ export default function FinanceWorkspaceDashboardPage() {
                 />
               </Panel>
               <Panel
+                dataTour="finance-dept-receivables"
                 title="Outstanding Receivables"
                 subtitle="Latest tenant and virtual-office rent cycles."
                 bodyClassName=""
@@ -919,6 +907,7 @@ export default function FinanceWorkspaceDashboardPage() {
             </div>
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <Panel
+                dataTour="finance-dept-payroll-cycle"
                 title="Current Payroll Cycle"
                 subtitle="Employee net payable and payment processing state."
                 bodyClassName=""
@@ -967,6 +956,7 @@ export default function FinanceWorkspaceDashboardPage() {
                 />
               </Panel>
               <Panel
+                dataTour="finance-dept-control"
                 title="Finance Control Snapshot"
                 subtitle="Immediate operational checks for the finance team."
               >
@@ -1024,7 +1014,6 @@ export default function FinanceWorkspaceDashboardPage() {
             </div>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </FinanceDashboardFrame>
   );
 }

@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -46,6 +47,7 @@ import {
   updateFinanceSop,
   updateStatutoryObligation,
 } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Compliance — the statutory filing register, the finance SOP/policy register
@@ -194,6 +196,10 @@ function StatusPill({ status }: { status: string }) {
 }
 
 export default function StatutoryCompliancePage() {
+  return <FinanceWorkingPageScope>{(scope) => <StatutoryCompliancePageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -251,24 +257,24 @@ export default function StatutoryCompliancePage() {
         const data: any = await getStatutoryObligations({
           status,
           obligationType: typeFilter,
-        });
+        }, workspaceId);
         setObligations(Array.isArray(data?.obligations) ? data.obligations : []);
         setStatutorySummary(data?.summary || {});
       } else if (tab === "sops") {
-        const data: any = await getFinanceSops({ category: categoryFilter });
+        const data: any = await getFinanceSops({ category: categoryFilter }, workspaceId);
         setSops(Array.isArray(data?.sops) ? data.sops : []);
         setSopSummary(data?.summary || {});
       } else if (tab === "documents") {
         // The documents panel owns its own fetch (type filter + archived toggle).
       } else if (tab === "agreements") {
-        const data: any = await getFinanceAgreementVault();
+        const data: any = await getFinanceAgreementVault(undefined, workspaceId);
         setVault({
           tenants: Array.isArray(data?.tenants) ? data.tenants : [],
           landlords: Array.isArray(data?.landlords) ? data.landlords : [],
         });
         setVaultSummary(data?.summary || {});
       } else {
-        const data: any = await getFinanceAuditTrail({ entityType: auditEntity, limit: 200 });
+        const data: any = await getFinanceAuditTrail({ entityType: auditEntity, limit: 200 }, workspaceId);
         setAuditEvents(Array.isArray(data?.events) ? data.events : []);
       }
     } catch (loadError: any) {
@@ -276,7 +282,7 @@ export default function StatutoryCompliancePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [tab, status, typeFilter, categoryFilter, auditEntity]);
+  }, [tab, status, typeFilter, categoryFilter, auditEntity, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -368,10 +374,10 @@ export default function StatutoryCompliancePage() {
         notes: obligationForm.notes,
       };
       if (obligationForm.id) {
-        await updateStatutoryObligation(obligationForm.id, payload);
+        await updateStatutoryObligation(obligationForm.id, payload, workspaceId);
         toast.success("Filing updated.");
       } else {
-        await createStatutoryObligation(payload);
+        await createStatutoryObligation(payload, workspaceId);
         toast.success("Filing added to the compliance register.");
       }
       setObligationForm(null);
@@ -391,7 +397,7 @@ export default function StatutoryCompliancePage() {
         paidAmount: payForm.paidAmount ? Number(payForm.paidAmount) : undefined,
         paidOn: toIsoDate(payForm.paidOn),
         referenceNumber: payForm.referenceNumber,
-      });
+      }, workspaceId);
       toast.success("Payment recorded against the filing.");
       setPayFor(null);
       await load();
@@ -410,7 +416,7 @@ export default function StatutoryCompliancePage() {
     }
     setIsSaving(true);
     try {
-      await cancelStatutoryObligation(cancelFor.id, cancelReason.trim());
+      await cancelStatutoryObligation(cancelFor.id, cancelReason.trim(), workspaceId);
       toast.success("Filing cancelled; the record stays in history.");
       setCancelFor(null);
       setCancelReason("");
@@ -440,10 +446,10 @@ export default function StatutoryCompliancePage() {
         notes: sopForm.notes,
       };
       if (sopForm.id) {
-        await updateFinanceSop(sopForm.id, payload);
+        await updateFinanceSop(sopForm.id, payload, workspaceId);
         toast.success("Document register entry updated.");
       } else {
-        await createFinanceSop(payload);
+        await createFinanceSop(payload, workspaceId);
         toast.success("Document added to the register.");
       }
       setSopForm(null);
@@ -457,7 +463,7 @@ export default function StatutoryCompliancePage() {
 
   const toggleSop = async (sop: any) => {
     try {
-      await archiveFinanceSop(sop.id, sop.isActive);
+      await archiveFinanceSop(sop.id, sop.isActive, workspaceId);
       toast.success(sop.isActive ? "Document archived." : "Document reactivated.");
       await load();
     } catch (archiveError: any) {
@@ -609,14 +615,20 @@ export default function StatutoryCompliancePage() {
   }
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={tab} className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           <ModuleHeader
+            tourId="finance-statutory-page-header"
             icon={ShieldCheck}
             title="Compliance"
             subtitle="Manage statutory filings, compliance documents, agreements, and audit activity."
-            actions={tab !== "documents" ? <ReportExportButton onClick={handleExport} /> : undefined}
+            actions={
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                {unitSelector}
+                {tab !== "documents" ? <ReportExportButton data-tour="finance-export" onClick={handleExport} /> : undefined}
+              </div>
+            }
           />
 
           {error ? (
@@ -634,6 +646,7 @@ export default function StatutoryCompliancePage() {
 
           {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
           <div
+            data-tour="finance-statutory-page-tabs"
             className={
               isDedicatedRoute
                 ? "hidden"
@@ -672,6 +685,7 @@ export default function StatutoryCompliancePage() {
           {/* ── Stats ── */}
           <div className={tab === "documents" ? "hidden" : ""}>
             <MetricCardGrid
+              tourId="finance-statutory-page-stats"
               columns={4}
               cards={(tab === "statutory"
               ? statCards
@@ -772,11 +786,8 @@ export default function StatutoryCompliancePage() {
           {/* ── Agreement vault ── */}
           {tab === "agreements" ? (
             <>
-              <div className="flex items-center justify-between px-1">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Client agreements</p>
-                <p className="text-[10px] text-slate-400">Uploaded from tenant onboarding — read-only here</p>
-              </div>
               <DataTable
+                tableTourId="finance-statutory-page-agreements"
                 rows={vault.tenants}
                 rowKey={(row: any) => String(row.companyId || row.companyName)}
                 pageSize={15}
@@ -868,6 +879,7 @@ export default function StatutoryCompliancePage() {
                 <p className="text-[10px] text-slate-400">Executed lease copies from Landlord Payables</p>
               </div>
               <DataTable
+                tableTourId="finance-statutory-page-leases"
                 rows={vault.landlords}
                 rowKey={(row: any) => String(row.id || row.name)}
                 pageSize={15}
@@ -945,6 +957,8 @@ export default function StatutoryCompliancePage() {
           {/* ── Statutory table ── */}
           {tab === "statutory" ? (
             <DataTable
+              tableTourId="finance-statutory-page-records"
+              searchTourId="finance-statutory-page-search"
               rows={visibleObligations}
               rowKey={(entry) => String(entry.id)}
               pageSize={15}
@@ -952,12 +966,13 @@ export default function StatutoryCompliancePage() {
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search type, reference or notes"
+              toolbarTourId="finance-statutory-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by filing type"
                     value={typeFilter}
                     onChange={(event) => setTypeFilter(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All types</option>
                     {OBLIGATION_TYPES.map((type) => (
@@ -965,18 +980,18 @@ export default function StatutoryCompliancePage() {
                         {type}
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={status}
                     onChange={(event) => setStatus(event.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     <option value="All">All statuses</option>
                     <option value="Pending">Pending</option>
                     <option value="Overdue">Overdue</option>
                     <option value="Paid">Paid</option>
                     <option value="Cancelled">Cancelled</option>
-                  </select>
+                  </FilterSelect>
                 </>
               }
               toolbarActions={
@@ -1096,11 +1111,17 @@ export default function StatutoryCompliancePage() {
           ) : null}
 
           {/* ── Compliance documents (registrations + director KYC) ── */}
-          {tab === "documents" ? <ComplianceDocumentsPanel /> : null}
+          {tab === "documents" ? (
+            <div data-tour="finance-statutory-page-documents">
+              <ComplianceDocumentsPanel workspaceId={workspaceId} />
+            </div>
+          ) : null}
 
           {/* ── SOP table ── */}
           {tab === "sops" ? (
             <DataTable
+              tableTourId="finance-statutory-page-sops"
+              searchTourId="finance-statutory-page-search"
               rows={sops}
               rowKey={(doc) => String(doc.id)}
               pageSize={15}
@@ -1108,11 +1129,12 @@ export default function StatutoryCompliancePage() {
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search title, owner, version"
+              toolbarTourId="finance-statutory-page-filters"
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by category"
                   value={categoryFilter}
                   onChange={(event) => setCategoryFilter(event.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value="All">All categories</option>
                   {SOP_CATEGORIES.map((category) => (
@@ -1120,7 +1142,7 @@ export default function StatutoryCompliancePage() {
                       {category}
                     </option>
                   ))}
-                </select>
+                </FilterSelect>
               }
               toolbarActions={
                 <button
@@ -1210,6 +1232,8 @@ export default function StatutoryCompliancePage() {
           {/* ── Audit trail ── */}
           {tab === "activity" ? (
             <DataTable
+              tableTourId="finance-statutory-page-activity"
+              searchTourId="finance-statutory-page-search"
               rows={auditEvents}
               rowKey={(event) => String(event.id)}
               pageSize={15}
@@ -1217,11 +1241,12 @@ export default function StatutoryCompliancePage() {
               searchValue={search}
               onSearchChange={setSearch}
               searchPlaceholder="Search action, actor or entity"
+              toolbarTourId="finance-statutory-page-filters"
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by record type"
                   value={auditEntity}
                   onChange={(event) => setAuditEntity(event.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value="All">All entities</option>
                   <option value="landlord">Landlord</option>
@@ -1229,7 +1254,7 @@ export default function StatutoryCompliancePage() {
                   <option value="statutory">Statutory</option>
                   <option value="vendor">Vendor</option>
                   <option value="sop">SOP</option>
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {

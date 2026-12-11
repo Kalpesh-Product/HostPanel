@@ -11,6 +11,7 @@ import {
 } from "../models/CafeReservation.js";
 import HostUser from "../models/HostUser.js";
 import Workspace from "../models/Workspace.js";
+import WebsiteTemplate from "../models/website/WebsiteTemplate.js";
 import { normalizeTimeZone } from "../utils/workspaceLocalization.js";
 import {
     CAFE_OPEN_ORDER_STATUSES,
@@ -77,6 +78,82 @@ const findOpenOrderForTable = (workspaceId: mongoose.Types.ObjectId, tableId: mo
         status: { $in: CAFE_OPEN_ORDER_STATUSES },
     });
 
+// A seated reservation's deposit rides onto the order for its table exactly
+// once. A cancelled order never collected money, so it must not keep the CR-
+// code marked as spent — otherwise voiding one test order silently loses the
+// guest's deposit and every later order bills full price.
+const findSeatedReservationDeposit = async (
+    workspaceId: mongoose.Types.ObjectId,
+    tableId: mongoose.Types.ObjectId | null | undefined,
+) => {
+    if (!tableId) return null;
+    const seatedReservation = await CafeReservation.findOne({
+        workspaceId,
+        tableId,
+        status: "Seated",
+        depositPaid: { $gt: 0 },
+    }).sort({ reservationAt: -1 }).select("reservationNumber depositPaid").lean();
+    if (!seatedReservation) return null;
+    const reservationCode = `CR-${seatedReservation.reservationNumber}`;
+    const alreadyApplied = await CafeOrder.exists({
+        workspaceId,
+        "advanceAdjustment.reservationCode": reservationCode,
+        status: { $ne: "Cancelled" },
+    });
+    if (alreadyApplied) return null;
+    return {
+        reservationCode,
+        advanceDeduction: roundMoney(Number(seatedReservation.depositPaid) || 0),
+    };
+};
+
+// Settling the bill is the guest's checkout. Without this the reservation stays
+// Seated forever: it keeps offering "Take Order", keeps the guest on the floor
+// plan as present, and never leaves today's service. Only a seated booking is
+// closed — a Confirmed one was never sat and still expires to No-show on its own.
+const checkOutReservationForOrder = async (workspaceId: mongoose.Types.ObjectId, order: any) => {
+    const code = order.advanceAdjustment?.reservationCode;
+    if (code) {
+        const reservationNumber = Number(String(code).replace(/^CR-/, ""));
+        if (Number.isFinite(reservationNumber)) {
+            const closed = await CafeReservation.updateOne(
+                { workspaceId, reservationNumber, status: "Seated" },
+                { $set: { status: "Completed" } },
+            );
+            if (closed.modifiedCount) return;
+        }
+    }
+    // Walk-in order at a reserved table: close whichever booking was seated there.
+    if (!order.tableId) return;
+    await CafeReservation.findOneAndUpdate(
+        { workspaceId, tableId: order.tableId, status: "Seated" },
+        { $set: { status: "Completed" } },
+        { sort: { reservationAt: -1 } },
+    );
+};
+
+// The deduction is stamped when the order is opened, but an order can be opened
+// before its guest is seated, and a row already sitting at 0 was never
+// re-checked. Retry whenever the order moves so the deposit still lands before
+// the bill is taken.
+const attachReservationDeposit = async (
+    order: any,
+    workspaceId: mongoose.Types.ObjectId,
+    userId: mongoose.Types.ObjectId | null,
+) => {
+    if (order.advanceAdjustment || (Number(order.advanceDeduction) || 0) > 0 || !order.tableId) return order;
+    const deposit = await findSeatedReservationDeposit(workspaceId, order.tableId);
+    if (!deposit) return order;
+    order.advanceDeduction = deposit.advanceDeduction;
+    order.advanceAdjustment = {
+        reservationCode: deposit.reservationCode,
+        amount: deposit.advanceDeduction,
+        appliedAt: new Date(),
+        appliedBy: userId,
+    };
+    return order;
+};
+
 export async function listCafeMenuItems(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
         const workspaceId = getWorkspaceObjectId(req);
@@ -141,13 +218,46 @@ export async function bulkCreateCafeMenuItems(req: AuthenticatedRequest, res: Re
     }
 }
 
+const defaultReservationPolicy = {
+    allowOnlineReservations: true,
+    type: "free",
+    chargeBasis: "per_table",
+    coverChargeAmount: 0,
+    minimumSpend: true,
+};
+
 const defaultCafeSettings = {
     companyName: "",
     googleReviewUrl: "",
     showReviewQr: false,
     taxPercent: 0,
     cafeStartTime: "06:00",
+    reservationPolicy: defaultReservationPolicy,
 };
+
+function parseReservationPolicy(raw: any) {
+    const input = raw && typeof raw === "object" ? raw : {};
+    const type = input.type === "cover_charge" ? "cover_charge" : "free";
+    const chargeBasis = input.chargeBasis === "per_person" ? "per_person" : "per_table";
+    const coverChargeAmount = Number(input.coverChargeAmount ?? 0);
+    if (!Number.isFinite(coverChargeAmount) || coverChargeAmount < 0) {
+        throw badRequest("Cover charge must be zero or greater.");
+    }
+    return {
+        allowOnlineReservations: input.allowOnlineReservations !== false,
+        type,
+        chargeBasis,
+        coverChargeAmount: roundMoney(coverChargeAmount),
+        minimumSpend: input.minimumSpend !== false,
+    };
+}
+
+// Shared with leadsControllers' website-lead Accept flow, which needs the
+// cover-charge policy without going through the authenticated req/res pair.
+export async function getCafeReservationPolicy(workspaceId: mongoose.Types.ObjectId | string) {
+    const settings = await CafeSettings.findOne({ workspaceId }).select("reservationPolicy").lean();
+    return settings?.reservationPolicy || defaultReservationPolicy;
+}
 
 export async function getCafeSettings(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
@@ -169,6 +279,12 @@ export async function updateCafeSettings(req: AuthenticatedRequest, res: Respons
         const googleReviewUrl = String(req.body?.googleReviewUrl || "").trim();
         if (googleReviewUrl && !/^https?:\/\//i.test(googleReviewUrl)) throw badRequest("Google review link must be a valid URL.");
 
+        const existing = await CafeSettings.findOne({ workspaceId }).lean();
+        const reservationPolicy =
+            req.body?.reservationPolicy === undefined
+                ? existing?.reservationPolicy || defaultReservationPolicy
+                : parseReservationPolicy(req.body.reservationPolicy);
+
         const settings = await CafeSettings.findOneAndUpdate(
             { workspaceId },
             {
@@ -178,10 +294,19 @@ export async function updateCafeSettings(req: AuthenticatedRequest, res: Respons
                     showReviewQr: Boolean(req.body?.showReviewQr && googleReviewUrl),
                     taxPercent: roundMoney(taxPercent),
                     cafeStartTime,
+                    reservationPolicy,
                 },
             },
             { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
         ).lean();
+
+        // Keep the published website template in sync so the public form can
+        // describe the cover charge before a guest submits a reservation.
+        await WebsiteTemplate.updateOne(
+            { workspaceId },
+            { $set: { "reservation.reservationPolicy": reservationPolicy } },
+        ).exec();
+
         res.status(200).json({ success: true, message: "Cafe settings saved.", data: settings });
     } catch (error) {
         next(error);
@@ -411,7 +536,38 @@ export async function listCafeOrders(req: AuthenticatedRequest, res: Response, n
         if (to && !Number.isNaN(to.getTime())) dateFilter.$lte = to;
         if (Object.keys(dateFilter).length) filter.createdAt = dateFilter;
 
-        const orders = await CafeOrder.find(filter).sort({ orderNumber: -1 }).limit(500).lean();
+        let orders = await CafeOrder.find(filter).sort({ orderNumber: -1 }).limit(500).lean();
+
+        // Repair pass for open orders: one opened before its guest was seated
+        // carries no deposit, and no other read looks again — the guest would
+        // be billed full price. Resolve it once per table, and only for orders
+        // that still have nothing applied.
+        if (scope === "open") {
+            const depositsByTable: Record<string, Awaited<ReturnType<typeof findSeatedReservationDeposit>>> = {};
+            for (const order of orders) {
+                if (order.advanceAdjustment || (Number(order.advanceDeduction) || 0) > 0 || !order.tableId) continue;
+                const tableKey = String(order.tableId);
+                if (!(tableKey in depositsByTable)) {
+                    depositsByTable[tableKey] = await findSeatedReservationDeposit(order.workspaceId, order.tableId);
+                }
+                const deposit = depositsByTable[tableKey];
+                if (!deposit) continue;
+                const advanceAdjustment = {
+                    reservationCode: deposit.reservationCode,
+                    amount: deposit.advanceDeduction,
+                    appliedAt: new Date(),
+                    appliedBy: null,
+                };
+                const updated = await CafeOrder.updateOne(
+                    { _id: order._id, workspaceId: order.workspaceId, advanceDeduction: { $in: [0, null] } },
+                    { $set: { advanceDeduction: deposit.advanceDeduction, advanceAdjustment } },
+                );
+                if (!updated.modifiedCount) continue;
+                order.advanceDeduction = deposit.advanceDeduction;
+                (order as any).advanceAdjustment = advanceAdjustment;
+            }
+        }
+
         res.status(200).json({ success: true, message: "Orders loaded successfully.", data: orders });
     } catch (error) {
         next(error);
@@ -648,6 +804,7 @@ export async function createCafeOrder(req: AuthenticatedRequest, res: Response, 
                 openOrder.total = roundMoney(openOrder.subtotal + openOrder.taxAmount);
                 openOrder.status = "Placed";
                 if (!openOrder.waiterName) openOrder.waiterName = waiterName;
+                await attachReservationDeposit(openOrder, workspaceId, getOptionalUserObjectId(req));
                 await openOrder.save();
                 return res.status(200).json({ success: true, message: `Round ${roundNumber} sent to kitchen.`, data: openOrder });
             }
@@ -656,6 +813,24 @@ export async function createCafeOrder(req: AuthenticatedRequest, res: Response, 
         const subtotal = roundMoney(lines.reduce((sum, line) => sum + line.lineTotal, 0));
         const taxAmount = roundMoney(subtotal * taxPercent / 100);
         const latest = await CafeOrder.findOne({ workspaceId }).sort({ orderNumber: -1 }).select("orderNumber").lean();
+
+        // A seated reservation's cover-charge deposit rides onto the first
+        // order opened for its table, once — an order already carrying its
+        // reservationCode means it's been applied, so a later walk-in order
+        // at the same table doesn't deduct it again.
+        const deposit = await findSeatedReservationDeposit(
+            workspaceId,
+            tableId ? parseObjectId(tableId, "Invalid table.") : null,
+        );
+        const advanceDeduction = deposit?.advanceDeduction || 0;
+        const advanceAdjustment = deposit
+            ? {
+                reservationCode: deposit.reservationCode,
+                amount: deposit.advanceDeduction,
+                appliedAt: new Date(),
+                appliedBy: getOptionalUserObjectId(req),
+            }
+            : null;
 
         const order = await CafeOrder.create({
             workspaceId,
@@ -670,6 +845,8 @@ export async function createCafeOrder(req: AuthenticatedRequest, res: Response, 
             taxPercent,
             taxAmount,
             total: roundMoney(subtotal + taxAmount),
+            advanceDeduction,
+            advanceAdjustment,
             status: "Placed",
             createdBy: getOptionalUserObjectId(req),
             waiterName,
@@ -709,6 +886,7 @@ export async function updateCafeOrderStatus(req: AuthenticatedRequest, res: Resp
                     round.servedAt = new Date();
                 }
             });
+            await attachReservationDeposit(current, workspaceId, getOptionalUserObjectId(req));
         }
         await current.save();
 
@@ -832,6 +1010,7 @@ export async function billCafeOrder(req: AuthenticatedRequest, res: Response, ne
 
         const order = await CafeOrder.findOne({ _id: orderId, workspaceId, status: "Served" });
         if (!order) throw conflict("Only a served order can be settled.");
+        await attachReservationDeposit(order, workspaceId, getOptionalUserObjectId(req));
         const discountAmount = discountType === "percentage"
             ? roundMoney(order.subtotal * discountValue / 100)
             : discountType === "fixed"
@@ -839,16 +1018,18 @@ export async function billCafeOrder(req: AuthenticatedRequest, res: Response, ne
                 : 0;
         const discountedSubtotal = roundMoney(Math.max(0, order.subtotal - discountAmount));
         const taxAmount = roundMoney(discountedSubtotal * order.taxPercent / 100);
+        const advanceDeduction = roundMoney(Math.min(Number(order.advanceDeduction) || 0, discountedSubtotal + taxAmount));
         order.discountType = discountType;
         order.discountValue = discountType === "none" ? 0 : roundMoney(discountValue);
         order.discountAmount = discountAmount;
         order.taxAmount = taxAmount;
-        order.total = roundMoney(discountedSubtotal + taxAmount);
+        order.total = roundMoney(Math.max(0, discountedSubtotal + taxAmount - advanceDeduction));
         order.paymentMethod = paymentMethod;
         order.status = "Paid";
         order.paidAt = new Date();
         order.billedAt = order.paidAt;
         await order.save();
+        await checkOutReservationForOrder(workspaceId, order);
 
         res.status(200).json({ success: true, message: "Payment settled and table closed.", data: order });
     } catch (error) {
@@ -899,18 +1080,22 @@ const withLockStartsAt = (reservation: Record<string, any>) => ({
     lockStartsAt: new Date(new Date(reservation.reservationAt).getTime() - RESERVATION_LOCK_MINUTES * 60 * 1000),
 });
 
+// `date` is optional — omit it to get every reservation for the workspace
+// (so a reservation booked for a future date, e.g. from a website lead,
+// never hides until that date arrives). When given, scopes to that single day.
 export async function listCafeReservations(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
         const workspaceIds = await resolveWorkspaceScopeIds(req);
         const dateInput = String(req.query.date || "").trim();
-        const date = combineDateAndTime(dateInput, "00:00");
-        if (!date) throw badRequest("Enter a valid date.");
-        const nextDay = new Date(date.getTime() + 24 * 60 * 60 * 1000);
+        const filter: Record<string, any> = { workspaceId: { $in: workspaceIds } };
+        if (dateInput) {
+            const date = combineDateAndTime(dateInput, "00:00");
+            if (!date) throw badRequest("Enter a valid date.");
+            const nextDay = new Date(date.getTime() + 24 * 60 * 60 * 1000);
+            filter.reservationAt = { $gte: date, $lt: nextDay };
+        }
 
-        const reservations = await CafeReservation.find({
-            workspaceId: { $in: workspaceIds },
-            reservationAt: { $gte: date, $lt: nextDay },
-        })
+        const reservations = await CafeReservation.find(filter)
             .sort({ reservationAt: 1 })
             .lean();
 
@@ -920,6 +1105,50 @@ export async function listCafeReservations(req: AuthenticatedRequest, res: Respo
     } catch (error) {
         next(error);
     }
+}
+
+// Shared by the front-desk "New Reservation" form and the website lead-accept
+// bridge (a Cafe lead is a free table reservation, never a Stripe payment —
+// see isCafeLeadText in leadsControllers.ts) — both just need a numbered
+// CafeReservation row, table optional.
+export async function createCafeReservationRecord(
+    workspaceId: mongoose.Types.ObjectId | string,
+    {
+        guestName,
+        guestPhone = "",
+        partySize,
+        reservationAt,
+        tableId = null,
+        notes = "",
+        createdBy = null,
+        depositPaid = 0,
+        isCoverCharge = false,
+    }: {
+        guestName: string;
+        guestPhone?: string;
+        partySize: number;
+        reservationAt: Date;
+        tableId?: mongoose.Types.ObjectId | null;
+        notes?: string;
+        createdBy?: mongoose.Types.ObjectId | null;
+        depositPaid?: number;
+        isCoverCharge?: boolean;
+    },
+) {
+    const latest = await CafeReservation.findOne({ workspaceId }).sort({ reservationNumber: -1 }).select("reservationNumber").lean();
+    return CafeReservation.create({
+        workspaceId,
+        reservationNumber: (latest?.reservationNumber || 0) + 1,
+        guestName: String(guestName || "Cafe Guest").trim(),
+        guestPhone: String(guestPhone || "").trim(),
+        partySize: Math.max(1, Math.trunc(Number(partySize)) || 1),
+        reservationAt,
+        tableId,
+        notes: String(notes || "").trim(),
+        createdBy,
+        depositPaid: Math.max(0, Number(depositPaid) || 0),
+        isCoverCharge: Boolean(isCoverCharge),
+    });
 }
 
 export async function createCafeReservation(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -951,17 +1180,13 @@ export async function createCafeReservation(req: AuthenticatedRequest, res: Resp
             if (hasConflict) throw conflict("This table already has a reservation around that time.");
         }
 
-        const latest = await CafeReservation.findOne({ workspaceId }).sort({ reservationNumber: -1 }).select("reservationNumber").lean();
-
-        const reservation = await CafeReservation.create({
-            workspaceId,
-            reservationNumber: (latest?.reservationNumber || 0) + 1,
-            guestName: String(guestName).trim(),
-            guestPhone: String(guestPhone || "").trim(),
+        const reservation = await createCafeReservationRecord(workspaceId, {
+            guestName,
+            guestPhone,
             partySize: numericPartySize,
             reservationAt,
             tableId,
-            notes: String(notes || "").trim(),
+            notes,
             createdBy: getOptionalUserObjectId(req),
         });
 

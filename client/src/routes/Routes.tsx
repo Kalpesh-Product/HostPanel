@@ -76,6 +76,7 @@ import { FinanceBudgetReviewPage } from "../pages/Finance/FinanceBudgetReviewPag
 import { FinanceMonthExpensesPage } from "../pages/Finance/FinanceMonthExpensesPage";
 import { FinanceDepartmentOverviewPage } from "../pages/Finance/FinanceDepartmentOverviewPage";
 import { BillingPaymentsPage } from "../pages/Finance/BillingPaymentsPage";
+import { BookingPayoutRevenuePage } from "../pages/Finance/BookingPayoutRevenue";
 import BillingPaymentsWorkspaceDashboard from "../pages/Finance/BillingPaymentsWorkspaceDashboard";
 import AccountingPage from "../pages/Finance/AccountingPage";
 import AccountingWorkspaceDashboard from "../pages/Finance/AccountingWorkspaceDashboard";
@@ -129,7 +130,7 @@ import StaffViewPage from "../pages/StaffView/StaffViewPage";
 import FounderWorkspaceSelectionPage from "../pages/LoginPage/FounderWorkspaceSelectionPage";
 import CompanyReviews from "../pages/Dashboard/FrontendDashboard/CompanyReviews";
 import NomadsLeads from "../pages/Dashboard/FrontendDashboard/NomadsLeads";
-import AllLeads from "../pages/Dashboard/FrontendDashboard/AllLeads";
+import AllLeads, { AllLeadsRequestPayout } from "../pages/Dashboard/FrontendDashboard/AllLeads";
 import AllLeadsDashboard from "../pages/Dashboard/FrontendDashboard/AllLeadsDashboard";
 import WonoNomad from "../pages/Dashboard/FrontendDashboard/WonoNomad";
 import ModuleCardsLanding from "../pages/Dashboard/FrontendDashboard/ModuleCardsLanding";
@@ -170,6 +171,7 @@ import RoomStayManagementDashboard from "../pages/RoomManagement/RoomStayManagem
 import hostelBannerImage from "../assets/hostel-banner.jpg";
 import coLivingBannerImage from "../assets/co-living-banner.jpg";
 import CoworkingManagementPage from "../pages/CoworkingManagement/CoworkingManagementPage";
+import DayPassRegisterPage from "../pages/CoworkingManagement/DayPassRegisterPage";
 import MeetingRoomManagementPage from "../pages/MeetingRoomManagement/MeetingRoomManagementPage";
 import LeadsManagementPage from "../pages/Sales/LeadsManagement/LeadsManagementPage";
 import LeadsManagementDashboard from "../pages/Sales/LeadsManagement/LeadsManagementDashboard";
@@ -283,6 +285,7 @@ const FINANCE_MANAGEMENT_PATH = "/extra-common-modules/finance-management";
 
 type FinanceManagementPage =
   | "approvals"
+  | "approvals-extra"
   | "overview"
   | "projected"
   | "extra"
@@ -290,8 +293,8 @@ type FinanceManagementPage =
 
 function isFounderFinancePage(
   page: FinanceManagementPage,
-): page is "approvals" | "overview" {
-  return page === "approvals" || page === "overview";
+): page is "approvals" | "approvals-extra" | "overview" {
+  return page === "approvals" || page === "approvals-extra" || page === "overview";
 }
 
 function FinanceManagementSubRoute({
@@ -767,6 +770,15 @@ export const routes = createBrowserRouter([
                 element: <AllLeads />,
               },
               {
+                path: "key-apps/all-leads/list/request-payout",
+                element: <AllLeadsRequestPayout />,
+              },
+              {
+                // Old flat URL — keep shared links working.
+                path: "key-apps/all-leads/request-payout",
+                element: <Navigate to="/key-apps/all-leads/list/request-payout" replace />,
+              },
+              {
                 path: "key-apps/nomad-listings",
                 element: <NomadListingsOverview />,
               },
@@ -1180,6 +1192,10 @@ export const routes = createBrowserRouter([
                 ),
               },
               {
+                path: "key-apps/co-working-management/day-passes",
+                element: <DayPassRegisterPage />,
+              },
+              {
                 path: "key-apps/meeting-room-management",
                 element: <MeetingRoomManagementPage />,
               },
@@ -1322,6 +1338,10 @@ export const routes = createBrowserRouter([
               {
                 path: "extra-common-modules/finance-management/approvals",
                 element: <FinanceManagementSubRoute modulePage="approvals" />,
+              },
+              {
+                path: "extra-common-modules/finance-management/approvals-extra",
+                element: <FinanceManagementSubRoute modulePage="approvals-extra" />,
               },
               {
                 path: "extra-common-modules/finance-management/overview",
@@ -1728,6 +1748,10 @@ export const routes = createBrowserRouter([
                   {
                     path: "visitor-management/frontdesk-action",
                     element: <VisitorManagement />,
+                  },
+                  {
+                    path: "day-passes",
+                    element: <DayPassRegisterPage />,
                   },
                   {
                     path: "visitor-management/daily",
@@ -2215,6 +2239,10 @@ export const routes = createBrowserRouter([
               {
                 path: "department-accesses/finance-department/billing-payments/:section",
                 element: <BillingPaymentsPage />,
+              },
+              {
+                path: "department-accesses/finance-department/billing-payments/bookings/:service",
+                element: <BookingPayoutRevenuePage />,
               },
               {
                 path: "department-accesses/finance-department/accounting",

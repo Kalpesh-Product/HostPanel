@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   Building2,
@@ -15,8 +15,9 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
+import MetricCardGrid, { type MetricTone } from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import financeBannerImage from "@/assets/finance-dashboard-banner.webp";
 import { DEFAULT_FISCAL_YEAR } from "@/features/finance/utils/fiscalYear";
 import useDashboardAccess from "@/hooks/useDashboardAccess";
@@ -33,13 +34,13 @@ import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from "@/compon
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import InsightDonutChart from "../Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import {
   FinanceDashboardEmpty,
   FinanceDashboardFrame,
   FinanceDashboardLoading,
+  financeShare,
   mergeFinanceSnapshotsAcrossUnits,
   numeric,
   rows,
@@ -83,10 +84,18 @@ const FOUNDER_MODULES: ModuleCard[] = [
   {
     key: "approvals",
     title: "Approval Center",
-    description: "Decide on annual budgets and extra-fund requests",
+    description: "Decide on projected annual budget requests",
     icon: ClipboardList,
     color: "#2563EB",
     route: `${BASE_ROUTE}/approvals`,
+  },
+  {
+    key: "approvals-extra",
+    title: "Extra Budget Requests",
+    description: "Decide on additional-fund requests",
+    icon: Receipt,
+    color: "#F59E0B",
+    route: `${BASE_ROUTE}/approvals-extra`,
   },
   {
     key: "overview",
@@ -538,6 +547,10 @@ export default function FinanceManagementWorkspaceDashboard() {
         approvedExtra: extra
           .filter((request) => isApprovedStatus(request.status))
           .reduce((sum, request) => sum + numeric(request.amount), 0),
+        extraCount: extra.length,
+        approvedExtraCount: extra.filter((request) =>
+          isApprovedStatus(request.status),
+        ).length,
         vendors: rows(data?.vendors).length,
         invoicePending: expenses.filter((expense) => {
           const paid = numeric(expense.actualAmount ?? expense.actualSpent) > 0;
@@ -592,6 +605,11 @@ export default function FinanceManagementWorkspaceDashboard() {
         : 0,
       pendingExtra: planRows.reduce(
         (sum, plan) => sum + plan.pendingExtra,
+        0,
+      ),
+      totalExtra: planRows.reduce((sum, plan) => sum + plan.extraCount, 0),
+      approvedExtraCount: planRows.reduce(
+        (sum, plan) => sum + plan.approvedExtraCount,
         0,
       ),
       invoicePending: planRows.reduce(
@@ -698,7 +716,7 @@ export default function FinanceManagementWorkspaceDashboard() {
           image={financeBannerImage}
           rightSlot={
             accessType === "founder" ? (
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} variant="banner" />
             ) : undefined
           }
         />
@@ -707,144 +725,136 @@ export default function FinanceManagementWorkspaceDashboard() {
       {isLoading || access.isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div
-          data-tour="finance-management-summary"
-          className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <DashboardStatTile
-            icon={<Wallet size={20} />}
-            label={isFounder ? "Approved Budget" : "Approved Budget"}
-            value={money(summary.approvedBudget)}
-            sub={
-              isFounder
-                ? `${founderSummary.planRows.length} department plans`
-                : `${departmentSummary.planRows.length} department plan(s)`
-            }
-            tone="blue"
-          />
-          <DashboardStatTile
-            icon={<TrendingDown size={20} />}
-            label="Actual Spend"
-            value={money(summary.spent)}
-            sub={`${summary.utilization}% of approved budget used`}
-            tone={summary.utilization > 90 ? "amber" : "slate"}
-          />
-          <DashboardStatTile
-            icon={<PiggyBank size={20} />}
-            label="Remaining Balance"
-            value={money(summary.remaining)}
-            sub="Approved budget less recorded spend"
-            tone={summary.remaining ? "green" : "amber"}
-          />
-          <DashboardStatTile
-            icon={<AlertCircle size={20} />}
-            label={isFounder ? "Requests Needing Action" : "Extra Requests Pending"}
-            value={isFounder ? founderSummary.actionable : departmentSummary.pendingExtra}
-            sub={
-              isFounder
-                ? "Annual and extra-fund decisions waiting"
-                : "Extra-fund requests awaiting a decision"
-            }
-            tone={
-              isFounder
-                ? founderSummary.actionable
-                  ? "amber"
-                  : "green"
-                : departmentSummary.pendingExtra
-                  ? "amber"
-                  : "green"
-            }
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Approved Requests"
-            value={
-              isFounder
-                ? founderSummary.approved
-                : Math.round(
-                    departmentSummary.requestStatus.find(
-                      (row) => row.label === "Approved",
-                    )?.value || 0,
-                  )
-            }
-            sub="Annual and extra budget approvals"
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<Building2 size={20} />}
-            label={isFounder ? "Departments Audited" : "Vendors On Record"}
-            value={
-              isFounder
-                ? founderSummary.planRows.length
-                : departmentSummary.vendors
-            }
-            sub={
-              isFounder
-                ? "Plans included in this financial year"
-                : "Vendors linked to your finance plan"
-            }
-            tone="slate"
-          />
-          <DashboardStatTile
-            icon={<FileText size={20} />}
-            label="Invoices Pending"
-            value={
-              isFounder
-                ? founderSummary.planRows.reduce(
-                    (sum, plan) => sum + plan.expenses,
-                    0,
-                  )
-                : departmentSummary.invoicePending
-            }
-            sub={
-              isFounder
-                ? "Budget lines across all departments"
-                : "Paid lines still awaiting an invoice"
-            }
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<CalendarDays size={20} />}
-            label="Financial Year"
-            value={DEFAULT_FISCAL_YEAR}
-            sub={
-              isFounder
-                ? `Budget overview · ${money(founderSummary.approvedExtra)} approved extras`
-                : `Extra funds approved · ${money(departmentSummary.extraApproved)}`
-            }
-            tone="cyan"
+        <div data-tour="finance-management-summary" className="mb-6">
+          <MetricCardGrid
+            columns={4}
+            cards={[
+              {
+                label: "Approved Budget",
+                value: money(summary.approvedBudget),
+                note: isFounder
+                  ? `${founderSummary.planRows.length} department plans`
+                  : `${departmentSummary.planRows.length} department plan(s)`,
+                icon: Wallet,
+                tone: "blue",
+                badge: `${isFounder ? founderSummary.planRows.length : departmentSummary.planRows.length} Depts`,
+                progress: 100,
+              },
+              {
+                label: "Actual Spend",
+                value: money(summary.spent),
+                note: `${summary.utilization}% of approved budget used`,
+                icon: TrendingDown,
+                tone: (summary.utilization > 90 ? "amber" : "slate") as MetricTone,
+                badge: `${summary.utilization}% used`,
+                progress: summary.utilization,
+              },
+              {
+                label: "Remaining Balance",
+                value: money(summary.remaining),
+                note: "Approved budget less recorded spend",
+                icon: PiggyBank,
+                tone: (summary.remaining ? "emerald" : "amber") as MetricTone,
+                badge: summary.remaining ? "Left" : "Spent",
+                progress: Math.max(0, 100 - summary.utilization),
+              },
+              {
+                label: isFounder ? "Requests Needing Action" : "Extra Requests Pending",
+                value: isFounder ? founderSummary.actionable : departmentSummary.pendingExtra,
+                note: isFounder
+                  ? "Annual and extra-fund decisions waiting"
+                  : "Extra-fund requests awaiting a decision",
+                icon: AlertCircle,
+                tone: (isFounder
+                  ? founderSummary.actionable
+                    ? "amber"
+                    : "emerald"
+                  : departmentSummary.pendingExtra
+                    ? "amber"
+                    : "emerald") as MetricTone,
+                badge: (isFounder ? founderSummary.actionable : departmentSummary.pendingExtra) ? "Action" : "Clear",
+                progress: isFounder
+                  ? (founderSummary.requestRows.length ? financeShare(founderSummary.actionable, founderSummary.requestRows.length) : 0)
+                  : (departmentSummary.totalExtra ? financeShare(departmentSummary.pendingExtra, departmentSummary.totalExtra) : 0),
+              },
+              {
+                label: "Approved Requests",
+                value: isFounder
+                  ? founderSummary.approved
+                  : Math.round(
+                      departmentSummary.requestStatus.find(
+                        (row) => row.label === "Approved",
+                      )?.value || 0,
+                    ),
+                note: "Annual and extra budget approvals",
+                icon: CheckCircle2,
+                tone: "emerald",
+                badge: "Approved",
+                progress: isFounder
+                  ? (founderSummary.requestRows.length ? financeShare(founderSummary.approved, founderSummary.requestRows.length) : 0)
+                  : (departmentSummary.totalExtra ? financeShare(departmentSummary.approvedExtraCount, departmentSummary.totalExtra) : 0),
+              },
+              {
+                label: isFounder ? "Departments Audited" : "Vendors On Record",
+                value: isFounder ? founderSummary.planRows.length : departmentSummary.vendors,
+                note: isFounder
+                  ? "Plans included in this financial year"
+                  : "Vendors linked to your finance plan",
+                icon: Building2,
+                tone: "slate",
+                badge: isFounder ? "Plans" : "Vendors",
+                progress: 100,
+              },
+              {
+                label: "Invoices Pending",
+                value: isFounder
+                  ? founderSummary.planRows.reduce((sum, plan) => sum + plan.expenses, 0)
+                  : departmentSummary.invoicePending,
+                note: isFounder
+                  ? "Budget lines across all departments"
+                  : "Paid lines still awaiting an invoice",
+                icon: FileText,
+                tone: "violet",
+                badge: (isFounder
+                  ? founderSummary.planRows.reduce((sum, plan) => sum + plan.expenses, 0)
+                  : departmentSummary.invoicePending) ? "Pending" : "Clear",
+                progress: (isFounder
+                  ? founderSummary.planRows.reduce((sum, plan) => sum + plan.expenses, 0)
+                  : departmentSummary.invoicePending) ? 100 : 0,
+              },
+              {
+                label: "Financial Year",
+                value: DEFAULT_FISCAL_YEAR,
+                note: isFounder
+                  ? `Budget overview · ${money(founderSummary.approvedExtra)} approved extras`
+                  : `Extra funds approved · ${money(departmentSummary.extraApproved)}`,
+                icon: CalendarDays,
+                tone: "cyan",
+                badge: isFounder ? "Overview" : "Extras",
+                progress: 100,
+              },
+            ]}
           />
         </div>
       )}
 
       <div className="mb-6">
-        <h2 className="text-sm font-pmedium text-slate-900">
-          {isFounder ? "Founder finance modules" : "Department finance modules"}
-        </h2>
-        <p className="mt-1 text-[10px] text-slate-500">
-          {isFounder
-            ? "Open the approval queue or the company-wide budget audit. Approval sub-tabs and filters stay inside the module page."
-            : "Open the department budget area you need. Request filters and expense history controls stay inside each module page."}
-        </p>
-        <div
-          data-tour="finance-management-modules"
-          className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-          style={{ "--module-cols": Math.min(modules.length, 4) } as CSSProperties}
-        >
-          {modules.map((module) => {
-            const Icon = module.icon;
-            return (
-              <DashboardModuleCard
-                key={module.key}
-                icon={<Icon size={19} />}
-                title={module.title}
-                route={module.route}
-                description={module.description}
-                color={module.color}
-              />
-            );
-          })}
-        </div>
+        <ModuleGridSection
+          tourId="finance-management-modules"
+          title={isFounder ? "Founder finance modules" : "Department finance modules"}
+          description={
+            isFounder
+              ? "Open the annual or extra-budget approval queue, or the company-wide budget audit. Filters stay inside each module page."
+              : "Open the department budget area you need. Request filters and expense history controls stay inside each module page."
+          }
+          items={modules.map((module) => ({
+            icon: <module.icon size={19} />,
+            title: module.title,
+            route: module.route,
+            description: module.description,
+            color: module.color,
+          }))}
+        />
       </div>
 
       {!isLoading && !access.isLoading ? (

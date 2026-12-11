@@ -223,12 +223,14 @@ export default function ClientInvoicesWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-invoices-banner"
         title="Client Invoices"
         description="Numbered receivables with tax, ageing and a collections ledger that posts to the books as cash actually arrives."
         tags={["Receivables", "Ageing", "Collections", "GST Invoices"]}
         image={invoicesBannerImage}
         rightSlot={
           <UnitScopeSelector
+            tourId="finance-unit-scope"
             value={unitScope}
             onChange={setUnitScope}
             variant="banner"
@@ -240,6 +242,7 @@ export default function ClientInvoicesWorkspaceDashboard() {
       ) : (
         <div className="mb-6">
           <MetricCardGrid
+            tourId="finance-invoices-stats"
             columns={4}
             cards={[
               {
@@ -336,6 +339,7 @@ export default function ClientInvoicesWorkspaceDashboard() {
 
       <div className="mb-6">
         <ModuleGridSection
+          tourId="finance-invoices-modules"
           title="Client Invoices modules"
           description="One register for drafts, issued invoices, overdue follow-ups and payments."
           items={[
@@ -355,6 +359,7 @@ export default function ClientInvoicesWorkspaceDashboard() {
         <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-invoices-billed"
               title="Billed versus collected"
               subtitle="The eight largest customers by billed value."
             >
@@ -379,6 +384,7 @@ export default function ClientInvoicesWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-invoices-status"
               title="Invoice status"
               subtitle="Every invoice on the register grouped by its current state."
             >
@@ -423,6 +429,7 @@ export default function ClientInvoicesWorkspaceDashboard() {
             </DashboardSection>
           </div>
           <DashboardSection
+            dataTour="finance-invoices-open"
             title="Overdue and upcoming invoices"
             subtitle="Open invoices ordered by due date, with the balance still to collect."
             bodyClassName="max-h-[420px] overflow-y-auto p-0"

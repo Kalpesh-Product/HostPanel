@@ -28,6 +28,7 @@ const DataTable = <Row,>({
   searchTourId,
   filters,
   toolbarActions,
+  toolbarTourId,
   actions,
   compact = false,
   onRowClick,
@@ -49,6 +50,7 @@ const DataTable = <Row,>({
   searchTourId?: string;
   filters?: ReactNode;
   toolbarActions?: ReactNode;
+  toolbarTourId?: string;
   actions?: (row: Row, index: number) => ReactNode;
   compact?: boolean;
   onRowClick?: (row: Row) => void;
@@ -110,7 +112,7 @@ const DataTable = <Row,>({
           ) : (
             <div className="flex-1" />
           )}
-          <div className="flex min-w-0 items-center justify-end gap-2 overflow-x-auto">
+          <div data-tour={toolbarTourId} className="flex min-w-0 items-center justify-end gap-2 overflow-x-auto">
             {filters}
             {toolbarActions}
           </div>

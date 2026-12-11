@@ -305,6 +305,7 @@ export default function LandlordPayablesWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-landlord-banner"
         title="Landlord Payables"
         description="Rent the workspace owes to property owners: commitments, settlements, deposits held, and lease windows in one working view."
         tags={[
@@ -316,6 +317,7 @@ export default function LandlordPayablesWorkspaceDashboard() {
         image={landlordBannerImage}
         rightSlot={
           <UnitScopeSelector
+            tourId="finance-unit-scope"
             value={unitScope}
             onChange={setUnitScope}
             variant="banner"
@@ -327,6 +329,7 @@ export default function LandlordPayablesWorkspaceDashboard() {
       ) : (
         <div className="mb-6">
           <MetricCardGrid
+            tourId="finance-landlord-stats"
             columns={4}
             cards={[
               {
@@ -408,6 +411,7 @@ export default function LandlordPayablesWorkspaceDashboard() {
 
       <div className="mb-6">
         <ModuleGridSection
+          tourId="finance-landlord-modules"
           title="Landlord Payables modules"
           description="Open each register directly; every card is a working area of this module."
           items={[
@@ -435,6 +439,7 @@ export default function LandlordPayablesWorkspaceDashboard() {
         <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-landlord-committed"
               title="Committed versus paid rent"
               subtitle="Every lease's raised obligation against what has actually been settled."
             >
@@ -460,6 +465,7 @@ export default function LandlordPayablesWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-landlord-status"
               title="Payable status"
               subtitle="Rent months grouped by settlement state."
             >
@@ -490,6 +496,7 @@ export default function LandlordPayablesWorkspaceDashboard() {
             </DashboardSection>
           </div>
           <DashboardSection
+            dataTour="finance-landlord-obligations"
             title="Upcoming and overdue obligations"
             subtitle="Open rent months ordered by due date, with the balance still to pay."
             bodyClassName="max-h-[420px] overflow-y-auto p-0"

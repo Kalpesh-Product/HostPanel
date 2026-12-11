@@ -1,6 +1,12 @@
 // @ts-nocheck
 import { Request, Response, NextFunction } from "express";
 import {
+  HostInvoiceRequest,
+  resolveHostPayoutBookingType,
+  type IHostInvoiceRequest,
+  type IHostInvoiceRequestBooking,
+} from "../models/HostInvoiceRequest.js";
+import {
   getDepartmentFinanceForManagerInternal,
   submitBudgetRequestForDepartmentInternal,
   addMonthlyExpenseInternal,
@@ -721,6 +727,47 @@ export async function getIncomeLedgerRecords(req: Request, res: Response, next: 
       message: "Income ledger loaded successfully.",
       data: result,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+type PayoutRevenueInvoice = Pick<IHostInvoiceRequest, "_id" | "currency" | "status" | "requestedAt" | "paidAt" | "invoicePdfUrl"> &
+  Partial<Pick<IHostInvoiceRequest, "bookings"> & IHostInvoiceRequestBooking>;
+
+export async function getBookingPayoutRevenue(req: Request, res: Response, next: NextFunction) {
+  try {
+    const workspaceId = await getWorkspaceId(req);
+    if (!workspaceId) return res.status(401).json({ message: "Unauthorized: workspace not resolved." });
+
+    const invoices = await HostInvoiceRequest.find({ workspaceId, status: { $in: ["Requested", "Paid"] } })
+      .select("bookings leadId bookingCode bookingType amount currency status requestedAt paidAt invoicePdfUrl")
+      .sort({ requestedAt: -1, _id: -1 })
+      .lean<PayoutRevenueInvoice[]>()
+      .exec();
+
+    const data = invoices.flatMap((invoice) => {
+      const bookings = invoice.bookings?.length ? invoice.bookings : [invoice];
+      return bookings.flatMap((booking) => {
+        const { leadId, bookingCode, bookingType, amount } = booking;
+        if (!bookingCode || !bookingType || typeof amount !== "number") return [];
+
+        return [{
+          id: `${invoice._id}:${leadId ?? bookingCode}`,
+          bookingCode,
+          bookingType: resolveHostPayoutBookingType(bookingCode, bookingType),
+          resourceName: booking.resourceName ?? "",
+          guestName: booking.guestName ?? "",
+          amount,
+          currency: invoice.currency,
+          status: invoice.status,
+          requestedAt: invoice.requestedAt,
+          paidAt: invoice.paidAt,
+          invoicePdfUrl: invoice.invoicePdfUrl,
+        }];
+      });
+    });
+    return res.status(200).json({ success: true, data });
   } catch (error) {
     next(error);
   }

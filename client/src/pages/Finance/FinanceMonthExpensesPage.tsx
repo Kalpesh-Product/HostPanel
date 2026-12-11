@@ -23,6 +23,7 @@ import {
   getDepartmentFinancePlan,
   mapAnnualRequestToBudget,
 } from './ExpensesBudgetPage';
+import FilterSelect from "@/components/page/FilterSelect";
 
 type ReviewerVariant = 'owner' | 'financeManager';
 
@@ -395,17 +396,17 @@ export function FinanceMonthExpensesPage() {
   ];
 
   const statusFilters = revealPaymentColumns ? (
-    <select
+    <FilterSelect
+      aria-label="Filter by payment status"
       value={expenseStatusFilter}
       onChange={(e) => setExpenseStatusFilter(e.target.value)}
-      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
     >
       {EXPENSE_STATUS_FILTERS.map((pill) => (
         <option key={pill.key} value={pill.key}>
           {pill.label}
         </option>
       ))}
-    </select>
+    </FilterSelect>
   ) : undefined;
 
   const rowActions = revealPaymentColumns && reviewer === 'owner'
@@ -435,6 +436,7 @@ export function FinanceMonthExpensesPage() {
           </button>
 
           <ModuleHeader
+            tourId="finance-month-page-header"
             icon={Receipt}
             title={`${month.label} Monthly Expenses`}
             subtitle={`${request.department} | Monthly expense detail${month.title ? ` — ${month.title}` : ''}`}
@@ -446,6 +448,7 @@ export function FinanceMonthExpensesPage() {
           />
 
           <MetricCardGrid
+            tourId="finance-month-page-stats"
             columns={3}
             cards={[
               { label: 'Projected', value: formatCurrency(month.projected), note: 'Planned for this month', icon: Calendar, tone: 'blue' as const },
@@ -455,6 +458,7 @@ export function FinanceMonthExpensesPage() {
           />
 
           <DataTable
+            tableTourId="finance-month-page-records"
             rows={decoratedExpenses}
             rowKey={(row) => row.__rowKey}
             pageSize={15}
@@ -462,6 +466,7 @@ export function FinanceMonthExpensesPage() {
             searchValue={expenseSearchQuery}
             onSearchChange={setExpenseSearchQuery}
             searchPlaceholder="Search expense..."
+            toolbarTourId="finance-month-page-filters"
             filters={statusFilters}
             columns={expenseColumns}
             actions={rowActions}

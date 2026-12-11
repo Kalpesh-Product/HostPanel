@@ -8,7 +8,6 @@ import {
   Link2,
   Pencil,
   Plus,
-  RefreshCw,
   ShieldCheck,
   ShieldAlert,
   Upload,
@@ -24,6 +23,8 @@ import {
   updateComplianceDocument,
   uploadComplianceDocumentFile,
 } from "@/services/financeOps";
+import DataTable from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Company compliance documents panel — rendered as a tab of the Statutory page.
@@ -78,7 +79,7 @@ const statusTone = (status: string) =>
         ? "bg-emerald-100 text-emerald-700"
         : "bg-slate-100 text-slate-600";
 
-export default function ComplianceDocumentsPanel() {
+export default function ComplianceDocumentsPanel({ workspaceId }: { workspaceId?: string }) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -87,6 +88,7 @@ export default function ComplianceDocumentsPanel() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [includeArchived, setIncludeArchived] = useState(false);
 
@@ -103,7 +105,7 @@ export default function ComplianceDocumentsPanel() {
       const data: any = await getComplianceDocuments({
         documentType: typeFilter,
         includeArchived: includeArchived ? "true" : "false",
-      });
+      }, workspaceId);
       setDocuments(Array.isArray(data?.documents) ? data.documents : []);
       setSummary(data?.summary || {});
     } catch (loadError: any) {
@@ -111,11 +113,21 @@ export default function ComplianceDocumentsPanel() {
     } finally {
       setIsLoading(false);
     }
-  }, [typeFilter, includeArchived]);
+  }, [typeFilter, includeArchived, workspaceId]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const visibleDocuments = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return documents;
+    return documents.filter((document) =>
+      [document.name, document.documentType, document.number, document.issuer, document.responsiblePerson, document.notes]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query)),
+    );
+  }, [documents, search]);
 
   const statCards = useMemo(
     () => [
@@ -202,7 +214,7 @@ export default function ComplianceDocumentsPanel() {
       preview.opener = null;
       setOpeningId(document.id);
       try {
-        const file = await getComplianceDocumentFile(document.id);
+        const file = await getComplianceDocumentFile(document.id, workspaceId);
         if (preview.closed) return;
         const url = URL.createObjectURL(file);
         if (["application/pdf", "image/jpeg", "image/png", "image/webp", "text/csv"].includes(file.type)) {
@@ -246,12 +258,12 @@ export default function ComplianceDocumentsPanel() {
         notes: form.notes,
       };
       if (form.id) {
-        const saved: any = await updateComplianceDocument(form.id, payload);
+        const saved: any = await updateComplianceDocument(form.id, payload, workspaceId);
         // The file uploads after the record is saved, so a failed upload can
         // never leave a row pointing at a key that does not exist.
         if (documentFile) {
           try {
-            await uploadComplianceDocumentFile(form.id, documentFile);
+            await uploadComplianceDocumentFile(form.id, documentFile, workspaceId);
           } catch (uploadError: any) {
             toast.error(errorMessage(uploadError, "Document saved, but the file did not upload. Open it again to retry."));
           }
@@ -259,11 +271,11 @@ export default function ComplianceDocumentsPanel() {
         void saved;
         toast.success("Compliance document updated.");
       } else {
-        const created: any = await createComplianceDocument(payload);
+        const created: any = await createComplianceDocument(payload, workspaceId);
         const newId = created?.document?.id;
         if (documentFile && newId) {
           try {
-            await uploadComplianceDocumentFile(String(newId), documentFile);
+            await uploadComplianceDocumentFile(String(newId), documentFile, workspaceId);
           } catch (uploadError: any) {
             toast.error(errorMessage(uploadError, "Document saved, but the file did not upload. Open it again to retry."));
           }
@@ -282,7 +294,7 @@ export default function ComplianceDocumentsPanel() {
 
   const toggleArchive = async (document: any) => {
     try {
-      await archiveComplianceDocument(document.id, document.isActive);
+      await archiveComplianceDocument(document.id, document.isActive, workspaceId);
       toast.success(document.isActive ? "Document archived." : "Document reactivated.");
       await load();
     } catch (archiveError: any) {
@@ -292,46 +304,6 @@ export default function ComplianceDocumentsPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={typeFilter}
-            onChange={(event) => setTypeFilter(event.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
-          >
-            <option value="All">All document types</option>
-            {DOCUMENT_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-          <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm">
-            <input
-              type="checkbox"
-              checked={includeArchived}
-              onChange={(event) => setIncludeArchived(event.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-300"
-            />
-            Show archived
-          </label>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
-          >
-            <RefreshCw size={14} /> Refresh
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
-        >
-          <Plus size={14} /> Register document
-        </button>
-      </div>
-
       {error ? (
         <div className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-pmedium text-rose-700">
           <span>{error}</span>
@@ -366,114 +338,148 @@ export default function ComplianceDocumentsPanel() {
         })}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse text-left">
-            <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
-              <tr>
-                <th className="px-5 py-3">Document</th>
-                <th className="px-3 py-3">Number</th>
-                <th className="px-3 py-3">Issuer</th>
-                <th className="px-3 py-3">Issued</th>
-                <th className="px-3 py-3">Expires</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-5 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {documents.map((document) => (
-                <tr key={document.id} className="text-[11px] text-slate-600 hover:bg-slate-50/60">
-                  <td className="px-5 py-3">
-                    <p className="truncate font-pmedium text-slate-900">{document.name}</p>
-                    <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
-                      {document.documentType}
-                      {document.responsiblePerson ? ` · ${document.responsiblePerson}` : ""}
-                      {!document.isActive ? " · archived" : ""}
-                      {document.hasAttachment ? " · copy uploaded" : ""}
-                    </p>
-                  </td>
-                  <td className="px-3 py-3">{document.number || "—"}</td>
-                  <td className="px-3 py-3">{document.issuer || "—"}</td>
-                  <td className="px-3 py-3">{document.issueDateLabel || "—"}</td>
-                  <td className="px-3 py-3">
-                    {document.expiryDateLabel || "No expiry"}
-                    {document.daysToExpiry !== null && document.daysToExpiry >= 0 ? (
-                      <span className="ml-1 text-[9px] uppercase tracking-wider text-slate-400">
-                        ({document.daysToExpiry}d)
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider ${statusTone(document.status)}`}
-                    >
-                      {document.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {document.hasAttachment ? (
-                        <button
-                          type="button"
-                          onClick={() => void openDocument(document)}
-                          disabled={openingId === document.id}
-                          className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-50"
-                          title="Open the uploaded copy (link expires in 5 minutes)"
-                        >
-                          <FileText size={13} />
-                        </button>
-                      ) : document.documentUrl ? (
-                        <button
-                          type="button"
-                          onClick={() => void openDocument(document)}
-                          className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                          title="Open the saved link"
-                        >
-                          <ExternalLink size={13} />
-                        </button>
-                      ) : (
-                        <span
-                          className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-600"
-                          title="No copy attached — upload the paper so an inspection can be answered"
-                        >
-                          <ShieldAlert size={13} />
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => openEdit(document)}
-                        className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                        title="Edit"
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void toggleArchive(document)}
-                        className={`rounded-lg border p-2 transition ${
-                          document.isActive
-                            ? "border-slate-200 bg-white text-slate-500 hover:border-rose-200 hover:text-rose-600"
-                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        }`}
-                        title={document.isActive ? "Archive" : "Reactivate"}
-                      >
-                        {document.isActive ? <Archive size={13} /> : <CheckCircle2 size={13} />}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+      <DataTable
+        tableTourId="finance-compliance-documents-table"
+        searchTourId="finance-compliance-documents-search"
+        rows={visibleDocuments}
+        rowKey={(document) => String(document.id)}
+        loading={isLoading}
+        pageSize={15}
+        emptyText="No documents registered yet. Start with GST registration, the lease deed and each director's KYC."
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search name, number, issuer or notes"
+        toolbarTourId="finance-compliance-documents-filters"
+        filters={
+          <>
+            <FilterSelect
+              aria-label="Filter by document type"
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+            >
+              <option value="All">All document types</option>
+              {DOCUMENT_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
               ))}
-              {!documents.length && !isLoading ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-[11px] text-slate-400">
-                    No documents registered yet. Start with GST registration, the lease deed and each director's KYC.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </FilterSelect>
+            <FilterSelect
+              aria-label="Filter by archive status"
+              value={includeArchived ? "all" : "active"}
+              onChange={(event) => setIncludeArchived(event.target.value === "all")}
+            >
+              <option value="active">Active documents</option>
+              <option value="all">Include archived</option>
+            </FilterSelect>
+          </>
+        }
+        toolbarActions={
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-primary/95"
+          >
+            <Plus size={14} /> Register document
+          </button>
+        }
+        columns={[
+          {
+            key: "document",
+            header: "Document",
+            render: (document) => (
+              <div>
+                <p className="truncate font-pmedium text-slate-900">{document.name}</p>
+                <p className="truncate text-[9px] uppercase tracking-wider text-slate-400">
+                  {document.documentType}
+                  {document.responsiblePerson ? ` · ${document.responsiblePerson}` : ""}
+                  {!document.isActive ? " · archived" : ""}
+                  {document.hasAttachment ? " · copy uploaded" : ""}
+                </p>
+              </div>
+            ),
+          },
+          { key: "number", header: "Number", render: (document) => document.number || "—" },
+          { key: "issuer", header: "Issuer", render: (document) => document.issuer || "—" },
+          { key: "issued", header: "Issued", render: (document) => document.issueDateLabel || "—" },
+          {
+            key: "expires",
+            header: "Expires",
+            render: (document) => (
+              <>
+                {document.expiryDateLabel || "No expiry"}
+                {document.daysToExpiry !== null && document.daysToExpiry >= 0 ? (
+                  <span className="ml-1 text-[9px] uppercase tracking-wider text-slate-400">
+                    ({document.daysToExpiry}d)
+                  </span>
+                ) : null}
+              </>
+            ),
+          },
+          {
+            key: "status",
+            header: "Status",
+            render: (document) => (
+              <span
+                className={`rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider ${statusTone(document.status)}`}
+              >
+                {document.status}
+              </span>
+            ),
+          },
+        ]}
+        actions={(document) => (
+          <>
+            {document.hasAttachment ? (
+              <button
+                type="button"
+                onClick={() => void openDocument(document)}
+                disabled={openingId === document.id}
+                className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-50"
+                title="Open the uploaded copy (link expires in 5 minutes)"
+              >
+                <FileText size={13} />
+              </button>
+            ) : document.documentUrl ? (
+              <button
+                type="button"
+                onClick={() => void openDocument(document)}
+                className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+                title="Open the saved link"
+              >
+                <ExternalLink size={13} />
+              </button>
+            ) : (
+              <span
+                className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-600"
+                title="No copy attached — upload the paper so an inspection can be answered"
+              >
+                <ShieldAlert size={13} />
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => openEdit(document)}
+              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
+              title="Edit"
+            >
+              <Pencil size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => void toggleArchive(document)}
+              className={`rounded-lg border p-2 transition ${
+                document.isActive
+                  ? "border-slate-200 bg-white text-slate-500 hover:border-rose-200 hover:text-rose-600"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
+              }`}
+              title={document.isActive ? "Archive" : "Reactivate"}
+            >
+              {document.isActive ? <Archive size={13} /> : <CheckCircle2 size={13} />}
+            </button>
+          </>
+        )}
+      />
 
       {summary.missingDocumentLink ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">

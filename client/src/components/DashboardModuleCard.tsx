@@ -15,7 +15,11 @@ type DashboardModuleCardProps = {
   /** Why the module is locked; shown in place of the description. */
   lockedReason?: string;
   state?: Record<string, unknown>;
-  /** Overrides the default navigation, e.g. a tile that opens a picker first. */
+  /**
+   * Overrides the default navigation, e.g. a tile that opens a picker first,
+   * or one that acts in place instead of routing away.
+   */
+
   onClick?: () => void;
   // "compact" gives the smaller tile used on workspaces whose module grids
   // hold only a handful of cards (e.g. Nomad Listings) so they don't stretch

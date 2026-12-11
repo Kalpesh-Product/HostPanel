@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import { getFinanceCashflow, getFinancePaymentCalendar } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Cashflow + payment calendar.
@@ -67,6 +69,10 @@ function DirectionPill({ direction }: { direction: string }) {
 }
 
 export default function CashflowPage() {
+  return <FinanceWorkingPageScope>{(scope) => <CashflowPageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function CashflowPageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -104,7 +110,7 @@ export default function CashflowPage() {
     setIsLoading(true);
     setError("");
     try {
-      const data: any = await getFinanceCashflow({ months });
+      const data: any = await getFinanceCashflow({ months }, workspaceId);
       setRows(Array.isArray(data?.rows) ? data.rows : []);
       setSummary(data?.summary || {});
       setByUnit(Array.isArray(data?.byUnit) ? data.byUnit : []);
@@ -113,13 +119,13 @@ export default function CashflowPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [months]);
+  }, [months, workspaceId]);
 
   const loadCalendar = useCallback(async () => {
     setIsLoading(true);
     setError("");
     try {
-      const data: any = await getFinancePaymentCalendar({ from, to });
+      const data: any = await getFinancePaymentCalendar({ from, to }, workspaceId);
       setEvents(Array.isArray(data?.events) ? data.events : []);
       setCalendarSummary(data?.summary || {});
     } catch (loadError: any) {
@@ -127,7 +133,7 @@ export default function CashflowPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [from, to]);
+  }, [from, to, workspaceId]);
 
   const load = useCallback(async () => {
     if (isByUnit || tab === "cashflow") await loadCashflow();
@@ -291,6 +297,7 @@ export default function CashflowPage() {
           exportRows,
         );
       }}
+      data-tour="finance-export"
       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
     >
       <Download size={14} /> Export
@@ -298,16 +305,18 @@ export default function CashflowPage() {
   );
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={tab} className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* ── Header ── */}
           <ModuleHeader
+            tourId="finance-cashflow-page-header"
             icon={isByUnit ? Building2 : tab === "calendar" ? CalendarDays : TrendingUp}
             title={pageTitle}
             subtitle={pageSubtitle}
             actions={
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              {unitSelector}
               {exportButton}
             </div>
             }
@@ -328,6 +337,7 @@ export default function CashflowPage() {
 
           {/* ── Tabs (hidden when a dashboard card routes straight into a section) ── */}
           <div
+            data-tour="finance-cashflow-page-tabs"
             className={
               isDedicatedRoute
                 ? "hidden"
@@ -363,6 +373,7 @@ export default function CashflowPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-cashflow-page-stats"
             columns={isByUnit ? 3 : 4}
             cards={
               isByUnit
@@ -409,20 +420,22 @@ export default function CashflowPage() {
           {/* ── Cashflow by month ── */}
           {tab === "cashflow" && !isByUnit ? (
             <DataTable
+              tableTourId="finance-cashflow-page-records"
               rows={rows}
               rowKey={(row) => String(row.periodKey)}
               pageSize={12}
               emptyText="No movement in this window yet. Cashflow fills in as rent, payroll, statutory deposits and expenses are recorded."
+              toolbarTourId="finance-cashflow-page-filters"
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by reporting window"
                   value={months}
                   onChange={(event) => setMonths(Number(event.target.value))}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value={3}>Last 3 months</option>
                   <option value={6}>Last 6 months</option>
                   <option value={12}>Last 12 months</option>
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {
@@ -484,20 +497,22 @@ export default function CashflowPage() {
           {/* ── Cash out by property / unit ── */}
           {isByUnit ? (
             <DataTable
+              tableTourId="finance-cashflow-page-units"
               rows={byUnit}
               rowKey={(unit) => String(unit.label)}
               pageSize={15}
               emptyText="No landlord rent paid in this window. Record a payment in Landlord Payables to populate this."
+              toolbarTourId="finance-cashflow-page-filters"
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by reporting window"
                   value={months}
                   onChange={(event) => setMonths(Number(event.target.value))}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value={3}>Last 3 months</option>
                   <option value={6}>Last 6 months</option>
                   <option value={12}>Last 12 months</option>
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {
@@ -525,6 +540,8 @@ export default function CashflowPage() {
           {/* ── Payment calendar ── */}
           {tab === "calendar" ? (
             <DataTable
+              tableTourId="finance-cashflow-page-calendar"
+              searchTourId="finance-cashflow-page-search"
               rows={filteredEvents}
               rowKey={(event) => String(event.id)}
               pageSize={15}
@@ -532,10 +549,12 @@ export default function CashflowPage() {
               searchValue={eventSearch}
               onSearchChange={setEventSearch}
               searchPlaceholder="Search party, category, reference..."
+              toolbarTourId="finance-cashflow-page-filters"
               filters={
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+                <div className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 transition focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#2563EB]/20">
                   <input
                     type="date"
+                    aria-label="Start date"
                     value={from}
                     onChange={(event) => setFrom(event.target.value)}
                     className="bg-transparent text-[11px] font-pmedium outline-none"
@@ -543,6 +562,7 @@ export default function CashflowPage() {
                   <span className="text-slate-400">→</span>
                   <input
                     type="date"
+                    aria-label="End date"
                     value={to}
                     onChange={(event) => setTo(event.target.value)}
                     className="bg-transparent text-[11px] font-pmedium outline-none"

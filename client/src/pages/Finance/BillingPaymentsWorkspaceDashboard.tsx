@@ -42,6 +42,7 @@ import {
   recentRows,
   useFinanceModuleDashboardData,
 } from "./FinanceModuleDashboardShared";
+import { bookingRevenueSections } from "./BookingPayoutRevenue";
 
 const MODULES = [
   {
@@ -90,8 +91,16 @@ const MODULES = [
     meta: "Bookings",
     icon: Calendar,
     color: "#2563EB",
-    description: "Generate booking invoices and track payment state",
+    description: "Review meeting room invoices and WoNo payouts",
   },
+  ...bookingRevenueSections.filter(({ slug }) => slug).map(({ slug, label }) => ({
+    title: `${label} Revenue`,
+    tab: `bookings/${slug}`,
+    meta: "Bookings",
+    icon: Calendar,
+    color: "#2563EB",
+    description: "Track received and pending WoNo payouts",
+  })),
   {
     title: "Payroll",
     tab: "payroll",
@@ -290,13 +299,14 @@ export default function BillingPaymentsWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-billing-banner"
         title="Billing & Payments"
         description="Collections, invoices, rent, deposits, payroll, booking payments, and tenant credit workflows from one live control surface."
         tags={["Collections", "Invoices", "Payroll", "Transaction History"]}
         image={billingBannerImage}
         rightSlot={
           isFounder ? (
-            <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} variant="banner" />
           ) : undefined
         }
       />
@@ -305,6 +315,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
       ) : (
         <div className="mb-6">
           <MetricCardGrid
+            tourId="finance-billing-stats"
             columns={4}
             cards={[
               {
@@ -392,6 +403,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
 
       <div className="mb-6">
         <ModuleGridSection
+          tourId="finance-billing-modules"
           title="Billing & Payments modules"
           description="Every working tab is available as a direct module entry."
           items={MODULES.map((module) => {
@@ -412,6 +424,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
         <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-billing-collection"
               title="Six-month collection activity"
               subtitle="Received and pending values across revenue and rent records."
             >
@@ -432,6 +445,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
               />
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-billing-payment-status"
               title="Payment workflow status"
               subtitle="Billing records grouped by settled, attention, and failed states."
             >
@@ -461,6 +475,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
           </div>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <DashboardSection
+              dataTour="finance-billing-rent-status"
               title="Rent collection status"
               subtitle="Tenant and virtual-office rent cycles by settlement state."
             >
@@ -488,6 +503,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-billing-payroll-status"
               title="Payroll payment status"
               subtitle="Current-cycle employees grouped by processed state."
             >
@@ -553,6 +569,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
           ) : null}
 
           <DashboardSection
+            dataTour="finance-billing-recent"
             title="Recent billing activity"
             subtitle="Latest collection, invoice, booking, and rent records."
             bodyClassName="max-h-[430px] overflow-y-auto p-0"

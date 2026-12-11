@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -13,6 +13,7 @@ import {
   Phone,
   Plus,
   PlusCircle,
+  Search,
   ShieldCheck,
   TrendingUp,
   Upload,
@@ -32,8 +33,9 @@ import { formatWorkspaceCurrency } from "../../lib/workspaceLocalization";
 import { getStoredUser } from "../../lib/auth-session";
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import { getCities, getCountries, getStates } from "../../utils/locationApi";
-import RoomReservationsPanel from "./RoomReservationsPanel";
+import RoomReservationsPanel, { CheckInDialog } from "./RoomReservationsPanel";
 import {
+  checkOutRoomStayBooking,
   createRoomBooking,
   extendRoomBooking,
   getRoomAvailability,
@@ -98,6 +100,10 @@ const PRIMARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-50";
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50";
+const TOOLBAR =
+  "p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50";
+const TH = "px-3.5 py-2";
+const TD = "px-3.5 py-2 text-[12px] font-pmedium text-slate-900";
 
 const STATUS_TONE: Record<
   RoomStayStatus,
@@ -130,6 +136,19 @@ const todayInput = (offsetDays = 0) => {
   date.setDate(date.getDate() + offsetDays);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
+
+function EmptyRow({ colSpan, message }: { colSpan: number; message: string }) {
+  return (
+    <tr>
+      <td
+        colSpan={colSpan}
+        className="bg-slate-50/50 py-20 text-center text-slate-400"
+      >
+        <p className="text-sm font-pmedium">{message}</p>
+      </td>
+    </tr>
+  );
+}
 
 export default function RoomStayBookingPage({
   roomType,
@@ -1498,22 +1517,8 @@ function CurrentGuestsTab({
   }, [requestParams, roomType]);
 
   const [extending, setExtending] = useState<RoomStayBooking | null>(null);
-
-  const changeStatus = async (
-    booking: RoomStayBooking,
-    status: RoomStayStatus,
-  ) => {
-    setBusyId(booking._id);
-    try {
-      const res = await updateRoomBookingStatus(booking._id, status);
-      toast.success(res?.data?.message || `Marked ${status}.`);
-      await load();
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Unable to update this booking."));
-    } finally {
-      setBusyId(null);
-    }
-  };
+  const [checkingIn, setCheckingIn] = useState<RoomStayBooking | null>(null);
+  const [checkingOut, setCheckingOut] = useState<RoomStayBooking | null>(null);
 
   const cancelBooking = async (booking: RoomStayBooking) => {
     const result = await prompt({
@@ -1570,18 +1575,13 @@ function CurrentGuestsTab({
     <>
       <MetricCardGrid tourId={stayTour(roomType, "guests-summary")} columns={4} cards={guestsSummaryCards} />
 
-      <DataTable
-        tableTourId={stayTour(roomType, "guests-table")}
-        rows={filteredBookings}
-        rowKey={(booking) => booking._id}
-        loading={isLoading}
-        emptyText="No current guests."
-        searchValue={query}
-        onSearchChange={setQuery}
-        searchPlaceholder="Search booking # or guest..."
-        searchTourId={stayTour(roomType, "guests-search")}
-        filters={
-          <div data-tour={stayTour(roomType, "guests-toolbar")} className="flex items-center gap-2">
+      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
+        <div data-tour={stayTour(roomType, "guests-toolbar")} className={TOOLBAR}>
+          <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+            <div className="relative flex-1 min-w-[180px] xl:min-w-[220px]">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+              <input data-tour={stayTour(roomType, "guests-search")} className={`${FIELD} pl-9`} placeholder="Search booking # or guest..." value={query} onChange={(event) => setQuery(event.target.value)} />
+            </div>
             <DatePickerField value={dateFilter} onChange={setDateFilter} ariaLabel="Check-in date" placeholder="Check-in date" size="compact" className="w-[146px]" />
             <div className="relative flex items-center">
               <select
@@ -1597,84 +1597,119 @@ function CurrentGuestsTab({
               <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
             </div>
           </div>
-        }
-        columns={[
-          { key: "booking", header: "Booking", render: (booking) => `#${booking.bookingNumber}` },
-          {
-            key: "guest",
-            header: "Guest",
-            render: (booking) => (
-              <>
-                {booking.guestName}
-                {booking.guestPhone && (
-                  <span className="flex items-center gap-1 text-[10px] font-pmedium text-slate-400">
-                    <Phone size={10} /> {booking.guestPhone}
-                  </span>
-                )}
-              </>
-            ),
-          },
-          { key: "noun", header: noun, render: (booking) => formatBedLabel(booking) },
-          { key: "dates", header: "Dates", render: (booking) => `${booking.checkIn.slice(0, 10)} → ${booking.checkOut.slice(0, 10)} (${booking.nights}n)` },
-          { key: "checkedInAt", header: "Checked-in At", render: (booking) => formatDateTime(booking.actualCheckInAt) },
-          { key: "total", header: "Total", render: (booking) => formatCurrency(booking.total) },
-          {
-            key: "status",
-            header: "Status",
-            render: (booking) => <span className={pill(STATUS_TONE[booking.status])}>{booking.status}</span>,
-          },
-        ]}
-        actions={(booking) => (
-          <div
-            data-tour={stayTour(roomType, "guests-actions")}
-            className="flex items-center justify-center gap-2"
-          >
-            {booking.status === "Booked" && (
-              <button
-                type="button"
-                onClick={() => changeStatus(booking, "Checked-in")}
-                disabled={busyId === booking._id}
-                className={SECONDARY_BUTTON}
-                title="Check in"
-              >
-                <LogIn size={13} />
-              </button>
-            )}
-            {booking.status === "Checked-in" && (
-              <button
-                type="button"
-                onClick={() => changeStatus(booking, "Checked-out")}
-                disabled={busyId === booking._id}
-                className={SECONDARY_BUTTON}
-                title="Check out"
-              >
-                <LogOut size={13} />
-              </button>
-            )}
-            {booking.status === "Checked-in" && (
-              <button
-                type="button"
-                onClick={() => setExtending(booking)}
-                disabled={busyId === booking._id}
-                className={SECONDARY_BUTTON}
-                title="Extend stay"
-              >
-                <PlusCircle size={13} />
-              </button>
-            )}
-            {booking.status === "Booked" && (
-              <button
-                type="button"
-                onClick={() => cancelBooking(booking)}
-                disabled={busyId === booking._id}
-                className="rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 hover:bg-rose-50"
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-        )}
-      />
+        </div>
+        <div
+          data-tour={stayTour(roomType, "guests-table")}
+          className="min-h-0 flex-1 overflow-auto"
+        >
+          <table className="min-w-[900px] w-full text-left">
+            <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
+              <tr>
+                <th className={TH}>Booking</th>
+                <th className={TH}>Guest</th>
+                <th className={TH}>{noun}</th>
+                <th className={TH}>Dates</th>
+                <th className={TH}>Checked-in At</th>
+                <th className={`${TH} text-right`}>Total</th>
+                <th className={`${TH} text-center`}>Status</th>
+                <th className={`${TH} text-center`}>Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {isLoading ? (
+                <EmptyRow colSpan={8} message="Loading..." />
+              ) : filteredBookings.length === 0 ? (
+                <EmptyRow colSpan={8} message="No current guests." />
+              ) : (
+                filteredBookings.map((booking) => (
+                  <tr
+                    key={booking._id}
+                    className="transition-all hover:bg-blue-50/30"
+                  >
+                    <td className={TD}>#{booking.bookingNumber}</td>
+                    <td className={TD}>
+                      {booking.guestName}
+                      {booking.guestPhone && (
+                        <span className="flex items-center gap-1 text-[10px] font-pmedium text-slate-400">
+                          <Phone size={10} /> {booking.guestPhone}
+                        </span>
+                      )}
+                    </td>
+                    <td className={`${TD} text-slate-600`}>
+                      {formatBedLabel(booking)}
+                    </td>
+                    <td className={`${TD} text-slate-500`}>
+                      {booking.checkIn.slice(0, 10)} →{" "}
+                      {booking.checkOut.slice(0, 10)} ({booking.nights}n)
+                    </td>
+                    <td className={`${TD} text-slate-500`}>
+                      {formatDateTime(booking.actualCheckInAt)}
+                    </td>
+                    <td className={`${TD} text-right`}>
+                      {formatCurrency(booking.total)}
+                    </td>
+                    <td className="px-3.5 py-2 text-center">
+                      <span className={pill(STATUS_TONE[booking.status])}>
+                        {booking.status}
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-2 text-center">
+                      <div
+                        data-tour={stayTour(roomType, "guests-actions")}
+                        className="flex items-center justify-center gap-2"
+                      >
+                        {booking.status === "Booked" && (
+                          <button
+                            type="button"
+                            onClick={() => setCheckingIn(booking)}
+                            disabled={busyId === booking._id}
+                            className={SECONDARY_BUTTON}
+                            title="Check in"
+                          >
+                            <LogIn size={13} />
+                          </button>
+                        )}
+                        {booking.status === "Checked-in" && (
+                          <button
+                            type="button"
+                            onClick={() => setCheckingOut(booking)}
+                            disabled={busyId === booking._id}
+                            className={SECONDARY_BUTTON}
+                            title="Check out"
+                          >
+                            <LogOut size={13} />
+                          </button>
+                        )}
+                        {booking.status === "Checked-in" && (
+                          <button
+                            type="button"
+                            onClick={() => setExtending(booking)}
+                            disabled={busyId === booking._id}
+                            className={SECONDARY_BUTTON}
+                            title="Extend stay"
+                          >
+                            <PlusCircle size={13} />
+                          </button>
+                        )}
+                        {booking.status === "Booked" && (
+                          <button
+                            type="button"
+                            onClick={() => cancelBooking(booking)}
+                            disabled={busyId === booking._id}
+                            className="rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 hover:bg-rose-50"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       {extending && (
         <ExtendStayDialog
@@ -1687,7 +1722,157 @@ function CurrentGuestsTab({
           }}
         />
       )}
+
+      {checkingIn && (
+        <CheckInDialog
+          booking={checkingIn}
+          noun={noun}
+          formatCurrency={formatCurrency}
+          onClose={() => setCheckingIn(null)}
+          onCheckedIn={async () => {
+            setCheckingIn(null);
+            await load();
+          }}
+        />
+      )}
+
+      {checkingOut && (
+        <CheckOutDialog
+          booking={checkingOut}
+          formatCurrency={formatCurrency}
+          onClose={() => setCheckingOut(null)}
+          onCheckedOut={async () => {
+            setCheckingOut(null);
+            await load();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function CheckOutDialog({
+  booking,
+  formatCurrency,
+  onClose,
+  onCheckedOut,
+}: {
+  booking: RoomStayBooking;
+  formatCurrency: (value?: number) => string;
+  onClose: () => void;
+  onCheckedOut: () => Promise<void>;
+}) {
+  const [deductions, setDeductions] = useState("0");
+  const [deductionReason, setDeductionReason] = useState("");
+  const [refundMethod, setRefundMethod] = useState(PAYMENT_METHODS[0]);
+  const [refundTxn, setRefundTxn] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const collected = Number(booking.securityDepositCollected || 0);
+  const numericDeductions = Math.max(0, Math.min(collected, Number(deductions) || 0));
+  const refundAmount = Math.round((collected - numericDeductions) * 100) / 100;
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (numericDeductions > 0 && !deductionReason.trim()) {
+      return toast.error("A reason is required when deducting from the deposit.");
+    }
+    if (refundAmount > 0 && refundMethod !== "Cash" && !refundTxn.trim()) {
+      return toast.error("Transaction/refund reference is required for a non-cash refund.");
+    }
+    setBusy(true);
+    try {
+      const res = await checkOutRoomStayBooking(booking._id, {
+        deductions: numericDeductions,
+        deductionReason: numericDeductions > 0 ? deductionReason.trim() : "",
+        refundMethod: refundAmount > 0 ? refundMethod : undefined,
+        refundTxn: refundAmount > 0 ? refundTxn.trim() : undefined,
+      });
+      toast.success(res?.data?.message || "Guest checked out.");
+      await onCheckedOut();
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Unable to check out this booking."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[10000] flex items-end justify-center sm:items-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="flex w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-[2rem]">
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <h3 className="text-[13px] font-pmedium uppercase tracking-widest text-slate-900">
+            Check-Out &amp; Deposit Settlement — #{booking.bookingNumber}
+          </h3>
+          <button type="button" onClick={onClose} aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit}>
+          <div className="flex flex-col gap-4 p-6">
+            <div className="rounded-xl bg-slate-50 p-3 text-[12px] font-pmedium text-slate-600">
+              <p className="text-slate-900">{booking.guestName}</p>
+              <p className="mt-0.5">
+                {formatBedLabel(booking)} · {booking.checkIn.slice(0, 10)} → {booking.checkOut.slice(0, 10)}
+              </p>
+              <p className="mt-1.5">
+                {collected > 0
+                  ? `Security deposit collected: ${formatCurrency(collected)} via ${booking.securityDepositPaymentMethod || "—"}`
+                  : "No security deposit was held."}
+              </p>
+            </div>
+
+            {collected > 0 && (
+              <>
+                <div>
+                  <label className={LABEL}>Damage / penalty deductions</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={collected}
+                    className={FIELD}
+                    value={deductions}
+                    onChange={(event) => setDeductions(event.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL}>Deduction reason{numericDeductions > 0 ? "" : " (optional)"}</label>
+                  <input className={FIELD} value={deductionReason} onChange={(event) => setDeductionReason(event.target.value)} placeholder="e.g. Damaged towel" />
+                </div>
+                <div className="flex justify-between border-t border-slate-100 pt-3 text-[13px] font-pmedium text-slate-900">
+                  <span>Net refund amount</span>
+                  <span>{formatCurrency(refundAmount)}</span>
+                </div>
+                {refundAmount > 0 && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={LABEL}>Refund mode</label>
+                      <select className={FIELD} value={refundMethod} onChange={(event) => setRefundMethod(event.target.value)}>
+                        {PAYMENT_METHODS.filter((method) => method !== "Card").map((method) => (
+                          <option key={method} value={method}>{method}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={LABEL}>Transaction / refund ref</label>
+                      <input className={FIELD} value={refundTxn} onChange={(event) => setRefundTxn(event.target.value)} placeholder="UPI / bank ref" />
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
+            <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
+              Cancel
+            </button>
+            <button type="submit" disabled={busy} className={PRIMARY_BUTTON}>
+              Confirm Check-Out &amp; Refund
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
 

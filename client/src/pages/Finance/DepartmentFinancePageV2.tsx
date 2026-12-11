@@ -38,6 +38,7 @@ import { isMonthInExportPeriod } from '@/utils/export-period';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import useReadOnlySession from '@/hooks/useReadOnlySession';
 import { formatWorkspaceCurrency, getWorkspaceCurrencySymbol } from '@/lib/workspaceLocalization';
+import FilterSelect from "@/components/page/FilterSelect";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -1264,7 +1265,7 @@ export function DepartmentFinancePageV2({
                 <UploadCloud size={16} className="text-blue-500" />
                 <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
               </button>
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
+              <ReportExportButton data-tour="finance-export" onClick={() => setShowExportModal(true)} />
             </div>
           </div>
 
@@ -1478,65 +1479,48 @@ export function DepartmentFinancePageV2({
           <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
             {/* STATUS FILTER + FY + SEARCH — same line, just above the table */}
             <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              <div className="flex flex-1 items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden w-full xl:w-auto">
-                {activeTab === 'projected' && PROJECTED_STATUS_FILTERS.map((pill) => (
-                  <button
-                    key={pill.key}
-                    onClick={() => setStatusFilter(pill.key)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === pill.key
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
+              <div className="flex flex-1 items-center">
+                {activeTab !== 'history' && (
+                  <FilterSelect
+                    data-tour="dept-finance-filters"
+                    aria-label="Filter by status"
+                    value={statusFilter}
+                    onChange={(event) => setStatusFilter(event.target.value)}
                   >
-                    {pill.label}
-                  </button>
-                ))}
-                {activeTab === 'extra' && EXTRA_STATUS_FILTERS.map((pill) => (
-                  <button
-                    key={pill.key}
-                    onClick={() => setStatusFilter(pill.key)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === pill.key
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
+                    {(activeTab === 'projected' ? PROJECTED_STATUS_FILTERS : EXTRA_STATUS_FILTERS).map(({ key, label }) => (
+                      <option key={key} value={key}>{key === 'all' ? 'All statuses' : label}</option>
+                    ))}
+                  </FilterSelect>
+                )}
               </div>
 
               {/* DEPARTMENT + FY + SEARCH (last) + ACTIONS */}
               <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
                 {memberDepartments.length > 1 && (
-                  <div className="relative">
-                    <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]" size={13} />
-                    <select
-                      data-tour="dept-finance-department-select"
-                      value={departmentLabel}
-                      onChange={(e) => setSelectedDepartment(e.target.value)}
-                      title="You manage more than one department — switch which one you're viewing"
-                      className="pl-9 pr-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[140px]"
-                    >
-                      {memberDepartments.map((dept) => (
-                        <option key={dept} value={dept}>{dept}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                <div className="relative">
-                  <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]" size={13} />
-                  <select
-                    data-tour="dept-finance-fy-select"
-                    value={selectedFY} onChange={(e) => setSelectedFY(e.target.value)}
-                    className="pl-9 pr-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[100px]"
+                  <FilterSelect
+                    aria-label="Filter by department"
+                    data-tour="dept-finance-department-select"
+                    value={departmentLabel}
+                    onChange={(e) => setSelectedDepartment(e.target.value)}
+                    title="You manage more than one department — switch which one you're viewing"
+                    leadingIcon={<Building2 size={13} />}
                   >
-                    {fiscalYearOptions.map((year) => (
-                      <option key={year} value={year}>{year}</option>
+                    {memberDepartments.map((dept) => (
+                      <option key={dept} value={dept}>{dept}</option>
                     ))}
-                  </select>
-                </div>
+                  </FilterSelect>
+                )}
+                <FilterSelect
+                  aria-label="Filter by financial year"
+                  data-tour="dept-finance-fy-select"
+                  value={selectedFY}
+                  onChange={(e) => setSelectedFY(e.target.value)}
+                  leadingIcon={<Calendar size={13} />}
+                >
+                  {fiscalYearOptions.map((year) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </FilterSelect>
                 <div className="relative w-full sm:w-64 shrink-0">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                   <input
@@ -1589,7 +1573,7 @@ export function DepartmentFinancePageV2({
             {activeTab === 'projected' && isDraftBudget && (
               <div className="p-4 sm:p-6 lg:p-8 space-y-6">
                 {/* Drafting banner */}
-                <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div data-tour="dept-finance-draft" className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div>
                     <span className="px-2.5 py-1 bg-blue-100 text-blue-700 rounded-lg text-[9px] font-pmedium uppercase tracking-widest mb-2 inline-block">Drafting Phase</span>
                     <h3 className="text-base font-pmedium text-slate-900 flex items-center gap-2"><Building2 size={16} className="text-[#2563EB]" /> Set Projected Annual Budget</h3>

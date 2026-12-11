@@ -33,6 +33,7 @@ import {
   mapAnnualRequestToBudget,
   type Budget,
 } from './ExpensesBudgetPage';
+import FilterSelect from "@/components/page/FilterSelect";
 
 type ReviewerVariant = 'owner' | 'financeManager';
 
@@ -341,6 +342,7 @@ export function FinanceBudgetReviewPage() {
             <ArrowLeft size={13} /> Back
           </button>
           <ModuleHeader
+            tourId="finance-review-page-header"
             icon={PieChart}
             title={`${request.department} Annual Budget Review`}
             subtitle={`${reviewer === 'owner' ? 'Founder approval desk' : 'Finance Manager approval desk'} | ${request.department}`}
@@ -355,6 +357,7 @@ export function FinanceBudgetReviewPage() {
           />
 
           <MetricCardGrid
+            tourId="finance-review-page-stats"
             columns={4}
             cards={[
               { label: 'Department', value: request.department, note: 'Budget owner', icon: Building2, tone: 'blue' as const },
@@ -427,6 +430,7 @@ export function FinanceBudgetReviewPage() {
           )}
 
           <DataTable
+            tableTourId="finance-review-page-records"
             rows={filteredMonths}
             rowKey={(month: any) => String(month.key)}
             pageSize={15}
@@ -438,18 +442,19 @@ export function FinanceBudgetReviewPage() {
             searchValue={monthSearchQuery}
             onSearchChange={setMonthSearchQuery}
             searchPlaceholder="Search month..."
+            toolbarTourId="finance-review-page-filters"
             filters={
-              <select
+              <FilterSelect
+                aria-label="Filter by month status"
                 value={monthStatusFilter}
                 onChange={(event) => setMonthStatusFilter(event.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
               >
                 {MONTH_STATUS_FILTERS.map((pill) => (
                   <option key={pill.key} value={pill.key}>
                     {pill.label}
                   </option>
                 ))}
-              </select>
+              </FilterSelect>
             }
             columns={[
               {

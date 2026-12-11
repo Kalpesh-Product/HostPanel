@@ -40,6 +40,7 @@ const ModuleGridSection = ({
   columns,
   items,
   children,
+  headerActions,
 }: {
   title: string;
   description?: string;
@@ -50,6 +51,7 @@ const ModuleGridSection = ({
   /** Module tiles rendered with the shared card. */
   items?: ModuleGridItem[];
   children?: ReactNode;
+  headerActions?: ReactNode;
 }) => {
   const tileCount = items ? items.length : Children.count(children);
   const resolvedColumns = columns ?? (Math.min(Math.max(tileCount, 1), 4) as 1 | 2 | 3 | 4);
@@ -64,12 +66,17 @@ const ModuleGridSection = ({
 
   return (
     <section data-tour={tourId}>
-      <h2 className="text-sm font-pmedium text-slate-900">{title}</h2>
-      {description ? (
-        <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-          {description}
-        </p>
-      ) : null}
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-pmedium text-slate-900">{title}</h2>
+          {description ? (
+            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
+              {description}
+            </p>
+          ) : null}
+        </div>
+        {headerActions ? <div className="shrink-0">{headerActions}</div> : null}
+      </div>
       <div className={`mt-3 grid gap-4 ${gridColumns}`}>
         {items
           ? items.map(({ tourId, ...item }) =>

@@ -46,11 +46,14 @@ import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { DEFAULT_FISCAL_YEAR, getFiscalYearOptions, getFiscalYearStartMonth } from '@/features/finance/utils/fiscalYear';
 import PageFrame from '@/components/Pages/PageFrame';
 import DataTable from '@/components/page/DataTable';
-import MetricCardGrid from '@/components/page/MetricCardGrid';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import { financeShare } from './FinanceModuleDashboardShared';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
 import ReportExportButton from '@/components/ReportExportButton';
 import { isDateInExportPeriod } from '@/utils/export-period';
+import FilterSelect from "@/components/page/FilterSelect";
+import { BookingPayoutRevenue } from './BookingPayoutRevenue';
 
 // Page header per dedicated section route — mirrors the dashboard module card titles.
 const BILLING_SECTION_META: Record<string, { title: string; subtitle: string }> = {
@@ -1093,7 +1096,7 @@ export function BillingPaymentsPage() {
     [tenantBills, bookingRecords, payablePayrollEmployees, extraCreditRequests, incomeEntries],
   );
 
-  const statCards = useMemo(() => {
+  const statCards = useMemo<MetricCard[]>(() => {
     switch (activeTab) {
       case 'tenant': {
         const total = tenantBills.length;
@@ -1101,10 +1104,10 @@ export function BillingPaymentsPage() {
         const paid = tenantBills.filter((b) => b.securityDepositPaidStatus === 'Paid').length;
         const invoiced = tenantBills.filter((b) => b.invoiceNumber).length;
         return [
-          { key: 'total', label: 'Total Deposits', value: String(total), icon: Building2 },
-          { key: 'pending', label: 'Pending', value: String(pendingDeposits), icon: Clock },
-          { key: 'paid', label: 'Paid', value: String(paid), icon: CheckCircle2 },
-          { key: 'invoiced', label: 'Invoiced', value: String(invoiced), icon: FileText },
+          { label: 'Total Deposits', value: String(total), icon: Building2, note: 'Tenant deposit records', badge: 'Deposits', tone: 'blue' },
+          { label: 'Pending', value: String(pendingDeposits), icon: Clock, note: 'Deposits awaiting payment', badge: 'Pending', tone: 'amber', progress: financeShare(pendingDeposits, total) },
+          { label: 'Paid', value: String(paid), icon: CheckCircle2, note: 'Deposits marked as paid', badge: 'Paid', tone: 'emerald', progress: financeShare(paid, total) },
+          { label: 'Invoiced', value: String(invoiced), icon: FileText, note: 'Deposits with an invoice number', badge: 'Invoiced', tone: 'violet', progress: financeShare(invoiced, total) },
         ];
       }
       case 'bookings': {
@@ -1113,10 +1116,10 @@ export function BillingPaymentsPage() {
         const invoiced = bookingRecords.filter((b) => b.invoiceNumber).length;
         const completed = bookingRecords.filter((b) => b.paymentStatus === 'Paid' || b.paymentStatus === 'Completed').length;
         return [
-          { key: 'total', label: 'Total Bookings', value: String(total), icon: Calendar },
-          { key: 'pending', label: 'Pending Payment', value: String(pending), icon: Clock },
-          { key: 'invoiced', label: 'Invoiced', value: String(invoiced), icon: FileText },
-          { key: 'completed', label: 'Completed', value: String(completed), icon: CheckCircle2 },
+          { label: 'Total Bookings', value: String(total), icon: Calendar, note: 'Meeting room bookings', badge: 'Bookings', tone: 'blue' },
+          { label: 'Pending Payment', value: String(pending), icon: Clock, note: 'Bookings awaiting payment', badge: 'Pending', tone: 'amber', progress: financeShare(pending, total) },
+          { label: 'Invoiced', value: String(invoiced), icon: FileText, note: 'Bookings with an invoice number', badge: 'Invoiced', tone: 'violet', progress: financeShare(invoiced, total) },
+          { label: 'Completed', value: String(completed), icon: CheckCircle2, note: 'Paid or completed bookings', badge: 'Settled', tone: 'emerald', progress: financeShare(completed, total) },
         ];
       }
       case 'payroll': {
@@ -1125,10 +1128,10 @@ export function BillingPaymentsPage() {
         const paid = payablePayrollEmployees.filter((e) => (e.payment?.status || e.financials?.paymentStatus) === 'Paid').length;
         const pendingPay = payablePayrollEmployees.filter((e) => (e.payment?.status || e.financials?.paymentStatus || 'Pending') !== 'Paid').length;
         return [
-          { key: 'total', label: 'Total Employees', value: String(total), icon: Users },
-          { key: 'netPayable', label: 'Net Payable', value: formatCurrency(netPayable), isCurrency: true, icon: Banknote },
-          { key: 'paid', label: 'Paid', value: String(paid), icon: CheckCircle2 },
-          { key: 'pending', label: 'Pending', value: String(pendingPay), icon: Clock },
+          { label: 'Total Employees', value: String(total), icon: Users, note: 'Employees in the payroll cycle', badge: 'Payroll', tone: 'blue' },
+          { label: 'Net Payable', value: formatCurrency(netPayable), icon: Banknote, note: 'Net salary for this cycle', badge: 'Payable', tone: 'violet' },
+          { label: 'Paid', value: String(paid), icon: CheckCircle2, note: 'Employees whose pay was processed', badge: 'Paid', tone: 'emerald', progress: financeShare(paid, total) },
+          { label: 'Pending', value: String(pendingPay), icon: Clock, note: 'Employees awaiting pay', badge: 'Pending', tone: 'amber', progress: financeShare(pendingPay, total) },
         ];
       }
       case 'extraCredits': {
@@ -1137,38 +1140,42 @@ export function BillingPaymentsPage() {
         const completed = extraCreditRequests.filter((cr) => cr.status === 'COMPLETED').length;
         const rejected = extraCreditRequests.filter((cr) => cr.status === 'REJECTED').length;
         return [
-          { key: 'total', label: 'Total Requests', value: String(total), icon: CreditCard },
-          { key: 'pending', label: 'Pending', value: String(pendingExtra), icon: Clock },
-          { key: 'completed', label: 'Completed', value: String(completed), icon: CheckCircle2 },
-          { key: 'rejected', label: 'Rejected', value: String(rejected), icon: XCircle },
+          { label: 'Total Requests', value: String(total), icon: CreditCard, note: 'Tenant credit top-up requests', badge: 'Requests', tone: 'blue' },
+          { label: 'Pending', value: String(pendingExtra), icon: Clock, note: 'Requests awaiting action', badge: 'Pending', tone: 'amber', progress: financeShare(pendingExtra, total) },
+          { label: 'Completed', value: String(completed), icon: CheckCircle2, note: 'Requests completed', badge: 'Complete', tone: 'emerald', progress: financeShare(completed, total) },
+          { label: 'Rejected', value: String(rejected), icon: XCircle, note: 'Requests declined', badge: 'Rejected', tone: 'rose', progress: financeShare(rejected, total) },
         ];
       }
       case 'history': {
         const total = transactionHistory.length;
         const totalAmount = transactionHistory.reduce((s, t) => s + t.amount, 0);
         return [
-          { key: 'total', label: 'All Transactions', value: String(total), icon: Clock },
-          { key: 'totalAmount', label: 'Total Volume', value: formatCurrency(totalAmount), isCurrency: true, icon: Banknote },
-          { key: 'empty', label: '', value: '', icon: PieChart },
-          { key: 'empty2', label: '', value: '', icon: PieChart },
+          { label: 'All Transactions', value: String(total), icon: Clock, note: 'Recorded billing and payment activity', badge: 'Entries', tone: 'blue' },
+          { label: 'Total Volume', value: formatCurrency(totalAmount), icon: Banknote, note: 'Value of recorded transactions', badge: 'Volume', tone: 'violet' },
         ];
       }
       case 'rent': {
         const outstanding = rentRecords.filter((r) => r.status !== 'Paid');
+        const rentDueCount = rentRecords.filter((r) => r.status === 'Due').length;
+        const rentProofCount = rentRecords.filter((r) => r.status === 'Proof Submitted').length;
+        const rentPaidCount = rentRecords.filter((r) => r.status === 'Paid').length;
         return [
-          { key: 'rentOutstanding', label: 'Outstanding', value: formatCurrency(outstanding.reduce((sum, r) => sum + (r.remaining ?? r.amount ?? 0), 0)), isCurrency: true, icon: ReceiptIndianRupee },
-          { key: 'rentDue', label: 'Due', value: String(rentRecords.filter((r) => r.status === 'Due').length), icon: Clock },
-          { key: 'rentProof', label: 'Proof Submitted', value: String(rentRecords.filter((r) => r.status === 'Proof Submitted').length), icon: FileText },
-          { key: 'rentPaid', label: 'Paid', value: String(rentRecords.filter((r) => r.status === 'Paid').length), icon: CheckCircle2 },
+          { label: 'Outstanding', value: formatCurrency(outstanding.reduce((sum, r) => sum + (r.remaining ?? r.amount ?? 0), 0)), icon: ReceiptIndianRupee, note: 'Unpaid tenant rent balance', badge: 'Open', tone: 'amber', progress: financeShare(outstanding.length, rentRecords.length) },
+          { label: 'Due', value: String(rentDueCount), icon: Clock, note: 'Rent cycles awaiting payment', badge: 'Due', tone: 'amber', progress: financeShare(rentDueCount, rentRecords.length) },
+          { label: 'Proof Submitted', value: String(rentProofCount), icon: FileText, note: 'Rent cycles with proof to verify', badge: 'Verify', tone: 'violet', progress: financeShare(rentProofCount, rentRecords.length) },
+          { label: 'Paid', value: String(rentPaidCount), icon: CheckCircle2, note: 'Rent cycles marked as paid', badge: 'Paid', tone: 'emerald', progress: financeShare(rentPaidCount, rentRecords.length) },
         ];
       }
       case 'virtualOffice': {
         const outstanding = voRecords.reduce((sum, v) => sum + (v.currentPeriod && v.currentPeriod.status !== 'Paid' ? (v.currentPeriod.dueAmount || 0) : 0), 0);
+        const voDueCount = voRecords.filter((v) => v.currentPeriod?.status === 'Due').length;
+        const voPartialCount = voRecords.filter((v) => v.currentPeriod?.status === 'Partially Paid').length;
+        const voPaidCount = voRecords.filter((v) => v.currentPeriod?.status === 'Paid').length;
         return [
-          { key: 'voOutstanding', label: 'Outstanding', value: formatCurrency(outstanding), isCurrency: true, icon: Building2 },
-          { key: 'voDue', label: 'Due', value: String(voRecords.filter((v) => v.currentPeriod?.status === 'Due').length), icon: Clock },
-          { key: 'voPartial', label: 'Partially Paid', value: String(voRecords.filter((v) => v.currentPeriod?.status === 'Partially Paid').length), icon: FileText },
-          { key: 'voPaid', label: 'Paid', value: String(voRecords.filter((v) => v.currentPeriod?.status === 'Paid').length), icon: CheckCircle2 },
+          { label: 'Outstanding', value: formatCurrency(outstanding), icon: Building2, note: 'Open balance for current billing cycles', badge: 'Open', tone: 'amber' },
+          { label: 'Due', value: String(voDueCount), icon: Clock, note: 'Current cycles awaiting payment', badge: 'Due', tone: 'amber', progress: financeShare(voDueCount, voRecords.length) },
+          { label: 'Partially Paid', value: String(voPartialCount), icon: FileText, note: 'Current cycles with a part payment', badge: 'Partial', tone: 'violet', progress: financeShare(voPartialCount, voRecords.length) },
+          { label: 'Paid', value: String(voPaidCount), icon: CheckCircle2, note: 'Current cycles marked as paid', badge: 'Paid', tone: 'emerald', progress: financeShare(voPaidCount, voRecords.length) },
         ];
       }
       case 'workation':
@@ -1179,10 +1186,10 @@ export function BillingPaymentsPage() {
         const pending = rows.filter((r) => r.status === 'Pending');
         const tabIcon = activeTab === 'workation' ? Briefcase : Coins;
         return [
-          { key: 'revReceivedAmount', label: 'Received', value: formatCurrency(received.reduce((s, r) => s + (r.amount || 0), 0)), isCurrency: true, icon: tabIcon },
-          { key: 'revPendingAmount', label: 'Pending', value: formatCurrency(pending.reduce((s, r) => s + (r.amount || 0), 0)), isCurrency: true, icon: Clock },
-          { key: 'revReceivedCount', label: 'Received #', value: String(received.length), icon: CheckCircle2 },
-          { key: 'revPendingCount', label: 'Pending #', value: String(pending.length), icon: FileText },
+          { label: 'Received', value: formatCurrency(received.reduce((s, r) => s + (r.amount || 0), 0)), icon: tabIcon, note: 'Value of recognized revenue', badge: 'Received', tone: 'emerald' },
+          { label: 'Pending', value: formatCurrency(pending.reduce((s, r) => s + (r.amount || 0), 0)), icon: Clock, note: 'Revenue awaiting collection', badge: 'Pending', tone: 'amber' },
+          { label: 'Received #', value: String(received.length), icon: CheckCircle2, note: 'Entries marked as received', badge: 'Entries', tone: 'emerald', progress: financeShare(received.length, rows.length) },
+          { label: 'Pending #', value: String(pending.length), icon: FileText, note: 'Entries awaiting collection', badge: 'Entries', tone: 'amber', progress: financeShare(pending.length, rows.length) },
         ];
       }
       default:
@@ -1669,19 +1676,20 @@ export function BillingPaymentsPage() {
   const tableTools = (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
       {isFounder && (
-        <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+        <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
       )}
-      <ReportExportButton onClick={() => setShowExportModal(true)} />
+      <ReportExportButton data-tour="finance-export" onClick={() => setShowExportModal(true)} />
     </div>
   );
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={activeTab} className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* ── Header ── */}
           <ModuleHeader
+            tourId="finance-billing-page-header"
             icon={Receipt}
             title={isDedicatedRoute ? BILLING_SECTION_META[routeSection!].title : 'Billing & Payments'}
             subtitle={isDedicatedRoute ? BILLING_SECTION_META[routeSection!].subtitle : 'Core Module | Invoicing, payroll & payment management'}
@@ -1703,7 +1711,7 @@ export function BillingPaymentsPage() {
 
           {/* ── Pill Tabs (DESIGN.md: pill-style with blue active bg) — only when reached without a dedicated section route ── */}
           {!isDedicatedRoute && (
-            <div className="mb-3 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div data-tour="finance-billing-page-tabs" className="mb-3 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <div className="flex w-full min-w-max flex-nowrap gap-1.5" role="tablist" aria-label="Billing and payment sections">
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
@@ -1731,21 +1739,16 @@ export function BillingPaymentsPage() {
 
           {/* ── Stat Cards ── */}
           <MetricCardGrid
+            tourId="finance-billing-page-stats"
             columns={4}
-            cards={statCards
-              .filter((card) => card.label)
-              .map((card, idx) => ({
-                label: card.label,
-                value: card.value,
-                note: card.isCurrency ? 'Amount in this fiscal year' : 'Count in this view',
-                icon: card.icon,
-                tone: (['blue', 'amber', 'violet', 'emerald'] as const)[idx % 4],
-              }))}
+            cards={statCards}
           />
 
           {/* ── Tenant deposits ── */}
           {activeTab === 'tenant' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleTenantBills}
               rowKey={(bill) => String(bill.id)}
               pageSize={15}
@@ -1753,26 +1756,27 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search company, package or invoice"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -1835,6 +1839,8 @@ export function BillingPaymentsPage() {
           {/* ── Tenant rent ── */}
           {activeTab === 'rent' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleRentRecords}
               rowKey={(rent) => String(rent.recordId || rent.id)}
               pageSize={15}
@@ -1842,26 +1848,27 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search tenant, period or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -1935,6 +1942,8 @@ export function BillingPaymentsPage() {
           {/* ── Virtual office rent ── */}
           {activeTab === 'virtualOffice' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleVoRecords}
               rowKey={(vo) => String(vo.id)}
               pageSize={15}
@@ -1942,26 +1951,27 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search client, service or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -2047,6 +2057,8 @@ export function BillingPaymentsPage() {
           {/* ── Workation / alternate revenue ── */}
           {(activeTab === 'workation' || activeTab === 'alternateRevenue') && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleRevenueRecords}
               rowKey={(entry) => String(entry.id)}
               pageSize={15}
@@ -2054,26 +2066,27 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search client, category or reference"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               toolbarActions={
@@ -2168,7 +2181,15 @@ export function BillingPaymentsPage() {
 
           {/* ── Bookings ── */}
           {activeTab === 'bookings' && (
+            <BookingPayoutRevenue
+              bookingType="MeetingRoom"
+              workspaceId={isFounder && unitScope !== 'current' ? unitScope : undefined}
+            />
+          )}
+          {activeTab === 'bookings' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleBookings}
               rowKey={(booking) => String(booking.id)}
               pageSize={15}
@@ -2176,26 +2197,27 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search guest, room or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -2252,6 +2274,8 @@ export function BillingPaymentsPage() {
           {/* ── Payroll ── */}
           {activeTab === 'payroll' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={filteredPayrollEmployees}
               rowKey={(emp) => String(emp.id)}
               pageSize={15}
@@ -2259,26 +2283,27 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search employee, department or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -2340,6 +2365,8 @@ export function BillingPaymentsPage() {
           {/* ── Extra credits ── */}
           {activeTab === 'extraCredits' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={visibleExtraCredits}
               rowKey={(cr) => String(cr._id || cr.id)}
               pageSize={15}
@@ -2347,26 +2374,27 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search tenant, invoice or status"
+              toolbarTourId="finance-billing-page-filters"
               filters={
                 <>
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFY}
                     onChange={(e) => setSelectedFY(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {fiscalYearOptions.map((year: string) => (
                       <option key={year} value={year}>{year}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {statusOptions.map((opt: string) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{opt === 'All' ? 'All statuses' : opt}</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -2419,6 +2447,8 @@ export function BillingPaymentsPage() {
           {/* ── Transaction history ── */}
           {activeTab === 'history' && (
             <DataTable
+              tableTourId="finance-billing-page-records"
+              searchTourId="finance-billing-page-search"
               rows={transactionHistory}
               rowKey={(tx) => String(tx.id)}
               pageSize={15}
@@ -2426,16 +2456,17 @@ export function BillingPaymentsPage() {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search entity, type or reference"
+              toolbarTourId="finance-billing-page-filters"
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by financial year"
                   value={selectedFY}
                   onChange={(e) => setSelectedFY(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   {fiscalYearOptions.map((year: string) => (
                     <option key={year} value={year}>{year}</option>
                   ))}
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {

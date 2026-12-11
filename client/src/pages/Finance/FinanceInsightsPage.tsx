@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import {
@@ -35,6 +36,7 @@ import {
   recordUtilityReading,
 } from "@/services/financeOps";
 import { exportRowsAsCsv, type ExportColumn } from "@/utils/exportTable";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Finance insights: month-by-month operating result and a forward view of
@@ -155,6 +157,10 @@ function Modal({
 }
 
 export default function FinanceInsightsPage() {
+  return <FinanceWorkingPageScope>{(scope) => <FinanceInsightsPageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function FinanceInsightsPageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -224,7 +230,7 @@ export default function FinanceInsightsPage() {
       setIsLoading(true);
       setError("");
       try {
-        const data: any = await getFinanceDepartmentProjection();
+        const data: any = await getFinanceDepartmentProjection(undefined, workspaceId);
         if (cancelled) return;
         setDeptRows(Array.isArray(data?.departments) ? data.departments : []);
         setDeptSummary(data?.summary || {});
@@ -237,7 +243,7 @@ export default function FinanceInsightsPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab]);
+  }, [tab, workspaceId]);
 
   // 3-year fiscal snapshot — reads the income ledger and cost ledgers, so it is
   // loaded separately from the monthly trend.
@@ -248,7 +254,7 @@ export default function FinanceInsightsPage() {
       setIsLoading(true);
       setError("");
       try {
-        const data: any = await getFinanceMultiYearSnapshot({ years: 3 });
+        const data: any = await getFinanceMultiYearSnapshot({ years: 3 }, workspaceId);
         if (cancelled) return;
         setSnapshotRows(Array.isArray(data?.rows) ? data.rows : []);
         setSnapshotOccupancy(data?.occupancy || {});
@@ -262,7 +268,7 @@ export default function FinanceInsightsPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab, reloadToken]);
+  }, [tab, reloadToken, workspaceId]);
 
   // Space metrics + utility register share one load because the utilities block
   // sits under the per-sq-ft tables.
@@ -274,8 +280,8 @@ export default function FinanceInsightsPage() {
       setError("");
       try {
         const [space, utilities]: any[] = await Promise.all([
-          getFinanceSqftMetrics(),
-          getUtilityMeters(utilityFy ? { fyStartYear: utilityFy } : undefined),
+          getFinanceSqftMetrics(workspaceId),
+          getUtilityMeters(utilityFy ? { fyStartYear: utilityFy } : undefined, workspaceId),
         ]);
         if (cancelled) return;
         setSpaceData(space || {});
@@ -289,7 +295,7 @@ export default function FinanceInsightsPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab, utilityFy, reloadToken]);
+  }, [tab, utilityFy, reloadToken, workspaceId]);
 
   const submitMeter = async () => {
     if (!meterForm) return;
@@ -304,7 +310,7 @@ export default function FinanceInsightsPage() {
         ratePerUnit: Number(meterForm.ratePerUnit || 0),
         fixedCharge: Number(meterForm.fixedCharge || 0),
         openingReading: Number(meterForm.openingReading || 0),
-      });
+      }, workspaceId);
       toast.success("Meter added to the register.");
       setMeterForm(null);
       setReloadToken((token) => token + 1);
@@ -326,7 +332,7 @@ export default function FinanceInsightsPage() {
         fixedCharge: readingForm.fixedCharge === "" ? undefined : Number(readingForm.fixedCharge),
         readingDate: readingForm.readingDate || undefined,
         note: readingForm.note,
-      });
+      }, workspaceId);
       toast.success("Reading recorded; bill computed from meter movement.");
       setReadingForm(null);
       setReloadToken((token) => token + 1);
@@ -339,7 +345,7 @@ export default function FinanceInsightsPage() {
 
   const archiveMeter = async (meter: any) => {
     try {
-      await archiveUtilityMeter(meter.id, true);
+      await archiveUtilityMeter(meter.id, true, workspaceId);
       toast.success("Meter archived; historic readings retained.");
       setReloadToken((token) => token + 1);
     } catch (saveError: any) {
@@ -361,11 +367,11 @@ export default function FinanceInsightsPage() {
     setError("");
     try {
       if (tab === "trend") {
-        const data: any = await getFinancePnlTrend({ months });
+        const data: any = await getFinancePnlTrend({ months }, workspaceId);
         setTrendRows(Array.isArray(data?.months) ? data.months : []);
         setTrendSummary(data?.summary || {});
       } else {
-        const data: any = await getFinanceCashflowProjection({ months: 3 });
+        const data: any = await getFinanceCashflowProjection({ months: 3 }, workspaceId);
         setProjectionRows(Array.isArray(data?.months) ? data.months : []);
         setProjectionSummary(data?.summary || {});
       }
@@ -374,7 +380,7 @@ export default function FinanceInsightsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [tab, months]);
+  }, [tab, months, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -897,6 +903,7 @@ export default function FinanceInsightsPage() {
           }
           exportRowsAsCsv(`finance-departments-${stamp}`, columns, deptRows as Record<string, any>[]);
         }}
+        data-tour="finance-export"
         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
       >
         <Download size={14} /> Export
@@ -919,10 +926,11 @@ export default function FinanceInsightsPage() {
         <div className="flex flex-col gap-4">
           {/* ── Header ── */}
           <ModuleHeader
+            tourId="finance-insights-page-header"
             icon={CalendarClock}
             title="Finance Insights"
             subtitle="Core Module | Operating result and committed money ahead."
-            actions={tableTools}
+            actions={<div className="flex flex-wrap items-center gap-2 sm:gap-3">{unitSelector}{tableTools}</div>}
           />
 
           {error ? (
@@ -980,6 +988,7 @@ export default function FinanceInsightsPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-insights-page-stats"
             columns={4}
             cards={statCards.map((card) => ({
               label: card.label,
@@ -1001,21 +1010,22 @@ export default function FinanceInsightsPage() {
           {/* ── Trend table ── */}
           {tab === "trend" ? (
             <DataTable
+              tableTourId="finance-insights-page-records"
               rows={trendRows}
               rowKey={(row) => String(row.periodKey)}
               pageSize={12}
               emptyText="No movement in this window yet."
-              toolbarActions={tableTools}
+              toolbarTourId="finance-insights-page-filters"
               filters={
-                <select
+                <FilterSelect
+                  aria-label="Filter by reporting window"
                   value={months}
                   onChange={(event) => setMonths(Number(event.target.value))}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                 >
                   <option value={3}>Last 3 months</option>
                   <option value={6}>Last 6 months</option>
                   <option value={12}>Last 12 months</option>
-                </select>
+                </FilterSelect>
               }
               columns={[
                 {
@@ -1063,6 +1073,7 @@ export default function FinanceInsightsPage() {
           {tab === "forecast" ? (
             <>
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={projectionRows}
                 rowKey={(row) => String(row.periodKey)}
                 pageSize={12}
@@ -1107,6 +1118,7 @@ export default function FinanceInsightsPage() {
           {tab === "departments" ? (
             <>
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={filteredDeptRows}
                 rowKey={(row) => String(row.planId || row.department)}
                 pageSize={15}
@@ -1161,6 +1173,7 @@ export default function FinanceInsightsPage() {
           {tab === "snapshot" ? (
             <>
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={snapshotRows}
                 rowKey={(row) => String(row.fiscalYear)}
                 pageSize={12}
@@ -1231,6 +1244,7 @@ export default function FinanceInsightsPage() {
           {tab === "space" ? (
             <>
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={filteredBuildings}
                 rowKey={(row: any) => String(row.name)}
                 pageSize={15}
@@ -1320,6 +1334,7 @@ export default function FinanceInsightsPage() {
               ) : null}
 
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={filteredSpaces.slice(0, 100)}
                 rowKey={(row: any) => String(row.id || row.name)}
                 pageSize={15}
@@ -1375,6 +1390,7 @@ export default function FinanceInsightsPage() {
             <>
               {/* ── Utility sub-meter billing ── */}
               <DataTable
+                tableTourId="finance-insights-page-records"
                 rows={filteredMeters}
                 rowKey={(meter: any) => String(meter.id)}
                 pageSize={15}
@@ -1384,18 +1400,19 @@ export default function FinanceInsightsPage() {
                 searchValue={search}
                 onSearchChange={setSearch}
                 searchPlaceholder="Search meter, number or location"
+                toolbarTourId="finance-insights-page-filters"
                 filters={
-                  <select
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={utilityFy ?? utilityData?.fiscalYear?.startYear ?? ""}
                     onChange={(event) => setUtilityFy(Number(event.target.value))}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
                   >
                     {(utilityData?.fiscalYear?.startYears || []).map((option: any) => (
                       <option key={option.startYear} value={option.startYear}>
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 }
                 columns={[
                   {

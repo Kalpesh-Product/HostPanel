@@ -38,7 +38,9 @@ import { isFounderFinanceRole } from './FinanceManagementWorkspaceDashboard';
 import { mergeFinanceSnapshotsAcrossUnits } from './FinanceModuleDashboardShared';
 import DataTable from '@/components/page/DataTable';
 import MetricCardGrid from '@/components/page/MetricCardGrid';
+import { financeShare } from './FinanceModuleDashboardShared';
 import ModuleHeader from '@/components/page/ModuleHeader';
+import FilterSelect from "@/components/page/FilterSelect";
 
 const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FISCAL_YEAR_OPTIONS = getFiscalYearOptions();
@@ -809,6 +811,10 @@ export default function AccountingPage(): React.ReactElement {
   const totalExpenses = useMemo(() => displayLedger.filter((e) => e.type === 'Expense').reduce((s, e) => s + Number(e.amount || 0), 0), [displayLedger]);
   const payrollExpenses = useMemo(() => displayLedger.filter((e) => text(e.source).includes('payroll')).reduce((s, e) => s + Number(e.amount || 0), 0), [displayLedger]);
   const departmentExpenses = useMemo(() => departmentRows.reduce((s, d) => s + Number(d.used || 0), 0), [departmentRows]);
+  const departmentAssigned = departmentRows.reduce((sum, department) => sum + Number(department.assigned || 0), 0);
+  const averageDepartmentUsage = departmentRows.length
+    ? Math.round(departmentRows.reduce((sum, department) => sum + department.usage, 0) / departmentRows.length)
+    : 0;
   const pendingPayments = useMemo(() => displayLedger.filter((e) => e.type === 'Expense' && !text(e.status).includes('paid')).reduce((s, e) => s + Number(e.amount || 0), 0), [displayLedger]);
   const netProfitVal = totalRevenue - totalExpenses;
 
@@ -954,18 +960,19 @@ export default function AccountingPage(): React.ReactElement {
 
   const tableTools = (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-      {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
-      <ReportExportButton onClick={() => setShowExportModal(true)} />
+      {isFounder && <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} />}
+      <ReportExportButton data-tour="finance-export" onClick={() => setShowExportModal(true)} />
     </div>
   );
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={activeTab} className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
           {/* ═══ HEADER ═══ */}
           <ModuleHeader
+            tourId="finance-accounting-page-header"
             icon={activeTab === 'ledger' ? Receipt : activeTab === 'departments' ? Building2 : BarChart3}
             title={isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].title : 'Accounting'}
             subtitle={isDedicatedRoute ? ACCOUNTING_SECTION_META[routeSection!].subtitle : 'Core Module | Ledger, department budgets & P&L reports'}
@@ -981,7 +988,7 @@ export default function AccountingPage(): React.ReactElement {
 
           {/* ═══ PILL TABS (DESIGN.md: pill-style with blue active bg) — only when reached without a dedicated section route ═══ */}
           {!isDedicatedRoute && (
-            <div className="mb-3 flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm shrink-0 [&::-webkit-scrollbar]:hidden">
+            <div data-tour="finance-accounting-page-tabs" className="mb-3 flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm shrink-0 [&::-webkit-scrollbar]:hidden">
               {([
                 ['ledger', Receipt, 'Ledger'],
                 ['departments', Building2, 'Departments'],
@@ -1009,25 +1016,26 @@ export default function AccountingPage(): React.ReactElement {
 
           {/* ═══ STAT CARDS ═══ */}
           <MetricCardGrid
+            tourId="finance-accounting-page-stats"
             columns={4}
             cards={
               activeTab === 'ledger'
                 ? [
                     { label: 'Revenue', value: money(totalRevenue), note: 'Income recorded in this period', badge: 'In', icon: ArrowUpRight, tone: 'emerald' as const },
-                    { label: 'Expenses', value: money(totalExpenses), note: 'Spend recorded in this period', badge: 'Out', icon: ArrowDownRight, tone: 'rose' as const },
-                    { label: 'Net Profit', value: money(netProfitVal), note: 'Revenue minus expenses', badge: netProfitVal >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: netProfitVal >= 0 ? ('emerald' as const) : ('rose' as const) },
+                    { label: 'Expenses', value: money(totalExpenses), note: 'Spend as a share of revenue', badge: 'Out', icon: ArrowDownRight, tone: 'rose' as const, progress: financeShare(totalExpenses, totalRevenue) },
+                    { label: 'Net Profit', value: money(netProfitVal), note: 'Revenue minus expenses', badge: netProfitVal >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: netProfitVal >= 0 ? ('emerald' as const) : ('rose' as const), progress: financeShare(netProfitVal, totalRevenue) },
                     { label: 'Transactions', value: String(displayLedger.length), note: 'Ledger entries in view', badge: 'Entries', icon: Receipt, tone: 'blue' as const },
                   ]
                 : activeTab === 'departments'
                   ? [
-                      { label: 'Total Assigned', value: money(departmentRows.reduce((s, d) => s + Number(d.assigned || 0), 0)), note: 'Approved allocation', badge: 'Budget', icon: Building2, tone: 'blue' as const },
-                      { label: 'Total Used', value: money(departmentExpenses), note: 'Spend against allocation', badge: 'Used', icon: ArrowDownRight, tone: 'amber' as const },
+                      { label: 'Total Assigned', value: money(departmentAssigned), note: 'Approved allocation', badge: 'Budget', icon: Building2, tone: 'blue' as const },
+                      { label: 'Total Used', value: money(departmentExpenses), note: 'Spend against allocation', badge: 'Used', icon: ArrowDownRight, tone: 'amber' as const, progress: financeShare(departmentExpenses, departmentAssigned) },
                       { label: 'Departments', value: String(departmentRows.length), note: 'Departments with a budget', badge: 'Count', icon: Building2, tone: 'violet' as const },
-                      { label: 'Avg Usage', value: departmentRows.length > 0 ? `${Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length)}%` : '0%', note: 'Average budget used', badge: 'Usage', icon: TrendingUp, tone: 'emerald' as const, progress: departmentRows.length > 0 ? Math.round(departmentRows.reduce((s, d) => s + d.usage, 0) / departmentRows.length) : 0 },
+                      { label: 'Avg Usage', value: `${averageDepartmentUsage}%`, note: 'Average budget used', badge: 'Usage', icon: TrendingUp, tone: 'emerald' as const, progress: averageDepartmentUsage },
                     ]
                   : [
                       { label: 'Revenue', value: money(pnlData.revenueTotal), note: 'Total income this period', badge: 'In', icon: ArrowUpRight, tone: 'emerald' as const },
-                      { label: 'Gross Profit', value: money(pnlData.grossProfit), note: 'Revenue minus COGS', badge: 'Gross', icon: TrendingUp, tone: 'blue' as const },
+                      { label: 'Gross Profit', value: money(pnlData.grossProfit), note: 'Revenue minus COGS', badge: 'Gross', icon: TrendingUp, tone: 'blue' as const, progress: financeShare(pnlData.grossProfit, pnlData.revenueTotal) },
                       { label: 'Net Profit', value: money(pnlData.netProfit), note: 'After OPEX', badge: pnlData.netProfit >= 0 ? 'Positive' : 'Negative', icon: TrendingUp, tone: pnlData.netProfit >= 0 ? ('emerald' as const) : ('rose' as const) },
                       { label: 'Margin', value: `${pnlData.margin}%`, note: 'Net profit over revenue', badge: 'Margin', icon: BarChart3, tone: 'violet' as const, progress: Number(pnlData.margin) || 0 },
                     ]
@@ -1037,6 +1045,8 @@ export default function AccountingPage(): React.ReactElement {
           {/* ═══ LEDGER TABLE ═══ */}
           {activeTab === 'ledger' && (
             <DataTable
+              tableTourId="finance-accounting-page-records"
+              searchTourId="finance-accounting-page-search"
               rows={filteredLedger}
               rowKey={(entry) => String(entry.id)}
               pageSize={15}
@@ -1044,32 +1054,41 @@ export default function AccountingPage(): React.ReactElement {
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search entity, ref, department..."
+              toolbarTourId="finance-accounting-page-filters"
               filters={
                 <>
-                  <select className="min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
+                  <FilterSelect
+                    aria-label="Filter by month"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                  >
                     {MONTH_OPTIONS.map((m) => (<option key={m.value} value={String(m.value)}>{m.label}</option>))}
-                  </select>
-                  <select className="min-w-[92px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by year"
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                  >
                     {YEAR_OPTIONS.map((y) => (<option key={y} value={String(y)}>{y}</option>))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFiscalYear}
                     onChange={(e) => setSelectedFiscalYear(e.target.value)}
-                    className="min-w-[110px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
                   >
                     {FISCAL_YEAR_OPTIONS.map((fy: string) => (
                       <option key={fy} value={fy}>{fy}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by ledger entry type"
                     value={activeLedgerSubTab}
                     onChange={(e) => setActiveLedgerSubTab(e.target.value)}
-                    className="min-w-[150px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
                   >
                     {ledgerSubTabs.map((subTab) => (
                       <option key={subTab.key} value={subTab.key}>{subTab.label} ({subTab.count})</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -1143,6 +1162,8 @@ export default function AccountingPage(): React.ReactElement {
           {/* ═══ DEPARTMENT TABLE ═══ */}
           {activeTab === 'departments' && (
             <DataTable
+              tableTourId="finance-accounting-page-records"
+              searchTourId="finance-accounting-page-search"
               rows={filteredDepartmentRows}
               rowKey={(dept) => String(dept.id)}
               pageSize={15}
@@ -1150,34 +1171,35 @@ export default function AccountingPage(): React.ReactElement {
               searchValue={departmentSearchQuery}
               onSearchChange={setDepartmentSearchQuery}
               searchPlaceholder="Search department..."
+              toolbarTourId="finance-accounting-page-filters"
               filters={
                 <>
-                  <select
-                    className="min-w-[170px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
+                  <FilterSelect
+                    aria-label="Filter by department"
                     value={selectedDepartmentFilter}
                     onChange={(e) => setSelectedDepartmentFilter(e.target.value)}
                   >
                     <option value="all">All Departments</option>
                     {departmentOptions.map((name) => (<option key={name} value={name}>{name}</option>))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by financial year"
                     value={selectedFiscalYear}
                     onChange={(e) => setSelectedFiscalYear(e.target.value)}
-                    className="min-w-[110px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
                   >
                     {FISCAL_YEAR_OPTIONS.map((fy: string) => (
                       <option key={fy} value={fy}>{fy}</option>
                     ))}
-                  </select>
-                  <select
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by department category"
                     value={activeDepartmentSubTab}
                     onChange={(e) => setActiveDepartmentSubTab(e.target.value)}
-                    className="min-w-[150px] rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer"
                   >
                     {departmentSubTabs.map((subTab) => (
                       <option key={subTab.key} value={subTab.key}>{subTab.label} ({subTab.count})</option>
                     ))}
-                  </select>
+                  </FilterSelect>
                 </>
               }
               columns={[
@@ -1251,15 +1273,23 @@ export default function AccountingPage(): React.ReactElement {
 
           {/* ═══ P&L PANEL ═══ */}
           {activeTab === 'pnl' && (
-            <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+            <div data-tour="finance-accounting-page-pnl" className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
               <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row xl:items-center xl:justify-end gap-3 bg-slate-50/50">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                  <select className="rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
+                  <FilterSelect
+                    aria-label="Filter by month"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                  >
                     {MONTH_OPTIONS.map((m) => (<option key={m.value} value={String(m.value)}>{m.label}</option>))}
-                  </select>
-                  <select className="rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none cursor-pointer" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
+                  </FilterSelect>
+                  <FilterSelect
+                    aria-label="Filter by year"
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                  >
                     {YEAR_OPTIONS.map((y) => (<option key={y} value={String(y)}>{y}</option>))}
-                  </select>
+                  </FilterSelect>
                 </div>
               </div>
               <div className="flex-1 overflow-x-auto">

@@ -1,3 +1,4 @@
+import FinanceWorkingPageScope, { type FinanceWorkingPageProps } from "./FinanceWorkingPageScope";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -27,6 +28,7 @@ import {
   getFinanceVendorLedger,
   updateFinanceVendor,
 } from "@/services/financeOps";
+import FilterSelect from "@/components/page/FilterSelect";
 
 /**
  * Vendors & Payables — the vendor MASTER (editable) plus a per-vendor ledger.
@@ -138,6 +140,10 @@ const EMPTY_VENDOR = {
 };
 
 export default function VendorsPage() {
+  return <FinanceWorkingPageScope>{(scope) => <VendorsPageContent {...scope} />}</FinanceWorkingPageScope>;
+}
+
+function VendorsPageContent({ workspaceId, unitSelector }: FinanceWorkingPageProps) {
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(Number(value || 0), preferences.currency, { maximumFractionDigits: 0 });
@@ -163,7 +169,7 @@ export default function VendorsPage() {
       const data: any = await getFinanceVendorLedger({
         includeArchived: includeArchived ? "true" : "false",
         ...(search.trim() ? { search: search.trim() } : {}),
-      });
+      }, workspaceId);
       setVendors(Array.isArray(data?.vendors) ? data.vendors : []);
       setUnregistered(Array.isArray(data?.unregisteredVendors) ? data.unregisteredVendors : []);
       setSummary(data?.summary || {});
@@ -172,7 +178,7 @@ export default function VendorsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [includeArchived, search]);
+  }, [includeArchived, search, workspaceId]);
 
   useEffect(() => {
     void load();
@@ -205,7 +211,7 @@ export default function VendorsPage() {
         upiId: editForm.upiId,
         website: editForm.website,
         notes: editForm.notes,
-      });
+      }, workspaceId);
       toast.success("Vendor master updated. Past bills are unchanged.");
       setEditForm(null);
       await load();
@@ -218,7 +224,7 @@ export default function VendorsPage() {
 
   const openLedger = async (vendor: any) => {
     try {
-      const data: any = await getFinanceVendorDetail(vendor.id);
+      const data: any = await getFinanceVendorDetail(vendor.id, workspaceId);
       setLedger(data);
     } catch (ledgerError: any) {
       toast.error(errorMessage(ledgerError, "Could not open this vendor ledger."));
@@ -229,7 +235,7 @@ export default function VendorsPage() {
     if (!archiveTarget) return;
     setIsSaving(true);
     try {
-      await archiveFinanceVendor(archiveTarget.id, archiveTarget.isActive);
+      await archiveFinanceVendor(archiveTarget.id, archiveTarget.isActive, workspaceId);
       toast.success(archiveTarget.isActive ? "Vendor archived." : "Vendor reactivated.");
       setArchiveTarget(null);
       await load();
@@ -286,10 +292,16 @@ export default function VendorsPage() {
       <PageFrame>
         <div className="flex flex-col gap-4">
           <ModuleHeader
+            tourId="finance-vendors-page-header"
             icon={Users}
             title="Vendors & Payables"
             subtitle="Core Module | Vendor master with tax and bank details, and a per-vendor bill ledger"
-            actions={<ReportExportButton onClick={handleExport} />}
+            actions={
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                {unitSelector}
+                <ReportExportButton data-tour="finance-export" onClick={handleExport} />
+              </div>
+            }
           />
 
           {error ? (
@@ -307,6 +319,7 @@ export default function VendorsPage() {
 
           {/* ── Stats ── */}
           <MetricCardGrid
+            tourId="finance-vendors-page-stats"
             columns={4}
             cards={[
               {
@@ -359,6 +372,8 @@ export default function VendorsPage() {
 
           {/* ── Vendor table ── */}
           <DataTable
+            tableTourId="finance-vendors-page-master"
+            searchTourId="finance-vendors-page-search"
             rows={vendors}
             rowKey={(vendor) => String(vendor.id)}
             pageSize={15}
@@ -366,15 +381,16 @@ export default function VendorsPage() {
             searchValue={search}
             onSearchChange={setSearch}
             searchPlaceholder="Search name, category, GSTIN, contact"
+            toolbarTourId="finance-vendors-page-filters"
             filters={
-              <select
+              <FilterSelect
+                aria-label="Filter by vendor archive status"
                 value={includeArchived ? "all" : "active"}
                 onChange={(event) => setIncludeArchived(event.target.value === "all")}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-pmedium text-slate-700 shadow-sm outline-none"
               >
                 <option value="active">Active vendors</option>
                 <option value="all">Include archived</option>
-              </select>
+              </FilterSelect>
             }
             columns={[
               {
@@ -473,6 +489,7 @@ export default function VendorsPage() {
                 </p>
               </div>
               <DataTable
+                tableTourId="finance-vendors-page-unregistered"
                 compact
                 paginate={false}
                 rows={unregistered}
@@ -675,6 +692,7 @@ export default function VendorsPage() {
         >
           <div className="overflow-hidden rounded-xl border border-slate-100">
             <DataTable
+              tableTourId="finance-vendors-page-ledger"
               compact
               paginate={false}
               rows={ledger?.bills || []}

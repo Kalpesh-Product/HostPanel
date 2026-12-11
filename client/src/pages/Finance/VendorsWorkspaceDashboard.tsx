@@ -228,12 +228,14 @@ export default function VendorsWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-vendors-banner"
         title="Vendors & Payables"
         description="Who the workspace buys from, what has been billed, what is settled, and which bills are still waiting for a payment."
         tags={["Vendor Master", "Bills Ledger", "Outstanding Dues", "Tax & Bank"]}
         image={vendorsBannerImage}
         rightSlot={
           <UnitScopeSelector
+            tourId="finance-unit-scope"
             value={unitScope}
             onChange={setUnitScope}
             variant="banner"
@@ -245,6 +247,7 @@ export default function VendorsWorkspaceDashboard() {
       ) : (
         <div className="mb-6">
           <MetricCardGrid
+            tourId="finance-vendors-stats"
             columns={4}
             cards={[
               {
@@ -332,6 +335,7 @@ export default function VendorsWorkspaceDashboard() {
 
       <div className="mb-6">
         <ModuleGridSection
+          tourId="finance-vendors-modules"
           title="Vendors & Payables modules"
           description="The vendor master and every bill behind it live in one register."
           items={[
@@ -351,6 +355,7 @@ export default function VendorsWorkspaceDashboard() {
         <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-vendors-spend"
               title="Top vendors by spend"
               subtitle="Billed value against settled value for the eight largest vendors."
             >
@@ -375,6 +380,7 @@ export default function VendorsWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-vendors-status"
               title="Payment status"
               subtitle="Vendors grouped by how much of their billed value is settled."
             >
@@ -405,6 +411,7 @@ export default function VendorsWorkspaceDashboard() {
             </DashboardSection>
           </div>
           <DashboardSection
+            dataTour="finance-vendors-outstanding"
             title="Vendors with an open balance"
             subtitle="Largest outstanding vendor payables, highest first."
             bodyClassName="max-h-[420px] overflow-y-auto p-0"
