@@ -101,6 +101,11 @@ import { normalizeLegacyRoute } from "../utils/legacyRouteMap";
 import { resolveDepartmentIcon } from "../utils/departmentIcons";
 import CustomPlanModuleSelectionModal from "./CustomPlanModuleSelectionModal";
 import { SALES_DASHBOARD_MODULES } from "../pages/Sales/salesDashboardModules";
+import { hasRequiredVertical } from "../pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+
+const SALES_MODULE_VERTICALS = new Map(
+  SALES_DASHBOARD_MODULES.map((module) => [module.id, module.verticals] as const),
+);
 
 type PlanType = "basic" | "professional" | "custom";
 
@@ -228,18 +233,12 @@ const keyAppsData: NavNode[] = [
 const filterNavByVerticals = (
   nodes: NavNode[],
   verticalKeys: string[],
-  enabledIds: Set<string>,
 ): NavNode[] =>
   nodes
-    .filter(
-      (node) =>
-        !node.verticals ||
-        enabledIds.has(node.id) ||
-        node.verticals.some((key) => verticalKeys.includes(key)),
-    )
+    .filter((node) => hasRequiredVertical(node.verticals, verticalKeys))
     .map((node) =>
       node.children
-        ? { ...node, children: filterNavByVerticals(node.children, verticalKeys, enabledIds) }
+        ? { ...node, children: filterNavByVerticals(node.children, verticalKeys) }
         : node,
     );
 
@@ -1265,7 +1264,6 @@ useEffect(() => {
       filterNavByVerticals(
         departmentModules,
         workspaceAccessMap?.verticalKeys || [],
-        new Set(workspaceAccessMap?.enabledModuleIds || []),
       ),
     ),
   );
@@ -1579,9 +1577,20 @@ useEffect(() => {
       if (hasTabs) {
         const children = (item.tabs || [])
           .filter((tab) => {
-            if (sectionKey !== "department-accesses") return true;
             const tabId = String(tab?.id || "").trim();
-            return !claimedByCustomDepartmentIds.has(tabId);
+            if (
+              sectionKey === "department-accesses" &&
+              claimedByCustomDepartmentIds.has(tabId)
+            ) {
+              return false;
+            }
+            if (itemId === "sales-department") {
+              return hasRequiredVertical(
+                SALES_MODULE_VERTICALS.get(tabId),
+                workspaceAccessMap?.verticalKeys || [],
+              );
+            }
+            return true;
           })
           .map((tab) => {
             const tabId = String(tab?.id || "").trim();

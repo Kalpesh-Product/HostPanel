@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom';
 
 import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import { SalesTenantCompaniesSkeleton } from '@/components/ui/SalesPageSkeletons';
 import { toast } from 'sonner';
 import { createReport } from '@/services/reports';
@@ -25,7 +30,6 @@ const isFounderRole = (rawRole: unknown) => {
   return role === 'owner' || role === 'founder' || role === 'super_admin' || role === 'superadmin';
 };
 import {
-  Search,
   X,
   Eye,
   Edit,
@@ -402,6 +406,8 @@ function formatInteger(value: number = 0): string {
 function formatCurrency(value: number = 0): string {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Math.round(Number(value || 0)));
 }
+
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
 
 function buildTenantCompanyExportRows(company: TenantCompany): Array<{ label: string; value: string }> {
   const employees = normalizeTenantEmployees(company.employees, company.managerEmployeeId);
@@ -1225,38 +1231,41 @@ export default function AdministrationTenantCompaniesPage() {
     expiringSoon: companiesSummary.expiringSoon,
     expiredContracts: companiesSummary.expired,
   }), [companiesSummary]);
-  const summaryCards = useMemo(() => [
+  const summaryCards: MetricCard[] = useMemo(() => [
     {
-      key: 'total-tenants',
       label: 'Total Tenants',
       value: formatInteger(stats.totalTenants),
+      note: 'All onboarded tenant companies',
       icon: Building2,
-      cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md',
-      iconClass: 'bg-blue-50 text-blue-600',
+      tone: 'blue',
+      progress: 100,
     },
     {
-      key: 'active-contracts',
       label: 'Active Contracts',
       value: formatInteger(stats.activeContracts),
+      note: 'Contracts currently in force',
       icon: CheckCircle2,
-      cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-green-500',
-      iconClass: 'bg-green-50 text-green-600',
+      tone: 'emerald',
+      badge: 'Active',
+      progress: shareOf(stats.activeContracts, stats.totalTenants),
     },
     {
-      key: 'expiring-contracts',
       label: 'Expiring Soon (30d)',
       value: formatInteger(stats.expiringSoon),
+      note: 'Contracts ending within 30 days',
       icon: AlertTriangle,
-      cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500',
-      iconClass: 'bg-amber-50 text-amber-600',
+      tone: 'amber',
+      badge: stats.expiringSoon ? 'Act soon' : 'Clear',
+      progress: shareOf(stats.expiringSoon, stats.totalTenants),
     },
     {
-      key: 'expired-contracts',
       label: 'Expired Contracts',
       value: formatInteger(stats.expiredContracts),
+      note: 'Contracts past their end date',
       icon: XCircle,
-      cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-red-500',
-      iconClass: 'bg-red-50 text-red-600',
+      tone: 'rose',
+      badge: stats.expiredContracts ? 'Action' : 'Clear',
+      progress: shareOf(stats.expiredContracts, stats.totalTenants),
     },
   ], [stats]);
 
@@ -1418,179 +1427,119 @@ export default function AdministrationTenantCompaniesPage() {
 
   return (
     <>
-      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-        <PageFrame>
-          <div className="flex flex-col">
-          <div data-tour="admin-tenant-companies-header" className="mb-3 flex flex-col md:flex-row md:items-end justify-between gap-3 shrink-0">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Administration Tenant Companies
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">Manage client contracts, allocations and company profiles.</p>
-            </div>
+      <PageShell>
+        <ModuleHeader
+          tourId="admin-tenant-companies-header"
+          icon={Building2}
+          title="Administration Tenant Companies"
+          subtitle="Manage client contracts, allocations and company profiles."
+          actions={
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               {isFounder && (
                 <div data-tour="admin-tenant-companies-page-unit-scope">
                   <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
                 </div>
               )}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
+              <ReportExportButton data-tour="admin-tenant-export-btn" onClick={() => setShowExportModal(true)} />
             </div>
-          </div>
+          }
+        />
 
-          <div data-tour="admin-tenant-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8 shrink-0">
-            {summaryCards.map((card) => {
-              const Icon = card.icon;
-              const labelToneClass = card.cardClass.includes('border-l')
-                ? (card.iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400')
-                : 'text-slate-400';
-              return (
-                <div key={card.key} className={card.cardClass}>
-                  <div>
-                    <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass}`}><Icon size={16} /></div>
-                </div>
-              );
-            })}
-          </div>
+        <MetricCardGrid tourId="admin-tenant-summary" columns={4} cards={summaryCards} />
 
-          {/* Data Panel */}
-          <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden flex flex-col flex-1 min-h-110">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 shrink-0 bg-slate-50/50">
-              <div data-tour="admin-tenant-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+        <DataTable
+          tableTourId="admin-tenant-table"
+          searchTourId="admin-tenant-search"
+          rows={filteredCompanies}
+          rowKey={(company) => company.recordId || company.id}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search company or contact person..."
+          paginate={false}
+          emptyText={companies.length > 0 && searchQuery.trim() ? 'No companies match your search.' : 'No companies match the current filters.'}
+          filters={
+            <div className="flex items-center gap-2">
+              <FilterSelect
+                data-tour="admin-tenant-status-filters"
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+              >
                 {['All Status', 'Active', 'Expiring Soon', 'Expired'].map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === status
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {status === 'All Status' ? 'All' : status}
-                  </button>
+                  <option key={status} value={status}>{status === 'All Status' ? 'All Status' : status}</option>
                 ))}
-              </div>
-
-              <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-                <div className="relative min-w-[180px] flex-1">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    data-tour="admin-tenant-search"
-                    type="text"
-                    placeholder="Search company or contact person..."
-                    className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                  />
+              </FilterSelect>
+              <FilterSelect
+                data-tour="admin-tenant-package-filter"
+                aria-label="Filter by package"
+                value={packageFilter}
+                onChange={(event) => setPackageFilter(event.target.value)}
+              >
+                <option>All Packages</option>
+                {tenantPackages.map((pkg) => (
+                  <option key={String(pkg.recordId || pkg.id)} value={String(pkg.name)}>{String(pkg.name)}</option>
+                ))}
+              </FilterSelect>
+            </div>
+          }
+          columns={[
+            { key: 'sr', header: '#', className: 'w-[50px] text-center', render: (_company, idx) => <span className="text-[11px] font-pmedium text-slate-400">{idx + 1}</span> },
+            { key: 'company', header: 'Company Info', className: 'min-w-[220px]', render: (company) => <p className="font-pmedium text-primary text-sm break-words" title={company.name}>{company.name}</p> },
+            ...(unitScope !== 'current' ? [{ key: 'unit', header: 'Unit', render: (company: TenantCompany) => <span className="text-[11px] text-slate-600">{company.unitName || '—'}</span> }] : []),
+            {
+              key: 'contact',
+              header: 'Contact Details',
+              className: 'min-w-[180px]',
+              render: (company) => (
+                <div className="space-y-1">
+                  <p className="font-pmedium text-slate-800 text-xs break-words">{company.contactPerson}</p>
+                  <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5"><Mail size={10} /> <span className="break-all">{company.email}</span></p>
+                  <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5"><Phone size={10} /> {company.phone}</p>
                 </div>
-                <select
-                  data-tour="admin-tenant-package-filter"
-                  className="w-full sm:w-auto px-3 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-700 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 outline-none transition-all cursor-pointer"
-                  value={packageFilter}
-                  onChange={(event) => setPackageFilter(event.target.value)}
-                >
-                  <option>All Packages</option>
-                  {tenantPackages.map((pkg) => (
-                    <option key={String(pkg.recordId || pkg.id)} value={String(pkg.name)}>{String(pkg.name)}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto flex-1">
-              <table data-tour="admin-tenant-table" className="w-full min-w-[1000px] text-left">
-                <thead className="bg-white text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100">
-                  <tr>
-                    <th className="px-3.5 py-2 w-[50px] text-center">#</th>
-                    <th className="px-3.5 py-2 min-w-[220px]">Company Info</th>
-                    {unitScope !== 'current' && <th className="px-3.5 py-2">Unit</th>}
-                    <th className="px-3.5 py-2 min-w-[180px]">Contact Details</th>
-                    <th className="px-3.5 py-2">Contract Period</th>
-                    <th className="px-3.5 py-2 text-center">Credits</th>
-                    <th className="px-3.5 py-2 text-center">Status</th>
-                    <th className="px-3.5 py-2 text-center w-[120px]">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {filteredCompanies.map((company, idx) => (
-                    <tr key={company.recordId || company.id} className="hover:bg-blue-50/30 transition-all group">
-                      <td className="px-3.5 py-2 text-center text-[11px] font-pmedium text-slate-400">
-                        {idx + 1}
-                      </td>
-                      <td className="px-3.5 py-2">
-                        <div className="flex items-center gap-3">
-                          <div>
-                            <p className="font-pmedium text-primary text-sm break-words" title={company.name}>{company.name}</p>
-                          </div>
-                        </div>
-                      </td>
-                      {unitScope !== 'current' && (
-                        <td className="px-3.5 py-2 text-[11px] text-slate-600">{company.unitName || '—'}</td>
-                      )}
-                      <td className="px-3.5 py-2 space-y-1">
-                        <p className="font-pmedium text-slate-800 text-xs break-words">{company.contactPerson}</p>
-                        <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5"><Mail size={10} /> <span className="break-all">{company.email}</span></p>
-                        <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5"><Phone size={10} /> {company.phone}</p>
-                      </td>
-                      <td className="px-3.5 py-2">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="w-2 h-2 rounded-full bg-green-500" />
-                          <p className="text-xs font-pmedium text-slate-700">{company.contractStart}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-red-500" />
-                          <p className="text-xs font-pmedium text-slate-700">{company.contractEnd}</p>
-                        </div>
-                      </td>
-                      <td className="px-3.5 py-2">
-                        <div className="flex items-center gap-1 text-[11px] font-pmedium text-slate-800 whitespace-nowrap">
-                          <CreditCard size={12} className="text-slate-600 shrink-0" /><span className="shrink-0">{Math.max(0, Number(company.totalCreditsAllocated || company.creditsAllocated || 0) - Number(company.creditsUsed || 0))}</span>/<span className="shrink-0">{company.totalCreditsAllocated || company.creditsAllocated || 0}</span><span className="shrink-0"> Cr</span>
-                        </div>
-                      </td>
-                      <td className="px-3.5 py-2 text-center">
-                        {getStatusBadge(company.status)}
-                      </td>
-                      <td className="px-3.5 py-2">
-                        <div className="flex items-center justify-center gap-1">
-                          <button onClick={() => navigate(`/department-accesses/administration-department/tenant-companies/${company.recordId || company.id}`, { state: { tenantCompanyName: company.name } })} className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-md transition-all" title="View Details">
-                            <Eye size={13} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredCompanies.length === 0 && companies.length > 0 && searchQuery.trim() && !isFilteringCompanies && (
-                    <tr><td colSpan={unitScope !== 'current' ? 8 : 7} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No companies match your search.</td></tr>
-                  )}
-                  {filteredCompanies.length === 0 && !isFilteringCompanies && (
-                    <tr><td colSpan={unitScope !== 'current' ? 8 : 7} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No companies match the current filters.</td></tr>
-                  )}
-                  {isFilteringCompanies && (
-                    <tr><td colSpan={unitScope !== 'current' ? 8 : 7} className="text-center py-16 text-slate-400 font-pmedium bg-slate-50/50">
-                      <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> Searching...</span>
-                    </td></tr>
-                  )}
-                  {filteredCompanies.length > 0 && companiesPage < companiesTotalPages && (
-                    <tr>
-                      <td colSpan={unitScope !== 'current' ? 8 : 7} ref={loadMoreSentinelRef} className="py-6 text-center text-[11px] font-pmedium text-slate-400">
-                        {isLoadingMoreCompanies && (
-                          <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> Loading more...</span>
-                        )}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+              ),
+            },
+            {
+              key: 'contract',
+              header: 'Contract Period',
+              render: (company) => (
+                <>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="w-2 h-2 rounded-full bg-green-500" />
+                    <p className="text-xs font-pmedium text-slate-700">{company.contractStart}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-red-500" />
+                    <p className="text-xs font-pmedium text-slate-700">{company.contractEnd}</p>
+                  </div>
+                </>
+              ),
+            },
+            {
+              key: 'credits',
+              header: 'Credits',
+              className: 'text-center',
+              render: (company) => (
+                <div className="flex items-center justify-center gap-1 text-[11px] font-pmedium text-slate-800 whitespace-nowrap">
+                  <CreditCard size={12} className="text-slate-600 shrink-0" /><span className="shrink-0">{Math.max(0, Number(company.totalCreditsAllocated || company.creditsAllocated || 0) - Number(company.creditsUsed || 0))}</span>/<span className="shrink-0">{company.totalCreditsAllocated || company.creditsAllocated || 0}</span><span className="shrink-0"> Cr</span>
+                </div>
+              ),
+            },
+            { key: 'status', header: 'Status', className: 'text-center', render: (company) => getStatusBadge(company.status) },
+          ]}
+          actions={(company) => (
+            <button onClick={() => navigate(`/department-accesses/administration-department/tenant-companies/${company.recordId || company.id}`, { state: { tenantCompanyName: company.name } })} className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-md transition-all" title="View Details">
+              <Eye size={13} />
+            </button>
+          )}
+        />
+        {filteredCompanies.length > 0 && companiesPage < companiesTotalPages && (
+          <div ref={loadMoreSentinelRef} className="py-3 text-center text-[11px] font-pmedium text-slate-400">
+            {isLoadingMoreCompanies && (
+              <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> Loading more...</span>
+            )}
           </div>
-          </div>
-        </PageFrame>
-      </div>
+        )}
+      </PageShell>
 
 
         {renewingContract && (

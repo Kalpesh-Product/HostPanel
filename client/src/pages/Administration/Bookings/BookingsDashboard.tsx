@@ -383,7 +383,6 @@ export default function BookingsDashboard() {
             tourId="admin-bookings-modules"
             title="Manage bookings"
             description="Each card opens that vertical's own bookings list and history."
-            columns={3}
             items={modules.map((module) => {
               const Icon = module.icon;
               const verticalMeta: Record<string, string> = {

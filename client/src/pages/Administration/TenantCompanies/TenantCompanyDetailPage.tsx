@@ -11,6 +11,9 @@ import {
 import { getTenantCompany, addTenantCompanyEmployee, sendTenantCompanyEmployeeInvite, updateTenantCompanyEmployee, updateTenantCompanyEmployeeStatus, deleteTenantCompanyEmployee, updateTenantCompanyAdmin } from '../../../services/tenant-companies';
 import { getBookingsByTenantCompany } from '../../../services/meeting-room-bookings';
 import PageFrame from '../../../components/Pages/PageFrame';
+import PageShell from '../../../components/page/PageShell';
+import MetricCardGrid, { type MetricCard } from '../../../components/page/MetricCardGrid';
+import DataTable from '../../../components/page/DataTable';
 import BulkUploadModal from '../../../components/BulkUploadModal';
 import { toast } from 'sonner';
 import { useFreshCurrentUser } from '../../../hooks/useFreshCurrentUser';
@@ -472,52 +475,41 @@ export default function AdministrationTenantCompanyDetailPage() {
 
   const yearOpts = Array.from({ length: 5 }, (_, i) => now.getFullYear() - 2 + i);
 
+  const statCards: MetricCard[] = [
+    { label: 'Base Credits', value: ca, note: 'Monthly base allocation', icon: CreditCard, tone: 'blue' },
+    { label: 'Purchased', value: `+${pc}`, note: 'Added on top of the base', icon: Plus, tone: 'violet' },
+    { label: 'Credits Used', value: cu, note: 'Consumed across all bookings', icon: History, tone: 'blue' },
+    { label: 'Remaining', value: cr, note: 'Available to use', icon: CheckCircle2, tone: 'emerald' },
+  ];
+
   // ====================================================================
   // RENDER
   // ====================================================================
   return (
     <>
-      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-        <PageFrame>
-          <div className="flex flex-col gap-4">
-
-            {/* ---- HEADER ---- */}
-            <div className="flex items-center gap-3">
-              <button onClick={() => navigate('/department-accesses/administration-department/tenant-companies')}
-                className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm"><ArrowLeft size={16} /></button>
-              <div className="flex items-center gap-3 flex-1">
-                <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-white flex items-center justify-center text-sm font-black shadow-sm">
-                  {(tenant.companyName || '').split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)}
+      <PageShell>
+        <header data-tour="tenant-detail-header" className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <button onClick={() => navigate('/department-accesses/administration-department/tenant-companies')}
+              className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm"><ArrowLeft size={16} /></button>
+            <div className="flex items-center gap-3 flex-1">
+              <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-white flex items-center justify-center text-sm font-black shadow-sm">
+                {(tenant.companyName || '').split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-pmedium text-primary uppercase">{tenant.companyName}</h2>
+                  {statusBadge(tenant.status)}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-pmedium text-primary uppercase">{tenant.companyName}</h2>
-                    {statusBadge(tenant.status)}
-                  </div>
-                  <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mt-0.5">Tenant ID: {tenant.id || tenant.tenantCode}</p>
-                </div>
+                <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mt-0.5">Tenant ID: {tenant.id || tenant.tenantCode}</p>
               </div>
             </div>
+          </div>
+        </header>
 
-            {/* ---- STAT CARDS ---- */}
-            <div data-tour="tenant-detail-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-              <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md">
-                <div className="min-w-0"><p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Base Credits</p><p className="text-[15px] font-pmedium text-slate-900">{(ca)}</p></div>
-                <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><CreditCard size={16} /></div>
-              </div>
-              <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-violet-500">
-                <div className="min-w-0"><p className="text-[10px] font-pmedium text-violet-600 uppercase tracking-widest mb-1">Purchased</p><p className="text-[15px] font-pmedium text-violet-600">+{(pc)}</p></div>
-                <div className="p-2 rounded-2xl bg-violet-50 text-violet-600 shrink-0"><Plus size={16} /></div>
-              </div>
-              <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500">
-                <div className="min-w-0"><p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Credits Used</p><p className="text-[15px] font-pmedium text-blue-600">{(cu)}</p></div>
-                <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><History size={16} /></div>
-              </div>
-              <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
-                <div className="min-w-0"><p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Remaining</p><p className="text-[15px] font-pmedium text-emerald-600">{(cr)}</p></div>
-                <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><CheckCircle2 size={16} /></div>
-              </div>
-            </div>
+        <MetricCardGrid tourId="tenant-detail-stats" columns={4} cards={statCards} />
+
+        <div className="flex flex-col gap-4">
 
             {/* ---- MAIN TABS (pill-style) ---- */}
             <div data-tour="tenant-detail-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
@@ -695,71 +687,77 @@ export default function AdministrationTenantCompanyDetailPage() {
                     className="flex items-center gap-1.5 px-3 py-2 bg-[#2563EB] text-white rounded-2xl text-[10px] font-pmedium shadow-sm hover:bg-[#2563EB]/90 active:scale-95 transition-all"><Plus size={12} strokeWidth={3} /> Add Employee</button>
                 </>}
               >
-                {employees.length > 0 ? (
-                  <div className="overflow-x-auto">
-                    <table data-tour="tenant-detail-employees-table" className="w-full text-left border-collapse">
-                      <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                        <tr><th className="px-5 py-4">Employee</th><th className="px-5 py-4">Contact</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Actions</th></tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100/60">
-                        {employees.map(emp => {
-                          const meta = empStatusMeta(emp);
-                          // Role is the source of truth — not managerEmployeeId,
-                          // which only ever points at one record and can't
-                          // represent per-department Managers.
-                          const isAdmin = emp.role === 'Admin';
-                          const isManagerRole = emp.role === 'Manager';
-                          return (
-                            <tr key={emp.id || emp.email || emp.name} className="hover:bg-slate-50/50 transition-colors group">
-                              <td className="px-5 py-4">
-                                <div className="flex items-center gap-3">
-                                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black ${isAdmin ? 'bg-[#2563EB] text-white' : 'bg-slate-100 text-slate-600'}`}>{initials(emp)}</div>
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-2">
-                                      <p className="text-sm font-pmedium text-slate-900 truncate">{empName(emp)}</p>
-                                      {isAdmin && <span className="px-1.5 py-0.5 bg-[#2563EB]/10 text-[#2563EB] rounded-md text-[8px] font-pmedium uppercase tracking-widest">Admin</span>}
-                                      {isManagerRole && <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-600 rounded-md text-[8px] font-pmedium uppercase tracking-widest">Manager</span>}
-                                    </div>
-                                    <p className="text-[10px] font-pmedium text-slate-500">{emp.designation || 'No designation'}</p>
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="px-5 py-4">
-                                <p className="text-xs font-pmedium text-slate-700 flex items-center gap-1"><Mail size={11} />{emp.email || '-'}</p>
-                                {emp.phone && <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1 mt-0.5"><Phone size={10} />{emp.phone}</p>}
-                              </td>
-                              <td className="px-5 py-4"><span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${meta.cls}`}>{meta.label}</span></td>
-                              <td className="px-5 py-4 text-right">
-                                <div className="flex items-center justify-end gap-1.5">
-                                  {canSendInvite(emp) && (
-                                    <button data-readonly-write onClick={() => hSendInvite(emp)} disabled={sendingInviteId === emp.id}
-                                      className="p-1.5 bg-slate-100 text-slate-600 hover:bg-violet-100 hover:text-violet-700 rounded-lg transition-all disabled:opacity-50"
-                                      title={meta.label === 'Invited' ? 'Resend Invite' : 'Send Invite'}>
-                                      {sendingInviteId === emp.id ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} strokeWidth={2.5} />}
-                                    </button>
-                                  )}
-                                  <button onClick={() => setViewEmp(emp)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all" title="View Profile"><Eye size={15} strokeWidth={2.5} /></button>
-                                  <button onClick={() => hToggle(emp)} className={`p-1.5 rounded-lg transition-all ${emp.status === 'Inactive' ? 'bg-red-50 text-red-500 hover:bg-red-100' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`} title={emp.status === 'Inactive' ? 'Activate' : 'Deactivate'}>
-                                    {emp.status === 'Inactive' ? <ToggleLeft size={15} /> : <ToggleRight size={15} />}
-                                  </button>
-                                  {emp.status !== 'Inactive' && !isAdmin && (
-                                    <button onClick={() => hDel(emp.id)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Remove"><X size={13} /></button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-20 text-center">
-                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-50 mb-4 border border-slate-100"><Users className="text-slate-400" size={24} /></div>
-                    <p className="text-slate-500 font-pmedium mb-1">No employees found</p>
-                    <p className="text-slate-400 text-[13px]">Add an employee to get started.</p>
-                  </div>
-                )}
+                <DataTable
+                  compact
+                  tableTourId="tenant-detail-employees-table"
+                  rows={employees}
+                  rowKey={(emp) => emp.id || emp.email || emp.name}
+                  emptyIcon={Users}
+                  emptyText="No employees found. Add an employee to get started."
+                  columns={[
+                    {
+                      key: 'employee',
+                      header: 'Employee',
+                      render: (emp) => {
+                        const isAdmin = emp.role === 'Admin';
+                        const isManagerRole = emp.role === 'Manager';
+                        return (
+                          <div className="flex items-center gap-3">
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black ${isAdmin ? 'bg-[#2563EB] text-white' : 'bg-slate-100 text-slate-600'}`}>{initials(emp)}</div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="text-sm font-pmedium text-slate-900 truncate">{empName(emp)}</p>
+                                {isAdmin && <span className="px-1.5 py-0.5 bg-[#2563EB]/10 text-[#2563EB] rounded-md text-[8px] font-pmedium uppercase tracking-widest">Admin</span>}
+                                {isManagerRole && <span className="px-1.5 py-0.5 bg-indigo-50 text-indigo-600 rounded-md text-[8px] font-pmedium uppercase tracking-widest">Manager</span>}
+                              </div>
+                              <p className="text-[10px] font-pmedium text-slate-500">{emp.designation || 'No designation'}</p>
+                            </div>
+                          </div>
+                        );
+                      },
+                    },
+                    {
+                      key: 'contact',
+                      header: 'Contact',
+                      render: (emp) => (
+                        <>
+                          <p className="text-xs font-pmedium text-slate-700 flex items-center gap-1"><Mail size={11} />{emp.email || '-'}</p>
+                          {emp.phone && <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1 mt-0.5"><Phone size={10} />{emp.phone}</p>}
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'status',
+                      header: 'Status',
+                      render: (emp) => {
+                        const meta = empStatusMeta(emp);
+                        return <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${meta.cls}`}>{meta.label}</span>;
+                      },
+                    },
+                  ]}
+                  actions={(emp) => {
+                    const meta = empStatusMeta(emp);
+                    const isAdmin = emp.role === 'Admin';
+                    return (
+                      <>
+                        {canSendInvite(emp) && (
+                          <button data-readonly-write onClick={() => hSendInvite(emp)} disabled={sendingInviteId === emp.id}
+                            className="p-1.5 bg-slate-100 text-slate-600 hover:bg-violet-100 hover:text-violet-700 rounded-lg transition-all disabled:opacity-50"
+                            title={meta.label === 'Invited' ? 'Resend Invite' : 'Send Invite'}>
+                            {sendingInviteId === emp.id ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} strokeWidth={2.5} />}
+                          </button>
+                        )}
+                        <button onClick={() => setViewEmp(emp)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all" title="View Profile"><Eye size={15} strokeWidth={2.5} /></button>
+                        <button onClick={() => hToggle(emp)} className={`p-1.5 rounded-lg transition-all ${emp.status === 'Inactive' ? 'bg-red-50 text-red-500 hover:bg-red-100' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`} title={emp.status === 'Inactive' ? 'Activate' : 'Deactivate'}>
+                          {emp.status === 'Inactive' ? <ToggleLeft size={15} /> : <ToggleRight size={15} />}
+                        </button>
+                        {emp.status !== 'Inactive' && !isAdmin && (
+                          <button onClick={() => hDel(emp.id)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all" title="Remove"><X size={13} /></button>
+                        )}
+                      </>
+                    );
+                  }}
+                />
               </DataPanel>
             )}
 
@@ -771,45 +769,55 @@ export default function AdministrationTenantCompanyDetailPage() {
                 title="Meeting Room Bookings"
                 subtitle={`${bookings.length} booking${bookings.length !== 1 ? 's' : ''}`}
               >
-                {bookings.length > 0 ? (
-                  <div className="overflow-x-auto">
-                    <table data-tour="tenant-detail-bookings-table" className="w-full text-left border-collapse">
-                      <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                        <tr><th className="px-5 py-4">Room</th><th className="px-5 py-4">Date &amp; Time</th><th className="px-5 py-4">Booked By</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Credit Used</th><th className="px-5 py-4 text-center">Action</th></tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100/60">
-                        {bookings.map(b => (
-                          <tr key={b.recordId || b.id} className="hover:bg-slate-50/50 transition-colors group">
-                            <td className="px-5 py-4"><p className="text-sm font-pmedium text-slate-900">{b.roomName}</p></td>
-                            <td className="px-5 py-4">
-                              <p className="text-xs font-pmedium text-slate-800">{fmtDate(b.start || b.date)}</p>
-                              <p className="text-[10px] font-pmedium text-slate-500">{b.startTime || ''} - {b.endTime || ''}</p>
-                            </td>
-                            <td className="px-5 py-4">
-                              <p className="text-xs font-pmedium text-slate-700">{b.bookedByName || '-'}</p>
-                              <p className="text-[10px] font-pmedium text-slate-500">{b.bookedByEmail || ''}</p>
-                            </td>
-                            <td className="px-5 py-4">
-                              <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[8px] font-pmedium uppercase tracking-widest ${bookingStyle(b.status || b.storedStatus)}`}>
-                                {b.status || b.storedStatus || 'Booked'}
-                              </span>
-                            </td>
-                            <td className="px-5 py-4 text-right"><span className="text-xs font-pmedium text-red-500">{(b.bookingCredits || 0)}</span></td>
-                            <td className="px-5 py-4 text-center">
-                              <button onClick={() => setViewBk(b)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-20 text-center">
-                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-50 mb-4 border border-slate-100"><CalendarDays className="text-slate-400" size={24} /></div>
-                    <p className="text-slate-500 font-pmedium mb-1">No bookings found</p>
-                    <p className="text-slate-400 text-[13px]">Bookings for this tenant will appear here.</p>
-                  </div>
-                )}
+                <DataTable
+                  compact
+                  tableTourId="tenant-detail-bookings-table"
+                  rows={bookings}
+                  rowKey={(b) => b.recordId || b.id}
+                  emptyIcon={CalendarDays}
+                  emptyText="No bookings found. Bookings for this tenant will appear here."
+                  columns={[
+                    { key: 'room', header: 'Room', render: (b) => <p className="text-sm font-pmedium text-slate-900">{b.roomName}</p> },
+                    {
+                      key: 'datetime',
+                      header: 'Date & Time',
+                      render: (b) => (
+                        <>
+                          <p className="text-xs font-pmedium text-slate-800">{fmtDate(b.start || b.date)}</p>
+                          <p className="text-[10px] font-pmedium text-slate-500">{b.startTime || ''} - {b.endTime || ''}</p>
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'bookedBy',
+                      header: 'Booked By',
+                      render: (b) => (
+                        <>
+                          <p className="text-xs font-pmedium text-slate-700">{b.bookedByName || '-'}</p>
+                          <p className="text-[10px] font-pmedium text-slate-500">{b.bookedByEmail || ''}</p>
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'status',
+                      header: 'Status',
+                      render: (b) => (
+                        <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[8px] font-pmedium uppercase tracking-widest ${bookingStyle(b.status || b.storedStatus)}`}>
+                          {b.status || b.storedStatus || 'Booked'}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'credits',
+                      header: 'Credit Used',
+                      className: 'text-right',
+                      render: (b) => <span className="text-xs font-pmedium text-red-500">{(b.bookingCredits || 0)}</span>,
+                    },
+                  ]}
+                  actions={(b) => (
+                    <button onClick={() => setViewBk(b)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all" title="View Details"><Eye size={15} strokeWidth={2.5} /></button>
+                  )}
+                />
               </DataPanel>
             )}
 
@@ -886,39 +894,45 @@ export default function AdministrationTenantCompanyDetailPage() {
                   </div>
 
                   {/* Monthly entries table */}
-                  {fch.length > 0 ? (
-                    <div className="overflow-x-auto">
-                      <table data-tour="tenant-detail-credits-table" className="w-full text-left border-collapse">
-                        <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                          <tr><th className="px-5 py-4">Date</th><th className="px-5 py-4">Description</th><th className="px-5 py-4 text-right">Debit</th><th className="px-5 py-4 text-right">Credit</th><th className="px-5 py-4 text-right">Balance</th></tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100/60">
-                          {fch.map((e, i) => (
-                            <tr key={e.id || i} className="hover:bg-slate-50/50 transition-colors group">
-                              <td className="px-5 py-4 text-[10px] font-pmedium text-slate-500">{(Date(e.date))}</td>
-                              <td className="px-5 py-4">
-                                <p className="text-xs font-pmedium text-slate-900">{e.roomName || e.resource || e.type || 'Transaction'}</p>
-                                {e.bookedBy && <p className="text-[10px] font-pmedium text-slate-500">Host: {e.bookedBy}</p>}
-                              </td>
-                              <td className="px-5 py-4 text-right text-xs font-pmedium text-red-500">
-                                {!isCreditEntry(e.type) && (e.used || e.debited) ? (e.used || e.debited) : '-'}
-                              </td>
-                              <td className="px-5 py-4 text-right text-xs font-pmedium text-emerald-600">
-                                {isCreditEntry(e.type) ? (getEntryCreditAmount(e)) : '-'}
-                              </td>
-                              <td className="px-5 py-4 text-right text-xs font-pmedium text-slate-700">{(e.remainingCredits ?? 0)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-16 text-center">
-                      <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-slate-50 mb-3 border border-slate-100"><CreditCard className="text-slate-400" size={22} /></div>
-                      <p className="text-slate-500 font-pmedium mb-1">No activity this month</p>
-                      <p className="text-slate-400 text-[13px]">No credit transactions in {MONTHS[fm]} {fy}.</p>
-                    </div>
-                  )}
+                  <DataTable
+                    compact
+                    tableTourId="tenant-detail-credits-table"
+                    rows={fch}
+                    rowKey={(e, i) => e.id || i}
+                    emptyIcon={CreditCard}
+                    emptyText={`No activity this month. No credit transactions in ${MONTHS[fm]} ${fy}.`}
+                    columns={[
+                      { key: 'date', header: 'Date', render: (e) => (Date(e.date)) },
+                      {
+                        key: 'description',
+                        header: 'Description',
+                        render: (e) => (
+                          <>
+                            <p className="text-xs font-pmedium text-slate-900">{e.roomName || e.resource || e.type || 'Transaction'}</p>
+                            {e.bookedBy && <p className="text-[10px] font-pmedium text-slate-500">Host: {e.bookedBy}</p>}
+                          </>
+                        ),
+                      },
+                      {
+                        key: 'debit',
+                        header: 'Debit',
+                        className: 'text-right',
+                        render: (e) => <span className="text-xs font-pmedium text-red-500">{!isCreditEntry(e.type) && (e.used || e.debited) ? (e.used || e.debited) : '-'}</span>,
+                      },
+                      {
+                        key: 'credit',
+                        header: 'Credit',
+                        className: 'text-right',
+                        render: (e) => <span className="text-xs font-pmedium text-emerald-600">{isCreditEntry(e.type) ? (getEntryCreditAmount(e)) : '-'}</span>,
+                      },
+                      {
+                        key: 'balance',
+                        header: 'Balance',
+                        className: 'text-right',
+                        render: (e) => <span className="text-xs font-pmedium text-slate-700">{(e.remainingCredits ?? 0)}</span>,
+                      },
+                    ]}
+                  />
                 </div>
               </div>
             )}
@@ -1053,8 +1067,7 @@ export default function AdministrationTenantCompanyDetailPage() {
             )}
 
           </div>
-        </PageFrame>
-      </div>
+      </PageShell>
 
       {/* ================================================================ */}
       {/* ADD EMPLOYEE MODAL */}

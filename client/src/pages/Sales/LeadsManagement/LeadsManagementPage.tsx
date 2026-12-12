@@ -533,6 +533,7 @@ export default function LeadsManagementPage({
   return (
     <>
       <PageShell tourId="leads-page">
+        <div data-active-tab={mainTab} className="contents">
         <ModuleHeader
           tourId="leads-header"
           icon={Target}
@@ -552,7 +553,9 @@ export default function LeadsManagementPage({
                   </div>
                 ) : null}
                 {showReportExports ? (
-                  <ReportExportButton onClick={() => setShowExportModal(true)} isExporting={Boolean(isExportingReport)} aria-label="Export leads" />
+                  <span data-tour="leads-export" className="inline-flex">
+                    <ReportExportButton onClick={() => setShowExportModal(true)} isExporting={Boolean(isExportingReport)} aria-label="Export leads" />
+                  </span>
                 ) : null}
               </div>
             ) : null
@@ -1063,6 +1066,7 @@ export default function LeadsManagementPage({
         </div>
       )}
 
+        </div>
       </PageShell>
 
       <ExportReportModal

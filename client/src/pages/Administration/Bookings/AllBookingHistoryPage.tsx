@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Bed, Building2, Eye, History, Home, Search, UtensilsCrossed, X } from 'lucide-react';
-import PageFrame from '@/components/Pages/PageFrame';
+import { Bed, Building2, Eye, History, Home, UtensilsCrossed, X } from 'lucide-react';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard, type MetricTone } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
 import { isFounderScopeRole } from '@/utils/unitScopeReads';
-import BookingStatCard, { type BookingStatTone } from '@/components/BookingStatCard';
 import { BookingsSkeleton } from '@/components/ui/Skeleton';
 import { statusPillClass } from '@/lib/status-pill';
 import useModuleAccessMap from '@/hooks/useModuleAccessMap';
@@ -30,9 +33,9 @@ const VERTICAL_ICON: Record<HistoryRow['vertical'], typeof Building2> = {
   Cafe: UtensilsCrossed,
 };
 
-const VERTICAL_TONE: Record<HistoryRow['vertical'], BookingStatTone> = {
+const VERTICAL_TONE: Record<HistoryRow['vertical'], MetricTone> = {
   'Meeting Rooms': 'blue',
-  Hostel: 'teal',
+  Hostel: 'cyan',
   'Co-living': 'violet',
   Cafe: 'amber',
 };
@@ -153,123 +156,80 @@ export default function AllBookingHistoryPage() {
     });
   }, [rows, verticalFilter, searchQuery]);
 
+  const summaryCards: MetricCard[] = verticalOptions.filter((v) => v !== 'All').map((vertical) => {
+    const key = vertical as HistoryRow['vertical'];
+    return {
+      label: vertical,
+      value: rows.filter((row) => row.vertical === vertical).length,
+      note: 'Completed records on file',
+      icon: VERTICAL_ICON[key],
+      tone: VERTICAL_TONE[key],
+    };
+  });
+
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          <div className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase">All Booking History</h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">Every vertical's completed, checked-out, or paid records in one list.</p>
-            </div>
-            {isFounder ? (
-              <div data-tour="admin-booking-history-unit-scope" className="shrink-0">
+    <>
+    <PageShell>
+        <ModuleHeader
+          tourId="admin-booking-history-header"
+          icon={History}
+          title="All Booking History"
+          subtitle="Every vertical's completed, checked-out, or paid records in one list."
+          actions={
+            isFounder ? (
+              <div data-tour="admin-booking-history-unit-scope">
                 <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
               </div>
-            ) : null}
-          </div>
+            ) : undefined
+          }
+        />
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-            {verticalOptions.filter((v) => v !== 'All').map((vertical) => {
-              const key = vertical as HistoryRow['vertical'];
-              const Icon = VERTICAL_ICON[key];
-              const count = rows.filter((row) => row.vertical === vertical).length;
-              return (
-                <BookingStatCard
-                  key={vertical}
-                  icon={<Icon size={16} />}
-                  label={vertical}
-                  value={count}
-                  tone={VERTICAL_TONE[key]}
-                />
-              );
-            })}
-          </div>
+        <MetricCardGrid tourId="admin-booking-history-summary" columns={4} cards={summaryCards} />
 
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 bg-slate-50/50">
-              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+        {isLoading ? (
+          <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm"><BookingsSkeleton /></div>
+        ) : (
+          <DataTable
+            tableTourId="admin-booking-history-table"
+            searchTourId="admin-booking-history-search"
+            rows={displayedRows.slice(0, 200)}
+            rowKey={(row) => `${row.vertical}-${row.id}`}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search by name..."
+            emptyIcon={History}
+            emptyText="No booking history found."
+            filters={
+              <FilterSelect
+                data-tour="admin-booking-history-filters"
+                aria-label="Filter by vertical"
+                value={verticalFilter}
+                onChange={(e) => setVerticalFilter(e.target.value)}
+              >
                 {verticalOptions.map((vertical) => (
-                  <button
-                    key={vertical}
-                    onClick={() => setVerticalFilter(vertical)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-pmedium whitespace-nowrap transition-all ${
-                      verticalFilter === vertical ? 'bg-[#2563EB] text-white shadow-sm' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {vertical}
-                  </button>
+                  <option key={vertical} value={vertical}>{vertical}</option>
                 ))}
-              </div>
-              <div className="relative flex-1 min-w-[200px] xl:max-w-xs">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input
-                  type="text"
-                  placeholder="Search by name..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
-
-            {isLoading ? (
-              <div className="p-4"><BookingsSkeleton /></div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full table-fixed border-collapse text-left">
-                  <thead className="bg-slate-50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                    <tr>
-                      <th className="w-[16%] px-5 py-3">Vertical</th>
-                      <th className="w-[30%] px-4 py-3">Details</th>
-                      <th className="w-[16%] px-4 py-3">Date</th>
-                      <th className="w-[14%] px-4 py-3">Status</th>
-                      <th className="w-[11%] px-4 py-3 text-right">Total</th>
-                      <th className="w-[10%] px-5 py-3 text-center">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {displayedRows.length ? displayedRows.slice(0, 200).map((row) => {
-                      const Icon = VERTICAL_ICON[row.vertical];
-                      return (
-                        <tr key={`${row.vertical}-${row.id}`} className="text-[11px] font-pmedium text-slate-600 hover:bg-blue-50/30">
-                          <td className="truncate px-5 py-3">
-                            <span className="inline-flex items-center gap-1.5"><Icon size={12} className="text-slate-400" /> {row.vertical}</span>
-                          </td>
-                          <td className="truncate px-4 py-3 text-slate-900">{row.title}</td>
-                          <td className="px-4 py-3">{dateLabel(row.date)}</td>
-                          <td className="px-4 py-3">
-                            <span className={statusPillClass(row.status)}>{row.status}</span>
-                          </td>
-                          <td className="truncate px-4 py-3 text-right">{formatCurrency(row.total)}</td>
-                          <td className="px-5 py-3">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button
-                                onClick={() => setViewingDetails(row)}
-                                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all"
-                                title="View Details"
-                              >
-                                <Eye size={15} strokeWidth={2.5} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    }) : (
-                      <tr>
-                        <td colSpan={6} className="px-5 py-16 text-center text-[11px] font-pmedium text-slate-400">
-                          <History size={22} className="mx-auto mb-2 text-slate-300" />
-                          No booking history found.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              </FilterSelect>
+            }
+            columns={[
+              { key: 'vertical', header: 'Vertical', render: (row) => { const Icon = VERTICAL_ICON[row.vertical]; return <span className="inline-flex items-center gap-1.5"><Icon size={12} className="text-slate-400" /> {row.vertical}</span>; } },
+              { key: 'details', header: 'Details', render: (row) => <span className="text-slate-900">{row.title}</span> },
+              { key: 'date', header: 'Date', render: (row) => dateLabel(row.date) },
+              { key: 'status', header: 'Status', render: (row) => <span className={statusPillClass(row.status)}>{row.status}</span> },
+              { key: 'total', header: 'Total', className: 'text-right', render: (row) => formatCurrency(row.total) },
+            ]}
+            actions={(row) => (
+              <button
+                onClick={() => setViewingDetails(row)}
+                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all"
+                title="View Details"
+              >
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
             )}
-          </div>
-        </div>
-      </PageFrame>
+          />
+        )}
+    </PageShell>
 
       {/* ── View Details Modal ───────────────────────────────────────── */}
       {viewingDetails && (
@@ -313,6 +273,6 @@ export default function AllBookingHistoryPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

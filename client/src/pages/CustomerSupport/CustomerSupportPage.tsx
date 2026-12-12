@@ -89,6 +89,15 @@ type SupportPayload = {
   history: SupportTicket[];
 };
 
+const getTicketAttachments = (
+  ticket: Pick<SupportTicket, "image" | "images">,
+) =>
+  ticket.images?.length
+    ? ticket.images
+    : ticket.image?.url
+      ? [{ ...ticket.image, name: "Uploaded attachment" }]
+      : [];
+
 type SupportTicketDraft = {
   title: string;
   description: string;
@@ -1379,19 +1388,7 @@ export default function CustomerSupportPage({
                       {(selectedTicket.images?.length || 0) > 1 ? "s" : ""}
                     </p>
                     <StoredAttachmentList
-                      attachments={
-                        selectedTicket.images &&
-                        selectedTicket.images.length > 0
-                          ? selectedTicket.images
-                          : selectedTicket.image?.url
-                            ? [
-                                {
-                                  ...selectedTicket.image,
-                                  name: "Uploaded Image",
-                                },
-                              ]
-                            : []
-                      }
+                      attachments={getTicketAttachments(selectedTicket)}
                       emptyText="No attachment"
                     />
                   </div>
@@ -1658,7 +1655,16 @@ export default function CustomerSupportPage({
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
-                    Attachments
+                    Existing attachments
+                  </label>
+                  <StoredAttachmentList
+                    attachments={getTicketAttachments(selectedTicket)}
+                    emptyText="No existing attachment"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5 border-t border-slate-100 pt-4">
+                  <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
+                    Replace attachments
                   </label>
                   {editImageFiles.length < MAX_ATTACHMENTS && (
                     <>
@@ -1694,6 +1700,10 @@ export default function CustomerSupportPage({
                           PNG, JPG, WEBP, PDF or CSV up to{" "}
                           {MAX_ATTACHMENT_SIZE_MB}MB, max {MAX_ATTACHMENTS}{" "}
                           files
+                        </p>
+                        <p className="mt-1 text-[10px] font-medium text-amber-600">
+                          New files replace the existing attachments after you
+                          save.
                         </p>
                       </label>
                     </>

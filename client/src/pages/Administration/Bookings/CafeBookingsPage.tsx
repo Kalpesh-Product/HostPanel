@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { CheckCircle2, CreditCard, Eye, Receipt, Search, UtensilsCrossed, X } from 'lucide-react';
-import PageFrame from '@/components/Pages/PageFrame';
-import BookingStatCard from '@/components/BookingStatCard';
+import { CheckCircle2, CreditCard, Eye, Receipt, UtensilsCrossed, X } from 'lucide-react';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import { BookingsSkeleton } from '@/components/ui/Skeleton';
 import { statusPillClass } from '@/lib/status-pill';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
@@ -62,18 +65,18 @@ export default function CafeBookingsPage() {
 
   // Each tab gets cards that mean something for it, not the same three stuck
   // on screen regardless of whether you're looking at open or past orders.
-  const statCards = activeScope === 'history'
+  const statCards: MetricCard[] = activeScope === 'history'
     ? [
-        { label: 'Total orders', value: rows.length, icon: UtensilsCrossed, tone: 'slate' as const },
-        { label: 'Paid', value: rows.filter((row) => row.status === 'Paid').length, icon: CheckCircle2, tone: 'blue' as const },
-        { label: 'Cancelled', value: rows.filter((row) => row.status === 'Cancelled').length, icon: Receipt, tone: 'rose' as const },
-        { label: 'Total value', value: formatCurrency(totalValue), icon: CreditCard, tone: 'amber' as const },
+        { label: 'Total orders', value: rows.length, note: 'Every order in this history', icon: UtensilsCrossed, tone: 'slate' },
+        { label: 'Paid', value: rows.filter((row) => row.status === 'Paid').length, note: 'Completed and paid', icon: CheckCircle2, tone: 'blue' },
+        { label: 'Cancelled', value: rows.filter((row) => row.status === 'Cancelled').length, note: 'Cancelled before payment', icon: Receipt, tone: 'rose' },
+        { label: 'Total value', value: formatCurrency(totalValue), note: 'Combined value of these orders', icon: CreditCard, tone: 'amber' },
       ]
     : [
-        { label: 'Open orders', value: rows.length, icon: UtensilsCrossed, tone: 'slate' as const },
-        { label: 'Preparing', value: rows.filter((row) => row.status === 'Preparing' || row.status === 'Placed').length, icon: Receipt, tone: 'blue' as const },
-        { label: 'Ready / Served', value: rows.filter((row) => row.status === 'Ready' || row.status === 'Served').length, icon: CheckCircle2, tone: 'green' as const },
-        { label: 'Open value', value: formatCurrency(totalValue), icon: CreditCard, tone: 'amber' as const },
+        { label: 'Open orders', value: rows.length, note: 'Currently live orders', icon: UtensilsCrossed, tone: 'slate' },
+        { label: 'Preparing', value: rows.filter((row) => row.status === 'Preparing' || row.status === 'Placed').length, note: 'Placed or being prepared', icon: Receipt, tone: 'blue' },
+        { label: 'Ready / Served', value: rows.filter((row) => row.status === 'Ready' || row.status === 'Served').length, note: 'Ready for or at the table', icon: CheckCircle2, tone: 'emerald' },
+        { label: 'Open value', value: formatCurrency(totalValue), note: 'Combined value of open orders', icon: CreditCard, tone: 'amber' },
       ];
 
   const displayedRows = useMemo(() => {
@@ -89,139 +92,95 @@ export default function CafeBookingsPage() {
   }, [rows, statusFilter, searchQuery]);
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          <div className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase">Cafe Orders</h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">View cafe orders and their history in one place.</p>
-            </div>
-            {isFounder ? (
-              <div data-tour="admin-cafe-bookings-unit-scope" className="shrink-0">
+    <>
+    <PageShell>
+        <ModuleHeader
+          tourId="admin-cafe-bookings-header"
+          icon={UtensilsCrossed}
+          title="Cafe Orders"
+          subtitle="View cafe orders and their history in one place."
+          actions={
+            isFounder ? (
+              <div data-tour="admin-cafe-bookings-unit-scope">
                 <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
               </div>
-            ) : null}
-          </div>
+            ) : undefined
+          }
+        />
 
-          <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
-            {([
-              { key: 'open' as const, label: 'Cafe Orders' },
-              { key: 'history' as const, label: 'Order History' },
-            ]).map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => { setActiveScope(tab.key); setStatusFilter('All'); setSearchQuery(''); }}
-                className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
-                  activeScope === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-            {statCards.map((stat) => {
-              const Icon = stat.icon;
-              return (
-                <BookingStatCard
-                  key={stat.label}
-                  icon={<Icon size={16} />}
-                  label={stat.label}
-                  value={stat.value}
-                  tone={stat.tone}
-                />
-              );
-            })}
-          </div>
-
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 bg-slate-50/50">
-              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {STATUS_OPTIONS.map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === status ? 'bg-[#2563EB] text-white shadow-sm' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
-              </div>
-              <div className="relative flex-1 min-w-[200px] xl:max-w-xs">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input
-                  type="text"
-                  placeholder="Search order #, customer, or table..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
-
-            {isLoading ? (
-              <div className="p-4"><BookingsSkeleton /></div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full table-fixed border-collapse text-left">
-                  <thead className="bg-slate-50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                    <tr>
-                      <th className="w-[12%] px-5 py-3">Order #</th>
-                      <th className="w-[24%] px-4 py-3">Customer / Table</th>
-                      <th className="w-[14%] px-4 py-3">Items</th>
-                      <th className="w-[13%] px-4 py-3">Date</th>
-                      <th className="w-[13%] px-4 py-3">Status</th>
-                      <th className="w-[14%] px-4 py-3 text-right">Total</th>
-                      <th className="w-[10%] px-5 py-3 text-center">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {displayedRows.length ? displayedRows.map((row) => (
-                      <tr key={row._id} className="text-[11px] font-pmedium text-slate-600 hover:bg-blue-50/30">
-                        <td className="truncate px-5 py-3 text-slate-900 flex items-center gap-1.5">
-                          <Receipt size={11} className="text-slate-400" /> #{row.orderNumber}
-                        </td>
-                        <td className="truncate px-4 py-3">
-                          {row.customerName || 'Walk-in'}
-                          {row.tableLabel ? <span className="block text-[10px] text-slate-400">{row.tableLabel}</span> : null}
-                        </td>
-                        <td className="px-4 py-3">{Array.isArray(row.items) ? row.items.length : 0} item(s)</td>
-                        <td className="px-4 py-3">{dateLabel(row.paidAt || row.billedAt)}</td>
-                        <td className="px-4 py-3">
-                          <span className={statusPillClass(row.status || 'Placed')}>{row.status || 'Placed'}</span>
-                        </td>
-                        <td className="truncate px-4 py-3 text-right">{formatCurrency(row.total)}</td>
-                        <td className="px-5 py-3">
-                          <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              onClick={() => setViewingDetails(row)}
-                              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all"
-                              title="View Details"
-                            >
-                              <Eye size={15} strokeWidth={2.5} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )) : (
-                      <tr>
-                        <td colSpan={7} className="px-5 py-16 text-center text-[11px] font-pmedium text-slate-400">
-                          No {activeScope === 'history' ? 'past' : 'open'} orders found.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+        <div data-tour="admin-cafe-bookings-tabs" data-active-tab={activeScope} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          {([
+            { key: 'open' as const, label: 'Cafe Orders' },
+            { key: 'history' as const, label: 'Order History' },
+          ]).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => { setActiveScope(tab.key); setStatusFilter('All'); setSearchQuery(''); }}
+              className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                activeScope === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
-      </PageFrame>
+
+        <MetricCardGrid tourId="admin-cafe-bookings-summary" columns={4} cards={statCards} />
+
+        {isLoading ? (
+          <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm"><BookingsSkeleton /></div>
+        ) : (
+          <DataTable
+            tableTourId="admin-cafe-bookings-table"
+            searchTourId="admin-cafe-bookings-search"
+            rows={displayedRows}
+            rowKey={(row) => row._id}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search order #, customer, or table..."
+            emptyText={`No ${activeScope === 'history' ? 'past' : 'open'} orders found.`}
+            filters={
+              <FilterSelect
+                data-tour="admin-cafe-bookings-status-filters"
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                {STATUS_OPTIONS.map((status) => (
+                  <option key={status} value={status}>{status}</option>
+                ))}
+              </FilterSelect>
+            }
+            columns={[
+              { key: 'orderNumber', header: 'Order #', render: (row) => <span className="flex items-center gap-1.5"><Receipt size={11} className="text-slate-400" /> #{row.orderNumber}</span> },
+              {
+                key: 'customer',
+                header: 'Customer / Table',
+                render: (row) => (
+                  <>
+                    {row.customerName || 'Walk-in'}
+                    {row.tableLabel ? <span className="block text-[10px] text-slate-400">{row.tableLabel}</span> : null}
+                  </>
+                ),
+              },
+              { key: 'items', header: 'Items', render: (row) => `${Array.isArray(row.items) ? row.items.length : 0} item(s)` },
+              { key: 'date', header: 'Date', render: (row) => dateLabel(row.paidAt || row.billedAt) },
+              { key: 'status', header: 'Status', render: (row) => <span className={statusPillClass(row.status || 'Placed')}>{row.status || 'Placed'}</span> },
+              { key: 'total', header: 'Total', className: 'text-right', render: (row) => formatCurrency(row.total) },
+            ]}
+            actions={(row) => (
+              <button
+                onClick={() => setViewingDetails(row)}
+                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all"
+                title="View Details"
+              >
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          />
+        )}
+    </PageShell>
 
       {/* ── View Details Modal ───────────────────────────────────────── */}
       {viewingDetails && (
@@ -300,6 +259,6 @@ export default function CafeBookingsPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

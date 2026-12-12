@@ -32,7 +32,7 @@ const HostFooter = () => {
   const [selectedCurrency, setSelectedCurrency] = useState(currencies[0]);
 
   const goToHostsPrivacy = () => {
-      window.open("https://nomad.wono.co/privacy", "_blank");
+    window.open("https://host.wono.co/privacy", "_blank");
   };
   const goToHostsTC = () => {
    window.open("https://host.wono.co/terms-and-conditions", "_blank");

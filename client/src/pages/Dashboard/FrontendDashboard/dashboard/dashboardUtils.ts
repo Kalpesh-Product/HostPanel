@@ -54,6 +54,18 @@ export const hasModuleUse = (
 };
 
 /**
+ * Keep vertical-gated module visibility identical wherever navigation cards
+ * or sidebar items are rendered. A module without vertical tags is always
+ * eligible; a tagged module needs at least one active workspace vertical.
+ */
+export const hasRequiredVertical = (
+  moduleVerticals: string[] | undefined,
+  workspaceVerticalKeys: string[],
+): boolean =>
+  !moduleVerticals?.length ||
+  moduleVerticals.some((key) => workspaceVerticalKeys.includes(key));
+
+/**
  * True when a module is actually usable right now on a department/workspace
  * dashboard: plan/workspace-enabled, granted to the current member, AND —
  * for modules tagged with their own `verticals` list (see
@@ -71,8 +83,7 @@ export const isModuleUsable = (
   workspaceVerticalKeys: string[],
 ): boolean => {
   if (!hasModuleUse(grantedIds, enabledIds, moduleId)) return false;
-  if (!moduleVerticals || !moduleVerticals.length) return true;
-  return moduleVerticals.some((key) => workspaceVerticalKeys.includes(key));
+  return hasRequiredVertical(moduleVerticals, workspaceVerticalKeys);
 };
 
 /**

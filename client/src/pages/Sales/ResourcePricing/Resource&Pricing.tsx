@@ -1918,7 +1918,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   );
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={activeTab} className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageShell>
         {errorMessage ? (
           <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">

@@ -1479,6 +1479,10 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
         label: "Tenant Companies",
         path: "/department-accesses/administration-department/tenant-companies",
       },
+      {
+        label: "Manage Tenant Companies",
+        path: "/department-accesses/administration-department/tenant-companies/manage",
+      },
       { label: "Tenant Details" },
     ],
   },

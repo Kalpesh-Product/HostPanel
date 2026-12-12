@@ -199,7 +199,7 @@ function ChartCard({
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div data-tour={`room-stay-management-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
@@ -258,6 +258,7 @@ export default function RoomStayManagementDashboard({
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const category = roomType === "Dorm" ? "dorm" : "room";
+  const tourPrefix = roomType === "Dorm" ? "hostel-management" : "co-living-management";
   const unitLabel = roomType === "Dorm" ? "beds" : "keys";
   const unitLabelSingular = roomType === "Dorm" ? "bed" : "key";
   const nounLower = noun.toLowerCase();
@@ -903,7 +904,7 @@ export default function RoomStayManagementDashboard({
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <div data-tour={`${tourPrefix}-banner`} className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={bannerImage}
@@ -992,7 +993,7 @@ export default function RoomStayManagementDashboard({
         ) : (
           <div className="mb-6">
             <MetricCardGrid
-              tourId={`${category}-management-stats`}
+              tourId={`${tourPrefix}-stats`}
               columns={4}
               cards={metricCards}
             />
@@ -1011,7 +1012,7 @@ export default function RoomStayManagementDashboard({
             </button>
           </div>
           <ModuleGridSection
-            tourId={`${category}-management-modules`}
+            tourId={`${tourPrefix}-modules`}
             title={`Manage ${nounLower} operations`}
             description={`Open the underlying records used by this dashboard.${lastUpdated ? ` Last refreshed ${lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}.` : ""}`}
             items={[
