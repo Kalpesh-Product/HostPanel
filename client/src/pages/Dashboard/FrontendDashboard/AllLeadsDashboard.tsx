@@ -351,7 +351,9 @@ const AllLeadsDashboard = () => {
           ))}
         </div>
       ) : (
-        <MetricCardGrid tourId="al-dashboard-stats" columns={3} cards={metricCards} />
+        <div className="mb-6">
+          <MetricCardGrid tourId="al-dashboard-stats" columns={3} cards={metricCards} />
+        </div>
       )}
 
       <ModuleGridSection

@@ -13,16 +13,20 @@ import {
   UserSquare,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import companyManagementBannerImage from "@/assets/company-management-dashboard-banner.png";
 import useDashboardAccess from "@/hooks/useDashboardAccess";
 import { getEmployeeManagementOverview } from "@/services/hr";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
+import { tagUnitRows } from "@/utils/unitScopeReads";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
+
 } from "../Administration/AdministrationModuleDashboardShared";
 
 type EmployeeRecord = Record<string, any>;
@@ -50,34 +54,46 @@ export default function CompanyManagementWorkspaceDashboard() {
   const [departments, setDepartments] = useState<Record<string, any>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const { unitScope, setUnitScope, isFounder, reads } = useHrUnitScope();
 
   useEffect(() => {
     let cancelled = false;
-    getEmployeeManagementOverview()
-      .then((response) => {
+    setIsLoading(true);
+    Promise.allSettled(
+      reads.map((read) =>
+        getEmployeeManagementOverview(
+          read.workspaceId ? { workspaceId: read.workspaceId } : undefined,
+        ),
+      ),
+    )
+      .then((results) => {
         if (cancelled) return;
-        const payload = response?.data?.data || response?.data || {};
-        setEmployees(
-          Array.isArray(payload.employees)
-            ? payload.employees.filter(
-                (employee: EmployeeRecord) =>
-                  employee?.source !== "tenant-company",
-              )
-            : [],
-        );
-        setDepartments(
-          Array.isArray(payload.departments) ? payload.departments : [],
-        );
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          setEmployees([]);
-          setDepartments([]);
-          setLoadError(
-            error?.message || "Workforce data could not be refreshed just now.",
+        const employeeRows = results.flatMap((result, index) => {
+          if (result.status !== "fulfilled") return [];
+          const payload = result.value?.data?.data || result.value?.data || {};
+          const list = Array.isArray(payload.employees) ? payload.employees : [];
+          return tagUnitRows(
+            list.filter(
+              (employee: EmployeeRecord) => employee?.source !== "tenant-company",
+            ),
+            reads[index]?.unitName,
           );
-        }
+        });
+        const departmentRows = results.flatMap((result, index) => {
+          if (result.status !== "fulfilled") return [];
+          const payload = result.value?.data?.data || result.value?.data || {};
+          return tagUnitRows(
+            Array.isArray(payload.departments) ? payload.departments : [],
+            reads[index]?.unitName,
+          );
+        });
+        setEmployees(employeeRows);
+        setDepartments(departmentRows);
+        setLoadError(
+          results.some((result) => result.status === "rejected")
+            ? "Workforce data could not be refreshed just now."
+            : "",
+        );
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -85,7 +101,7 @@ export default function CompanyManagementWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, isFounder, reads.length]);
 
   const stats = useMemo(() => {
     const active = employees.filter(
@@ -262,6 +278,17 @@ export default function CompanyManagementWorkspaceDashboard() {
           tags={["Employees", "Departments", "Onboarding", "Access"]}
           image={companyManagementBannerImage}
           moduleCount={isCustomPlan ? 4 : 2}
+          rightSlot={
+            isFounder ? (
+              <div data-tour="hr-company-management-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : undefined
+          }
         />
 
         {loadError && !isLoading ? (
@@ -277,55 +304,66 @@ export default function CompanyManagementWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile icon={<Users size={20} />} label="Total Employees" value={stats.total} sub="People in the company directory" tone="blue" />
-            <DashboardStatTile icon={<CheckCircle2 size={20} />} label="Active" value={stats.active} sub="Employees currently active" tone="green" />
-            <DashboardStatTile icon={<CircleDashed size={20} />} label="Pending / Invited" value={stats.pending} sub="Onboarding still in progress" tone="amber" />
-            <DashboardStatTile icon={<ShieldCheck size={20} />} label="Leadership" value={stats.managers} sub="Managers and unit leaders" tone="violet" />
-            <DashboardStatTile icon={<Building2 size={20} />} label="Departments" value={stats.departments} sub="Active company departments" tone="cyan" />
-            <DashboardStatTile icon={<UserSquare size={20} />} label="Probation" value={stats.probation} sub="Employees in probation" tone="amber" />
-            <DashboardStatTile icon={<UserMinus size={20} />} label="Inactive" value={stats.inactive} sub="Inactive or terminated records" tone="rose" />
-            <DashboardStatTile icon={<LayoutList size={20} />} label="With Documents" value={stats.documented} sub="Employees with files on record" tone="slate" />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="company-management-stats"
+              columns={4}
+              cards={[
+                { label: "Total Employees", value: stats.total, note: "People in the company directory", badge: "Headcount", progress: stats.total ? 100 : 0, icon: Users, tone: "blue" },
+                { label: "Active", value: stats.active, note: "Employees currently active", badge: "Active", progress: stats.total ? Math.round((stats.active / stats.total) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+                { label: "Pending / Invited", value: stats.pending, note: "Onboarding still in progress", badge: "Pending", progress: stats.total ? Math.round((stats.pending / stats.total) * 100) : 0, icon: CircleDashed, tone: "amber" },
+                { label: "Leadership", value: stats.managers, note: "Managers and unit leaders", badge: "Leadership", progress: stats.total ? Math.round((stats.managers / stats.total) * 100) : 0, icon: ShieldCheck, tone: "violet" },
+                { label: "Departments", value: stats.departments, note: "Active company departments", badge: "Units", progress: 100, icon: Building2, tone: "cyan" },
+                { label: "Probation", value: stats.probation, note: "Employees in probation", badge: "Probation", progress: stats.total ? Math.round((stats.probation / stats.total) * 100) : 0, icon: UserSquare, tone: "amber" },
+                { label: "Inactive", value: stats.inactive, note: "Inactive or terminated records", badge: "Inactive", progress: stats.total ? Math.round((stats.inactive / stats.total) * 100) : 0, icon: UserMinus, tone: "rose" },
+                { label: "With Documents", value: stats.documented, note: "Employees with files on record", badge: "Files", progress: stats.total ? Math.round((stats.documented / stats.total) * 100) : 0, icon: LayoutList, tone: "slate" },
+              ]}
+            />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Company management modules</p>
-          <p className="mt-1 text-[10px] text-slate-500">Open the exact workspace area for employees, company documents, policies, or birthday planning.</p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <DashboardModuleCard
-              icon={<LayoutList size={19} />}
-              title="Employee Management"
-              route="/department-accesses/hr-department/company-management/employee-management"
-              description="Onboard employees, maintain profiles, roles, access, and employment records"
-              color="#2563EB"
-            />
-            {isCustomPlan ? (
-              <DashboardModuleCard
-                icon={<ClipboardList size={19} />}
-                title="Company SOP"
-                route="/department-accesses/hr-department/company-management/company-sop"
-                description="Create and maintain company-wide standard operating procedures"
-                color="#0D9488"
-              />
-            ) : null}
-            {isCustomPlan ? (
-              <DashboardModuleCard
-                icon={<FileText size={19} />}
-                title="Company Policies"
-                route="/department-accesses/hr-department/company-management/company-policies"
-                description="Manage active and archived company policies for the workforce"
-                color="#7C3AED"
-              />
-            ) : null}
-            <DashboardModuleCard
-              icon={<Cake size={19} />}
-              title="Month-wise Birthdays"
-              route="/department-accesses/hr-department/company-management/birthdays"
-              description="Review upcoming employee birthdays month by month"
-              color="#EA580C"
-            />
-          </div>
+          <ModuleGridSection
+            tourId="company-management-modules"
+            title="Company management modules"
+            description="Open the exact workspace area for employees, company documents, policies, or birthday planning."
+            columns={4}
+            items={[
+              {
+                icon: <LayoutList size={19} />,
+                title: "Employee Management",
+                route: "/department-accesses/hr-department/company-management/employee-management",
+                description: "Onboard employees, maintain profiles, roles, access, and employment records",
+                color: "#2563EB",
+                meta: `${stats.total} employees`,
+              },
+              ...(isCustomPlan
+                ? [
+                    {
+                      icon: <ClipboardList size={19} />,
+                      title: "Company SOP",
+                      route: "/department-accesses/hr-department/company-management/company-sop",
+                      description: "Create and maintain company-wide standard operating procedures",
+                      color: "#0D9488",
+                    },
+                    {
+                      icon: <FileText size={19} />,
+                      title: "Company Policies",
+                      route: "/department-accesses/hr-department/company-management/company-policies",
+                      description: "Manage active and archived company policies for the workforce",
+                      color: "#7C3AED",
+                    },
+                  ]
+                : []),
+              {
+                icon: <Cake size={19} />,
+                title: "Month-wise Birthdays",
+                route: "/department-accesses/hr-department/company-management/birthdays",
+                description: "Review upcoming employee birthdays month by month",
+                color: "#EA580C",
+              },
+            ]}
+          />
         </div>
 
         {!isLoading ? (

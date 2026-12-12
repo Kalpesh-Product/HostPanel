@@ -14,7 +14,6 @@ import {
   Ban,
   PackageCheck,
   Loader2,
-  Search,
   Eye,
 } from "lucide-react";
 import { getStoredUser } from "@/lib/auth-session";
@@ -29,6 +28,13 @@ import {
 import PageFrame from "../../components/Pages/PageFrame";
 import DatePickerField from "../../components/ui/DatePickerField";
 import useReadOnlySession from "../../hooks/useReadOnlySession";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import DataTable from "../../components/page/DataTable";
+
+const selectClass =
+  "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
+
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
 
 interface DepartmentOption {
   id: string;
@@ -151,7 +157,7 @@ function RequestsSkeleton() {
       <div className="h-4 bg-slate-100 rounded-xl w-1/2" />
       <div className="grid grid-cols-4 gap-3 mt-4">
         {Array.from({ length: 4 }).map((_, idx) => (
-          <div key={idx} className="h-24 bg-slate-100 rounded-[2rem]" />
+          <div key={idx} className="h-24 bg-slate-100 rounded-2xl" />
         ))}
       </div>
       <div className="h-64 bg-slate-100 rounded-2xl mt-4" />
@@ -420,7 +426,10 @@ export function AssetRequestsPanel({
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* HEADER */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+          <div
+            data-tour="asset-requests-header"
+            className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5"
+          >
             <div>
               <h2 className="text-title font-pmedium text-primary uppercase">
                 Asset Requests
@@ -458,294 +467,145 @@ export function AssetRequestsPanel({
           )}
 
           {/* STAT CARDS */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {[
-              {
-                key: "total",
-                label: "Total Requests",
-                value: stats.total,
-                cardClass:
-                  "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md",
-                icon: ClipboardList,
-                iconClass: "bg-slate-50 text-slate-600",
-              },
-              {
-                key: "pending",
-                label: "Pending",
-                value: stats.pending,
-                cardClass:
-                  "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500",
-                icon: ClipboardList,
-                iconClass: "bg-amber-50 text-amber-600",
-              },
-              {
-                key: "approved",
-                label: "Approved",
-                value: stats.approved,
-                cardClass:
-                  "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500",
-                icon: Check,
-                iconClass: "bg-blue-50 text-blue-600",
-              },
-              {
-                key: "fulfilled",
-                label: "Fulfilled",
-                value: stats.fulfilled,
-                cardClass:
-                  "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500",
-                icon: PackageCheck,
-                iconClass: "bg-emerald-50 text-emerald-600",
-              },
-            ].map((card) => {
-              const Icon = card.icon;
-              const labelToneClass = card.cardClass.includes("border-l")
-                ? card.iconClass
-                    .split(" ")
-                    .find((cls) => cls.startsWith("text-")) || "text-slate-400"
-                : "text-slate-400";
-              return (
-                <div key={card.key} className={card.cardClass}>
-                  <div className="min-w-0">
-                    <p
-                      className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}
-                    >
-                      {card.label}
-                    </p>
-                    <p className="text-[15px] font-pmedium text-slate-900">
-                      {card.value}
-                    </p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid
+            tourId="asset-requests-summary"
+            cards={[
+              { label: "Total Requests", value: stats.total, note: "Every asset request on record", badge: "All", progress: 100, icon: ClipboardList, tone: "slate" },
+              { label: "Pending", value: stats.pending, note: "Awaiting review", badge: stats.pending ? "Action" : "Clear", progress: shareOf(stats.pending, stats.total), icon: ClipboardList, tone: "amber" },
+              { label: "Approved", value: stats.approved, note: "Cleared, awaiting fulfillment", badge: "Approved", progress: shareOf(stats.approved, stats.total), icon: Check, tone: "blue" },
+              { label: "Fulfilled", value: stats.fulfilled, note: "Issued to the requester", badge: "Fulfilled", progress: shareOf(stats.fulfilled, stats.total), icon: PackageCheck, tone: "emerald" },
+            ] as MetricCard[]}
+          />
 
-          {/* DATA PANEL */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            {/* Toolbar */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {[
-                  "All",
-                  "Pending",
-                  "Approved",
-                  "Fulfilled",
-                  "Rejected",
-                  "Cancelled",
-                ].map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === status
-                        ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                        : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                    size={15}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Search requests..."
-                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                    value={searchQuery}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      setSearchQuery(e.target.value)
-                    }
-                  />
-                </div>
-                {canCreateRequest && (
-                  <button
-                    onClick={() => setShowCreate(true)}
-                    className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
-                  >
-                    <Plus size={13} strokeWidth={3} /> NEW REQUEST
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Desktop Table */}
-            <div className="overflow-x-auto flex-1 [&::-webkit-scrollbar]:hidden bg-white/20">
-              <table className="hidden lg:table w-full text-left">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-5 py-4">Request</th>
-                    <th className="px-5 py-4">Asset</th>
-                    <th className="px-5 py-4">Departments</th>
-                    <th className="px-5 py-4">Priority</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {visibleRequests.map((request) => (
-                    <tr
-                      key={request.id}
-                      className="hover:bg-slate-50/50 transition-all group"
-                    >
-                      <td className="px-5 py-4">
-                        <span className="text-[10px] font-pmedium text-[#2563EB] uppercase tracking-widest mb-1 inline-block">
-                          {request.requestCode}
-                        </span>
-                        <div className="font-pmedium text-[#0F172A] text-[13px]">
-                          {request.assetName}
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-1">
-                          {request.requestedBy || "--"}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="text-[12px] font-pmedium text-slate-700">
-                          {request.quantity} unit(s)
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[200px]">
-                          {request.purpose}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="text-[12px] font-pmedium text-[#0F172A]">
-                          {request.requestingDepartment || "--"}
-                        </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          requests from
-                        </div>
-                        <div className="text-[12px] font-pmedium text-[#2563EB]">
-                          {request.owningDepartment || "--"}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-pmedium text-slate-700">
-                          {request.priority}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        {getStatusBadge(request.status)}
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <button
-                          onClick={() => setViewingRequest(request)}
-                          className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                          title="View Details"
-                        >
-                          <Eye size={15} strokeWidth={2.5} />
-                        </button>
-                      </td>
-                    </tr>
+          {/* DATA TABLE */}
+          <DataTable
+            tableTourId="asset-requests-table"
+            searchTourId="asset-requests-search"
+            rows={visibleRequests}
+            rowKey={(request) => request.id}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search requests..."
+            emptyIcon={ClipboardList}
+            emptyText={
+              searchQuery || statusFilter !== "All"
+                ? "Try adjusting your filters or search query."
+                : 'No asset requests found. Click "New request" to create your first request.'
+            }
+            filters={
+              <div data-tour="asset-requests-status-filter">
+                <select
+                  value={statusFilter}
+                  onChange={(e: ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
+                  aria-label="Filter requests by status"
+                  className={selectClass}
+                >
+                  {["All", "Pending", "Approved", "Fulfilled", "Rejected", "Cancelled"].map((status) => (
+                    <option key={status} value={status}>{status}</option>
                   ))}
-                  {visibleRequests.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-6 py-20 text-center">
-                        <div className="flex flex-col items-center gap-3">
-                          <div className="w-16 h-16 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center">
-                            <ClipboardList
-                              className="text-slate-300"
-                              size={28}
-                            />
-                          </div>
-                          <p className="text-slate-500 font-pmedium text-sm">
-                            No asset requests found
-                          </p>
-                          <p className="text-slate-400 text-[11px] max-w-xs">
-                            {searchQuery || statusFilter !== "All"
-                              ? "Try adjusting your filters or search query."
-                              : 'Click "NEW REQUEST" to create your first request.'}
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-
-              {/* Mobile Cards */}
-              <div className="flex flex-col gap-3 lg:hidden p-3 sm:p-4 bg-slate-50/30">
-                {visibleRequests.map((request) => (
-                  <div
-                    key={request.id}
-                    className="bg-white border border-slate-200/60 shadow-sm rounded-[20px] p-4 sm:p-5 flex flex-col gap-3"
-                  >
-                    <div className="flex justify-between items-start gap-3">
-                      <div className="flex-1 flex flex-col gap-1.5">
-                        <span className="text-[10px] font-pmedium text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded w-max border border-blue-100">
-                          {request.requestCode}
-                        </span>
-                        <h3 className="font-pmedium text-[#0F172A] text-[13px] sm:text-[14px]">
-                          {request.assetName}
-                        </h3>
-                        <p className="text-[12px] text-slate-500 font-pmedium">
-                          {request.quantity} unit(s)
-                        </p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        {getStatusBadge(request.status)}
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100 mt-1">
-                      <div>
-                        <span className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest block mb-0.5">
-                          Requesting Dept
-                        </span>
-                        <span className="text-[11px] font-pmedium text-[#0F172A] truncate block">
-                          {request.requestingDepartment || "--"}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest block mb-0.5">
-                          Owning Dept
-                        </span>
-                        <span className="text-[11px] font-pmedium text-[#2563EB] truncate block">
-                          {request.owningDepartment || "--"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3 text-[10px] text-slate-400">
-                      <span>{request.requestedBy || "--"}</span>
-                      <span>{request.priority}</span>
-                      <span>{displayDate(request.createdAt)}</span>
-                    </div>
-                    <div className="flex items-center gap-2 mt-1 border-t border-slate-100/60 pt-3">
-                      <button
-                        onClick={() => setViewingRequest(request)}
-                        className="flex-1 justify-center px-3 py-2 bg-white border border-slate-200 text-[#2563EB] rounded-xl font-pmedium text-[10px] uppercase shadow-sm hover:shadow-md hover:border-blue-200 hover:bg-blue-50 transition-all flex items-center gap-1.5"
-                      >
-                        <Eye size={14} /> View
-                      </button>
-                    </div>
-                  </div>
-                ))}
-                {visibleRequests.length === 0 && (
-                  <div className="p-10 text-center text-slate-500 font-pmedium bg-white rounded-[20px] border border-slate-200/60 shadow-sm">
-                    <ClipboardList
-                      size={24}
-                      className="mx-auto text-slate-300 mb-2"
-                    />
-                    <p>No asset requests found</p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      Click "NEW REQUEST" to get started.
-                    </p>
-                  </div>
-                )}
+                </select>
               </div>
-            </div>
-
-            {/* Footer */}
-            <div className="px-3 sm:px-5 py-3 border-t border-slate-100/60 text-[10px] font-pmedium text-slate-400">
-              Showing {visibleRequests.length} of {requests.length} requests
-            </div>
-          </div>
+            }
+            toolbarActions={
+              canCreateRequest && (
+                <button
+                  type="button"
+                  data-tour="asset-requests-new-btn"
+                  onClick={() => setShowCreate(true)}
+                  className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
+                >
+                  <Plus size={13} strokeWidth={3} /> NEW REQUEST
+                </button>
+              )
+            }
+            columns={[
+              {
+                key: "requestCode",
+                header: "Request ID",
+                className: "min-w-[140px]",
+                render: (request) => (
+                  <span className="text-[11px] font-pmedium text-[#2563EB]">{request.requestCode}</span>
+                ),
+              },
+              {
+                key: "asset",
+                header: "Asset",
+                className: "min-w-[180px]",
+                render: (request) => (
+                  <div className="max-w-[220px] truncate text-[13px] font-pmedium text-[#0F172A]" title={request.assetName}>
+                    {request.assetName}
+                  </div>
+                ),
+              },
+              {
+                key: "requestedBy",
+                header: "Requested By",
+                className: "min-w-[160px]",
+                render: (request) => request.requestedBy || "--",
+              },
+              {
+                key: "quantity",
+                header: "Qty",
+                className: "text-center",
+                render: (request) => <span className="tabular-nums text-slate-900">{request.quantity}</span>,
+              },
+              {
+                key: "purpose",
+                header: "Purpose",
+                className: "min-w-[220px]",
+                render: (request) => (
+                  <div className="max-w-[260px] truncate text-[11px] text-slate-600" title={request.purpose}>
+                    {request.purpose || "--"}
+                  </div>
+                ),
+              },
+              {
+                key: "requestingDepartment",
+                header: "Requesting Dept",
+                className: "min-w-[170px]",
+                render: (request) => request.requestingDepartment || "--",
+              },
+              {
+                key: "owningDepartment",
+                header: "Owning Dept",
+                className: "min-w-[170px]",
+                render: (request) => request.owningDepartment || "--",
+              },
+              {
+                key: "neededBy",
+                header: "Needed By",
+                className: "min-w-[125px]",
+                render: (request) => displayDate(request.neededBy),
+              },
+              {
+                key: "priority",
+                header: "Priority",
+                render: (request) => (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-pmedium text-slate-700">{request.priority}</span>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (request) => getStatusBadge(request.status),
+              },
+              {
+                key: "submitted",
+                header: "Submitted",
+                className: "min-w-[125px]",
+                render: (request) => displayDate(request.createdAt),
+              },
+            ]}
+            actions={(request) => (
+              <button
+                onClick={() => setViewingRequest(request)}
+                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
+                title="View Details"
+              >
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          />
         </div>
       </PageFrame>
 

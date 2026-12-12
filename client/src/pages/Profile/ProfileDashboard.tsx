@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
-import { getModuleGridClass } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { getModuleGridClass, MODULE_CARD_ITEM_CLASS } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import PageFrame from "../../components/Pages/PageFrame";
 import profileDashboardBanner from "../../assets/profile-dashboard-banner.png";
 import useAuth from "../../hooks/useAuth";
@@ -210,18 +210,19 @@ export default function ProfileDashboard() {
   }, [axiosPrivate, displayName, hasCustomProfileModules, userId]);
 
   const renderModules = (items: typeof modules) => (
-    <div className={getModuleGridClass(items.length)}>
+    <div className={getModuleGridClass()}>
       {items.map((item) => {
         const Icon = ICONS[item.id];
         return (
-          <DashboardModuleCard
-            key={item.id}
-            icon={<Icon size={19} />}
-            title={item.label}
-            route={item.route}
-            description={MODULE_COPY[item.id]}
-            color={MODULE_COLORS[item.id]}
-          />
+          <div key={item.id} className={MODULE_CARD_ITEM_CLASS}>
+            <DashboardModuleCard
+              icon={<Icon size={19} />}
+              title={item.label}
+              route={item.route}
+              description={MODULE_COPY[item.id]}
+              color={MODULE_COLORS[item.id]}
+            />
+          </div>
         );
       })}
     </div>

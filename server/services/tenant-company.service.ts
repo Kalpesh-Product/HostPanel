@@ -2592,7 +2592,7 @@ export async function updateTenantCompanyCreditRequestForCurrentUser(userId, ten
   };
 }
 
-export async function getPendingPaymentVerificationsForCurrentUser(userId) {
+export async function getPendingPaymentVerificationsForCurrentUser(userId, requestedWorkspaceId = "") {
   const access = await resolveWorkspaceAccess(userId);
   if (!access.isAdmin && !access.hasSalesAccess) {
     const err = new Error("You do not have permission to view pending payments. Sales access required.");
@@ -2600,8 +2600,12 @@ export async function getPendingPaymentVerificationsForCurrentUser(userId) {
     throw err;
   }
 
+  // The caller passes a unit id only after the route checked it belongs to
+  // them; otherwise the read stays on the active workspace.
+  const workspaceId = String(requestedWorkspaceId || access.workspaceId);
+
   const requests = await TenantCreditRequest.find({
-    workspaceId: access.workspaceId,
+    workspaceId,
     status: "PAYMENT_SUBMITTED",
   })
     .sort({ paymentSubmittedAt: -1 })

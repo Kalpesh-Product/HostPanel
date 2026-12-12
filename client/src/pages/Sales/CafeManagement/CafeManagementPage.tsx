@@ -13,7 +13,6 @@ import {
   Loader2,
   Plus,
   Printer,
-  Search,
   Settings2,
   Tag,
   Tags,
@@ -24,7 +23,13 @@ import {
   XCircle,
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import ModuleHeader from "../../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import DataTable from "../../../components/page/DataTable";
 import WebsiteFormField from "../../../components/WebsiteFormField";
+import UnitScopeSelector from "../../../components/UnitScopeSelector";
+import useUnitReadScope from "../../../hooks/useUnitReadScope";
 import DatePickerField from "../../../components/ui/DatePickerField";
 import BulkUploadModal from "../../../components/BulkUploadModal";
 import ReservationsPanel from "../CafeShared/ReservationsPanel";
@@ -89,8 +94,8 @@ const CAFE_VIEW_META: Record<string, { title: string; subtitle: string }> = {
 type TableFilter = "All" | "Free" | "Occupied" | "Inactive";
 type MenuFilter = "All" | "Available" | "Unavailable";
 
-const baseCardClass =
-  "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md";
+const selectClass =
+  "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
 const FIELD =
   "w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all";
 const LABEL = "mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400";
@@ -169,10 +174,11 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
   const [isFloorLoading, setIsFloorLoading] = useState(true);
   const [floorDateScope, setFloorDateScope] = useState<DateScope>("today");
   const [floorCustomDate, setFloorCustomDate] = useState(getLocalDateInput());
+  const { unitScope, setUnitScope, isFounder, scopeParams } = useUnitReadScope();
 
   const loadAll = async () => {
     try {
-      const [tablesRes, menuRes, categoriesRes, openRes, settingsRes] = await Promise.all([getCafeTables(), getCafeMenuItems(), getCafeCategories(), getCafeOrders({ scope: "open" }), getCafeSettings()]);
+      const [tablesRes, menuRes, categoriesRes, openRes, settingsRes] = await Promise.all([getCafeTables(scopeParams), getCafeMenuItems(), getCafeCategories(), getCafeOrders({ scope: "open", ...scopeParams }), getCafeSettings()]);
       setTables(Array.isArray(tablesRes?.data?.data) ? tablesRes.data.data : []);
       setMenuItems(Array.isArray(menuRes?.data?.data) ? menuRes.data.data : []);
       setCategoryList(Array.isArray(categoriesRes?.data?.data) ? categoriesRes.data.data : []);
@@ -192,6 +198,7 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
       const res = await getCafeOrders({
         from: new Date(`${dateInput}T00:00:00`).toISOString(),
         to: new Date(`${dateInput}T23:59:59`).toISOString(),
+        ...scopeParams,
       });
       setFloorOrders(Array.isArray(res?.data?.data) ? res.data.data : []);
     } catch (error) {
@@ -203,11 +210,11 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
 
   useEffect(() => {
     void loadAll();
-  }, []);
+  }, [unitScope, isFounder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void loadFloorOrders();
-  }, [floorDateScope, floorCustomDate]);
+  }, [floorDateScope, floorCustomDate, unitScope, isFounder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshAfterOrderChange = async () => {
     setDialog(null);
@@ -247,19 +254,25 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
     return true;
   });
 
-  const summaryCards =
+  const tablesFree = tables.filter((t) => tableStatus(t) === "Free").length;
+  const tablesOccupied = tables.filter((t) => tableStatus(t) === "Occupied").length;
+  const tablesInactive = tables.filter((t) => tableStatus(t) === "Inactive").length;
+  const menuAvailable = menuItems.filter((i) => i.isAvailable).length;
+  const menuUnavailable = menuItems.filter((i) => !i.isAvailable).length;
+
+  const summaryCards: MetricCard[] =
     tab === "tables"
       ? [
-          { key: "total", icon: Armchair, label: "Total Tables", value: tables.length, cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
-          { key: "free", icon: CheckCircle2, label: "Free", value: tables.filter((t) => tableStatus(t) === "Free").length, cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: "bg-emerald-50 text-emerald-600" },
-          { key: "occupied", icon: Users, label: "Occupied", value: tables.filter((t) => tableStatus(t) === "Occupied").length, cardClass: `${baseCardClass} border-l-4 border-l-amber-500`, iconClass: "bg-amber-50 text-amber-600" },
-          { key: "inactive", icon: XCircle, label: "Inactive", value: tables.filter((t) => tableStatus(t) === "Inactive").length, cardClass: `${baseCardClass} border-l-4 border-l-red-500`, iconClass: "bg-red-50 text-red-600" },
+          { label: "Total Tables", value: tables.length, note: "Every table on the floor", icon: Armchair, tone: "blue" },
+          { label: "Free", value: tablesFree, note: "Ready to seat", badge: "Free", progress: tables.length ? Math.round((tablesFree / tables.length) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+          { label: "Occupied", value: tablesOccupied, note: "Currently serving", badge: "Occupied", progress: tables.length ? Math.round((tablesOccupied / tables.length) * 100) : 0, icon: Users, tone: "amber" },
+          { label: "Inactive", value: tablesInactive, note: "Disabled tables", badge: tablesInactive ? "Disabled" : "Clear", progress: tables.length ? Math.round((tablesInactive / tables.length) * 100) : 0, icon: XCircle, tone: "rose" },
         ]
       : [
-          { key: "total", icon: UtensilsCrossed, label: "Total Items", value: menuItems.length, cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
-          { key: "available", icon: CheckCircle2, label: "Available", value: menuItems.filter((i) => i.isAvailable).length, cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: "bg-emerald-50 text-emerald-600" },
-          { key: "unavailable", icon: XCircle, label: "Unavailable", value: menuItems.filter((i) => !i.isAvailable).length, cardClass: `${baseCardClass} border-l-4 border-l-red-500`, iconClass: "bg-red-50 text-red-600" },
-          { key: "categories", icon: Tag, label: "Categories", value: Math.max(0, categories.length - 1), cardClass: `${baseCardClass} border-l-4 border-l-indigo-500`, iconClass: "bg-indigo-50 text-indigo-600" },
+          { label: "Total Items", value: menuItems.length, note: "Every item on the menu", icon: UtensilsCrossed, tone: "blue" },
+          { label: "Available", value: menuAvailable, note: "Ready to order", badge: "Available", progress: menuItems.length ? Math.round((menuAvailable / menuItems.length) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+          { label: "Unavailable", value: menuUnavailable, note: "Off the menu for now", badge: menuUnavailable ? "Off" : "Clear", progress: menuItems.length ? Math.round((menuUnavailable / menuItems.length) * 100) : 0, icon: XCircle, tone: "rose" },
+          { label: "Categories", value: Math.max(0, categories.length - 1), note: "Menu categories in use", icon: Tag, tone: "violet" },
         ];
 
   const handleToggleTable = async (table: CafeTable) => {
@@ -310,23 +323,28 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
 
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-              {viewMeta?.title ?? "Cafe Management"}
-            </h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">
-              {viewMeta?.subtitle ??
-                "Track floor orders, payments, menu, reports, and cafe controls."}
-            </p>
-          </div>
-        </div>
+      <PageShell>
+        <ModuleHeader
+          tourId="cafe-header"
+          icon={UtensilsCrossed}
+          title={viewMeta?.title ?? "Cafe Management"}
+          subtitle={
+            viewMeta?.subtitle ??
+            "Track floor orders, payments, menu, reports, and cafe controls."
+          }
+          actions={
+            isFounder ? (
+              <div data-tour="sales-cafe-page-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              </div>
+            ) : null
+          }
+        />
 
         {/* Tab strip — hidden on single-view dedicated routes; paired views
             (Tables & Menu Items, Reports & Settings) show only their tabs. */}
         {(lockedTabs ?? TAB_KEYS).length > 1 ? (
-        <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+        <div data-tour="cafe-tabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
           {(
             [
               { key: "reservations", label: "Reservations" },
@@ -373,88 +391,93 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
         {tab === "settings" && <CafeSettingsPanel value={settings} onSaved={async () => { await loadAll(); }} />}
 
         {(tab === "tables" || tab === "menu") && <>
-        <div className="mb-3 mt-8 grid grid-cols-2 gap-3 md:grid-cols-4 shrink-0">
-          {summaryCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <div key={card.key} className={card.cardClass}>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">{card.label}</p>
-                  <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                </div>
-                <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>
-                  <Icon size={16} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <MetricCardGrid tourId="cafe-tables-menu-summary" cards={summaryCards} />
 
-        <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-          <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-            <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-              {(tab === "tables"
-                ? (["All", "Free", "Occupied", "Inactive"] as const)
-                : (["All", "Available", "Unavailable"] as const)
-              ).map((status) => {
-                const isSelected = tab === "tables" ? tableFilter === status : menuFilter === status;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => (tab === "tables" ? setTableFilter(status as TableFilter) : setMenuFilter(status as MenuFilter))}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      isSelected
-                        ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                        : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                    }`}
-                  >
-                    {status}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-              <div className="relative flex-1 min-w-[180px]">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input
-                  type="text"
-                  placeholder={tab === "tables" ? "Search tables..." : "Search menu items..."}
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                />
-              </div>
-              {tab === "menu" && (
-                <>
-                  <button type="button" onClick={() => setDialog({ kind: "bulk" })} className={ACTION_BUTTON_LABELLED} title="Bulk add menu items">
-                    <ListChecks size={13} /> BULK ADD
-                  </button>
-                  <button type="button" onClick={() => setDialog({ kind: "categories" })} className={ACTION_BUTTON_LABELLED} title="Manage Categories">
-                    <Tags size={13} /> CATEGORIES
-                  </button>
-                </>
-              )}
-              <button type="button" onClick={() => setDialog({ kind: tab })} className={ADD_BUTTON}>
-                <Plus size={13} strokeWidth={3} /> {tab === "tables" ? "ADD TABLE" : "ADD MENU ITEM"}
+        {tab === "tables" ? (
+          <DataTable
+            tableTourId="cafe-tables-table"
+            searchTourId="cafe-search"
+            rows={filteredTables}
+            rowKey={(table) => table._id}
+            loading={isLoading}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search tables..."
+            emptyText={tables.length === 0 ? "No tables yet. Add your first table to start taking orders." : "No tables match these filters."}
+            filters={
+              <select data-tour="cafe-table-status-filter" className={selectClass} value={tableFilter} onChange={(event) => setTableFilter(event.target.value as TableFilter)} aria-label="Filter by table status">
+                {(["All", "Free", "Occupied", "Inactive"] as const).map((status) => (
+                  <option key={status} value={status}>{status}</option>
+                ))}
+              </select>
+            }
+            toolbarActions={
+              <button type="button" onClick={() => setDialog({ kind: "tables" })} className={ADD_BUTTON}>
+                <Plus size={13} strokeWidth={3} /> ADD TABLE
               </button>
-            </div>
-          </div>
-
-          {tab === "menu" && (
-            <div className="border-b border-slate-100 bg-white p-3">
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 items-end">
-                <div>
-                  <label className={LABEL}>Category</label>
-                  <select className={`${FIELD} cursor-pointer`} value={menuCategory} onChange={(event) => setMenuCategory(event.target.value)}>
-                    {categories.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            }
+            columns={[
+              { key: "name", header: "Table", render: (table) => table.name },
+              { key: "seats", header: "Seats", className: "text-center", render: (table) => table.seats },
+              { key: "order", header: "Current Order", render: (table) => (table.openOrder ? `#${table.openOrder.orderNumber} · ${table.openOrder.itemCount} items · ${formatCurrency(table.openOrder.total)}` : "—") },
+              {
+                key: "status",
+                header: "Status",
+                className: "text-center",
+                render: (table) => {
+                  const status = tableStatus(table);
+                  const tone = status === "Free" ? "emerald" : status === "Occupied" ? "amber" : "slate";
+                  return <span className={pillClass(tone)}>{status}</span>;
+                },
+              },
+            ]}
+            actions={(table) => (
+              <>
+                {table.openOrder && (
+                  <button type="button" onClick={() => {
+                    const current = openOrders.find((entry) => entry._id === table.openOrder?._id);
+                    if (current) setDialog({ kind: "order", order: current });
+                  }} className={ACTION_BUTTON} title="View Order">
+                    <Eye size={14} />
+                  </button>
+                )}
+                <button type="button" onClick={() => setDialog({ kind: "tables", table })} className={ACTION_BUTTON} title="Edit Table">
+                  <Edit2 size={14} />
+                </button>
+                {(!table.isActive || !table.openOrder) && (
+                  <button type="button" onClick={() => handleToggleTable(table)} className={table.isActive ? DELETE_BUTTON : ACTION_BUTTON} title={table.isActive ? "Disable Table" : "Enable Table"}>
+                    {table.isActive ? <XCircle size={14} /> : <CheckCircle2 size={14} />}
+                  </button>
+                )}
+                <button type="button" onClick={() => handleDeleteTable(table)} className={DELETE_BUTTON} title="Remove Table">
+                  <Trash2 size={14} />
+                </button>
+              </>
+            )}
+          />
+        ) : (
+          <DataTable
+            tableTourId="cafe-menu-table"
+            searchTourId="cafe-search"
+            rows={filteredMenu}
+            rowKey={(item) => item._id}
+            loading={isLoading}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search menu items..."
+            emptyText={menuItems.length === 0 ? "No menu items yet. Add your first item to start taking orders." : "No menu items match these filters."}
+            filters={
+              <div data-tour="cafe-menu-filters" className="flex flex-wrap items-center gap-2">
+                <select className={selectClass} value={menuFilter} onChange={(event) => setMenuFilter(event.target.value as MenuFilter)} aria-label="Filter by availability">
+                  {(["All", "Available", "Unavailable"] as const).map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
+                <select className={selectClass} value={menuCategory} onChange={(event) => setMenuCategory(event.target.value)} aria-label="Filter by category">
+                  {categories.map((category) => (
+                    <option key={category} value={category}>{category}</option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   onClick={() => {
@@ -462,124 +485,64 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
                     setMenuFilter("All");
                     setSearchQuery("");
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                  title="Reset filters"
                 >
-                  <X size={14} /> Reset Filters
+                  <X size={14} />
                 </button>
               </div>
-            </div>
-          )}
-
-          <div className="min-h-0 flex-1 overflow-auto">
-            {isLoading ? (
-              <div className="flex items-center gap-2 p-6 text-sm text-slate-500">
-                <Loader2 size={16} className="animate-spin" /> Loading...
-              </div>
-            ) : tab === "tables" ? (
-              <table className="min-w-[760px] w-full text-left">
-                <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-                  <tr>
-                    <th className="px-3.5 py-2 w-8 text-center">#</th>
-                    <th className="px-3.5 py-2">Table</th>
-                    <th className="px-3.5 py-2 text-center">Seats</th>
-                    <th className="px-3.5 py-2">Current Order</th>
-                    <th className="px-3.5 py-2 text-center">Status</th>
-                    <th className="px-3.5 py-2 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {filteredTables.length === 0
-                    ? emptyRow(6, tables.length === 0 ? "No tables yet. Add your first table to start taking orders." : "No tables match these filters.")
-                    : filteredTables.map((table, index) => {
-                        const status = tableStatus(table);
-                        const tone = status === "Free" ? "emerald" : status === "Occupied" ? "amber" : "slate";
-                        return (
-                          <tr key={table._id} className="transition-all hover:bg-blue-50/30">
-                            <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-500 text-center">{index + 1}</td>
-                            <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-900">{table.name}</td>
-                            <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700 text-center">{table.seats}</td>
-                            <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-500">
-                              {table.openOrder ? `#${table.openOrder.orderNumber} · ${table.openOrder.itemCount} items · ${formatCurrency(table.openOrder.total)}` : "—"}
-                            </td>
-                            <td className="px-3.5 py-2 text-center">
-                              <span className={pillClass(tone)}>{status}</span>
-                            </td>
-                            <td className="px-3.5 py-2">
-                              <div className="flex items-center justify-center gap-2">
-                                {table.openOrder && (
-                                  <button type="button" onClick={() => {
-                                    const current = openOrders.find((entry) => entry._id === table.openOrder?._id);
-                                    if (current) setDialog({ kind: "order", order: current });
-                                  }} className={ACTION_BUTTON} title="View Order">
-                                    <Eye size={14} />
-                                  </button>
-                                )}
-                                <button type="button" onClick={() => setDialog({ kind: "tables", table })} className={ACTION_BUTTON} title="Edit Table">
-                                  <Edit2 size={14} />
-                                </button>
-                                {(!table.isActive || !table.openOrder) && (
-                                  <button type="button" onClick={() => handleToggleTable(table)} className={table.isActive ? DELETE_BUTTON : ACTION_BUTTON} title={table.isActive ? "Disable Table" : "Enable Table"}>
-                                    {table.isActive ? <XCircle size={14} /> : <CheckCircle2 size={14} />}
-                                  </button>
-                                )}
-                                <button type="button" onClick={() => handleDeleteTable(table)} className={DELETE_BUTTON} title="Remove Table">
-                                  <Trash2 size={14} />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                </tbody>
-              </table>
-            ) : (
-              <table className="min-w-[760px] w-full text-left">
-                <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-                  <tr>
-                    <th className="px-3.5 py-2 w-8 text-center">#</th>
-                    <th className="px-3.5 py-2">Item</th>
-                    <th className="px-3.5 py-2">Category</th>
-                    <th className="px-3.5 py-2 text-right">Price</th>
-                    <th className="px-3.5 py-2 text-center">Availability</th>
-                    <th className="px-3.5 py-2 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {filteredMenu.length === 0
-                    ? emptyRow(6, menuItems.length === 0 ? "No menu items yet. Add your first item to start taking orders." : "No menu items match these filters.")
-                    : filteredMenu.map((item, index) => (
-                        <tr key={item._id} className="transition-all hover:bg-blue-50/30">
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-500 text-center">{index + 1}</td>
-                          <td className="px-3.5 py-2">
-                            <p className="text-[12px] font-pmedium text-slate-900">{item.name}</p>
-                            {item.description && <p className="text-[11px] text-slate-500">{item.description}</p>}
-                          </td>
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-600">{item.category}</td>
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-900 text-right">{formatCurrency(item.price)}</td>
-                          <td className="px-3.5 py-2 text-center">
-                            <button type="button" onClick={() => handleToggleItem(item)}>
-                              <span className={pillClass(item.isAvailable ? "emerald" : "slate")}>{item.isAvailable ? "Available" : "Unavailable"}</span>
-                            </button>
-                          </td>
-                          <td className="px-3.5 py-2">
-                            <div className="flex items-center justify-center gap-2">
-                              <button type="button" onClick={() => setDialog({ kind: "menu", item })} className={ACTION_BUTTON} title="Edit Item">
-                                <Edit2 size={14} />
-                              </button>
-                              <button type="button" onClick={() => handleDeleteItem(item)} className={DELETE_BUTTON} title="Remove Item">
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                </tbody>
-              </table>
+            }
+            toolbarActions={
+              <>
+                <button type="button" onClick={() => setDialog({ kind: "bulk" })} className={ACTION_BUTTON_LABELLED} title="Bulk add menu items">
+                  <ListChecks size={13} /> BULK ADD
+                </button>
+                <button type="button" onClick={() => setDialog({ kind: "categories" })} className={ACTION_BUTTON_LABELLED} title="Manage Categories">
+                  <Tags size={13} /> CATEGORIES
+                </button>
+                <button type="button" onClick={() => setDialog({ kind: "menu" })} className={ADD_BUTTON}>
+                  <Plus size={13} strokeWidth={3} /> ADD MENU ITEM
+                </button>
+              </>
+            }
+            columns={[
+              {
+                key: "name",
+                header: "Item",
+                render: (item) => (
+                  <div>
+                    <p className="text-[12px] font-pmedium text-slate-900">{item.name}</p>
+                    {item.description && <p className="text-[11px] text-slate-500">{item.description}</p>}
+                  </div>
+                ),
+              },
+              { key: "category", header: "Category", render: (item) => item.category },
+              { key: "price", header: "Price", className: "text-right", render: (item) => formatCurrency(item.price) },
+              {
+                key: "availability",
+                header: "Availability",
+                className: "text-center",
+                render: (item) => (
+                  <button type="button" onClick={() => handleToggleItem(item)}>
+                    <span className={pillClass(item.isAvailable ? "emerald" : "slate")}>{item.isAvailable ? "Available" : "Unavailable"}</span>
+                  </button>
+                ),
+              },
+            ]}
+            actions={(item) => (
+              <>
+                <button type="button" onClick={() => setDialog({ kind: "menu", item })} className={ACTION_BUTTON} title="Edit Item">
+                  <Edit2 size={14} />
+                </button>
+                <button type="button" onClick={() => handleDeleteItem(item)} className={DELETE_BUTTON} title="Remove Item">
+                  <Trash2 size={14} />
+                </button>
+              </>
             )}
-          </div>
-        </div>
+          />
+        )}
         </>}
-      </PageFrame>
+      </PageShell>
 
       {dialog?.kind === "tables" && (
         <TableDialog
@@ -905,40 +868,43 @@ function FloorOrdersPanel({
   const [filter, setFilter] = useState("All");
   const visible = orders.filter((order) => filter === "All" || order.status === filter);
   const open = orders.filter((order) => !["Paid", "Cancelled"].includes(order.status));
+  const floorCards: MetricCard[] = [
+    { label: "Open orders", value: open.length, note: "Still on the floor", icon: ListChecks, tone: "blue" },
+    { label: "Ready", value: orders.filter((order) => order.status === "Ready").length, note: "Waiting to be served", icon: CheckCircle2, tone: "violet" },
+    { label: "Served", value: orders.filter((order) => order.status === "Served").length, note: "Served, awaiting settlement", icon: UtensilsCrossed, tone: "emerald" },
+    { label: "Open value", value: formatCurrency(open.reduce((sum, order) => sum + order.total, 0)), note: "Value of every open order", icon: Tag, tone: "amber" },
+  ];
   return (
     <>
-      <div className="mb-3 mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          { key: "open", label: "Open orders", value: open.length, icon: ListChecks, cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
-          { key: "ready", label: "Ready", value: orders.filter((order) => order.status === "Ready").length, icon: CheckCircle2, cardClass: `${baseCardClass} border-l-4 border-l-violet-500`, iconClass: "bg-violet-50 text-violet-600" },
-          { key: "served", label: "Served", value: orders.filter((order) => order.status === "Served").length, icon: UtensilsCrossed, cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: "bg-emerald-50 text-emerald-600" },
-          { key: "value", label: "Open value", value: formatCurrency(open.reduce((sum, order) => sum + order.total, 0)), icon: Tag, cardClass: `${baseCardClass} border-l-4 border-l-amber-500`, iconClass: "bg-amber-50 text-amber-600" },
-        ].map((card) => {
-          const Icon = card.icon;
-          return (
-            <div key={card.key} className={card.cardClass}>
-              <div><p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 mb-1">{card.label}</p><p className="text-[15px] font-pmedium text-slate-900">{card.value}</p></div>
-              <div className={`rounded-2xl p-2 shrink-0 ${card.iconClass}`}><Icon size={16} /></div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 p-3 sm:p-4 lg:p-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {(["today", "yesterday"] as const).map((scope) => (
-              <button
-                key={scope}
-                type="button"
-                onClick={() => {
-                  onDateScopeChange(scope);
-                  onCustomDateChange(getLocalDateInput(scope === "yesterday" ? -1 : 0));
-                }}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-pmedium capitalize ${dateScope === scope ? "bg-[#2563EB] text-white" : "bg-slate-100 text-slate-500"}`}
-              >
-                {scope}
-              </button>
-            ))}
+      <MetricCardGrid tourId="cafe-orders-summary" cards={floorCards} />
+      <DataTable
+        tableTourId="cafe-orders-table"
+        rows={visible}
+        rowKey={(order) => order._id}
+        loading={isLoading}
+        emptyText={orders.length === 0 ? "No orders for this day." : "No orders match these filters."}
+        filters={
+          <div data-tour="cafe-orders-filters" className="flex flex-wrap items-center gap-2">
+            <select className={selectClass} value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter by order status">
+              {["All", "Placed", "Served", "Paid", "Cancelled"].map((value) => (
+                <option key={value} value={value}>{value}</option>
+              ))}
+            </select>
+            <select
+              className={selectClass}
+              value={dateScope === "custom" ? "custom" : dateScope}
+              onChange={(event) => {
+                const scope = event.target.value as DateScope;
+                if (scope === "custom") return;
+                onDateScopeChange(scope);
+                onCustomDateChange(getLocalDateInput(scope === "yesterday" ? -1 : 0));
+              }}
+              aria-label="Select day"
+            >
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              {dateScope === "custom" ? <option value="custom">Custom date</option> : null}
+            </select>
             <DatePickerField
               value={customDate}
               onChange={(nextDate) => {
@@ -951,27 +917,33 @@ function FloorOrdersPanel({
               className="w-[146px]"
             />
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {["All", "Placed", "Served", "Paid", "Cancelled"].map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={`rounded-lg px-3 py-1.5 text-[11px] font-pmedium ${filter === value ? "bg-[#2563EB] text-white" : "bg-slate-100 text-slate-500"}`}>{value}</button>)}
-          </div>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto">
-          {isLoading ? (
-            <div className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" /> Loading floor orders...</div>
+        }
+        columns={[
+          { key: "order", header: "Order", render: (order) => `#${order.orderNumber}` },
+          { key: "table", header: "Table", render: (order) => tables.find((table) => table._id === order.tableId)?.name || order.tableLabel || "Walk-in" },
+          { key: "waiter", header: "Waiter", render: (order) => order.waiterName || "—" },
+          { key: "rounds", header: "Rounds", render: (order) => order.rounds?.length || 1 },
+          {
+            key: "status",
+            header: "Status",
+            render: (order) => (
+              <span className={pillClass(order.status === "Cancelled" ? "red" : order.status === "Paid" ? "emerald" : order.status === "Served" ? "blue" : "amber")}>{order.status}</span>
+            ),
+          },
+          { key: "total", header: "Total", className: "text-right", render: (order) => formatCurrency(order.total) },
+        ]}
+        actions={(order) =>
+          order.status === "Served" ? (
+            <button type="button" onClick={() => onView(order)} className="inline-flex items-center rounded-xl bg-[#2563EB] px-3 py-2 text-[9px] font-pmedium uppercase tracking-widest text-white shadow-sm hover:bg-blue-700">
+              Discount &amp; settle
+            </button>
           ) : (
-          <table className="min-w-[900px] w-full text-left">
-            <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-              <tr><th className="px-4 py-3">Order</th><th className="px-4 py-3">Table</th><th className="px-4 py-3">Waiter</th><th className="px-4 py-3">Rounds</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Total</th><th className="px-4 py-3 text-center">Action</th></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {visible.length === 0
-                ? emptyRow(7, orders.length === 0 ? "No orders for this day." : "No orders match these filters.")
-                : visible.map((order) => <tr key={order._id} className="transition-all hover:bg-blue-50/30"><td className="px-4 py-3 text-[12px] font-pmedium text-slate-900">#{order.orderNumber}</td><td className="px-4 py-3 text-[12px] font-pmedium text-slate-900">{tables.find((table) => table._id === order.tableId)?.name || order.tableLabel || "Walk-in"}</td><td className="px-4 py-3 text-[12px] font-pmedium text-slate-600">{order.waiterName || "—"}</td><td className="px-4 py-3 text-[12px] font-pmedium text-slate-600">{order.rounds?.length || 1}</td><td className="px-4 py-3"><span className={pillClass(order.status === "Cancelled" ? "red" : order.status === "Paid" ? "emerald" : order.status === "Served" ? "blue" : "amber")}>{order.status}</span></td><td className="px-4 py-3 text-right text-[12px] font-pmedium text-slate-900">{formatCurrency(order.total)}</td><td className="px-4 py-3 text-center">{order.status === "Served" ? <button type="button" onClick={() => onView(order)} className="inline-flex items-center rounded-xl bg-[#2563EB] px-3 py-2 text-[9px] font-pmedium uppercase tracking-widest text-white shadow-sm hover:bg-blue-700">Discount &amp; settle</button> : <button type="button" onClick={() => onView(order)} className={ACTION_BUTTON} title="View order"><Eye size={14} /></button>}</td></tr>)}
-            </tbody>
-          </table>
-          )}
-        </div>
-      </div>
+            <button type="button" onClick={() => onView(order)} className={ACTION_BUTTON} title="View order">
+              <Eye size={14} />
+            </button>
+          )
+        }
+      />
     </>
   );
 }
@@ -1029,83 +1001,57 @@ function OrderHistoryPanel({
 
   const revenue = filtered.filter((order) => order.status === "Paid").reduce((sum, order) => sum + order.total, 0);
 
+  const historyCards: MetricCard[] = [
+    { label: "Orders", value: filtered.length, note: "Matching this filter", icon: Receipt, tone: "blue" },
+    { label: "Paid", value: filtered.filter((o) => o.status === "Paid").length, note: "Settled bills", icon: CheckCircle2, tone: "emerald" },
+    { label: "Cancelled", value: filtered.filter((o) => o.status === "Cancelled").length, note: "Voided orders", icon: XCircle, tone: "rose" },
+    { label: "Revenue", value: formatCurrency(revenue), note: "From paid orders in range", icon: Tag, tone: "violet" },
+  ];
+
   return (
     <>
-      <div className="mb-3 mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          { key: "orders", label: "Orders", value: String(filtered.length), icon: Receipt, cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
-          { key: "paid", label: "Paid", value: String(filtered.filter((o) => o.status === "Paid").length), icon: CheckCircle2, cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: "bg-emerald-50 text-emerald-600" },
-          { key: "cancelled", label: "Cancelled", value: String(filtered.filter((o) => o.status === "Cancelled").length), icon: XCircle, cardClass: `${baseCardClass} border-l-4 border-l-red-500`, iconClass: "bg-red-50 text-red-600" },
-          { key: "revenue", label: "Revenue", value: formatCurrency(revenue), icon: Tag, cardClass: `${baseCardClass} border-l-4 border-l-indigo-500`, iconClass: "bg-indigo-50 text-indigo-600" },
-        ].map((card) => {
-          const Icon = card.icon;
-          return (
-            <div key={card.key} className={card.cardClass}>
-              <div><p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 mb-1">{card.label}</p><p className="text-[15px] font-pmedium text-slate-900">{card.value}</p></div>
-              <div className={`rounded-2xl p-2 shrink-0 ${card.iconClass}`}><Icon size={16} /></div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 p-3 sm:p-4 lg:p-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {["All", "Paid", "Cancelled"].map((value) => (
-              <button key={value} type="button" onClick={() => setStatus(value)} className={`rounded-lg px-3 py-1.5 text-[11px] font-pmedium ${status === value ? "bg-[#2563EB] text-white" : "bg-slate-100 text-slate-500"}`}>{value}</button>
-            ))}
-          </div>
-          <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input className={`${FIELD} pl-9`} placeholder="Search order #, customer or table..." value={query} onChange={(event) => setQuery(event.target.value)} />
-            </div>
+      <MetricCardGrid tourId="cafe-history-summary" cards={historyCards} />
+      <DataTable
+        tableTourId="cafe-history-table"
+        searchTourId="cafe-history-search"
+        rows={filtered}
+        rowKey={(order) => order._id}
+        loading={isLoading}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search order #, customer or table..."
+        emptyText="No orders match these filters."
+        filters={
+          <div data-tour="cafe-history-filters" className="flex flex-wrap items-center gap-2">
+            <select className={selectClass} value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by status">
+              {["All", "Paid", "Cancelled"].map((value) => (
+                <option key={value} value={value}>{value}</option>
+              ))}
+            </select>
             <DatePickerField value={from} onChange={setFrom} ariaLabel="From date" placeholder="From date" size="compact" className="w-[146px]" />
             <DatePickerField value={to} onChange={setTo} ariaLabel="To date" placeholder="To date" size="compact" className="w-[146px]" />
           </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-auto">
-          {isLoading ? (
-            <div className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" /> Loading history...</div>
-          ) : (
-            <table className="min-w-[960px] w-full text-left">
-              <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-                <tr>
-                  <th className="px-4 py-3">Order</th>
-                  <th className="px-4 py-3">Table</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3 text-center">Items</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                  <th className="px-4 py-3 text-center">Status</th>
-                  <th className="px-4 py-3 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {filtered.length === 0
-                  ? emptyRow(8, "No orders match these filters.")
-                  : filtered.map((order) => (
-                      <tr key={order._id} className="transition-all hover:bg-blue-50/30">
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-slate-900">#{order.orderNumber}</td>
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-slate-900">{tableName(order.tableId)}</td>
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-slate-600">{order.customerName || "—"}</td>
-                        <td className="px-4 py-3 text-center text-[12px] font-pmedium text-slate-600">{order.items.reduce((sum, line) => sum + line.quantity, 0)}</td>
-                        <td className="px-4 py-3 text-[12px] font-pmedium text-slate-500">{new Date(order.billedAt || order.createdAt || "").toLocaleString()}</td>
-                        <td className="px-4 py-3 text-right text-[12px] font-pmedium text-slate-900">{formatCurrency(order.total)}</td>
-                        <td className="px-4 py-3 text-center">
-                          <span className={pillClass(order.status === "Cancelled" ? "red" : "emerald")} title={order.status === "Cancelled" && order.cancelReason ? `Void reason: ${order.cancelReason}` : undefined}>{order.status}</span>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <button type="button" onClick={() => onView(order)} className={ACTION_BUTTON} title="View order"><Eye size={14} /></button>
-                        </td>
-                      </tr>
-                    ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
+        }
+        columns={[
+          { key: "order", header: "Order", render: (order) => `#${order.orderNumber}` },
+          { key: "table", header: "Table", render: (order) => tableName(order.tableId) },
+          { key: "customer", header: "Customer", render: (order) => order.customerName || "—" },
+          { key: "items", header: "Items", className: "text-center", render: (order) => order.items.reduce((sum, line) => sum + line.quantity, 0) },
+          { key: "date", header: "Date", render: (order) => new Date(order.billedAt || order.createdAt || "").toLocaleString() },
+          { key: "total", header: "Total", className: "text-right", render: (order) => formatCurrency(order.total) },
+          {
+            key: "status",
+            header: "Status",
+            className: "text-center",
+            render: (order) => (
+              <span className={pillClass(order.status === "Cancelled" ? "red" : "emerald")} title={order.status === "Cancelled" && order.cancelReason ? `Void reason: ${order.cancelReason}` : undefined}>{order.status}</span>
+            ),
+          },
+        ]}
+        actions={(order) => (
+          <button type="button" onClick={() => onView(order)} className={ACTION_BUTTON} title="View order"><Eye size={14} /></button>
+        )}
+      />
     </>
   );
 }
@@ -1122,58 +1068,40 @@ function CafeReportsPanel({ formatCurrency }: { formatCurrency: (value?: number)
   };
   if (!data) return <div className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 size={16} className="animate-spin" /> Loading reports...</div>;
 
-  const cards = [
-    { key: "revenue", label: "Revenue", value: formatCurrency(data.summary.revenue), icon: Receipt, cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
-    { key: "orders", label: "Paid orders", value: data.summary.billedOrders, icon: CheckCircle2, cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: "bg-emerald-50 text-emerald-600" },
-    { key: "average", label: "Average bill", value: formatCurrency(data.summary.averageBill), icon: Tag, cardClass: `${baseCardClass} border-l-4 border-l-indigo-500`, iconClass: "bg-indigo-50 text-indigo-600" },
+  const cards: MetricCard[] = [
+    { label: "Revenue", value: formatCurrency(data.summary.revenue), note: `Over the last ${days} days`, icon: Receipt, tone: "blue" },
+    { label: "Paid orders", value: data.summary.billedOrders, note: "Settled in range", icon: CheckCircle2, tone: "emerald" },
+    { label: "Average bill", value: formatCurrency(data.summary.averageBill), note: "Per settled order", icon: Tag, tone: "violet" },
   ];
 
   return (
     <>
-      <div className="mb-3 mt-8 grid grid-cols-2 gap-3 md:grid-cols-3">
-        {cards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <div key={card.key} className={card.cardClass}>
-              <div><p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 mb-1">{card.label}</p><p className="text-[15px] font-pmedium text-slate-900">{card.value}</p></div>
-              <div className={`rounded-2xl p-2 shrink-0 ${card.iconClass}`}><Icon size={16} /></div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 p-3 sm:p-4 lg:p-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex gap-1.5">
+      <MetricCardGrid tourId="cafe-reports-summary" columns={3} cards={cards} />
+      <DataTable
+        tableTourId="cafe-reports-table"
+        rows={[...data.daily].reverse()}
+        rowKey={(row: any) => row.date}
+        emptyText="No settled bills in this period."
+        filters={
+          <div data-tour="cafe-reports-filters" className="flex gap-1.5">
             {[7, 30, 90].map((value) => (
               <button key={value} type="button" onClick={() => setDays(value)} className={`rounded-lg px-3 py-1.5 text-[11px] font-pmedium ${days === value ? "bg-[#2563EB] text-white" : "bg-slate-100 text-slate-500"}`}>
                 {value} days
               </button>
             ))}
           </div>
+        }
+        toolbarActions={
           <button type="button" onClick={download} className={ACTION_BUTTON_LABELLED}>
             <FileDown size={14} /> Download CSV
           </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full text-left">
-            <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-              <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3 text-center">Paid orders</th><th className="px-4 py-3 text-right">Revenue</th></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {data.daily.length === 0
-                ? emptyRow(3, "No settled bills in this period.")
-                : [...data.daily].reverse().map((row: any) => (
-                    <tr key={row.date} className="transition-all hover:bg-blue-50/30">
-                      <td className="px-4 py-3 text-[12px] font-pmedium text-slate-900">{row.date}</td>
-                      <td className="px-4 py-3 text-center text-[12px] font-pmedium text-slate-600">{row.orders}</td>
-                      <td className="px-4 py-3 text-right text-[12px] font-pmedium text-slate-900">{formatCurrency(row.revenue)}</td>
-                    </tr>
-                  ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        }
+        columns={[
+          { key: "date", header: "Date", render: (row: any) => row.date },
+          { key: "orders", header: "Paid orders", className: "text-center", render: (row: any) => row.orders },
+          { key: "revenue", header: "Revenue", className: "text-right", render: (row: any) => formatCurrency(row.revenue) },
+        ]}
+      />
     </>
   );
 }

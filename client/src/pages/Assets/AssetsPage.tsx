@@ -39,7 +39,6 @@ import {
   ArrowRightLeft,
   MapPin,
   Building2,
-  Filter,
   Plus,
   Monitor,
   Server,
@@ -56,6 +55,10 @@ import {
 } from "lucide-react";
 import BulkUploadModal from "@/components/BulkUploadModal";
 import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "../../components/page/PageShell";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "../../components/page/DataTable";
 import { statusPillClass } from "../../lib/status-pill";
 import {
   exportRowsAsCsv,
@@ -71,6 +74,12 @@ import ExportReportModal, {
 } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
 import UnitScopeSelector, { unitScopeQueryParam, useUnitScopeOptions, type UnitScope } from "@/components/UnitScopeSelector";
+
+const selectClass =
+  "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
+
+type AssetUnitRow = { asset: Asset; rowKey: string; unitCode: string; unitSerial: string };
 
 interface Member {
   userId?: string;
@@ -720,8 +729,7 @@ export function AssetsPage() {
     totalPages: 1,
   });
   const [isLoadingMoreAssets, setIsLoadingMoreAssets] = useState(false);
-  const assetsLoadMoreSentinelRef = useRef<HTMLTableCellElement | null>(null);
-  const assetsLoadMoreSentinelMobileRef = useRef<HTMLDivElement | null>(null);
+  const assetsLoadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const [assetSummary, setAssetSummary] = useState<{
     totalQuantity: number;
     totalAllocatedQuantity: number;
@@ -988,11 +996,8 @@ export function AssetsPage() {
   // (desktop table or mobile card) list and load the next page once it scrolls into view.
   useEffect(() => {
     if (assetsPagination.page >= assetsPagination.totalPages) return undefined;
-    const nodes = [
-      assetsLoadMoreSentinelRef.current,
-      assetsLoadMoreSentinelMobileRef.current,
-    ].filter(Boolean) as Element[];
-    if (nodes.length === 0) return undefined;
+    const node = assetsLoadMoreSentinelRef.current;
+    if (!node) return undefined;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -1005,7 +1010,7 @@ export function AssetsPage() {
       },
       { rootMargin: "300px" },
     );
-    nodes.forEach((node) => observer.observe(node));
+    observer.observe(node);
     return () => observer.disconnect();
   }, [assetsPagination.page, assetsPagination.totalPages, isLoadingMoreAssets]);
 
@@ -2189,590 +2194,297 @@ export function AssetsPage() {
     );
   }
 
-  return (
-    <>
+  if (isInitialLoading) {
+    return (
       <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
         <PageFrame>
-          {isInitialLoading && <AssetsSkeleton />}
-          {!isInitialLoading && (
-            <div className="flex flex-col gap-4">
-              {/* 1. HEADER */}
-              <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-                <div>
-                  <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                    {pageTitle}
-                  </h2>
-                  <p className="text-xs font-pmedium text-slate-500 mt-1">
-                    {pageDescription}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  {isFounderScope && (
-                    <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
-                  )}
-                  {canAddAssets && (
-                    <button
-                      type="button"
-                      onClick={openBulkAssetModal}
-                      className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                      title="Bulk Upload"
-                    >
-                      <UploadCloud size={16} className="text-blue-500" />
-                      <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">
-                        BULK UPLOAD
-                      </span>
-                    </button>
-                  )}
-                  <ReportExportButton
-                    onClick={() => setShowExportModal(true)}
-                  />
-                </div>
-              </div>
-
-              {!fixedAssetModule && (
-                <div
-                  data-tour="assets-module-tabs"
-                  className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
-                >
-                  <button
-                    type="button"
-                    className="flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all bg-[#2563EB] text-white shadow-sm"
-                  >
-                    Assets
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveModule("requests")}
-                    className="flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all text-slate-500 hover:bg-slate-50 hover:text-slate-900"
-                  >
-                    Asset Requests
-                  </button>
-                </div>
-              )}
-              {errorMessage ? (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
-                  {errorMessage}
-                </div>
-              ) : null}
-
-              {/* 2. STAT CARDS */}
-              <div
-                data-tour="assets-summary"
-                className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0"
-              >
-                {[
-                  {
-                    key: "total",
-                    label: "Total Units",
-                    value: assetSummary
-                      ? assetSummary.totalQuantity
-                      : statsBase.reduce(
-                          (sum, asset) => sum + asset.quantity,
-                          0,
-                        ),
-                    cardClass:
-                      "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md",
-                    icon: Box,
-                    iconClass: "bg-slate-50 text-slate-600",
-                  },
-                  {
-                    key: "active",
-                    label: "Allocated Units",
-                    value: assetSummary
-                      ? assetSummary.totalAllocatedQuantity
-                      : statsBase.reduce(
-                          (sum, asset) => sum + asset.allocatedQuantity,
-                          0,
-                        ),
-                    cardClass:
-                      "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500",
-                    icon: ShieldCheck,
-                    iconClass: "bg-emerald-50 text-emerald-600",
-                  },
-                  {
-                    key: "maintenance",
-                    label: "In Maintenance",
-                    value: statsBase.filter((t) => t.status === "Maintenance")
-                      .length,
-                    cardClass:
-                      "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500",
-                    icon: Wrench,
-                    iconClass: "bg-amber-50 text-amber-600",
-                  },
-                  {
-                    key: "decommissioned",
-                    label: "Decommissioned",
-                    value: statsBase.filter(
-                      (t) => t.status === "Decommissioned",
-                    ).length,
-                    cardClass:
-                      "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-slate-400",
-                    icon: Box,
-                    iconClass: "bg-slate-50 text-slate-500",
-                  },
-                ].map((card) => {
-                  const Icon = card.icon;
-                  const labelToneClass = card.cardClass.includes("border-l")
-                    ? card.iconClass
-                        .split(" ")
-                        .find((cls) => cls.startsWith("text-")) ||
-                      "text-slate-400"
-                    : "text-slate-400";
-                  return (
-                    <div key={card.key} className={card.cardClass}>
-                      <div className="min-w-0">
-                        <p
-                          className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}
-                        >
-                          {card.label}
-                        </p>
-                        <p className="text-[15px] font-pmedium text-slate-900">
-                          {card.value}
-                        </p>
-                      </div>
-                      <div
-                        className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}
-                      >
-                        <Icon size={16} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* 3. DATA PANEL */}
-              <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-                {/* Toolbar: status pills + search + filter + action */}
-                <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-                  <div
-                    data-tour="assets-status-filter"
-                    className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden"
-                  >
-                    {["All", "Active", "Maintenance", "Decommissioned"].map(
-                      (status) => (
-                        <button
-                          key={status}
-                          onClick={() => setStatusFilter(status)}
-                          className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                            statusFilter === status
-                              ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                              : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                          }`}
-                        >
-                          {status === "Maintenance" ? "In Maintenance" : status}
-                        </button>
-                      ),
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                    <div className="relative">
-                      <Filter
-                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]"
-                        size={13}
-                      />
-                      <select
-                        data-tour="assets-department-filter"
-                        className="pl-9 pr-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[170px]"
-                        value={selectedDeptFilter}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                          setSelectedDeptFilter(e.target.value)
-                        }
-                      >
-                        <option value="All">All Departments</option>
-                        {availableDepartments.map((dept) => (
-                          <option key={dept} value={dept}>
-                            {dept}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none"
-                        size={12}
-                      />
-                    </div>
-                    <div className="relative flex-1 min-w-[180px]">
-                      <Search
-                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                        size={15}
-                      />
-                      <input
-                        data-tour="assets-search"
-                        type="text"
-                        placeholder="Search assets..."
-                        className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                        value={searchQuery}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                          setSearchQuery(e.target.value)
-                        }
-                      />
-                    </div>
-                    {canAddAssets && (
-                      <button
-                        data-tour="assets-add-btn"
-                        onClick={openAddAsset}
-                        className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-                      >
-                        <Plus size={13} strokeWidth={3} /> ADD ASSET
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Table (Desktop) / Cards (Mobile) */}
-                <div className="overflow-x-auto flex-1 [&::-webkit-scrollbar]:hidden bg-white/20">
-                  {/* Desktop Table */}
-                  <table
-                    data-tour="assets-table"
-                    className="hidden lg:table w-full text-left"
-                  >
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-5 py-4">Asset Identity</th>
-                        {unitScope !== "current" && <th className="px-5 py-4">Unit</th>}
-                        <th className="px-5 py-4">Owning Dept</th>
-                        <th className="px-5 py-4">Assigned Dept</th>
-                        <th className="px-5 py-4 text-center">Batch Qty</th>
-                        <th className="px-5 py-4 text-right">Unit Price</th>
-                        <th className="px-5 py-4">Location</th>
-                        <th className="px-5 py-4">Status</th>
-                        <th className="px-5 py-4 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {displayUnitRows.map(
-                        ({ asset, rowKey, unitCode, unitSerial }) => (
-                          <tr
-                            key={rowKey}
-                            className="hover:bg-slate-50/50 transition-all group"
-                          >
-                            <td className="px-5 py-4 align-top max-w-[250px] xl:max-w-[350px]">
-                              <span className="text-[10px] font-pmedium text-slate-600 mb-1.5 inline-block">
-                                {unitCode}
-                              </span>
-                              <div
-                                className="font-pmedium text-[#0F172A] text-[13px] sm:text-[14px]"
-                                title={asset.name}
-                              >
-                                {asset.name}
-                              </div>
-                              <div className="text-[11px] sm:text-[12px] text-slate-500 mt-1 flex items-center gap-1.5">
-                                {getCategoryIcon(asset.category)}{" "}
-                                {asset.category}
-                              </div>
-                              {unitSerial ? (
-                                <div className="text-[10px] text-slate-400 mt-0.5">
-                                  SN: {unitSerial}
-                                </div>
-                              ) : null}
-                            </td>
-                            {unitScope !== "current" && (
-                              <td className="px-5 py-4 align-top text-[12px] text-slate-600">
-                                {asset.unitName || "—"}
-                              </td>
-                            )}
-                            <td className="px-5 py-4 align-top">
-                              <span className="inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-pmedium text-[#0F172A]">
-                                <Building2
-                                  size={12}
-                                  className="text-slate-400"
-                                />{" "}
-                                {asset.department || "--"}
-                              </span>
-                            </td>
-                            <td className="px-5 py-4 align-top min-w-[200px]">
-                              {asset.allocations.length > 0 ? (
-                                <span className="text-[12px] sm:text-[13px] font-pmedium text-[#0F172A]">
-                                  {asset.allocations
-                                    .map(
-                                      (allocation) =>
-                                        `${allocation.department || asset.department || "--"} (${allocation.quantity} unit${allocation.quantity > 1 ? "s" : ""})`,
-                                    )
-                                    .join(", ")}
-                                </span>
-                              ) : (
-                                <span className="text-[12px] text-slate-400">
-                                  Not allocated
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-5 py-4 align-top text-center">
-                              <div className="inline-flex flex-col rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
-                                <span className="text-[12px] font-pmedium text-slate-900">
-                                  {asset.quantity} total
-                                </span>
-                                <span className="text-[10px] text-emerald-600">
-                                  {asset.availableQuantity} available
-                                </span>
-                              </div>
-                            </td>
-                            <td className="px-5 py-4 align-top text-right">
-                              <span className="text-[12px] font-pmedium text-slate-700">
-                                {asset.unitPrice && asset.unitPrice !== "-"
-                                  ? formatCurrency(asset.unitPrice)
-                                  : "--"}
-                              </span>
-                            </td>
-                            <td className="px-5 py-4 align-top">
-                              <span className="inline-flex items-center gap-1 text-[12px] font-pmedium text-slate-700 bg-slate-50 border border-slate-100 px-2 py-1.5 rounded-lg shadow-sm">
-                                <MapPin size={12} className="text-slate-400" />{" "}
-                                {asset.location}
-                              </span>
-                            </td>
-                            <td className="px-5 py-4 align-top">
-                              {getStatusBadge(asset.status)}
-                            </td>
-                            <td className="px-5 py-4 align-top text-center">
-                              <div className="flex items-center justify-center gap-1.5">
-                                <button
-                                  onClick={() => setViewingAsset(asset)}
-                                  className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                                  title="View"
-                                >
-                                  <Eye size={15} strokeWidth={2.5} />
-                                </button>
-                                {canManageAssets &&
-                                  canManageAssignedAsset(asset) && (
-                                    <button
-                                      onClick={() => openEditAsset(asset)}
-                                      className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all"
-                                      title="Edit"
-                                    >
-                                      <Pencil size={15} strokeWidth={2.5} />
-                                    </button>
-                                  )}
-                                {canManageAssets && canTransferAsset(asset) && (
-                                  <button
-                                    onClick={() => openTransferAsset(asset)}
-                                    className="p-1.5 bg-slate-100 text-slate-600 hover:bg-indigo-100 hover:text-indigo-700 rounded-lg transition-all"
-                                    title={
-                                      canActAsOwnerFor(asset)
-                                        ? "Transfer"
-                                        : "Assign Employee"
-                                    }
-                                  >
-                                    <ArrowRightLeft
-                                      size={15}
-                                      strokeWidth={2.5}
-                                    />
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ),
-                      )}
-                      {displayedAssets.length > 0 &&
-                        assetsPagination.page < assetsPagination.totalPages && (
-                          <tr>
-                            <td
-                              colSpan={8}
-                              ref={assetsLoadMoreSentinelRef}
-                              className="py-6 text-center text-[11px] font-pmedium text-slate-400"
-                            >
-                              {isLoadingMoreAssets && (
-                                <span className="inline-flex items-center gap-1.5">
-                                  <Loader2 size={14} className="animate-spin" />{" "}
-                                  Loading more assets...
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        )}
-                    </tbody>
-                  </table>
-
-                  {/* Mobile Cards */}
-                  <div
-                    data-tour="assets-table"
-                    className="flex flex-col gap-3 lg:hidden p-3 sm:p-4 bg-slate-50/30"
-                  >
-                    {displayUnitRows.map(
-                      ({ asset, rowKey, unitCode, unitSerial }) => (
-                        <div
-                          key={rowKey}
-                          className={`bg-white border p-4 sm:p-5 rounded-[20px] shadow-sm flex flex-col gap-3 transition-all ${asset.status === "Maintenance" ? "border-amber-200 bg-amber-50/10" : "border-slate-200/60"}`}
-                        >
-                          <div className="flex justify-between items-start gap-3">
-                            <div className="flex-1 flex flex-col gap-1.5">
-                              <span className="text-[10px] font-pmedium text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded w-max border border-blue-100">
-                                {unitCode}
-                              </span>
-                              <h3 className="font-pmedium text-[#0F172A] text-[13px] sm:text-[14px]">
-                                {asset.name}
-                              </h3>
-                              <p className="text-[12px] text-slate-500 font-pmedium flex items-center gap-1.5">
-                                {getCategoryIcon(asset.category)}{" "}
-                                {asset.category}
-                              </p>
-                              {unitSerial ? (
-                                <p className="text-[10px] text-slate-400">
-                                  SN: {unitSerial}
-                                </p>
-                              ) : null}
-                            </div>
-                            <div className="flex flex-col items-end gap-1 shrink-0">
-                              {getStatusBadge(asset.status)}
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100 mt-1">
-                            <div>
-                              <span className={statusPillClass("Owning Dept")}>
-                                Owning Dept
-                              </span>
-                              <span
-                                className="text-[11px] font-pmedium text-[#0F172A] truncate flex items-center gap-1"
-                                title={asset.department}
-                              >
-                                <Building2
-                                  size={10}
-                                  className="text-slate-400 shrink-0"
-                                />{" "}
-                                {asset.department || "--"}
-                              </span>
-                            </div>
-                            <div>
-                              <span
-                                className={statusPillClass("Assigned Dept")}
-                              >
-                                Assigned Dept
-                              </span>
-                              <span className="text-[11px] font-pmedium text-[#2563EB] flex items-start gap-1">
-                                <Building2
-                                  size={10}
-                                  className="mt-0.5 text-blue-400 shrink-0"
-                                />
-                                <span>
-                                  {asset.allocations[0]?.department ||
-                                    "Not allocated"}
-                                  {asset.allocations[0]?.user ? (
-                                    <small className="block text-[9px] text-slate-500">
-                                      {asset.allocations[0].user}
-                                    </small>
-                                  ) : null}
-                                </span>
-                              </span>
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-4 gap-2 rounded-xl border border-slate-100 bg-white p-2 text-center">
-                            <div>
-                              <span className="block text-[9px] uppercase text-slate-400">
-                                Total
-                              </span>
-                              <span className="text-[12px] font-pmedium">
-                                {asset.quantity}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="block text-[9px] uppercase text-slate-400">
-                                Allocated
-                              </span>
-                              <span className="text-[12px] font-pmedium text-blue-600">
-                                {asset.allocatedQuantity}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="block text-[9px] uppercase text-slate-400">
-                                Available
-                              </span>
-                              <span className="text-[12px] font-pmedium text-emerald-600">
-                                {asset.availableQuantity}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="block text-[9px] uppercase text-slate-400">
-                                Unit Price
-                              </span>
-                              <span className="text-[12px] font-pmedium">
-                                {asset.unitPrice && asset.unitPrice !== "-"
-                                  ? formatCurrency(asset.unitPrice)
-                                  : "--"}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 bg-white p-2 rounded-lg border border-slate-100 shadow-sm">
-                            <MapPin
-                              size={12}
-                              className="text-slate-400 shrink-0"
-                            />
-                            <span className="text-[10px] sm:text-[11px] font-pmedium text-slate-600 truncate">
-                              {asset.location}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 mt-1 border-t border-slate-100/60 pt-3">
-                            {canManageAssets && canTransferAsset(asset) && (
-                              <button
-                                onClick={() => openTransferAsset(asset)}
-                                className="flex-1 justify-center px-3 py-2 bg-slate-50 border border-slate-200 text-indigo-600 rounded-xl font-pmedium text-[10px] uppercase shadow-sm hover:shadow-md hover:border-indigo-200 hover:bg-white transition-all flex items-center gap-1.5"
-                              >
-                                <ArrowRightLeft size={13} strokeWidth={2} />{" "}
-                                {canActAsOwnerFor(asset)
-                                  ? "Transfer"
-                                  : "Assign"}
-                              </button>
-                            )}
-                            {canManageAssets &&
-                              canManageAssignedAsset(asset) && (
-                                <button
-                                  onClick={() => openEditAsset(asset)}
-                                  className="flex-1 justify-center px-3 py-2 bg-white border border-slate-200 text-amber-700 rounded-xl font-pmedium text-[10px] uppercase shadow-sm hover:shadow-md hover:border-amber-200 hover:bg-amber-50 transition-all flex items-center gap-1.5"
-                                >
-                                  <Pencil size={13} strokeWidth={2} /> Edit
-                                </button>
-                              )}
-                            <button
-                              onClick={() => setViewingAsset(asset)}
-                              className="flex-1 justify-center px-3 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl font-pmedium text-[10px] uppercase shadow-sm hover:shadow-md hover:border-blue-200 hover:text-[#2563EB] transition-all flex items-center gap-1.5"
-                            >
-                              <Eye size={14} strokeWidth={2} /> View
-                            </button>
-                          </div>
-                        </div>
-                      ),
-                    )}
-                    {displayedAssets.length > 0 &&
-                      assetsPagination.page < assetsPagination.totalPages && (
-                        <div
-                          ref={assetsLoadMoreSentinelMobileRef}
-                          className="py-4 text-center text-[11px] font-pmedium text-slate-400"
-                        >
-                          {isLoadingMoreAssets && (
-                            <span className="inline-flex items-center gap-1.5">
-                              <Loader2 size={14} className="animate-spin" />{" "}
-                              Loading more assets...
-                            </span>
-                          )}
-                        </div>
-                      )}
-                  </div>
-
-                  {displayedAssets.length === 0 && (
-                    <div className="text-center py-20 px-4">
-                      <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-50 mb-4 border border-slate-100">
-                        <Box className="text-slate-400" size={24} />
-                      </div>
-                      <p className="text-slate-500 font-pmedium mb-1">
-                        No assets found
-                      </p>
-                      <p className="text-slate-400 text-[13px]">
-                        Try adjusting your filters or search terms.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {assetsPagination.total > assets.length && (
-                  <div className="flex items-center justify-center border-t border-slate-100/70 bg-white/70 px-4 py-3">
-                    <p className="text-[11px] font-pmedium text-slate-500">
-                      Showing {assets.length} of {assetsPagination.total} assets
-                      — scroll down to load more.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+          <AssetsSkeleton />
         </PageFrame>
+      </div>
+    );
+  }
+
+  const totalUnits = assetSummary
+    ? assetSummary.totalQuantity
+    : statsBase.reduce((sum, asset) => sum + asset.quantity, 0);
+  const allocatedUnits = assetSummary
+    ? assetSummary.totalAllocatedQuantity
+    : statsBase.reduce((sum, asset) => sum + asset.allocatedQuantity, 0);
+  const maintenanceCount = statsBase.filter((t) => t.status === "Maintenance").length;
+  const decommissionedCount = statsBase.filter((t) => t.status === "Decommissioned").length;
+  const assetSummaryCards: MetricCard[] = [
+    { label: "Total Units", value: totalUnits, note: "Every asset unit on record", badge: "All", progress: 100, icon: Box, tone: "slate" },
+    { label: "Allocated Units", value: allocatedUnits, note: "Units currently allocated", badge: allocatedUnits ? "Allocated" : "None", progress: shareOf(allocatedUnits, totalUnits), icon: ShieldCheck, tone: "emerald" },
+    { label: "In Maintenance", value: maintenanceCount, note: "Asset lines under maintenance", badge: maintenanceCount ? "Action" : "Clear", progress: shareOf(maintenanceCount, statsBase.length), icon: Wrench, tone: "amber" },
+    { label: "Decommissioned", value: decommissionedCount, note: "Asset lines decommissioned", badge: decommissionedCount ? "Retired" : "Clear", progress: shareOf(decommissionedCount, statsBase.length), icon: Box, tone: "slate" },
+  ];
+
+  const assetColumns: DataColumn<AssetUnitRow>[] = [
+    {
+      key: "code",
+      header: "Asset Code",
+      className: "min-w-[140px]",
+      render: (row) => (
+        <span className="text-[11px] font-pmedium text-[#2563EB]">{row.unitCode}</span>
+      ),
+    },
+    {
+      key: "asset",
+      header: "Asset",
+      className: "min-w-[190px]",
+      render: (row) => (
+        <div className="max-w-[240px] truncate text-[13px] font-pmedium text-[#0F172A]" title={row.asset.name}>
+          {row.asset.name}
+        </div>
+      ),
+    },
+    {
+      key: "category",
+      header: "Category",
+      className: "min-w-[150px]",
+      render: (row) => (
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-600">
+          {getCategoryIcon(row.asset.category)} {row.asset.category || "--"}
+        </span>
+      ),
+    },
+    {
+      key: "serial",
+      header: "Serial No.",
+      className: "min-w-[145px]",
+      render: (row) => (
+        <span className="text-[11px] text-slate-600">{row.unitSerial || "--"}</span>
+      ),
+    },
+    ...(unitScope !== "current"
+      ? [{ key: "unit", header: "Unit", render: (row: AssetUnitRow) => row.asset.unitName || "—" }]
+      : []),
+    {
+      key: "owningDept",
+      header: "Owning Dept",
+      className: "min-w-[170px]",
+      render: (row) => (
+        <span className="inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-pmedium text-[#0F172A]">
+          <Building2 size={12} className="text-slate-400" /> {row.asset.department || "--"}
+        </span>
+      ),
+    },
+    {
+      key: "assignedDept",
+      header: "Assigned Dept",
+      className: "min-w-[220px] whitespace-normal",
+      render: (row) =>
+        row.asset.allocations.length > 0 ? (
+          <span className="text-[12px] sm:text-[13px] font-pmedium text-[#0F172A]">
+            {row.asset.allocations
+              .map((allocation) => `${allocation.department || row.asset.department || "--"} (${allocation.quantity} unit${allocation.quantity > 1 ? "s" : ""})`)
+              .join(", ")}
+          </span>
+        ) : (
+          <span className="text-[12px] text-slate-400">Not allocated</span>
+        ),
+    },
+    {
+      key: "quantity",
+      header: "Total Qty",
+      className: "text-center",
+      render: (row) => (
+        <span className="tabular-nums text-[12px] font-pmedium text-slate-900">{row.asset.quantity}</span>
+      ),
+    },
+    {
+      key: "available",
+      header: "Available",
+      className: "text-center",
+      render: (row) => (
+        <span className="tabular-nums text-[12px] font-pmedium text-emerald-700">{row.asset.availableQuantity}</span>
+      ),
+    },
+    {
+      key: "unitPrice",
+      header: "Unit Price",
+      className: "text-right",
+      render: (row) => (
+        <span className="text-[12px] font-pmedium text-slate-700">
+          {row.asset.unitPrice && row.asset.unitPrice !== "-" ? formatCurrency(row.asset.unitPrice) : "--"}
+        </span>
+      ),
+    },
+    {
+      key: "location",
+      header: "Location",
+      render: (row) => (
+        <span className="inline-flex items-center gap-1 text-[12px] font-pmedium text-slate-700 bg-slate-50 border border-slate-100 px-2 py-1.5 rounded-lg shadow-sm">
+          <MapPin size={12} className="text-slate-400" /> {row.asset.location}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (row) => getStatusBadge(row.asset.status),
+    },
+  ];
+
+  return (
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="assets-header"
+          icon={Box}
+          title={pageTitle}
+          subtitle={pageDescription}
+          actions={
+            <div className="flex items-center gap-2 flex-wrap">
+              {isFounderScope && (
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+              )}
+              {canAddAssets && (
+                <button
+                  type="button"
+                  data-tour="assets-bulk-upload"
+                  onClick={openBulkAssetModal}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
+                >
+                  <UploadCloud size={15} className="text-blue-500" /> Bulk upload
+                </button>
+              )}
+              <ReportExportButton onClick={() => setShowExportModal(true)} />
+            </div>
+          }
+        />
+
+        {!fixedAssetModule && (
+          <div
+            data-tour="assets-module-tabs"
+            className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
+          >
+            <button
+              type="button"
+              className="flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all bg-[#2563EB] text-white shadow-sm"
+            >
+              Assets
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveModule("requests")}
+              className="flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+            >
+              Asset Requests
+            </button>
+          </div>
+        )}
+
+        {errorMessage ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+            {errorMessage}
+          </div>
+        ) : null}
+
+        <MetricCardGrid tourId="assets-summary" columns={4} cards={assetSummaryCards} />
+
+        <DataTable
+          tableTourId="assets-table"
+          searchTourId="assets-search"
+          rows={displayUnitRows}
+          rowKey={(row) => row.rowKey}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search assets..."
+          emptyText="No assets found. Try adjusting your filters or search terms."
+          emptyIcon={Box}
+          paginate={false}
+          filters={
+            <div data-tour="assets-status-filter" className="flex flex-wrap items-center gap-2">
+              <select
+                value={statusFilter}
+                onChange={(e: ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
+                aria-label="Filter by status"
+                className={selectClass}
+              >
+                <option value="All">All Statuses</option>
+                <option value="Active">Active</option>
+                <option value="Maintenance">In Maintenance</option>
+                <option value="Decommissioned">Decommissioned</option>
+              </select>
+              <select
+                data-tour="assets-department-filter"
+                value={selectedDeptFilter}
+                onChange={(e: ChangeEvent<HTMLSelectElement>) => setSelectedDeptFilter(e.target.value)}
+                aria-label="Filter by department"
+                className={selectClass}
+              >
+                <option value="All">All Departments</option>
+                {availableDepartments.map((dept) => (
+                  <option key={dept} value={dept}>{dept}</option>
+                ))}
+              </select>
+            </div>
+          }
+          toolbarActions={
+            canAddAssets ? (
+              <button
+                type="button"
+                data-tour="assets-add-btn"
+                onClick={openAddAsset}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
+              >
+                <Plus size={13} strokeWidth={3} /> Add asset
+              </button>
+            ) : undefined
+          }
+          columns={assetColumns}
+          actions={(row) => {
+            const asset = row.asset;
+            return (
+              <>
+                <button
+                  onClick={() => setViewingAsset(asset)}
+                  className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+                  title="View"
+                >
+                  <Eye size={15} strokeWidth={2.5} />
+                </button>
+                {canManageAssets && canManageAssignedAsset(asset) && (
+                  <button
+                    onClick={() => openEditAsset(asset)}
+                    className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-amber-100 hover:text-amber-700"
+                    title="Edit"
+                  >
+                    <Pencil size={15} strokeWidth={2.5} />
+                  </button>
+                )}
+                {canManageAssets && canTransferAsset(asset) && (
+                  <button
+                    onClick={() => openTransferAsset(asset)}
+                    className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-indigo-100 hover:text-indigo-700"
+                    title={canActAsOwnerFor(asset) ? "Transfer" : "Assign Employee"}
+                  >
+                    <ArrowRightLeft size={15} strokeWidth={2.5} />
+                  </button>
+                )}
+              </>
+            );
+          }}
+        />
+
+        {displayedAssets.length > 0 && assetsPagination.page < assetsPagination.totalPages && (
+          <div ref={assetsLoadMoreSentinelRef} className="py-4 text-center text-[11px] font-pmedium text-slate-400">
+            {isLoadingMoreAssets && (
+              <span className="inline-flex items-center gap-1.5">
+                <Loader2 size={14} className="animate-spin" /> Loading more assets...
+              </span>
+            )}
+          </div>
+        )}
+        {assetsPagination.total > assets.length && (
+          <div className="flex items-center justify-center rounded-2xl border border-slate-100/70 bg-white/70 px-4 py-3">
+            <p className="text-[11px] font-pmedium text-slate-500">
+              Showing {assets.length} of {assetsPagination.total} assets — scroll down to load more.
+            </p>
+          </div>
+        )}
+      </PageShell>
 
         <BulkUploadModal
           open={bulkAssetModal}
@@ -4450,7 +4162,6 @@ export function AssetsPage() {
             </div>
           </div>
         )}
-      </div>
 
       <ExportReportModal
         isOpen={showExportModal}

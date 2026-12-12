@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import ModuleHeader from "../../../components/page/ModuleHeader";
+import DataTable, { type DataColumn } from "../../../components/page/DataTable";
 import { toast } from "sonner";
 import { MdVerified } from "react-icons/md";
 import {
@@ -250,21 +252,81 @@ const VerifyBusiness = () => {
     return "Enable - submit this business for verification";
   };
 
-  return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          {/* HEADER */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Verify Business
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Get a blue verified badge on your active, public Nomads listings.
-              </p>
+  const listingColumns: DataColumn<any>[] = [
+    {
+      key: "srNo",
+      header: "Sr No",
+      className: "whitespace-nowrap",
+      render: (_item, index) => <span className="text-[12px] font-pmedium text-slate-400">{index + 1}</span>,
+    },
+    {
+      key: "companyName",
+      header: "Company Name",
+      className: "whitespace-nowrap",
+      render: (item) => {
+        const badgeVisible = item.verifiedBadgeVisible ?? (item.isVerified && !item.verifiedBadgeHidden);
+        return (
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-[9px] font-pmedium text-white shadow-sm">
+              {getInitials(item.companyName)}
             </div>
+            <p className="flex items-center gap-1 text-[12px] font-pmedium text-slate-900">
+              {item.companyName || "—"}
+              {badgeVisible && (
+                <span
+                  title={item.verificationExpiresAt ? `Verified · expires ${formatDate(item.verificationExpiresAt)}` : "Verified"}
+                  className="inline-flex items-center"
+                >
+                  <MdVerified size={14} className="text-[#1d9bf0]" />
+                </span>
+              )}
+            </p>
           </div>
+        );
+      },
+    },
+    { key: "companyTitle", header: "Title", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium text-slate-600">{item.companyTitle || "—"}</span> },
+    { key: "companyType", header: "Type", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium capitalize text-slate-600">{item.companyType || "—"}</span> },
+    { key: "country", header: "Country", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium text-slate-600">{item.country || "—"}</span> },
+    { key: "state", header: "State", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium text-slate-600">{item.state || "—"}</span> },
+    { key: "city", header: "City", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium text-slate-600">{item.city || "—"}</span> },
+    {
+      key: "masterStatus",
+      header: "Master Status",
+      className: "whitespace-nowrap",
+      render: (item) => <span className={statusPillClass(item.isActive ? "Active" : "Inactive")}>{item.isActive ? "Active" : "Inactive"}</span>,
+    },
+    {
+      key: "visibility",
+      header: "Visibility",
+      className: "whitespace-nowrap",
+      render: (item) => <span className={statusPillClass(item.isPublic ? "Active" : "Inactive")}>{item.isPublic ? "Active" : "Inactive"}</span>,
+    },
+  ];
+
+  const historyColumns: DataColumn<any>[] = [
+    { key: "date", header: "Date", render: (entry) => <span className="text-[12px] font-pmedium text-slate-700">{formatDate(entry.paidAt)}</span> },
+    { key: "type", header: "Type", render: (entry) => <span className="text-[12px] font-pmedium capitalize text-slate-700">{entry.changeType}</span> },
+    { key: "plan", header: "Plan", render: (entry) => <span className="text-[12px] font-pmedium text-slate-700">{tierLabel(entry.tier)}</span> },
+    { key: "amount", header: "Amount", render: (entry) => <span className="text-[12px] font-pmedium text-slate-700">${entry.amount}</span> },
+    {
+      key: "invoice",
+      header: "Invoice",
+      render: (entry) =>
+        entry.hostedInvoiceUrl || entry.invoicePdfUrl ? (
+          <a href={entry.hostedInvoiceUrl || entry.invoicePdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 underline">
+            Invoice <ExternalLink size={11} />
+          </a>
+        ) : (
+          <span className="text-slate-400">--</span>
+        ),
+    },
+  ];
+
+  return (
+    <>
+      <PageShell>
+        <ModuleHeader icon={BadgeCheck} title="Verify Business" subtitle="Get a blue verified badge on your active, public Nomads listings." />
 
           {isPending ? (
             <div className="flex justify-center py-16">
@@ -341,195 +403,90 @@ const VerifyBusiness = () => {
               </div>
 
               {tab === "listings" && (
-                <div className="bg-white rounded-2xl border border-slate-100 shadow-sm flex flex-col overflow-hidden">
-                  <div className="overflow-x-auto flex-1">
-                    <table className="w-full text-left min-w-[1180px]">
-                      <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                        <tr>
-                          <th className="px-5 py-4 whitespace-nowrap">Sr No</th>
-                          <th className="px-5 py-4 whitespace-nowrap">Company Name</th>
-                          <th className="px-5 py-4 whitespace-nowrap">Title</th>
-                          <th className="px-5 py-4 whitespace-nowrap">Type</th>
-                          <th className="px-5 py-4 whitespace-nowrap">Country</th>
-                          <th className="px-5 py-4 whitespace-nowrap">State</th>
-                          <th className="px-5 py-4 whitespace-nowrap">City</th>
-                          <th className="px-5 py-4 whitespace-nowrap">Master Status</th>
-                          <th className="px-5 py-4 whitespace-nowrap">Visibility</th>
-                          <th className="px-5 py-4 text-center whitespace-nowrap">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100/60">
-                        {listings.length === 0 ? (
-                          <tr>
-                            <td colSpan={10} className="px-6 py-16 text-center">
-                              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-[#2563EB] mx-auto">
-                                <Target size={28} />
-                              </div>
-                              <p className="text-[15px] font-pmedium text-slate-900">No listings to verify yet</p>
-                              <p className="mx-auto mt-2 max-w-md text-[12px] font-pmedium leading-relaxed text-slate-500">
-                                Verification applies to your active, public Nomads listings. Add a listing, then activate and publish it to enable verification.
-                              </p>
-                              <div className="mt-5 flex justify-center">
-                                <Link to="/key-apps/nomad-listings" className={EMPTY_PRIMARY_ACTION_CLASS}>
-                                  <Layers size={14} /> Manage Listings
-                                </Link>
-                              </div>
-                            </td>
-                          </tr>
+                <DataTable
+                  compact
+                  columns={listingColumns}
+                  rows={listings}
+                  rowKey={(item: any) => String(item._id || item.businessId)}
+                  emptyText="Verification applies to your active, public Nomads listings. Add a listing, then activate and publish it to enable verification."
+                  emptyIcon={Target}
+                  actions={(item: any) => {
+                    const eligible = item.isActive && item.isPublic;
+                    const badgeVisible = item.verifiedBadgeVisible ?? (item.isVerified && !item.verifiedBadgeHidden);
+                    const isMutatingThisRow =
+                      (badgeVisibilityMutation.isPending && badgeVisibilityMutation.variables?.businessId === item.businessId) ||
+                      (firstPaymentDue && !item.isVerified && payMutation.isPending);
+                    const pendingReview = !item.isVerified && reqStatus === "pending";
+                    return (
+                      <>
+                        {item.isActive && item.isPublic && getLiveListingUrl(item) ? (
+                          <a
+                            href={getLiveListingUrl(item)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Open this listing live on wono.co"
+                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-all"
+                          >
+                            <ExternalLink size={15} strokeWidth={2.5} />
+                          </a>
+                        ) : null}
+                        {!eligible ? (
+                          <span title="Not eligible - activate and publish this listing first" className="inline-flex p-1.5 text-slate-300">
+                            <Ban size={15} strokeWidth={2.5} />
+                          </span>
                         ) : (
-                          listings.map((item: any, idx: number) => {
-                            const eligible = item.isActive && item.isPublic;
-                            const badgeVisible =
-                              item.verifiedBadgeVisible ??
-                              (item.isVerified && !item.verifiedBadgeHidden);
-                            const isMutatingThisRow =
-                              (badgeVisibilityMutation.isPending &&
-                                badgeVisibilityMutation.variables?.businessId === item.businessId) ||
-                              (firstPaymentDue && !item.isVerified && payMutation.isPending);
-                            const pendingReview = !item.isVerified && reqStatus === "pending";
-
-                            return (
-                              <tr
-                                key={item._id || item.businessId || idx}
-                                className="hover:bg-slate-50/50 transition-colors group"
+                          <>
+                            {badgeVisible ? (
+                              <button
+                                type="button"
+                                disabled={isMutatingThisRow}
+                                onClick={() => handleDisableClick(item)}
+                                title="Disable - hide the verified badge on this listing"
+                                aria-label="Disable verified badge"
+                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-all disabled:opacity-50"
                               >
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                  <span className="text-[12px] font-pmedium text-slate-400">{idx + 1}</span>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                  <div className="flex items-center gap-2.5">
-                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-[9px] font-pmedium text-white shadow-sm">
-                                      {getInitials(item.companyName)}
-                                    </div>
-                                    <div>
-                                      <p className="text-[12px] font-pmedium text-slate-900 flex items-center gap-1">
-                                        {item.companyName || "—"}
-                                        {badgeVisible && (
-                                          <span
-                                            title={
-                                              item.verificationExpiresAt
-                                                ? `Verified · expires ${formatDate(item.verificationExpiresAt)}`
-                                                : "Verified"
-                                            }
-                                            className="inline-flex items-center"
-                                          >
-                                            <MdVerified size={14} className="text-[#1d9bf0]" />
-                                          </span>
-                                        )}
-                                      </p>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                  <span className="text-[12px] font-pmedium text-slate-600">{item.companyTitle || "—"}</span>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                  <span className="text-[12px] font-pmedium text-slate-600 capitalize">{item.companyType || "—"}</span>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                  <span className="text-[12px] font-pmedium text-slate-600">{item.country || "—"}</span>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                  <span className="text-[12px] font-pmedium text-slate-600">{item.state || "—"}</span>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                  <span className="text-[12px] font-pmedium text-slate-600">{item.city || "—"}</span>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                  <span className={statusPillClass(item.isActive ? "Active" : "Inactive")}>
-                                    {item.isActive ? "Active" : "Inactive"}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap">
-                                  <span className={statusPillClass(item.isPublic ? "Active" : "Inactive")}>
-                                    {item.isPublic ? "Active" : "Inactive"}
-                                  </span>
-                                </td>
-                                <td className="px-5 py-4 whitespace-nowrap text-center">
-                                  <div className="inline-flex items-center justify-center gap-1.5">
-                                    {item.isActive && item.isPublic && getLiveListingUrl(item) ? (
-                                      <a
-                                        href={getLiveListingUrl(item)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        title="Open this listing live on wono.co"
-                                        className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-all"
-                                      >
-                                        <ExternalLink size={15} strokeWidth={2.5} />
-                                      </a>
-                                    ) : null}
-                                    {!eligible ? (
-                                      <span
-                                        title="Not eligible - activate and publish this listing first"
-                                        className="inline-flex p-1.5 text-slate-300"
-                                      >
-                                        <Ban size={15} strokeWidth={2.5} />
-                                      </span>
-                                    ) : (
-                                      <>
-                                      {badgeVisible ? (
-                                        <button
-                                          type="button"
-                                          disabled={isMutatingThisRow}
-                                          onClick={() => handleDisableClick(item)}
-                                          title="Disable - hide the verified badge on this listing"
-                                          aria-label="Disable verified badge"
-                                          className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-all disabled:opacity-50"
-                                        >
-                                          {isMutatingThisRow ? (
-                                            <Loader2 size={15} className="animate-spin" />
-                                          ) : (
-                                            <BadgeX size={15} strokeWidth={2.5} />
-                                          )}
-                                        </button>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          disabled={isMutatingThisRow}
-                                          onClick={() => handleEnableClick(item)}
-                                          title={enableTitle(item)}
-                                          aria-label={enableTitle(item)}
-                                          className={`p-1.5 rounded-lg transition-all disabled:opacity-50 ${
-                                            pendingReview
-                                              ? "bg-amber-50 text-amber-600 hover:bg-amber-100"
-                                              : "bg-blue-50 text-[#2563EB] hover:bg-blue-100"
-                                          }`}
-                                        >
-                                          {isMutatingThisRow ? (
-                                            <Loader2 size={15} className="animate-spin" />
-                                          ) : pendingReview ? (
-                                            <Clock size={15} strokeWidth={2.5} />
-                                          ) : firstPaymentDue && !item.isVerified ? (
-                                            <CreditCard size={15} strokeWidth={2.5} />
-                                          ) : (
-                                            <BadgeCheck size={15} strokeWidth={2.5} />
-                                          )}
-                                        </button>
-                                      )}
-                                      {item.isVerified && (
-                                        <button
-                                          type="button"
-                                          disabled={isMutatingThisRow}
-                                          onClick={() => openPlanModal()}
-                                          title="Renew / Change Plan"
-                                          aria-label="Renew or change plan"
-                                          className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all disabled:opacity-50"
-                                        >
-                                          <RefreshCw size={15} strokeWidth={2.5} />
-                                        </button>
-                                      )}
-                                      </>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })
+                                {isMutatingThisRow ? <Loader2 size={15} className="animate-spin" /> : <BadgeX size={15} strokeWidth={2.5} />}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isMutatingThisRow}
+                                onClick={() => handleEnableClick(item)}
+                                title={enableTitle(item)}
+                                aria-label={enableTitle(item)}
+                                className={`p-1.5 rounded-lg transition-all disabled:opacity-50 ${
+                                  pendingReview ? "bg-amber-50 text-amber-600 hover:bg-amber-100" : "bg-blue-50 text-[#2563EB] hover:bg-blue-100"
+                                }`}
+                              >
+                                {isMutatingThisRow ? (
+                                  <Loader2 size={15} className="animate-spin" />
+                                ) : pendingReview ? (
+                                  <Clock size={15} strokeWidth={2.5} />
+                                ) : firstPaymentDue && !item.isVerified ? (
+                                  <CreditCard size={15} strokeWidth={2.5} />
+                                ) : (
+                                  <BadgeCheck size={15} strokeWidth={2.5} />
+                                )}
+                              </button>
+                            )}
+                            {item.isVerified && (
+                              <button
+                                type="button"
+                                disabled={isMutatingThisRow}
+                                onClick={() => openPlanModal()}
+                                title="Renew / Change Plan"
+                                aria-label="Renew or change plan"
+                                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all disabled:opacity-50"
+                              >
+                                <RefreshCw size={15} strokeWidth={2.5} />
+                              </button>
+                            )}
+                          </>
                         )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                      </>
+                    );
+                  }}
+                />
               )}
 
               {tab === "status" && (
@@ -721,68 +678,18 @@ const VerifyBusiness = () => {
               )}
 
               {tab === "history" && (
-                <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                  {isHistoryPending ? (
-                    <div className="flex justify-center py-12">
-                      <Loader2 className="animate-spin text-slate-300" size={24} />
-                    </div>
-                  ) : paidHistory.length === 0 ? (
-                    <p className="text-slate-400 font-pmedium text-center py-12">
-                      No payments yet.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left min-w-[640px]">
-                        <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                          <tr>
-                            <th className="px-5 py-4">Date</th>
-                            <th className="px-5 py-4">Type</th>
-                            <th className="px-5 py-4">Plan</th>
-                            <th className="px-5 py-4">Amount</th>
-                            <th className="px-5 py-4">Invoice</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100/60">
-                          {paidHistory.map((entry: any) => (
-                            <tr key={entry._id}>
-                              <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700">
-                                {formatDate(entry.paidAt)}
-                              </td>
-                              <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700 capitalize">
-                                {entry.changeType}
-                              </td>
-                              <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700">
-                                {tierLabel(entry.tier)}
-                              </td>
-                              <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700">
-                                ${entry.amount}
-                              </td>
-                              <td className="px-5 py-4 text-[12px] font-pmedium">
-                                {entry.hostedInvoiceUrl || entry.invoicePdfUrl ? (
-                                  <a
-                                    href={entry.hostedInvoiceUrl || entry.invoicePdfUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-blue-600 underline inline-flex items-center gap-1"
-                                  >
-                                    Invoice <ExternalLink size={11} />
-                                  </a>
-                                ) : (
-                                  <span className="text-slate-400">--</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
+                <DataTable
+                  compact
+                  loading={isHistoryPending}
+                  columns={historyColumns}
+                  rows={paidHistory}
+                  rowKey={(entry: any) => String(entry._id)}
+                  emptyText="No payments yet."
+                />
               )}
             </>
           )}
-        </div>
-      </PageFrame>
+      </PageShell>
 
       {formOpen && overview ? (
         <VerifyBusinessForm
@@ -806,7 +713,7 @@ const VerifyBusiness = () => {
           onClose={() => setPlanModalOpen(false)}
         />
       ) : null}
-    </div>
+    </>
   );
 };
 

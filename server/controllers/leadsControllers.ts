@@ -7,6 +7,7 @@ import WebsiteLead from "../models/WebsiteLead.js";
 import VisitorLog from "../models/VisitorLog.js";
 import { buildBadgeNo, buildVisitorCode } from "../utils/visitorCodes.js";
 import HostUser from "../models/HostUser.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 import { Resource } from "../models/Resource.js";
 import { MeetingRoomBooking } from "../models/MeetingRoomBooking.js";
 import { RoomStayBooking, ROOM_STAY_OPEN_STATUSES } from "../models/RoomStayBooking.js";
@@ -1339,9 +1340,9 @@ export const getLeads = async (req, res, next) => {
     const search = sanitizeValue(req.query?.search);
     const limit = req.query?.limit;
     const isNomadsScope = leadScope === "nomads";
-    const requestedWorkspaceId =
-      sanitizeValue(req.query?.workspaceId) ||
-      sanitizeValue(req.workspaceMembership?.workspace);
+    const requestedWorkspaceId = sanitizeValue(req.query?.workspaceId)
+      ? sanitizeValue(await resolveRequestedWorkspaceId(req))
+      : sanitizeValue(req.workspaceMembership?.workspace);
     const requestedCompanyId = sanitizeValue(req.query?.companyId);
 
     // Website leads use workspace as the strongest tenant boundary. Nomads data,

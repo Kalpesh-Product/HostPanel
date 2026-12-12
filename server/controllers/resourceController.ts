@@ -7,6 +7,7 @@ import {
     releaseResourceAssignmentForOwner,
     updateResourceForOwner,
 } from "../services/resourceService.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 import {
     assignSeatForOwner,
     getSeatResourceGroupsByAssignee,
@@ -37,7 +38,12 @@ function getWorkspaceId(req: AuthenticatedRequest): string {
 
 export async function listResources(request: AuthenticatedRequest, response: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceId(request);
+        // The dashboard unit switcher reads one unit at a time by passing its id
+        // as `workspaceId`. Only a founder of more than one unit may widen that,
+        // and only to a unit they belong to — writes always keep the session unit.
+        const workspaceId = request.query?.workspaceId
+            ? await resolveRequestedWorkspaceId(request)
+            : getWorkspaceId(request);
         const ownerId = getUserId(request);
         const result = await listResourcesForOwner(workspaceId, ownerId);
 
@@ -190,7 +196,10 @@ export async function releaseResourceSeatAssignment(request: AuthenticatedReques
 
 export async function getResourceSeatSummary(request: AuthenticatedRequest, response: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceId(request);
+        // Read-only unit switch, same rule as listResources above.
+        const workspaceId = request.query?.workspaceId
+            ? await resolveRequestedWorkspaceId(request)
+            : getWorkspaceId(request);
         const { floor, wing, resourceCategory } = request.query as { floor?: string; wing?: string; resourceCategory?: string };
         const summary = await getSeatSummaryByLocation(workspaceId, { floor, wing, resourceCategory });
 
@@ -206,7 +215,10 @@ export async function getResourceSeatSummary(request: AuthenticatedRequest, resp
 
 export async function getResourceSeatAssignments(request: AuthenticatedRequest, response: Response, next: NextFunction) {
     try {
-        const workspaceId = getWorkspaceId(request);
+        // Read-only unit switch, same rule as listResources above.
+        const workspaceId = request.query?.workspaceId
+            ? await resolveRequestedWorkspaceId(request)
+            : getWorkspaceId(request);
         const groups = await getSeatResourceGroupsByAssignee(workspaceId);
 
         response.status(200).json({

@@ -1,7 +1,7 @@
 import { axiosPrivate } from "../utils/axios";
 
-export const getPricingPackages = async () => {
-  return axiosPrivate.get("/api/v1/pricing-packages");
+export const getPricingPackages = async (params?: Record<string, any>) => {
+  return axiosPrivate.get("/api/v1/pricing-packages", { params });
 };
 
 export const createPricingPackage = async (payload: Record<string, any>) => {

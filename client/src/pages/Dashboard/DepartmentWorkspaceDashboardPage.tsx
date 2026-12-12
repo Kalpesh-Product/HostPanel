@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import DashboardModuleCard from "../../components/DashboardModuleCard";
-import { getModuleGridClass } from "./FrontendDashboard/dashboard/dashboardUtils";
+import { getModuleGridClass, MODULE_CARD_ITEM_CLASS } from "./FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import { DEFAULT_FISCAL_YEAR } from "../../features/finance/utils/fiscalYear";
@@ -376,10 +376,14 @@ export default function DepartmentWorkspaceDashboardPage({
             </div>
             <button type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={isLoading} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[9px] font-pmedium uppercase tracking-[0.06em] text-slate-600 transition hover:border-blue-200 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"><RefreshCw size={13} className={isLoading ? "animate-spin" : ""} />Refresh</button>
           </div>
-          <div className={getModuleGridClass(enabledModules.length)}>
+          <div className={getModuleGridClass()}>
             {enabledModules.map((module) => {
               const ModuleIcon = module.icon;
-              return <DashboardModuleCard key={module.id} icon={<ModuleIcon size={22} />} title={module.label} description={module.description} route={module.route} color={module.color} />;
+              return (
+                <div key={module.id} className={MODULE_CARD_ITEM_CLASS}>
+                  <DashboardModuleCard icon={<ModuleIcon size={22} />} title={module.label} description={module.description} route={module.route} color={module.color} />
+                </div>
+              );
             })}
           </div>
         </section>

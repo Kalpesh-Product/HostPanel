@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Building2, Mail, Phone, Wallet, ShieldCheck, CalendarDays,
@@ -15,6 +15,9 @@ import {
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
 import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import DataTable from "../../../components/page/DataTable";
 import { SalesTenantCompaniesSkeleton } from "../../../components/ui/SalesPageSkeletons";
 import VirtualOfficeFormModal from "./VirtualOfficeFormModal";
 import VirtualOfficeRenewModal from "./VirtualOfficeRenewModal";
@@ -142,11 +145,35 @@ export default function VirtualOfficeDetailPage() {
   const nextYearIncrementAmount = Math.round(monthlyRentValue * (annualIncrementPercent / 100));
   const nextYearMonthlyRent = monthlyRentValue + nextYearIncrementAmount;
 
-  const statCards = [
-    { key: "rent", label: "Monthly Rent", value: fmt(record.monthlyRent), icon: Wallet, cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md", iconClass: "bg-blue-50 text-blue-600" },
-    { key: "advance", label: "Advance", value: fmt(record.advanceAmount), icon: CreditCard, cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-violet-500", iconClass: "bg-violet-50 text-violet-600" },
-    { key: "deposit", label: `Security Deposit (${record.securityDepositPercent ?? 0}%)`, value: fmt(record.securityDeposit), icon: ShieldCheck, cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500", iconClass: "bg-emerald-50 text-emerald-600" },
-    { key: "totalContract", label: "Total Contract Amount", value: fmt(record.totalContract), icon: Landmark, cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500", iconClass: "bg-amber-50 text-amber-600" },
+  const statCards: MetricCard[] = [
+    {
+      label: "Monthly Rent",
+      value: fmt(record.monthlyRent),
+      note: `${record.totalDesks || 0} desks on this plan`,
+      icon: Wallet,
+      tone: "blue",
+    },
+    {
+      label: "Advance",
+      value: fmt(record.advanceAmount),
+      note: "Paid at onboarding",
+      icon: CreditCard,
+      tone: "violet",
+    },
+    {
+      label: "Security Deposit",
+      value: fmt(record.securityDeposit),
+      note: `${record.securityDepositPercent ?? 0}% of contract value`,
+      icon: ShieldCheck,
+      tone: "emerald",
+    },
+    {
+      label: "Total Contract Amount",
+      value: fmt(record.totalContract),
+      note: `${record.totalTerm || 0} month term`,
+      icon: Landmark,
+      tone: "amber",
+    },
   ];
 
   const tabs = [
@@ -158,61 +185,46 @@ export default function VirtualOfficeDetailPage() {
 
   return (
     <>
-      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-        <PageFrame>
-          <div className="flex flex-col gap-4">
-            <div data-tour="vod-header" className="flex items-center gap-3">
-              <button onClick={handleGoBack} type="button" className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm">
-                <ArrowLeft size={16} />
+      <PageShell>
+        <header data-tour="vod-header" className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <button onClick={handleGoBack} type="button" className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm">
+              <ArrowLeft size={16} />
+            </button>
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-white flex items-center justify-center text-sm font-black shadow-sm shrink-0">
+                {record.initials || getInitials(companyName)}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base font-pmedium text-primary uppercase truncate">{companyName}</h2>
+                  <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${st.className}`}>{st.label}</span>
+                  <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${rt.className}`}>{rt.label}</span>
+                </div>
+                <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mt-0.5">{record.recordCode} · {record.serviceName || "Virtual Office"}</p>
+              </div>
+            </div>
+            <div data-tour="vod-header-actions" className="flex flex-wrap gap-2 shrink-0">
+              <button onClick={() => setShowEditModal(true)} type="button" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900">
+                <Pencil size={13} /> Edit
               </button>
-              <div className="flex items-center gap-3 flex-1 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-white flex items-center justify-center text-sm font-black shadow-sm shrink-0">
-                  {record.initials || getInitials(companyName)}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-base font-pmedium text-primary uppercase truncate">{companyName}</h2>
-                    <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${st.className}`}>{st.label}</span>
-                    <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${rt.className}`}>{rt.label}</span>
-                  </div>
-                  <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mt-0.5">{record.recordCode} · {record.serviceName || "Virtual Office"}</p>
-                </div>
-              </div>
-              <div data-tour="vod-header-actions" className="flex flex-wrap gap-2 shrink-0">
-                <button onClick={() => setShowEditModal(true)} type="button" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900">
-                  <Pencil size={13} /> Edit
+              {RENEWABLE_STATUSES.has(record.status) && (
+                <button onClick={() => setShowRenewModal(true)} type="button" className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-amber-700 shadow-sm transition hover:bg-amber-100">
+                  <RefreshCw size={13} /> Renew Contract
                 </button>
-                {RENEWABLE_STATUSES.has(record.status) && (
-                  <button onClick={() => setShowRenewModal(true)} type="button" className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-amber-700 shadow-sm transition hover:bg-amber-100">
-                    <RefreshCw size={13} /> Renew Contract
-                  </button>
-                )}
-                {/* Delete hidden for now — re-enable by uncommenting when needed.
-                <button onClick={handleDelete} type="button" className="rounded-xl border border-rose-200 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 transition hover:bg-rose-50">
-                  Delete
-                </button>
-                */}
-              </div>
+              )}
+              {/* Delete hidden for now — re-enable by uncommenting when needed.
+              <button onClick={handleDelete} type="button" className="rounded-xl border border-rose-200 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 transition hover:bg-rose-50">
+                Delete
+              </button>
+              */}
             </div>
+          </div>
+        </header>
 
-            <div data-tour="vod-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-              {statCards.map((card) => {
-                const Icon = card.icon;
-                const labelToneClass = card.cardClass.includes("border-l")
-                  ? (card.iconClass.split(" ").find((cls) => cls.startsWith("text-")) || "text-slate-400")
-                  : "text-slate-400";
-                return (
-                  <div key={card.key} className={card.cardClass}>
-                    <div>
-                      <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                      <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                    </div>
-                    <div className={`p-2 rounded-2xl ${card.iconClass}`}><Icon size={16} /></div>
-                  </div>
-                );
-              })}
-            </div>
+        <MetricCardGrid tourId="vod-stats" columns={4} cards={statCards} />
 
+        <div className="flex flex-col gap-4">
             <div data-tour="vod-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
@@ -324,53 +336,47 @@ export default function VirtualOfficeDetailPage() {
                   <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 flex items-center gap-2"><Receipt size={14} /> Rent Payments</h3>
                   <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Recorded from Rent Collections &amp; Payments</p>
                 </div>
-                {Array.isArray(record.paymentRecords) && record.paymentRecords.length === 0 ? (
-                  <p className="py-10 text-center text-xs font-pmedium text-slate-400">No rent payments recorded yet. Record one from the Rent Collections &amp; Payments tab.</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] text-left">
-                      <thead className="bg-white text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100">
-                        <tr>
-                          <th className="px-3.5 py-2">Month</th>
-                          <th className="px-3.5 py-2">Period</th>
-                          <th className="px-3.5 py-2">Amount</th>
-                          <th className="px-3.5 py-2">Method</th>
-                          <th className="px-3.5 py-2">Transaction</th>
-                          <th className="px-3.5 py-2 text-center">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-50">
-                        {record.paymentRecords.map((p, i) => {
-                          const meta = getMeta(p.status, PAYMENT_STATUS);
-                          return (
-                            <tr key={i} className="hover:bg-blue-50/30 transition-all">
-                              <td className="px-3.5 py-2 font-pmedium text-slate-800 text-xs">{p.monthLabel || formatDate(p.periodStart) || "--"}</td>
-                              <td className="px-3.5 py-2 font-pmedium text-slate-600 text-xs">{formatDate(p.periodStart)} – {formatDate(p.periodEnd)}</td>
-                              <td className="px-3.5 py-2 font-pmedium text-slate-900 text-sm">{fmt(p.amount)}</td>
-                              <td className="px-3.5 py-2 font-pmedium text-slate-600 text-xs">
-                                <div className="flex items-center justify-start gap-1.5">
-                                  <span>{p.paymentMethod || "--"}</span>
-                                  {p.source === "advance" && (
-                                    <span
-                                      title={p.notes || "Covered by onboarding advance"}
-                                      className="inline-flex shrink-0 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-violet-600"
-                                    >
-                                      Advance
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="px-3.5 py-2 font-pmedium text-slate-500 text-xs">{p.transactionId || "--"}</td>
-                              <td className="px-3.5 py-2 text-center">
-                                <span className={`inline-flex rounded-full border px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest ${meta.className}`}>{meta.label}</span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                <DataTable
+                  compact
+                  rows={Array.isArray(record.paymentRecords) ? record.paymentRecords : []}
+                  rowKey={(p) => p.transactionId || `${p.periodStart}-${p.monthLabel || ""}-${p.amount}`}
+                  emptyIcon={Receipt}
+                  emptyText="No rent payments recorded yet. Record one from the Rent Collections & Payments tab."
+                  columns={[
+                    { key: "month", header: "Month", render: (p) => p.monthLabel || formatDate(p.periodStart) || "--" },
+                    { key: "period", header: "Period", render: (p) => `${formatDate(p.periodStart)} – ${formatDate(p.periodEnd)}` },
+                    { key: "amount", header: "Amount", render: (p) => <span className="text-slate-900 text-sm">{fmt(p.amount)}</span> },
+                    {
+                      key: "method",
+                      header: "Method",
+                      render: (p) => (
+                        <div className="flex items-center justify-start gap-1.5">
+                          <span>{p.paymentMethod || "--"}</span>
+                          {p.source === "advance" && (
+                            <span
+                              title={p.notes || "Covered by onboarding advance"}
+                              className="inline-flex shrink-0 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-violet-600"
+                            >
+                              Advance
+                            </span>
+                          )}
+                        </div>
+                      ),
+                    },
+                    { key: "transaction", header: "Transaction", render: (p) => p.transactionId || "--" },
+                    {
+                      key: "status",
+                      header: "Status",
+                      className: "text-center",
+                      render: (p) => {
+                        const meta = getMeta(p.status, PAYMENT_STATUS);
+                        return (
+                          <span className={`inline-flex rounded-full border px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest ${meta.className}`}>{meta.label}</span>
+                        );
+                      },
+                    },
+                  ]}
+                />
               </div>
             )}
 
@@ -468,9 +474,8 @@ export default function VirtualOfficeDetailPage() {
                 )}
               </div>
             )}
-          </div>
-        </PageFrame>
-      </div>
+        </div>
+      </PageShell>
 
       <VirtualOfficeFormModal
         open={showEditModal}

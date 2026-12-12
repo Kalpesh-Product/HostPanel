@@ -53,6 +53,7 @@ import VerifiedBadgeNotice from "./VerifiedBadgeNotice";
 import BonusTrialOfferNotice from "./BonusTrialOfferNotice";
 import {
   getModuleGridClass,
+  MODULE_CARD_ITEM_CLASS,
   statusBadgeColor,
   humanRelTime,
   hasModuleUse,
@@ -1005,18 +1006,19 @@ const ProfessionalDashboard = ({
               are shown.
             </p>
           </div>
-          <div className={getModuleGridClass(visibleProfessionalModuleCards.length)}>
+          <div className={getModuleGridClass()}>
             {visibleProfessionalModuleCards.map((module) => {
               const Icon = module.icon;
               return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  description={module.description}
-                  route={module.route}
-                  color={module.color}
-                />
+                <div key={module.id} className={MODULE_CARD_ITEM_CLASS}>
+                  <DashboardModuleCard
+                    icon={<Icon size={19} />}
+                    title={module.label}
+                    description={module.description}
+                    route={module.route}
+                    color={module.color}
+                  />
+                </div>
               );
             })}
           </div>
@@ -1048,18 +1050,19 @@ const ProfessionalDashboard = ({
               <SlidersHorizontal size={13} /> Manage verticals
             </button>
           </div>
-          <div className={getModuleGridClass(verticalModuleCards.length)}>
+          <div className={getModuleGridClass()}>
             {verticalModuleCards.map((module) => {
               const Icon = module.icon;
               return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  description={module.description}
-                  route={module.route}
-                  color={module.color}
-                />
+                <div key={module.id} className={MODULE_CARD_ITEM_CLASS}>
+                  <DashboardModuleCard
+                    icon={<Icon size={19} />}
+                    title={module.label}
+                    description={module.description}
+                    route={module.route}
+                    color={module.color}
+                  />
+                </div>
               );
             })}
           </div>

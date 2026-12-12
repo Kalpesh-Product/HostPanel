@@ -12,7 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import unitManagementBanner from "../../assets/module-banners/unit-operations-banner.webp";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
@@ -63,64 +64,6 @@ const statusLabel = (unit: ManagedUnit) => {
   if (unit.isActiveWorkspace) return "Current";
   return "Active";
 };
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub: string;
-  tone?: "blue" | "green" | "amber" | "violet" | "rose";
-}) {
-  const tones = {
-    blue: {
-      card: "hover:border-l-blue-600",
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-    },
-    green: {
-      card: "hover:border-l-emerald-500",
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    amber: {
-      card: "hover:border-l-amber-500",
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-    },
-    violet: {
-      card: "hover:border-l-violet-500",
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-    },
-    rose: {
-      card: "hover:border-l-rose-500",
-      icon: "border-l-rose-500 bg-rose-50 text-rose-700",
-    },
-  };
-
-  return (
-    <div
-      className={`flex min-h-[108px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${tones[tone].card}`}
-    >
-      <div
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 truncate text-[20px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[9px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
 
 function SectionCard({
   title,
@@ -352,40 +295,113 @@ export default function UnitManagementDashboard() {
           </div>
         ) : (
           <>
-            <div data-tour="unit-management-dashboard-stats" className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-              <StatTile icon={<Building2 size={18} />} label="Managed units" value={units.length} sub={`${activeUnits.length} currently active`} />
-              <StatTile icon={<Users size={18} />} label="Employees" value={Number(summary.totalEmployees || 0)} sub="Across linked units" tone="green" />
-              <StatTile icon={<BriefcaseBusiness size={18} />} label="Departments" value={Number(summary.totalDepartments || 0)} sub="Combined organization structure" tone="violet" />
-              <StatTile icon={<Ticket size={18} />} label="Tickets" value={Number(summary.totalTickets || 0)} sub={`${Number(summary.performance?.ticketResolutionRate || 0)}% resolution rate`} tone="amber" />
-              <StatTile icon={<CheckSquare2 size={18} />} label="Tasks" value={Number(summary.totalTasks || 0)} sub="Combined task workload" tone="violet" />
-              <StatTile icon={<Package size={18} />} label="Assets" value={Number(summary.totalAssets || 0)} sub="Tracked across units" tone="rose" />
-              <StatTile icon={<ClipboardList size={18} />} label="Inventory" value={Number(summary.totalInventory || 0)} sub="Combined inventory records" />
-              <StatTile icon={<BarChart3 size={18} />} label="Performance" value={`${Number(summary.performance?.overallScore || 0)}%`} sub={`${Number(summary.totalMeetingBookings || 0)} meeting bookings`} tone="green" />
+            <div className="mb-4">
+              <MetricCardGrid
+                tourId="unit-management-dashboard-stats"
+                columns={4}
+                cards={[
+                  {
+                    label: "Managed units",
+                    value: units.length,
+                    note: `${activeUnits.length} currently active`,
+                    badge: "Units",
+                    progress: units.length
+                      ? Math.round((activeUnits.length / units.length) * 100)
+                      : 0,
+                    icon: Building2,
+                    tone: "blue",
+                  },
+                  {
+                    label: "Employees",
+                    value: Number(summary.totalEmployees || 0),
+                    note: "Across linked units",
+                    badge: "People",
+                    progress: Number(summary.totalEmployees) ? 100 : 0,
+                    icon: Users,
+                    tone: "emerald",
+                  },
+                  {
+                    label: "Departments",
+                    value: Number(summary.totalDepartments || 0),
+                    note: "Combined organization structure",
+                    badge: "Structure",
+                    progress: Number(summary.totalDepartments) ? 100 : 0,
+                    icon: BriefcaseBusiness,
+                    tone: "violet",
+                  },
+                  {
+                    label: "Tickets",
+                    value: Number(summary.totalTickets || 0),
+                    note: `${Number(summary.performance?.ticketResolutionRate || 0)}% resolution rate`,
+                    badge: "Support",
+                    progress: Number(summary.performance?.ticketResolutionRate || 0),
+                    icon: Ticket,
+                    tone: "amber",
+                  },
+                  {
+                    label: "Tasks",
+                    value: Number(summary.totalTasks || 0),
+                    note: "Combined task workload",
+                    badge: "Work",
+                    progress: Number(summary.totalTasks) ? 100 : 0,
+                    icon: CheckSquare2,
+                    tone: "violet",
+                  },
+                  {
+                    label: "Assets",
+                    value: Number(summary.totalAssets || 0),
+                    note: "Tracked across units",
+                    badge: "Assets",
+                    progress: Number(summary.totalAssets) ? 100 : 0,
+                    icon: Package,
+                    tone: "rose",
+                  },
+                  {
+                    label: "Inventory",
+                    value: Number(summary.totalInventory || 0),
+                    note: "Combined inventory records",
+                    badge: "Stock",
+                    progress: Number(summary.totalInventory) ? 100 : 0,
+                    icon: ClipboardList,
+                    tone: "cyan",
+                  },
+                  {
+                    label: "Performance",
+                    value: `${Number(summary.performance?.overallScore || 0)}%`,
+                    note: `${Number(summary.totalMeetingBookings || 0)} meeting bookings`,
+                    badge: "Score",
+                    progress: Number(summary.performance?.overallScore || 0),
+                    icon: BarChart3,
+                    tone: "emerald",
+                  },
+                ]}
+              />
             </div>
 
-            <div data-tour="unit-management-dashboard-modules" className="mb-6">
-              <p className="text-sm font-pmedium text-slate-900">
-                Explore Unit Management
-              </p>
-              <p className="mt-1 text-[10px] text-slate-500">
-                Choose the unit detail you want to compare before entering the
-                management workspace.
-              </p>
-              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {modules.map((module) => {
+            <div className="mb-6">
+              <ModuleGridSection
+                tourId="unit-management-dashboard-modules"
+                title="Explore Unit Management"
+                description="Choose the unit detail you want to compare before entering the management workspace."
+                columns={4}
+                items={modules.map((module) => {
                   const Icon = module.icon;
-                  return (
-                    <DashboardModuleCard
-                      key={module.id}
-                      icon={<Icon size={19} />}
-                      title={module.title}
-                      route={module.route}
-                      description={module.description}
-                      color={module.color}
-                    />
-                  );
+                  const meta: Record<string, string> = {
+                    employees: `${Number(summary.totalEmployees || 0)} employees`,
+                    roles: `${units.length} units compared`,
+                    work: `${Number(summary.totalTickets || 0) + Number(summary.totalTasks || 0)} items`,
+                    departments: `${Number(summary.totalDepartments || 0)} departments`,
+                  };
+                  return {
+                    icon: <Icon size={19} />,
+                    title: module.title,
+                    route: module.route,
+                    description: module.description,
+                    color: module.color,
+                    meta: meta[module.id],
+                  };
                 })}
-              </div>
+              />
             </div>
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">

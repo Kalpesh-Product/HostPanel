@@ -1421,7 +1421,7 @@ export default function AdministrationTenantCompaniesPage() {
       <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
         <PageFrame>
           <div className="flex flex-col">
-          <div className="mb-3 flex flex-col md:flex-row md:items-end justify-between gap-3 shrink-0">
+          <div data-tour="admin-tenant-companies-header" className="mb-3 flex flex-col md:flex-row md:items-end justify-between gap-3 shrink-0">
             <div>
               <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
                 Administration Tenant Companies
@@ -1429,7 +1429,11 @@ export default function AdministrationTenantCompaniesPage() {
               <p className="text-xs font-pmedium text-slate-500 mt-1">Manage client contracts, allocations and company profiles.</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
+              {isFounder && (
+                <div data-tour="admin-tenant-companies-page-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+                </div>
+              )}
               <ReportExportButton onClick={() => setShowExportModal(true)} />
             </div>
           </div>

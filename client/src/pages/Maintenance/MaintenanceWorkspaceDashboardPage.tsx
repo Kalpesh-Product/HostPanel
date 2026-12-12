@@ -14,15 +14,26 @@ import {
   Wrench,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import maintenanceBannerImage from "../../assets/maintenance-dashboard-banner.webp";
 import { DEFAULT_FISCAL_YEAR } from "../../features/finance/utils/fiscalYear";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
 import { getDepartmentFinanceData } from "../../services/finance";
+import {
+  isFounderScopeRole,
+  tagUnitRows,
+  unitScopeReads,
+} from "../../utils/unitScopeReads";
 import {
   getMaintenanceOverview,
   getMaintenanceSchedules,
@@ -150,48 +161,6 @@ function Panel({
     </section>
   );
 }
-function Stat({
-  icon,
-  label: title,
-  value,
-  sub,
-  state = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: ReactNode;
-  sub: string;
-  state?: "default" | "success" | "attention";
-}) {
-  const styles = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[state]}`}>
-      <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${styles[state]}`}
-      >
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {title}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
 function Summary({
   title,
   icon,
@@ -276,42 +245,100 @@ export default function MaintenanceWorkspaceDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError("");
-    Promise.allSettled([
-      getMaintenanceOverview(),
-      getRepairLogs({ limit: 200 }),
-      getMaintenanceSchedules({ limit: 200 }),
-      getDepartmentFinanceData(DEFAULT_FISCAL_YEAR, "Maintenance"),
-    ]).then((results) => {
+    const reads = unitScopeReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    Promise.all([
+      Promise.all(
+        reads.map(async (read) => {
+          const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
+          const results = await Promise.allSettled([
+            getMaintenanceOverview(scoped),
+            getRepairLogs({ limit: 200, ...scoped }),
+            getMaintenanceSchedules({ limit: 200, ...scoped }),
+          ]);
+          return { read, results };
+        }),
+      ),
+      getDepartmentFinanceData(DEFAULT_FISCAL_YEAR, "Maintenance").catch(
+        () => null,
+      ),
+    ]).then(([unitResults, finance]) => {
       if (cancelled) return;
-      const get = (index: number) =>
-        results[index].status === "fulfilled"
-          ? (results[index] as PromiseFulfilledResult<any>).value || {}
-          : {};
-      const repairs = get(1);
-      const schedules = get(2);
-      const finance = get(3);
+      const failed = unitResults.some((unit) =>
+        unit.results.some((result) => result.status === "rejected"),
+      );
+      const overviews = unitResults.map((unit) =>
+        unit.results[0].status === "fulfilled"
+          ? (unit.results[0] as PromiseFulfilledResult<any>).value || {}
+          : {},
+      );
+      const totalSchedules = overviews.reduce(
+        (sum, item) => sum + number(item.totalSchedules),
+        0,
+      );
+      const overdueSchedules = overviews.reduce(
+        (sum, item) => sum + number(item.overdueSchedules),
+        0,
+      );
+      const repairs = unitResults.flatMap((unit) =>
+        unit.results[1].status === "fulfilled"
+          ? tagUnitRows(
+              list(
+                (unit.results[1] as PromiseFulfilledResult<any>).value
+                  ?.repairLogs ||
+                  (unit.results[1] as PromiseFulfilledResult<any>).value?.items ||
+                  (unit.results[1] as PromiseFulfilledResult<any>).value,
+              ),
+              unit.read.unitName,
+            )
+          : [],
+      );
+      const schedules = unitResults.flatMap((unit) =>
+        unit.results[2].status === "fulfilled"
+          ? tagUnitRows(
+              list(
+                (unit.results[2] as PromiseFulfilledResult<any>).value
+                  ?.schedules ||
+                  (unit.results[2] as PromiseFulfilledResult<any>).value?.items ||
+                  (unit.results[2] as PromiseFulfilledResult<any>).value,
+              ),
+              unit.read.unitName,
+            )
+          : [],
+      );
       setData({
-        overview: get(0),
-        repairs: list(repairs.repairLogs || repairs.items || repairs),
-        schedules: list(schedules.schedules || schedules.items || schedules),
-        finance: finance?.data?.data || finance?.data || finance || null,
+        overview: {
+          totalSchedules,
+          overdueSchedules,
+          uptimePercentage: totalSchedules
+            ? Math.round(((totalSchedules - overdueSchedules) / totalSchedules) * 100)
+            : 0,
+        },
+        repairs,
+        schedules,
+        finance: (finance as any)?.data?.data || (finance as any)?.data || finance || null,
       });
       setError(
-        results.some((result) => result.status === "rejected")
-          ? "Some maintenance, schedule, or budget data could not be refreshed."
-          : "",
+        failed ? "Some maintenance, schedule, or budget data could not be refreshed." : "",
       );
       setLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [refresh]);
+  }, [refresh, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const modules = useMemo(() => {
     if (access.isLoading) return [...MODULES];
@@ -475,6 +502,82 @@ export default function MaintenanceWorkspaceDashboardPage() {
     xaxis: { categories: monthlyRepairs.map((row) => row.label) },
     colors: ["#EA580C"],
   };
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const metricCards: MetricCard[] = [
+    {
+      label: "Asset uptime",
+      value: `${stats.uptime}%`,
+      note: `${data.schedules.length} AMC schedules tracked`,
+      badge: stats.uptime >= 90 ? "Healthy" : "Watch",
+      progress: stats.uptime,
+      icon: Activity,
+      tone: "blue",
+    },
+    {
+      label: "Total repair logs",
+      value: data.repairs.length,
+      note: "All recorded maintenance issues",
+      badge: "Repairs",
+      progress: data.repairs.length ? 100 : 0,
+      icon: Wrench,
+      tone: "amber",
+    },
+    {
+      label: "Open repairs",
+      value: stats.open,
+      note: `${stats.inProgress} currently in progress`,
+      badge: stats.open ? "Action" : "Clear",
+      progress: share(stats.open, data.repairs.length),
+      icon: AlertTriangle,
+      tone: "rose",
+    },
+    {
+      label: "Resolved repairs",
+      value: stats.resolved,
+      note: "Resolved and closed repair logs",
+      badge: "Done",
+      progress: share(stats.resolved, data.repairs.length),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Total AMCs",
+      value: data.schedules.length,
+      note: "Preventive maintenance schedules",
+      badge: "AMC",
+      progress: data.schedules.length ? 100 : 0,
+      icon: CalendarClock,
+      tone: "violet",
+    },
+    {
+      label: "Due soon",
+      value: stats.dueSoon,
+      note: `${stats.healthy} schedules healthy`,
+      badge: "Soon",
+      progress: share(stats.dueSoon, data.schedules.length),
+      icon: Clock3,
+      tone: "amber",
+    },
+    {
+      label: "Overdue AMCs",
+      value: stats.overdue,
+      note: "Schedules requiring immediate action",
+      badge: stats.overdue ? "Overdue" : "Clear",
+      progress: share(stats.overdue, data.schedules.length),
+      icon: TrendingDown,
+      tone: "rose",
+    },
+    {
+      label: "Actual spent",
+      value: money(budget.actual),
+      note: `${money(budget.remaining)} budget remaining`,
+      badge: "Budget",
+      progress: share(budget.actual, budget.projected),
+      icon: CircleGauge,
+      tone: "cyan",
+    },
+  ];
 
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
@@ -509,6 +612,18 @@ export default function MaintenanceWorkspaceDashboardPage() {
                   "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
+            {isFounder ? (
+              <div
+                data-tour="maintenance-unit-scope"
+                className="absolute right-4 top-4 z-10"
+              >
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
               <h1 className="text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">Maintenance</span>{" "}
@@ -540,69 +655,20 @@ export default function MaintenanceWorkspaceDashboardPage() {
           </div>
         ) : null}
         {loading || access.isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, key) => (
               <div
                 key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat
-              icon={<Activity size={20} />}
-              label="Asset uptime"
-              value={`${stats.uptime}%`}
-              sub={`${data.schedules.length} AMC schedules tracked`}
-              state={stats.uptime >= 90 ? "success" : "attention"}
-            />
-            <Stat
-              icon={<Wrench size={20} />}
-              label="Total repair logs"
-              value={data.repairs.length}
-              sub="All recorded maintenance issues"
-            />
-            <Stat
-              icon={<AlertTriangle size={20} />}
-              label="Open repairs"
-              value={stats.open}
-              sub={`${stats.inProgress} currently in progress`}
-              state={stats.open ? "attention" : "success"}
-            />
-            <Stat
-              icon={<CheckCircle2 size={20} />}
-              label="Resolved repairs"
-              value={stats.resolved}
-              sub="Resolved and closed repair logs"
-              state="success"
-            />
-            <Stat
-              icon={<CalendarClock size={20} />}
-              label="Total AMCs"
-              value={data.schedules.length}
-              sub="Preventive maintenance schedules"
-            />
-            <Stat
-              icon={<Clock3 size={20} />}
-              label="Due soon"
-              value={stats.dueSoon}
-              sub={`${stats.healthy} schedules healthy`}
-              state={stats.dueSoon ? "attention" : "success"}
-            />
-            <Stat
-              icon={<TrendingDown size={20} />}
-              label="Overdue AMCs"
-              value={stats.overdue}
-              sub="Schedules requiring immediate action"
-              state={stats.overdue ? "attention" : "success"}
-            />
-            <Stat
-              icon={<CircleGauge size={20} />}
-              label="Actual spent"
-              value={money(budget.actual)}
-              sub={`${money(budget.remaining)} budget remaining`}
-              state={budget.remaining ? "default" : "attention"}
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="maintenance-dept-stats"
+              columns={4}
+              cards={metricCards}
             />
           </div>
         )}
@@ -680,40 +746,39 @@ export default function MaintenanceWorkspaceDashboardPage() {
           </section>
         ) : null}
         <section className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-pmedium text-slate-900">
-                Manage maintenance operations
-              </h2>
-              <p className="mt-1 text-[10px] text-slate-500">
-                Open the same enabled modules available in the Maintenance
-                Dashboard dropdown.
-              </p>
-            </div>
+          <div className="mb-2 flex items-center justify-end">
             <button
               type="button"
               onClick={() => setRefresh((value) => value + 1)}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-slate-600 hover:border-blue-200 hover:text-blue-700"
+              disabled={loading}
+              className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-slate-600 transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-50"
             >
-              <RefreshCw size={13} /> Refresh
+              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />{" "}
+              Refresh
             </button>
           </div>
-          <div className={getModuleGridClass(modules.length)}>
-            {modules.map((module) => {
+          <ModuleGridSection
+            tourId="maintenance-dept-modules"
+            title="Manage maintenance operations"
+            description="Open the same enabled modules available in the Maintenance Dashboard dropdown."
+            columns={3}
+            items={modules.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{ fromSection: "maintenance-department" }}
-                />
-              );
+              const meta: Record<string, number> = {
+                "maintenance-repair-logs": data.repairs.length,
+                "amc-maintenance-scheduler": data.schedules.length,
+              };
+              return {
+                icon: <Icon size={19} />,
+                title: module.label,
+                route: module.route,
+                description: module.description,
+                color: module.color,
+                meta: `${meta[module.id] || 0} records`,
+                state: { fromSection: "maintenance-department" },
+              };
             })}
-          </div>
+          />
         </section>
         {!loading && !access.isLoading ? (
           <>

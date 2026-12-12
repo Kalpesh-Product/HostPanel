@@ -7,6 +7,8 @@ import { statusPillClass } from '@/lib/status-pill';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency, getWorkspaceDateKey } from '@/lib/workspaceLocalization';
 import { getRoomBookings, type GuestRoomType, type RoomStayBooking } from '@/services/roomStays';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderScopeRole } from '@/utils/unitScopeReads';
 
 const STATUS_OPTIONS = ['All', 'Booked', 'Checked-in', 'Checked-out', 'Cancelled'];
 
@@ -46,16 +48,20 @@ export default function VerticalRoomBookingsPage({
   const [isLoading, setIsLoading] = useState(true);
   const [rows, setRows] = useState<RoomStayBooking[]>([]);
   const [viewingDetails, setViewingDetails] = useState<RoomStayBooking | null>(null);
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
+  const scoped = isFounder && unitScope !== 'current' ? { unitScope } : {};
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    getRoomBookings({ scope: activeScope, roomType })
+    getRoomBookings({ scope: activeScope, roomType, ...scoped })
       .then((response) => { if (!cancelled) setRows(unwrapList<RoomStayBooking>(response)); })
       .catch(() => { if (!cancelled) setRows([]); })
       .finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
-  }, [activeScope, roomType]);
+  }, [activeScope, roomType, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const formatCurrency = (value: unknown) =>
     formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 0 });
@@ -97,6 +103,11 @@ export default function VerticalRoomBookingsPage({
               <h2 className="text-title font-pmedium text-primary uppercase">{title}</h2>
               <p className="text-xs font-pmedium text-slate-500 mt-1">View {noun.toLowerCase()} bookings and their history in one place.</p>
             </div>
+            {isFounder ? (
+              <div data-tour="admin-vertical-room-bookings-unit-scope" className="shrink-0">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              </div>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">

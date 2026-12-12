@@ -361,7 +361,9 @@ export default function PrintoutsDashboard() {
           ))}
         </div>
       ) : (
-        <MetricCardGrid tourId="printouts-dashboard-stats" columns={3} cards={metricCards} />
+        <div className="mb-6">
+          <MetricCardGrid tourId="printouts-dashboard-stats" columns={3} cards={metricCards} />
+        </div>
       )}
 
       <ModuleGridSection

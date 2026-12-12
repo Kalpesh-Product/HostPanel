@@ -40,7 +40,13 @@ import ExportReportModal, { type ExportParams } from "../../../components/Export
 import ReportExportButton from "@/components/ReportExportButton";
 import { downloadReportFile } from '../../../utils/report-download';
 import { exportRowsAsCsv, exportRowsAsPdf, type ExportColumn } from '../../../utils/exportTable';
+import UnitScopeSelector from '../../../components/UnitScopeSelector';
+import useUnitReadScope from '../../../hooks/useUnitReadScope';
 import PageFrame from '../../../components/Pages/PageFrame';
+import PageShell from '../../../components/page/PageShell';
+import ModuleHeader from '../../../components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '../../../components/page/MetricCardGrid';
+import DataTable from '../../../components/page/DataTable';
 import { SalesTenantCompaniesSkeleton } from '../../../components/ui/SalesPageSkeletons';
 import { formatWorkspaceCurrency } from '../../../lib/workspaceLocalization';
 
@@ -136,6 +142,8 @@ function monthsBetweenBulkDates(startValue, endValue) {
   if (end.getDate() < start.getDate()) months -= 1;
   return Math.max(0, months);
 }
+
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
 
 function normalizeBulkHeader(value) {
   return String(value || '')
@@ -1051,6 +1059,8 @@ function normalizeTenantEmployees(employees = [], managerEmployeeId = '') {
 }
 
 export default function TenantCompaniesPage() {
+  const { unitScope, setUnitScope, isFounder, unitParams, scopeParams } =
+    useUnitReadScope();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isExportingReport, setIsExportingReport] = useState('');
@@ -1122,6 +1132,7 @@ export default function TenantCompaniesPage() {
       const response = await getTenantCompanies({
         page: pageNum,
         limit: 25,
+        ...scopeParams,
         ...(debouncedSearchQuery ? { search: debouncedSearchQuery } : {}),
         ...(statusFilter !== 'All Status' ? { status: statusFilter } : {}),
         ...(packageFilter !== 'All Packages' ? { packageFilter } : {}),
@@ -1144,7 +1155,7 @@ export default function TenantCompaniesPage() {
         if (replace) setIsFilteringTenants(false); else setIsLoadingMoreTenants(false);
       }
     }
-  }, [debouncedSearchQuery, statusFilter, packageFilter]);
+  }, [debouncedSearchQuery, statusFilter, packageFilter, unitScope, isFounder]);
 
   useEffect(() => {
     let isMounted = true;
@@ -1153,8 +1164,8 @@ export default function TenantCompaniesPage() {
       let packagesFallback = [];
       try {
         const [tenantResult, resourceResult] = await Promise.allSettled([
-          getTenantCompanies({ page: 1, limit: 25 }),
-          getResources(),
+          getTenantCompanies({ page: 1, limit: 25, ...scopeParams }),
+          getResources(unitParams),
         ]);
         if (!isMounted) return;
         if (tenantResult.status === 'fulfilled') {
@@ -2659,84 +2670,81 @@ export default function TenantCompaniesPage() {
     });
   }, [creditRequests]);
 
-  const summaryCards = useMemo(() => {
+  const summaryCards: MetricCard[] = useMemo(() => {
     if (activeTab === 'requests') {
       return [
         {
-          key: 'total-requests',
-          icon: FileText,
-          value: formatInteger(creditRequestSummary.total),
           label: 'Total Requests',
+          value: formatInteger(creditRequestSummary.total),
+          note: 'Every extra-credit request on record',
+          icon: FileText,
           tone: 'blue',
-          cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md',
-          iconClass: 'bg-blue-50 text-blue-600',
+          progress: 100,
         },
         {
-          key: 'pending-requests',
-          icon: Clock,
-          value: formatInteger(creditRequestSummary.pending),
           label: 'Pending',
+          value: formatInteger(creditRequestSummary.pending),
+          note: 'Awaiting Sales approval',
+          icon: Clock,
           tone: 'amber',
-          cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500',
-          iconClass: 'bg-amber-50 text-amber-600',
+          badge: creditRequestSummary.pending ? 'Waiting' : 'Clear',
+          progress: shareOf(creditRequestSummary.pending, creditRequestSummary.total),
         },
         {
-          key: 'sent-to-finance',
-          icon: ArrowRight,
-          value: formatInteger(creditRequestSummary.sentToFinance),
           label: 'Sent to Finance',
+          value: formatInteger(creditRequestSummary.sentToFinance),
+          note: 'Approved, awaiting payment or invoice',
+          icon: ArrowRight,
           tone: 'blue',
-          cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500',
-          iconClass: 'bg-blue-50 text-blue-600',
+          progress: shareOf(creditRequestSummary.sentToFinance, creditRequestSummary.total),
         },
         {
-          key: 'paid-requests',
-          icon: CheckCircle2,
-          value: formatInteger(creditRequestSummary.paid),
           label: 'Paid',
+          value: formatInteger(creditRequestSummary.paid),
+          note: 'Payment confirmed or credits added',
+          icon: CheckCircle2,
           tone: 'emerald',
-          cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500',
-          iconClass: 'bg-emerald-50 text-emerald-600',
+          badge: 'Paid',
+          progress: shareOf(creditRequestSummary.paid, creditRequestSummary.total),
         },
       ];
     }
 
     return [
       {
-        key: 'total-tenants',
-        icon: Building,
-        value: formatInteger(tenantsSummary.totalTenants),
         label: 'Total Tenants',
+        value: formatInteger(tenantsSummary.totalTenants),
+        note: 'All onboarded tenant companies',
+        icon: Building,
         tone: 'blue',
-        cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md',
-        iconClass: 'bg-blue-50 text-blue-600',
+        progress: 100,
       },
       {
-        key: 'active-contracts',
-        icon: CheckCircle2,
-        value: formatInteger(tenantsSummary.activeContracts),
         label: 'Active Contracts',
-        tone: 'green',
-        cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-green-500',
-        iconClass: 'bg-green-50 text-green-600',
+        value: formatInteger(tenantsSummary.activeContracts),
+        note: 'Contracts currently in force',
+        icon: CheckCircle2,
+        tone: 'emerald',
+        badge: 'Active',
+        progress: shareOf(tenantsSummary.activeContracts, tenantsSummary.totalTenants),
       },
       {
-        key: 'expiring-contracts',
-        icon: AlertTriangle,
-        value: formatInteger(tenantsSummary.expiringSoon),
         label: 'Expiring Soon (30d)',
+        value: formatInteger(tenantsSummary.expiringSoon),
+        note: 'Contracts ending within 30 days',
+        icon: AlertTriangle,
         tone: 'amber',
-        cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500',
-        iconClass: 'bg-amber-50 text-amber-600',
+        badge: tenantsSummary.expiringSoon ? 'Act soon' : 'Clear',
+        progress: shareOf(tenantsSummary.expiringSoon, tenantsSummary.totalTenants),
       },
       {
-        key: 'expired-contracts',
-        icon: XCircle,
-        value: formatInteger(tenantsSummary.expired),
         label: 'Expired Contracts',
-        tone: 'red',
-        cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-red-500',
-        iconClass: 'bg-red-50 text-red-600',
+        value: formatInteger(tenantsSummary.expired),
+        note: 'Contracts past their end date',
+        icon: XCircle,
+        tone: 'rose',
+        badge: tenantsSummary.expired ? 'Action' : 'Clear',
+        progress: shareOf(tenantsSummary.expired, tenantsSummary.totalTenants),
       },
     ];
   }, [activeTab, creditRequestSummary, tenantsSummary]);
@@ -3918,6 +3926,9 @@ export default function TenantCompaniesPage() {
   // (total contract amount / security deposit — see handleSaveCompany).
   const isRenewMode = activeModal === 'renew';
 
+  const selectClass =
+    'h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20';
+
   if (isLoading) return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame><SalesTenantCompaniesSkeleton /></PageFrame>
@@ -3926,115 +3937,102 @@ export default function TenantCompaniesPage() {
 
   return (
     <>
-      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-        <PageFrame>
-          <div className="mb-3 flex flex-col md:flex-row md:items-end justify-between gap-3 shrink-0">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Sales Tenant Companies
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">Manage client contracts, allocations and company profiles.</p>
-            </div>
+      <PageShell>
+        <ModuleHeader
+          tourId="sales-tenant-header"
+          icon={Building}
+          title="Sales Tenant Companies"
+          subtitle="Manage client contracts, allocations and company profiles."
+          actions={
             <div className="flex flex-col gap-2 sm:flex-row">
+              {isFounder ? (
+                <div data-tour="sales-tenant-page-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                </div>
+              ) : null}
               <button
-                              type="button"
-                              data-tour="sales-tenant-bulk-upload"
-                              onClick={handleBulkUploadClick}
-                              className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                              title="Bulk Upload"
-                            >
-                              <UploadCloud size={16} className="text-blue-500" />
-                              <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
-                            </button>
+                type="button"
+                data-tour="sales-tenant-bulk-upload"
+                onClick={handleBulkUploadClick}
+                className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
+                title="Bulk Upload"
+              >
+                <UploadCloud size={16} className="text-blue-500" />
+                <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
+              </button>
               {showReportExports && (
                 <ReportExportButton onClick={() => setShowExportModal(true)} />
               )}
             </div>
-          </div>
-          {!hasActiveTenantDeskResources && (
-            <div className="mb-3 mt-8 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-white text-amber-700 shadow-sm">
-                  <AlertTriangle size={16} />
-                </div>
-                <div>
-                  <p className="text-[12px] font-pmedium text-amber-950">Add an open desk or cabin desk before onboarding a tenant company.</p>
-                  <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-amber-700">Sales Dashboard &rarr; Resource &amp; Pricing</p>
-                </div>
+          }
+        />
+
+        {!hasActiveTenantDeskResources && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-white text-amber-700 shadow-sm">
+                <AlertTriangle size={16} />
               </div>
-              <button type="button" onClick={goToAddTenantResource} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-wider text-amber-800 shadow-sm ring-1 ring-amber-200 transition-all hover:bg-amber-100">
-                <Tag size={13} /> Add Resources <ArrowRight size={13} />
-              </button>
+              <div>
+                <p className="text-[12px] font-pmedium text-amber-950">Add an open desk or cabin desk before onboarding a tenant company.</p>
+                <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-amber-700">Sales Dashboard &rarr; Resource &amp; Pricing</p>
+              </div>
             </div>
-          )}
-
-          <div data-tour="sales-tenant-tabs" data-active-tab={activeTab} className={`${hasActiveTenantDeskResources ? 'mt-8' : ''} mb-8 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm`}>
-            <button
-              type="button"
-              onClick={() => setActiveTab('companies')}
-              className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === 'companies' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
-            >
-              Tenant companies
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('requests')}
-              className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === 'requests' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
-            >
-              Extra credits requests
+            <button type="button" onClick={goToAddTenantResource} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-wider text-amber-800 shadow-sm ring-1 ring-amber-200 transition-all hover:bg-amber-100">
+              <Tag size={13} /> Add Resources <ArrowRight size={13} />
             </button>
           </div>
-          <div data-tour="sales-tenant-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8 shrink-0">
-            {summaryCards.map((card) => {
-              const Icon = card.icon;
-              const labelToneClass = card.cardClass.includes('border-l')
-                ? (card.iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400')
-                : 'text-slate-400';
+        )}
 
-              return (
-                <div key={card.key} className={card.cardClass}>
-                  <div>
-                    <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass}`}><Icon size={16} /></div>
-                </div>
-              );
-            })}
-          </div>
+        <div data-tour="sales-tenant-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setActiveTab('companies')}
+            className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === 'companies' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
+          >
+            Tenant companies
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('requests')}
+            className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === 'requests' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
+          >
+            Extra credits requests
+          </button>
+        </div>
 
+        <MetricCardGrid tourId="sales-tenant-summary" columns={4} cards={summaryCards} />
 
-          <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden flex flex-col flex-1 min-h-110">
-
-            <div className={`p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 shrink-0 bg-slate-50/50 ${activeTab === 'companies' ? '' : 'hidden'}`}>
-              {/* LEFT: status sub-tab pills */}
-              <div data-tour="sales-tenant-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {['All Status', 'Active', 'Expiring Soon', 'Expired', 'Inactive'].map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === status
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
+        {activeTab === 'companies' ? (
+          <>
+            <DataTable
+              tableTourId="sales-tenant-table"
+              searchTourId="sales-tenant-search"
+              rows={displayedTenants}
+              rowKey={(tenant: any) => tenant.id}
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search company or contact person..."
+              paginate={false}
+              emptyText={tenants.length > 0 && searchQuery.trim() ? 'No companies match your search.' : 'No companies match the current filters.'}
+              filters={
+                <div data-tour="sales-tenant-status-filters" className="flex items-center gap-2">
+                  <select
+                    className={selectClass}
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
                   >
-                    {status === 'All Status' ? 'All' : status}
-                  </button>
-                ))}
-              </div>
-
-              {/* RIGHT: search + package filter + add */}
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input data-tour="sales-tenant-search" type="text" placeholder="Search company or contact person..." className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                    {['All Status', 'Active', 'Expiring Soon', 'Expired', 'Inactive'].map((status) => (
+                      <option key={status} value={status}>{status === 'All Status' ? 'All' : status}</option>
+                    ))}
+                  </select>
+                  <select data-tour="sales-tenant-package-filter" className={selectClass} value={packageFilter} onChange={(e) => setPackageFilter(e.target.value)}>
+                    <option>All Packages</option>
+                    {tenantPackages.map((pkg) => <option key={pkg.recordId || pkg.id} value={pkg.name}>{pkg.name}</option>)}
+                  </select>
                 </div>
-                <select data-tour="sales-tenant-package-filter" className="w-full sm:w-auto px-3 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-700 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 outline-none transition-all cursor-pointer" value={packageFilter} onChange={(e) => setPackageFilter(e.target.value)}>
-                  <option>All Packages</option>
-                  {tenantPackages.map((pkg) => <option key={pkg.recordId || pkg.id} value={pkg.name}>{pkg.name}</option>)}
-                </select>
+              }
+              toolbarActions={
                 <button
                   data-tour="sales-tenant-add-btn"
                   onClick={openAddCompanyModal}
@@ -4042,339 +4040,310 @@ export default function TenantCompaniesPage() {
                 >
                   <Plus size={13} strokeWidth={3} /> ONBOARD TENANT COMPANY
                 </button>
+              }
+              columns={[
+                {
+                  key: 'sr',
+                  header: 'Sr No',
+                  className: 'w-[50px] text-center',
+                  render: (_tenant: any, idx: number) => <span className="text-[11px] font-pmedium text-slate-400">{idx + 1}</span>,
+                },
+                {
+                  key: 'company',
+                  header: 'Company Info',
+                  className: 'min-w-[220px]',
+                  render: (tenant: any) => (
+                    <p className="font-pmedium text-xs text-slate-800 text-sm break-words" title={tenant.companyName}>{tenant.companyName}</p>
+                  ),
+                },
+                {
+                  key: 'contact',
+                  header: 'Contact Details',
+                  className: 'min-w-[180px]',
+                  render: (tenant: any) => (
+                    <div className="space-y-1">
+                      <p className="font-pmedium text-slate-800 text-xs break-words">{tenant.contactName}</p>
+                      <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5"><Mail size={10} /> <span className="break-all">{tenant.email}</span></p>
+                      <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5"><Phone size={10} /> {tenant.phone}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'contract',
+                  header: 'Contract Period',
+                  render: (tenant: any) => (
+                    <>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                        <p className="text-xs font-pmedium text-slate-700">{tenant.contractStart}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-red-500"></span>
+                        <p className="text-xs font-pmedium text-slate-700">{tenant.contractEnd}</p>
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  key: 'credits',
+                  header: 'Credits',
+                  className: 'text-center',
+                  render: (tenant: any) => (
+                    <div className="flex items-center justify-center gap-1 text-[11px] font-pmedium text-slate-800 whitespace-nowrap">
+                      <CreditCard size={12} className="text-slate-600 shrink-0" /><span className="shrink-0">{tenant.creditsRemaining ?? 0}</span>/<span className="shrink-0">{tenant.creditsAllocated ?? 0}</span><span className="shrink-0"> Cr</span>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  className: 'text-center',
+                  render: (tenant: any) => getStatusBadge(tenant.status),
+                },
+              ]}
+              actions={(tenant: any) => (
+                tenant.status === 'Expired' ? (
+                  <>
+                    <button onClick={() => {
+                      const hydratedTenant = buildHydratedTenantSnapshot(tenant);
+                      const preparedForm = prepareCompanyFormForTenant(hydratedTenant);
+                      setCompanyForm({
+                        ...preparedForm,
+                        startDate: '',
+                        endDate: '',
+                        agreementDetails: { ...(preparedForm.agreementDetails || {}), startDate: '', endDate: '' },
+                      });
+                      setSelectedTenant(hydratedTenant); setAgreementFiles([]); setActiveModal('renew');
+                    }}
+                      className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-green-50 hover:text-green-600 hover:border-green-200 rounded-md transition-all" title="Renew"
+                    >
+                      <RefreshCw size={13} />
+                    </button>
+                    <button
+                      onClick={() => handleMarkTenantInactive(tenant)}
+                      disabled={markingInactiveId === (tenant.recordId || tenant.id)}
+                      data-readonly-write
+                      className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 rounded-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Mark Inactive"
+                    >
+                      <Ban size={13} />
+                    </button>
+                  </>
+                ) : tenant.status === 'Inactive' ? (
+                  <>
+                    <button onClick={() => navigate(`/department-accesses/sales-department/tenant-companies/${tenant.recordId || tenant.id}`)} className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-md transition-all" title="View">
+                      <Eye size={13} />
+                    </button>
+                    <button
+                      onClick={() => openReactivateModal(tenant)}
+                      className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 rounded-md transition-all"
+                      title="Activate"
+                    >
+                      <UserCheck size={13} />
+                    </button>
+                  </>
+                ) : (tenant.status === 'Active' || tenant.status === 'Expiring Soon') ? (
+                  <>
+                    <button onClick={() => navigate(`/department-accesses/sales-department/tenant-companies/${tenant.recordId || tenant.id}`)} className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-md transition-all" title="View">
+                      <Eye size={13} />
+                    </button>
+                    <button onClick={() => {
+                      const hydratedTenant = buildHydratedTenantSnapshot(tenant);
+                      setCompanyForm(prepareCompanyFormForTenant(hydratedTenant));
+                      setSelectedTenant(hydratedTenant); setAgreementFiles([]); setActiveModal('edit');
+                    }}
+                      className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 rounded-md transition-all" title="Edit"
+                    >
+                      <Edit size={13} />
+                    </button>
+                    <button
+                      onClick={() => tenant.lockInOver && setDeactivateTarget(tenant)}
+                      disabled={!tenant.lockInOver}
+                      className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 rounded-md transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-slate-500 disabled:hover:border-slate-200"
+                      title={tenant.lockInOver ? 'Deactivate' : `Locked in until ${tenant.lockInEndDate}`}
+                    >
+                      <Ban size={13} />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => navigate(`/department-accesses/sales-department/tenant-companies/${tenant.recordId || tenant.id}`)} className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-md transition-all" title="View">
+                      <Eye size={13} />
+                    </button>
+                    <button onClick={() => {
+                      const hydratedTenant = buildHydratedTenantSnapshot(tenant);
+                      setCompanyForm(prepareCompanyFormForTenant(hydratedTenant));
+                      setSelectedTenant(hydratedTenant); setAgreementFiles([]); setActiveModal('edit');
+                    }}
+                      className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 rounded-md transition-all" title="Edit"
+                    >
+                      <Edit size={13} />
+                    </button>
+                  </>
+                )
+              )}
+            />
+            {tenants.length > 0 && tenantsPage < tenantsTotalPages && (
+              <div ref={loadMoreSentinelRef} className="text-center py-3">
+                {isLoadingMoreTenants ? (
+                  <span className="inline-flex items-center gap-1.5 text-slate-400 text-[11px] font-pmedium"><Loader2 size={14} className="animate-spin" /> Loading more...</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => loadTenantsPage(tenantsPage + 1, { replace: false })}
+                    className="text-[11px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:text-blue-700 transition-colors"
+                  >
+                    Load more companies
+                  </button>
+                )}
               </div>
-            </div>
-
-            <div ref={tenantsScrollContainerRef} className={`overflow-x-auto flex-1 ${activeTab === 'companies' ? '' : 'hidden'}`}>
-              <table data-tour="sales-tenant-table" className="w-full min-w-[1000px] text-left">
-                <thead className="bg-white text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100">
-                  <tr>
-                    <th className="px-3.5 py-2 w-[50px] text-center">Sr No</th>
-                    <th className="px-3.5 py-2 min-w-[220px]">Company Info</th>
-                    <th className="px-3.5 py-2 min-w-[180px]">Contact Details</th>
-                    <th className="px-3.5 py-2">Contract Period</th>
-                    <th className="px-3.5 py-2 text-center">Credits</th>
-                    <th className="px-3.5 py-2 text-center">Status</th>
-                    <th className="px-3.5 py-2 text-center w-[120px]">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {displayedTenants.map((tenant, idx) => (
-                    <tr key={tenant.id} className="hover:bg-blue-50/30 transition-all group">
-                      <td className="px-3.5 py-2 text-center text-[11px] font-pmedium text-slate-400">
-                        {idx + 1}
-                      </td>
-                      <td className="px-3.5 py-2">
-                        <div className="flex items-center gap-3">
-                          <div>
-                            <p className="font-pmedium text-xs text-slate-800 text-sm break-words" title={tenant.companyName}>{tenant.companyName}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-3.5 py-2 space-y-1">
-                        <p className="font-pmedium text-slate-800 text-xs break-words">{tenant.contactName}</p>
-                        <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5"><Mail size={10} /> <span className="break-all">{tenant.email}</span></p>
-                        <p className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5"><Phone size={10} /> {tenant.phone}</p>
-                      </td>
-                      <td className="px-3.5 py-2">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                          <p className="text-xs font-pmedium text-slate-700">{tenant.contractStart}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-red-500"></span>
-                          <p className="text-xs font-pmedium text-slate-700">{tenant.contractEnd}</p>
-                        </div>
-                      </td>
-                      <td className="px-3.5 py-2">
-                        <div className="flex items-center gap-1 text-[11px] font-pmedium text-slate-800 whitespace-nowrap">
-                          <CreditCard size={12} className="text-slate-600 shrink-0" /><span className="shrink-0">{tenant.creditsRemaining ?? 0}</span>/<span className="shrink-0">{tenant.creditsAllocated ?? 0}</span><span className="shrink-0"> Cr</span>
-                        </div>
-                      </td>
-                      <td className="px-3.5 py-2 text-center">
-                        {getStatusBadge(tenant.status)}
-                      </td>
-                      <td className="px-3.5 py-2">
-                        <div className="flex items-center justify-center gap-1">
-                          {tenant.status === 'Expired' ? (
-                            <>
-                              <button onClick={() => {
-                                const hydratedTenant = buildHydratedTenantSnapshot(tenant);
-                                const preparedForm = prepareCompanyFormForTenant(hydratedTenant);
-                                // Renewal always starts from a blank date — the
-                                // hydrated value is the *original* contract's
-                                // start date, which doesn't apply to a new term.
-                                setCompanyForm({
-                                  ...preparedForm,
-                                  startDate: '',
-                                  endDate: '',
-                                  agreementDetails: { ...(preparedForm.agreementDetails || {}), startDate: '', endDate: '' },
-                                });
-                                setSelectedTenant(hydratedTenant); setAgreementFiles([]); setActiveModal('renew');
-                              }}
-                                className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-green-50 hover:text-green-600 hover:border-green-200 rounded-md transition-all" title="Renew"
-                              >
-                                <RefreshCw size={13} />
-                              </button>
-                              <button
-                                onClick={() => handleMarkTenantInactive(tenant)}
-                                disabled={markingInactiveId === (tenant.recordId || tenant.id)}
-                                data-readonly-write
-                                className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 rounded-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                title="Mark Inactive"
-                              >
-                                <Ban size={13} />
-                              </button>
-                            </>
-                          ) : tenant.status === 'Inactive' ? (
-                            <>
-                              <button onClick={() => navigate(`/department-accesses/sales-department/tenant-companies/${tenant.recordId || tenant.id}`)} className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-md transition-all" title="View">
-                                <Eye size={13} />
-                              </button>
-                              <button
-                                onClick={() => openReactivateModal(tenant)}
-                                className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 rounded-md transition-all"
-                                title="Activate"
-                              >
-                                <UserCheck size={13} />
-                              </button>
-                            </>
-                          ) : (tenant.status === 'Active' || tenant.status === 'Expiring Soon') ? (
-                            <>
-                              <button onClick={() => navigate(`/department-accesses/sales-department/tenant-companies/${tenant.recordId || tenant.id}`)} className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-md transition-all" title="View">
-                                <Eye size={13} />
-                              </button>
-                              <button onClick={() => {
-                                const hydratedTenant = buildHydratedTenantSnapshot(tenant);
-                                setCompanyForm(prepareCompanyFormForTenant(hydratedTenant));
-                                setSelectedTenant(hydratedTenant); setAgreementFiles([]); setActiveModal('edit');
-                              }}
-                                className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 rounded-md transition-all" title="Edit"
-                              >
-                                <Edit size={13} />
-                              </button>
-                              <button
-                                onClick={() => tenant.lockInOver && setDeactivateTarget(tenant)}
-                                disabled={!tenant.lockInOver}
-                                className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 rounded-md transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-slate-500 disabled:hover:border-slate-200"
-                                title={tenant.lockInOver ? 'Deactivate' : `Locked in until ${tenant.lockInEndDate}`}
-                              >
-                                <Ban size={13} />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button onClick={() => navigate(`/department-accesses/sales-department/tenant-companies/${tenant.recordId || tenant.id}`)} className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900 rounded-md transition-all" title="View">
-                                <Eye size={13} />
-                              </button>
-                              <button onClick={() => {
-                                const hydratedTenant = buildHydratedTenantSnapshot(tenant);
-                                setCompanyForm(prepareCompanyFormForTenant(hydratedTenant));
-                                setSelectedTenant(hydratedTenant); setAgreementFiles([]); setActiveModal('edit');
-                              }}
-                                className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 rounded-md transition-all" title="Edit"
-                              >
-                                <Edit size={13} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+            )}
+          </>
+        ) : (
+          <DataTable
+            tableTourId="sales-tenant-request-table"
+            searchTourId="sales-tenant-request-search"
+            rows={displayedCreditRequests}
+            rowKey={(request: any) => request.id || `${request.tenantCompanyId}-${request.requestedAtAt}`}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search requests..."
+            loading={isLoadingCreditRequestTenants}
+            emptyText="No credit requests match the current filters."
+            filters={
+              <div data-tour="sales-tenant-request-filters" className="flex items-center gap-2">
+                <select
+                  className={selectClass}
+                  value={requestStatusFilter}
+                  onChange={(e) => setRequestStatusFilter(e.target.value)}
+                >
+                  {[
+                    { key: 'All Requests', label: 'All' },
+                    { key: 'COMPLETED', label: 'Completed' },
+                    { key: 'REJECTED', label: 'Rejected' },
+                  ].map(({ key, label }) => (
+                    <option key={key} value={key}>{label}</option>
                   ))}
-                  {displayedTenants.length === 0 && tenants.length > 0 && searchQuery.trim() && !isFilteringTenants && (
-                    <tr><td colSpan={7} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No companies match your search.</td></tr>
-                  )}
-                  {tenants.length === 0 && !isFilteringTenants && (
-                    <tr><td colSpan={7} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No companies match the current filters.</td></tr>
-                  )}
-                  {isFilteringTenants && (
-                    <tr><td colSpan={7} className="text-center py-16 text-slate-400 font-pmedium bg-slate-50/50">
-                      <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> Searching...</span>
-                    </td></tr>
-                  )}
-                  {tenants.length > 0 && tenantsPage < tenantsTotalPages && (
-                    <tr>
-                      <td colSpan={7} ref={loadMoreSentinelRef} className="text-center py-6 text-slate-400 text-[11px] font-pmedium">
-                        {isLoadingMoreTenants ? (
-                          <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> Loading more...</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => loadTenantsPage(tenantsPage + 1, { replace: false })}
-                            className="text-[11px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:text-blue-700 transition-colors"
-                          >
-                            Load more companies
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            {activeTab === 'requests' && (
-              <>
-                <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50 shrink-0">
-                  {/* LEFT: status sub-tab pills */}
-                  <div data-tour="sales-tenant-request-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                    {[
-                      { key: 'All Requests', label: 'All' },
-                      { key: 'COMPLETED', label: 'Completed' },
-                      { key: 'REJECTED', label: 'Rejected' },
-                    ].map(({ key, label }) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setRequestStatusFilter(key)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                          requestStatusFilter === key
-                            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* RIGHT: search */}
-                  <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                    <div className="relative flex-1 min-w-[180px]">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                      <input
-                        type="text"
-                        data-tour="sales-tenant-request-search"
-                        placeholder="Search requests..."
-                        className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                      />
+                </select>
+              </div>
+            }
+            columns={[
+              {
+                key: 'tenant',
+                header: 'Tenant',
+                render: (request: any) => (
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-[11px] font-black shadow-sm shrink-0 border border-slate-200">
+                      {getInitials(request.tenantCompanyName || 'TC')}
+                    </div>
+                    <div>
+                      <p className="font-black text-slate-900 text-sm max-w-45 truncate" title={request.tenantCompanyName}>{request.tenantCompanyName}</p>
+                      <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mt-0.5">{request.tenantCompanyCode}</p>
                     </div>
                   </div>
-                </div>
-
-                <div className="overflow-x-auto flex-1">
-                    <table data-tour="sales-tenant-request-table" className="w-full text-left">
-                      <thead className="bg-white text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100">
-                        <tr>
-                          <th className="px-3.5 py-2">Tenant</th>
-                          <th className="px-3.5 py-2">Requested credits</th>
-                          <th className="px-3.5 py-2">Status</th>
-                          <th className="px-3.5 py-2">Invoice</th>
-                          <th className="px-3.5 py-2">Requested by</th>
-                          <th className="px-3.5 py-2 text-center">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-50">
-                        {displayedCreditRequests.map((request) => (
-                          <tr key={request.id || `${request.tenantCompanyId}-${request.requestedAtAt}`} className="hover:bg-blue-50/30 transition-all group">
-                            <td className="px-3.5 py-2">
-                              <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-[11px] font-black shadow-sm shrink-0 border border-slate-200">
-                                  {getInitials(request.tenantCompanyName || 'TC')}
-                                </div>
-                                <div>
-                                  <p className="font-black text-slate-900 text-sm max-w-45 truncate" title={request.tenantCompanyName}>{request.tenantCompanyName}</p>
-                                  <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mt-0.5">{request.tenantCompanyCode}</p>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-3.5 py-2">
-                              <div className="space-y-1.5">
-                                <p className="text-lg font-black text-slate-950">{formatInteger(request.requestedCredits)} <span className="text-xs text-slate-400">CR</span></p>
-                                <p className="text-[10px] font-pmedium uppercase tracking-widest text-blue-600">{formatCurrency(request.totalAmount || 0)} at {formatCurrency(request.ratePerCredit || 0)} / CR</p>
-                                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Current balance: {formatInteger(request.currentCredits || 0)} CR</p>
-                              </div>
-                            </td>
-                            <td className="px-3.5 py-2">
-                              <span className={`inline-flex rounded-full border px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest ${getCreditRequestStatusClass(request.status)}`}>
-                                {getCreditRequestStatusLabel(request.status)}
-                              </span>
-                              <p className="mt-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Invoice {request.invoiceStatus || 'Pending'}</p>
-                              {request.paymentTransactionId && (
-                                <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">TXN {request.paymentTransactionId}</p>
-                              )}
-                            </td>
-                            <td className="px-3.5 py-2">
-                              <p className="font-pmedium text-slate-800 text-xs">{request.invoiceNumber || 'Pending'}</p>
-                              {request.invoiceFileUrl ? (
-                                <a href={request.invoiceFileUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] font-pmedium uppercase tracking-widest text-blue-600 hover:underline">View invoice</a>
-                              ) : (
-                                <p className="mt-1 text-[10px] font-pmedium text-slate-400">Finance will attach the invoice file here.</p>
-                              )}
-                              {request.paymentProofFileUrl && (
-                                <a href={request.paymentProofFileUrl} target="_blank" rel="noreferrer" className="mt-2 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400 hover:text-slate-700">View proof</a>
-                              )}
-                            </td>
-                            <td className="px-3.5 py-2">
-                              <p className="font-pmedium text-slate-800 text-xs">{request.requestedByName || '--'}</p>
-                              <p className="mt-1 text-[10px] font-pmedium text-slate-400">{formatDateLabel(request.requestedAtAt || request.requestedAt)}</p>
-                            </td>
-                            <td className="px-3.5 py-2">
-                              <div className="flex flex-wrap items-center justify-center gap-2 transition-opacity">
-                                {request.status === 'PENDING_SALES_APPROVAL' && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleCreditRequestAction(request, 'APPROVED_AWAITING_PAYMENT')}
-                                      data-readonly-write
-                                      className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-green-700 transition-all hover:bg-green-100"
-                                    >
-                                      Approve
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleCreditRequestAction(request, 'REJECTED')}
-                                      data-readonly-write
-                                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-rose-700 transition-all hover:bg-rose-100"
-                                    >
-                                      Reject
-                                    </button>
-                                  </>
-                                )}
-                                {request.status === 'PAYMENT_SUBMITTED' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleCreditRequestAction(request, 'PAYMENT_CONFIRMED')}
-                                    data-readonly-write
-                                    className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 transition-all hover:bg-blue-100"
-                                  >
-                                    Verify payment
-                                  </button>
-                                )}
-                                {['PAYMENT_CONFIRMED', 'INVOICE_GENERATED'].includes(request.status) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleCreditRequestAction(request, 'COMPLETED')}
-                                    data-readonly-write
-                                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-emerald-700 transition-all hover:bg-emerald-100"
-                                  >
-                                    Add credits
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                        {displayedCreditRequests.length === 0 && !isLoadingCreditRequestTenants && (
-                          <tr>
-                            <td colSpan={6} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">No credit requests match the current filters.</td>
-                          </tr>
-                        )}
-                        {isLoadingCreditRequestTenants && (
-                          <tr>
-                            <td colSpan={6} className="text-center py-16 text-slate-400 font-pmedium bg-slate-50/50">
-                              <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> Loading requests...</span>
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                </div>
-              </>
+                ),
+              },
+              {
+                key: 'requested',
+                header: 'Requested credits',
+                render: (request: any) => (
+                  <div className="space-y-1.5">
+                    <p className="text-lg font-black text-slate-950">{formatInteger(request.requestedCredits)} <span className="text-xs text-slate-400">CR</span></p>
+                    <p className="text-[10px] font-pmedium uppercase tracking-widest text-blue-600">{formatCurrency(request.totalAmount || 0)} at {formatCurrency(request.ratePerCredit || 0)} / CR</p>
+                    <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Current balance: {formatInteger(request.currentCredits || 0)} CR</p>
+                  </div>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                render: (request: any) => (
+                  <>
+                    <span className={`inline-flex rounded-full border px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest ${getCreditRequestStatusClass(request.status)}`}>
+                      {getCreditRequestStatusLabel(request.status)}
+                    </span>
+                    <p className="mt-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Invoice {request.invoiceStatus || 'Pending'}</p>
+                    {request.paymentTransactionId && (
+                      <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">TXN {request.paymentTransactionId}</p>
+                    )}
+                  </>
+                ),
+              },
+              {
+                key: 'invoice',
+                header: 'Invoice',
+                render: (request: any) => (
+                  <>
+                    <p className="font-pmedium text-slate-800 text-xs">{request.invoiceNumber || 'Pending'}</p>
+                    {request.invoiceFileUrl ? (
+                      <a href={request.invoiceFileUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-[10px] font-pmedium uppercase tracking-widest text-blue-600 hover:underline">View invoice</a>
+                    ) : (
+                      <p className="mt-1 text-[10px] font-pmedium text-slate-400">Finance will attach the invoice file here.</p>
+                    )}
+                    {request.paymentProofFileUrl && (
+                      <a href={request.paymentProofFileUrl} target="_blank" rel="noreferrer" className="mt-2 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400 hover:text-slate-700">View proof</a>
+                    )}
+                  </>
+                ),
+              },
+              {
+                key: 'requestedBy',
+                header: 'Requested by',
+                render: (request: any) => (
+                  <>
+                    <p className="font-pmedium text-slate-800 text-xs">{request.requestedByName || '--'}</p>
+                    <p className="mt-1 text-[10px] font-pmedium text-slate-400">{formatDateLabel(request.requestedAtAt || request.requestedAt)}</p>
+                  </>
+                ),
+              },
+            ]}
+            actions={(request: any) => (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {request.status === 'PENDING_SALES_APPROVAL' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleCreditRequestAction(request, 'APPROVED_AWAITING_PAYMENT')}
+                      data-readonly-write
+                      className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-green-700 transition-all hover:bg-green-100"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCreditRequestAction(request, 'REJECTED')}
+                      data-readonly-write
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-rose-700 transition-all hover:bg-rose-100"
+                    >
+                      Reject
+                    </button>
+                  </>
+                )}
+                {request.status === 'PAYMENT_SUBMITTED' && (
+                  <button
+                    type="button"
+                    onClick={() => handleCreditRequestAction(request, 'PAYMENT_CONFIRMED')}
+                    data-readonly-write
+                    className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 transition-all hover:bg-blue-100"
+                  >
+                    Verify payment
+                  </button>
+                )}
+                {['PAYMENT_CONFIRMED', 'INVOICE_GENERATED'].includes(request.status) && (
+                  <button
+                    type="button"
+                    onClick={() => handleCreditRequestAction(request, 'COMPLETED')}
+                    data-readonly-write
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-emerald-700 transition-all hover:bg-emerald-100"
+                  >
+                    Add credits
+                  </button>
+                )}
+              </div>
             )}
-          </div>
+          />
+        )}
+      </PageShell>
 
           <BulkUploadModal
             open={isBulkUploadOpen}
@@ -5830,8 +5799,6 @@ export default function TenantCompaniesPage() {
             </div>
           </div>
         */}
-        </PageFrame>
-      </div>
 
       <ExportReportModal
         isOpen={showExportModal}

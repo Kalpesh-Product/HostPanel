@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { createResource, getResources, updateResource } from '../../../services/resources';
 import { createPricingPackage, deletePricingPackage, getPricingPackages, updatePricingPackage } from '../../../services/pricing-packages';
 import { toast } from 'sonner';
-import { AlertTriangle, Bed, Building2,View, CheckCircle2, ChevronDown, Clock, Edit2, Eye, FileText, House, LayoutGrid, Loader2, Monitor, Plus, Search, Save, Tag, Trash, UploadCloud, Users, X, XCircle } from 'lucide-react';
+import { AlertTriangle, Bed, Building2,View, CheckCircle2, ChevronDown, Clock, Edit2, Eye, FileText, House, LayoutGrid, Loader2, Monitor, Plus, Save, Tag, Trash, UploadCloud, Users, X, XCircle } from 'lucide-react';
 import BulkUploadModal from '../../../components/BulkUploadModal';
 import { useFreshCurrentUser } from '../../../hooks/useFreshCurrentUser';
 import useDashboardAccess from '../../../hooks/useDashboardAccess';
@@ -16,11 +16,20 @@ import ExportReportModal, { type ExportParams } from '../../../components/Export
 import ReportExportButton from '@/components/ReportExportButton';
 import { downloadReportFile } from '../../../utils/report-download';
 import PageFrame from '../../../components/Pages/PageFrame';
+import PageShell from '../../../components/page/PageShell';
+import ModuleHeader from '../../../components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '../../../components/page/MetricCardGrid';
+import DataTable, { type DataColumn } from '../../../components/page/DataTable';
 import { ResourcePricingSkeleton } from '../../../components/ui/SalesPageSkeletons';
 import TimePicker12h from '../../../components/ui/TimePicker12h';
 import useWorkspacePreferences from '../../../hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency, getWorkspaceCurrencySymbol } from '../../../lib/workspaceLocalization';
+import UnitScopeSelector from '../../../components/UnitScopeSelector';
+import useUnitReadScope from '../../../hooks/useUnitReadScope';
+import { tagUnitRows } from '../../../utils/unitScopeReads';
 
+const selectClass =
+  'h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20';
 const resourceStatusOptions = ['Active', 'Under Maintenance', 'Disabled'];
 const packageStatusOptions = ['Active', 'Disabled'];
 const resourceCategoryOptions = [
@@ -646,6 +655,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   const ResourceSummaryIcon = isHostelScope ? Bed : isCoLivingScope ? House : Monitor;
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const { unitScope, setUnitScope, isFounder, reads } = useUnitReadScope();
   const [isExportingReport, setIsExportingReport] = useState('');
   const [showExportModal, setShowExportModal] = useState(false);
   const [showPackageExportModal, setShowPackageExportModal] = useState(false);
@@ -752,18 +762,38 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
 
   useEffect(() => {
     let mounted = true;
+    const unitParams = (read: { workspaceId?: string }) =>
+      read.workspaceId ? { workspaceId: String(read.workspaceId) } : undefined;
 
-    Promise.all([getResources(), getPricingPackages()])
-      .then(([resourceResponse, packageResponse]) => {
+    Promise.allSettled(
+      reads.map((read) =>
+        Promise.all([getResources(unitParams(read)), getPricingPackages(unitParams(read))]),
+      ),
+    )
+      .then((results) => {
         if (!mounted) return;
-        setResources((resourceResponse?.data?.data?.resources || resourceResponse?.data?.resources || []).map(normalizeResource));
-        setPackages((packageResponse?.data?.data?.packages || packageResponse?.data?.packages || []).map(normalizePackage));
-      })
-      .catch((error) => {
-        if (mounted) {
-          toast.error(error.message || 'Unable to load pricing data.');
-          setResources([]);
-          setPackages([]);
+        const resourceRows = [];
+        const packageRows = [];
+        results.forEach((result, index) => {
+          if (result.status !== 'fulfilled') return;
+          const [resourceResponse, packageResponse] = result.value;
+          resourceRows.push(
+            ...tagUnitRows(
+              (resourceResponse?.data?.data?.resources || resourceResponse?.data?.resources || []).map(normalizeResource),
+              reads[index]?.unitName,
+            ),
+          );
+          packageRows.push(
+            ...tagUnitRows(
+              (packageResponse?.data?.data?.packages || packageResponse?.data?.packages || []).map(normalizePackage),
+              reads[index]?.unitName,
+            ),
+          );
+        });
+        setResources(resourceRows);
+        setPackages(packageRows);
+        if (results.some((result) => result.status === 'rejected')) {
+          toast.error('Unable to load some pricing data.');
         }
       })
       .finally(() => {
@@ -773,7 +803,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [unitScope, isFounder, reads.length]);
 
   useEffect(() => {
     let mounted = true;
@@ -860,24 +890,29 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   );
 
   // Summary cards change per tab (same pattern as the Meeting Rooms page)
-  const summaryCards = useMemo(() => {
-    const baseCardClass = 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md';
-
+  const summaryCards: MetricCard[] = useMemo(() => {
+    const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
     if (activeTab === 'tenant') {
+      const activeCount = tenantPackages.filter((item) => (item.status || 'Active') === 'Active').length;
+      const assignedCount = tenantPackages.filter((item) => item.assignedTenantCompanyId).length;
+      const recommendedCount = tenantPackages.filter((item) => item.isRecommended).length;
       return [
-        { key: 'pkg-total', icon: Building2, label: 'Tenant Packages', value: tenantPackages.length, cardClass: baseCardClass, iconClass: 'bg-blue-50 text-blue-600' },
-        { key: 'pkg-active', icon: CheckCircle2, label: 'Active Packages', value: tenantPackages.filter((item) => (item.status || 'Active') === 'Active').length, cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: 'bg-emerald-50 text-emerald-600' },
-        { key: 'pkg-assigned', icon: Users, label: 'Assigned To Tenants', value: tenantPackages.filter((item) => item.assignedTenantCompanyId).length, cardClass: `${baseCardClass} border-l-4 border-l-indigo-500`, iconClass: 'bg-indigo-50 text-indigo-600' },
-        { key: 'pkg-recommended', icon: Tag, label: 'Recommended', value: tenantPackages.filter((item) => item.isRecommended).length, cardClass: `${baseCardClass} border-l-4 border-l-amber-500`, iconClass: 'bg-amber-50 text-amber-600' },
+        { label: 'Tenant Packages', value: tenantPackages.length, note: 'Every tenant package on record', badge: 'All', progress: 100, icon: Building2, tone: 'blue' },
+        { label: 'Active Packages', value: activeCount, note: 'Packages currently active', badge: 'Active', progress: shareOf(activeCount, tenantPackages.length), icon: CheckCircle2, tone: 'emerald' },
+        { label: 'Assigned To Tenants', value: assignedCount, note: 'Packages locked to one tenant', badge: assignedCount ? 'Locked' : 'None', progress: shareOf(assignedCount, tenantPackages.length), icon: Users, tone: 'violet' },
+        { label: 'Recommended', value: recommendedCount, note: 'Packages flagged as recommended', badge: recommendedCount ? 'Featured' : 'None', progress: shareOf(recommendedCount, tenantPackages.length), icon: Tag, tone: 'amber' },
       ];
     }
 
     // resource tab (default)
+    const activeResources = scopedResources.filter((item) => item.status === 'Active').length;
+    const maintenanceResources = scopedResources.filter((item) => item.status === 'Under Maintenance').length;
+    const disabledResources = scopedResources.filter((item) => item.status === 'Disabled').length;
     return [
-      { key: 'res-total', icon: ResourceSummaryIcon, label: resourceSummaryLabel, value: scopedResources.length, cardClass: baseCardClass, iconClass: 'bg-blue-50 text-blue-600' },
-      { key: 'res-active', icon: CheckCircle2, label: 'Active', value: scopedResources.filter((item) => item.status === 'Active').length, cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: 'bg-emerald-50 text-emerald-600' },
-      { key: 'res-maintenance', icon: AlertTriangle, label: 'Under Maintenance', value: scopedResources.filter((item) => item.status === 'Under Maintenance').length, cardClass: `${baseCardClass} border-l-4 border-l-amber-500`, iconClass: 'bg-amber-50 text-amber-600' },
-      { key: 'res-disabled', icon: XCircle, label: 'Disabled', value: scopedResources.filter((item) => item.status === 'Disabled').length, cardClass: `${baseCardClass} border-l-4 border-l-red-500`, iconClass: 'bg-red-50 text-red-600' },
+      { label: resourceSummaryLabel, value: scopedResources.length, note: 'Every resource on record', badge: 'All', progress: 100, icon: ResourceSummaryIcon, tone: 'blue' },
+      { label: 'Active', value: activeResources, note: 'Ready to book', badge: 'Active', progress: shareOf(activeResources, scopedResources.length), icon: CheckCircle2, tone: 'emerald' },
+      { label: 'Under Maintenance', value: maintenanceResources, note: 'Temporarily unavailable', badge: maintenanceResources ? 'Action' : 'Clear', progress: shareOf(maintenanceResources, scopedResources.length), icon: AlertTriangle, tone: 'amber' },
+      { label: 'Disabled', value: disabledResources, note: 'Taken out of service', badge: disabledResources ? 'Disabled' : 'Clear', progress: shareOf(disabledResources, scopedResources.length), icon: XCircle, tone: 'rose' },
     ];
   }, [activeTab, ResourceSummaryIcon, resourceSummaryLabel, scopedResources, tenantPackages]);
   const activePackages = activeTab === 'membership' ? membershipPackages : tenantPackages;
@@ -1747,51 +1782,187 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
     );
   }
 
+  const resourceColumns: DataColumn<any>[] = isNightlyScope
+    ? [
+        { key: 'name', header: 'Resource', render: (item) => item.name },
+        { key: 'category', header: 'Category', render: (item) => getResourceCategoryLabel(item.resourceCategory) },
+        { key: 'floor', header: 'Floor', render: (item) => item.floor || '--' },
+        { key: 'wing', header: 'Wing', render: (item) => item.wing || '--' },
+        { key: 'capacity', header: 'Capacity', render: (item) => `${item.capacity} Pax` },
+        { key: 'perNight', header: 'Per Night', render: (item) => (item.pricePerNight > 0 ? formatCurrency(item.pricePerNight) : item.pricing || '--') },
+        { key: 'deposit', header: 'Deposit', render: (item) => (item.chargesSecurityDeposit ? formatCurrency(item.securityDepositAmount) : <span className="text-slate-400">None</span>) },
+        { key: 'status', header: 'Status', className: 'text-center', render: (item) => statusBadge(item.status) },
+      ]
+    : [
+        { key: 'name', header: 'Resource', render: (item) => item.name },
+        { key: 'category', header: 'Category', render: (item) => getResourceCategoryLabel(item.resourceCategory) },
+        {
+          key: 'inventory',
+          header: 'Inventory',
+          render: (item) =>
+            isDeskCategory(item.resourceCategory) ? (
+              <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${item.inventoryMode === 'area' ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>
+                {getInventoryModeLabel(item.inventoryMode)}
+              </span>
+            ) : (
+              <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Not applicable</span>
+            ),
+        },
+        { key: 'floor', header: 'Floor', render: (item) => item.floor || '--' },
+        { key: 'wing', header: 'Wing', render: (item) => item.wing || '--' },
+        { key: 'capacity', header: 'Capacity', render: (item) => `${item.capacity} Pax` },
+        { key: 'hourly', header: 'Hourly', render: (item) => (item.pricePerHour > 0 ? formatCurrency(item.pricePerHour) : item.pricing || '--') },
+        { key: 'daily', header: 'Daily', render: (item) => (item.pricePerDay > 0 ? formatCurrency(item.pricePerDay) : item.pricing || '--') },
+        { key: 'credits', header: 'Credits', className: 'text-center', render: (item) => getResourceCreditValue(item) },
+        { key: 'status', header: 'Status', className: 'text-center', render: (item) => statusBadge(item.status) },
+      ];
+
+  const resourceActions = (item: any) => (
+    <>
+      <button type="button" onClick={() => openResourceViewModal(item)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900" title="View Details"><Eye size={14} /></button>
+      <button type="button" onClick={() => openResourceModal(item)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600" title="Edit Pricing & Credits"><Edit2 size={14} /></button>
+      <button type="button" onClick={() => handleToggleResourceStatus(item)} className={`rounded-lg border p-2 shadow-sm transition-all ${item.status === 'Active' ? 'border-red-200 bg-white text-red-600 hover:bg-red-50 hover:border-red-300' : 'border-emerald-200 bg-white text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300'}`} title={item.status === 'Active' ? 'Disable Resource' : 'Enable Resource'}>
+        {item.status === 'Active' ? <XCircle size={14} /> : <CheckCircle2 size={14} />}
+      </button>
+    </>
+  );
+
+  const packageColumns: DataColumn<any>[] = activeTab === 'membership'
+    ? [
+        { key: 'name', header: 'Plan Name', render: (item) => item.name },
+        { key: 'credits', header: 'Credits', render: (item) => (<span className="inline-flex items-center gap-1 rounded border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[10px] font-pmedium uppercase text-indigo-700"><Tag size={10} /> {item.creditsIncluded} Credits</span>) },
+        { key: 'duration', header: 'Duration', render: (item) => durationLabel(item.durationMonths) },
+        { key: 'price', header: 'Price', render: (item) => (<div><div>{formatCurrency(item.price)}</div><div className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Total price</div></div>) },
+        { key: 'status', header: 'Status', className: 'text-center', render: (item) => statusBadge(item.status) },
+      ]
+    : [
+        {
+          key: 'name',
+          header: 'Package Name',
+          render: (item) => (
+            <div className={item.status === 'Disabled' ? 'opacity-60' : ''}>
+              <p className="text-[12px] font-pmedium text-slate-900">{item.name}</p>
+              <p className="mt-0.5 max-w-65 truncate text-[10px] font-pmedium text-slate-500" title={item.description}>{item.description || 'No description added.'}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {item.isRecommended ? <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-amber-700">Recommended</span> : null}
+                {item.isCustom ? <span className="inline-flex rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-emerald-700">Custom</span> : null}
+                {item.assignedTenantCompanyId ? (
+                  <span className="inline-flex rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-rose-700">
+                    Locked to {item.assignedTenantCompanyName || 'tenant'}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ),
+        },
+        {
+          key: 'coverage',
+          header: 'Coverage',
+          render: (item) =>
+            item.category === 'Tenant' ? (
+              <div className="space-y-1">
+                <p>{Array.from(new Set((item.locationMappings || []).map((mapping) => getTenantResourceLocation(mapping)).filter(Boolean))).join(', ') || 'Unassigned'}</p>
+                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                  {Number(item.openDesks || 0)} open / {Number(item.cabinDesks || 0)} cabin / {Number(item.totalSeats || item.seatsIncluded || 0)} seats
+                </p>
+              </div>
+            ) : 'N/A',
+        },
+        {
+          key: 'monthlyCredits',
+          header: 'Monthly Credits',
+          render: (item) =>
+            item.category === 'Tenant' ? (
+              <div className="flex flex-col gap-1">
+                <span className="inline-flex items-center gap-1 rounded border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[10px] font-pmedium uppercase text-indigo-700">
+                  <Tag size={10} /> {Number(item.monthlyCredits || item.creditsIncluded || 0)} Monthly Credits
+                </span>
+                <span className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                  {Math.round(Number(item.creditsPerSeat || 0))} / seat, expires monthly
+                </span>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[10px] font-pmedium uppercase text-indigo-700"><Tag size={10} /> {item.creditsIncluded} Credits</span>
+            ),
+        },
+        { key: 'duration', header: 'Duration', render: (item) => durationLabel(item.durationMonths) },
+        {
+          key: 'contractValue',
+          header: 'Contract Value',
+          render: (item) => (
+            <div className="text-emerald-600">
+              <div>{formatCurrency(item.price)}</div>
+              <div className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
+                {item.category === 'Tenant' && item.durationMonths > 0 ? `${formatCurrency(item.price / item.durationMonths)} / month` : 'Total price'}
+              </div>
+            </div>
+          ),
+        },
+        { key: 'status', header: 'Status', className: 'text-center', render: (item) => statusBadge(item.status) },
+      ];
+
+  const packageActions = (item: any) => (
+    <>
+      <button type="button" onClick={() => openPackageModal(item.category, item, 'view')} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900" title="View Details">
+        <Eye size={14} />
+      </button>
+      {!item.assignedTenantCompanyId ? (
+        <button type="button" onClick={() => openPackageModal(item.category, item)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600" title="Edit Package">
+          <Edit2 size={14} />
+        </button>
+      ) : null}
+      <button type="button" onClick={() => handleDeletePackage(item)} disabled={Boolean(item.assignedTenantCompanyId)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-600">
+        <Trash size={14} />
+      </button>
+    </>
+  );
+
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
+      <PageShell>
         {errorMessage ? (
-          <div className="mb-4 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
+          <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
             <AlertTriangle size={16} className="text-red-500 shrink-0" />
             <p className="text-[12px] font-pmedium text-red-700 flex-1">{errorMessage}</p>
             <button type="button" onClick={() => setErrorMessage('')} className="text-red-400 hover:text-red-600"><X size={14} /></button>
           </div>
         ) : null}
-        <div data-tour="resource-pricing-header" className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-              Resource &amp; Pricing
-            </h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">{pageDescription}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            
-            {activeTab === 'resource' ? (
-              <>
+
+        <ModuleHeader
+          tourId="resource-pricing-header"
+          icon={ResourceSummaryIcon}
+          title="Resource & Pricing"
+          subtitle={pageDescription}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              {isFounder ? (
+                <div data-tour="sales-resource-pricing-page-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                </div>
+              ) : null}
+              {activeTab === 'resource' ? (
                 <button
-                                              type="button"
-                                              data-tour="resource-pricing-bulk-upload"
-                                              onClick={handleBulkUploadClick}
-                                              className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                                              title="Bulk Upload"
-                                            >
-                                              <UploadCloud size={16} className="text-blue-500" />
-                                              <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
-                                            </button>
+                  type="button"
+                  data-tour="resource-pricing-bulk-upload"
+                  onClick={handleBulkUploadClick}
+                  className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
+                  title="Bulk Upload"
+                >
+                  <UploadCloud size={16} className="text-blue-500" />
+                  <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
+                </button>
+              ) : null}
+              {showReportExports && (
+                <span data-tour="resource-pricing-export-btns" className="inline-flex">
+                  <ReportExportButton onClick={() => setShowExportModal(true)} isExporting={Boolean(isExportingReport)} />
+                </span>
+              )}
+            </div>
+          }
+        />
 
-              </>
-            ) : null}
-            {showReportExports && (
-              <span data-tour="resource-pricing-export-btns" className="inline-flex">
-                <ReportExportButton onClick={() => setShowExportModal(true)} isExporting={Boolean(isExportingReport)} />
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* 2. MAIN TABS (pill-style matching DESIGN.md) */}
         {tabOptions.length > 1 ? (
-          <div data-tour="resource-pricing-tabs" className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          <div data-tour="resource-pricing-tabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             {tabOptions.map((tab) => (
               <button key={tab.key} type="button" onClick={() => setActiveTab(tab.key)}
                 className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 ${activeTab === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
@@ -1800,299 +1971,87 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
           </div>
         ) : null}
 
-        {/* 3. SUMMARY CARDS (4-card grid, changes per tab — matches Meeting Rooms page) */}
-        <div data-tour="resource-pricing-summary" data-active-tab={activeTab} className={`mb-3 grid grid-cols-2 gap-3 md:grid-cols-4 shrink-0 ${tabOptions.length > 1 ? 'mt-8' : 'mt-3'}`}>
-          {summaryCards.map((card) => {
-            const Icon = card.icon;
-            const labelToneClass = card.cardClass.includes('border-l')
-              ? (card.iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400')
-              : 'text-slate-400';
-            return (
-              <div key={card.key} className={card.cardClass}>
-                <div className="min-w-0">
-                  <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                  <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                </div>
-                <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}><Icon size={16} /></div>
-              </div>
-            );
-          })}
-        </div>
+        <MetricCardGrid tourId="resource-pricing-summary" cards={summaryCards} />
 
-        <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-          <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-            {/* LEFT: status sub-tab pills */}
-            <div data-tour="resource-pricing-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-              {(activeTab === 'resource'
-                ? ['All Status', ...resourceStatusOptions]
-                : ['All Status', ...packageStatusOptions]
-              ).map((status) => {
-                const isSelected = activeTab === 'resource' ? resourceStatusFilter === status : packageStatusFilter === status;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => (activeTab === 'resource' ? setResourceStatusFilter(status) : setPackageStatusFilter(status))}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      isSelected
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {status === 'All Status' ? 'All' : status}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* RIGHT: search + primary action */}
-            <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-              <div className="relative flex-1 min-w-[180px]">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input data-tour="resource-pricing-search" type="text" placeholder={`Search ${activeTab === 'resource' ? 'resources' : 'packages'}...`} className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-              </div>
+        <DataTable
+          tableTourId="resource-pricing-table"
+          searchTourId="resource-pricing-search"
+          rows={activeTab === 'resource' ? filteredResources : filteredPackages}
+          rowKey={(item: any) => item.recordId}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={`Search ${activeTab === 'resource' ? 'resources' : 'packages'}...`}
+          emptyText={activeTab === 'resource' ? 'No resources found. Add resources from Resource Management first, then price them here.' : 'No packages found yet. Create a package to make it available for tenant companies.'}
+          filters={
+            <div data-tour="resource-pricing-status-filters" className="flex flex-wrap items-center gap-2">
+              <select
+                className={selectClass}
+                value={activeTab === 'resource' ? resourceStatusFilter : packageStatusFilter}
+                onChange={(event) => (activeTab === 'resource' ? setResourceStatusFilter(event.target.value) : setPackageStatusFilter(event.target.value))}
+                aria-label="Filter by status"
+              >
+                {(activeTab === 'resource' ? ['All Status', ...resourceStatusOptions] : ['All Status', ...packageStatusOptions]).map((status) => (
+                  <option key={status} value={status}>{status === 'All Status' ? 'All' : status}</option>
+                ))}
+              </select>
               {activeTab === 'resource' ? (
                 <>
-                  {!isNightlyScope ? (
-                    <button data-tour="resource-pricing-hours-btn" onClick={openHoursModal} className="bg-white border border-slate-200 text-slate-600 px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-slate-50 active:scale-95 transition-all whitespace-nowrap" title="Set the booking timings used across meeting room, walk-in and tenant bookings">
-                      <Clock size={13} strokeWidth={2.5} /> {bookingHours.is24Hours ? 'Open 24 hours' : `${formatTime12h(bookingHours.start)} – ${formatTime12h(bookingHours.end)}`}
-                    </button>
-                  ) : null}
-                  <button data-tour="resource-pricing-add-resource-btn" onClick={openAddResourceModal} className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap">
-                    <Plus size={13} strokeWidth={3} /> ADD RESOURCE
-                  </button>
-                </>
-              ) : (
-                // Memberships disabled — this button always creates Tenant packages now.
-                // <button onClick={() => openPackageModal(activeTab === 'membership' ? 'Membership' : 'Tenant')}>ADD {activeTab === 'membership' ? 'MEMBERSHIP' : 'PACKAGE'}</button>
-                <button data-tour="resource-pricing-add-package-btn" onClick={() => openPackageModal('Tenant')} className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap">
-                  <Plus size={13} strokeWidth={3} /> ADD PACKAGE
-                </button>
-              )}
-            </div>
-          </div>
-
-          {activeTab === 'resource' ? (
-            <div data-tour="resource-pricing-filters" className="border-b border-slate-100 bg-white p-3">
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 items-end">
-                <div>
-                  <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Category</label>
-                  <select
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
-                    value={resourceCategoryFilter}
-                    onChange={(event) => setResourceCategoryFilter(event.target.value)}
-                  >
+                  <select className={selectClass} value={resourceCategoryFilter} onChange={(event) => setResourceCategoryFilter(event.target.value)} aria-label="Filter by category">
                     <option>All Categories</option>
                     {scopedCategoryOptions.map((option) => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
                   </select>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Floor</label>
-                  <select
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
-                    value={resourceFloorFilter}
-                    onChange={(event) => setResourceFloorFilter(event.target.value)}
-                  >
+                  <select className={selectClass} value={resourceFloorFilter} onChange={(event) => setResourceFloorFilter(event.target.value)} aria-label="Filter by floor">
                     <option>All Floors</option>
                     {availableResourceFloors.map((floor) => (
                       <option key={floor} value={floor}>{floor}</option>
                     ))}
                   </select>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Wing</label>
-                  <select
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
-                    value={resourceWingFilter}
-                    onChange={(event) => setResourceWingFilter(event.target.value)}
-                  >
+                  <select className={selectClass} value={resourceWingFilter} onChange={(event) => setResourceWingFilter(event.target.value)} aria-label="Filter by wing">
                     <option>All Wings</option>
                     {availableResourceWings.map((wing) => (
                       <option key={wing} value={wing}>{wing}</option>
                     ))}
                   </select>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={clearResourceFilters}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-                >
-                  <X size={14} /> Reset Filters
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={clearResourceFilters}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                    title="Reset filters"
+                  >
+                    <X size={14} />
+                  </button>
+                </>
+              ) : null}
             </div>
-          ) : null}
-
-          <div className="min-h-0 flex-1 overflow-auto">
-            <table data-tour="resource-pricing-table" className="min-w-[1280px] w-full text-left">
-              <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-                {activeTab === 'resource' ? (
-                  isNightlyScope ? (
-                    <tr><th className="px-3.5 py-2 w-8 text-center">#</th><th className="px-3.5 py-2">Resource</th><th className="px-3.5 py-2">Category</th><th className="px-3.5 py-2">Floor</th><th className="px-3.5 py-2">Wing</th><th className="px-3.5 py-2">Capacity</th><th className="px-3.5 py-2">Per Night</th><th className="px-3.5 py-2">Deposit</th><th className="px-3.5 py-2 text-center">Status</th><th className="px-3.5 py-2 text-center">Actions</th></tr>
-                  ) : (
-                    <tr><th className="px-3.5 py-2 w-8 text-center">#</th><th className="px-3.5 py-2">Resource</th><th className="px-3.5 py-2">Category</th><th className="px-3.5 py-2">Inventory</th><th className="px-3.5 py-2">Floor</th><th className="px-3.5 py-2">Wing</th><th className="px-3.5 py-2">Capacity</th><th className="px-3.5 py-2">Hourly</th><th className="px-3.5 py-2">Daily</th><th className="px-3.5 py-2">Credits</th><th className="px-3.5 py-2 text-center">Status</th><th className="px-3.5 py-2 text-center">Actions</th></tr>
-                  )
-                ) : activeTab === 'membership' ? (
-                  <tr><th className="px-3.5 py-2">Plan Name</th><th className="px-3.5 py-2">Credits</th><th className="px-3.5 py-2">Duration</th><th className="px-3.5 py-2">Price</th><th className="px-3.5 py-2 text-center">Status</th><th className="px-3.5 py-2 text-center">Actions</th></tr>
-                ) : (
-                  <tr><th className="px-3.5 py-2">Package Name</th><th className="px-3.5 py-2">Coverage</th><th className="px-3.5 py-2">Monthly Credits</th><th className="px-3.5 py-2">Duration</th><th className="px-3.5 py-2">Contract Value</th><th className="px-3.5 py-2 text-center">Status</th><th className="px-3.5 py-2 text-center">Actions</th></tr>
-                )}
-              </thead>
-
-              <tbody className="divide-y divide-slate-50">
-                {activeTab === 'resource' ? filteredResources.map((item, index) => (
-                  <tr key={item.recordId} className="transition-all hover:bg-blue-50/30">
-                    <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-500 text-center">{index + 1}</td>
-                    <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-900">{item.name}</td>
-                    <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{getResourceCategoryLabel(item.resourceCategory)}</td>
-                    {!isNightlyScope ? (
-                      <td className="px-3.5 py-2">
-                        {isDeskCategory(item.resourceCategory) ? (
-                          <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${item.inventoryMode === 'area'
-                            ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                            : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                            }`}>
-                            {getInventoryModeLabel(item.inventoryMode)}
-                          </span>
-                        ) : (
-                          <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                            Not applicable
-                          </span>
-                        )}
-                      </td>
-                    ) : null}
-                    <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{item.floor || '--'}</td>
-                    <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{item.wing || '--'}</td>
-                    <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{item.capacity} Pax</td>
-                    {isNightlyScope ? (
-                      <>
-                        <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{item.pricePerNight > 0 ? formatCurrency(item.pricePerNight) : item.pricing || '--'}</td>
-                        <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{item.chargesSecurityDeposit ? formatCurrency(item.securityDepositAmount) : <span className="text-slate-400">None</span>}</td>
-                      </>
-                    ) : (
-                      <>
-                        <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{item.pricePerHour > 0 ? `${formatCurrency(item.pricePerHour)}${isPerPersonPricingCategory(item.resourceCategory) ? '' : ''}` : item.pricing || '--'}</td>
-                        <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{item.pricePerDay > 0 ? `${formatCurrency(item.pricePerDay)}${isPerPersonPricingCategory(item.resourceCategory) ? '' : ''}` : item.pricing || '--'}</td>
-                        <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-900 text-center">{getResourceCreditValue(item)}</td>
-                      </>
-                    )}
-                    <td className="px-3.5 py-2 text-center">{statusBadge(item.status)}</td>
-                    <td className="px-3.5 py-2">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button type="button" onClick={() => openResourceViewModal(item)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900" title="View Details"><Eye size={14} /></button>
-                        <button type="button" onClick={() => openResourceModal(item)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600" title="Edit Pricing & Credits"><Edit2 size={14} /></button>
-                        <button type="button" onClick={() => handleToggleResourceStatus(item)} className={`rounded-lg border p-2 shadow-sm transition-all ${item.status === 'Active' ? 'border-red-200 bg-white text-red-600 hover:bg-red-50 hover:border-red-300' : 'border-emerald-200 bg-white text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300'}`} title={item.status === 'Active' ? 'Disable Resource' : 'Enable Resource'}>
-                          {item.status === 'Active' ? <XCircle size={14} /> : <CheckCircle2 size={14} />}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )) : filteredPackages.map((item) => (
-                  <tr key={item.recordId} className={`transition-all hover:bg-indigo-50/30 ${item.status === 'Disabled' ? 'opacity-60' : ''}`}>
-                    <td className="px-3.5 py-2">
-                      <p className="text-[12px] font-pmedium text-slate-900">{item.name}</p>
-                      <p className="mt-0.5 max-w-65 truncate text-[10px] font-pmedium text-slate-500" title={item.description}>{item.description || 'No description added.'}</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {item.isRecommended ? <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-amber-700">Recommended</span> : null}
-                        {item.isCustom ? <span className="inline-flex rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-emerald-700">Custom</span> : null}
-                        {item.assignedTenantCompanyId ? (
-                          <span className="inline-flex rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-rose-700">
-                            Locked to {item.assignedTenantCompanyName || 'tenant'}
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">
-                      {item.category === 'Tenant' ? (
-                        <div className="space-y-1">
-                          <p>{Array.from(new Set((item.locationMappings || []).map((mapping) => getTenantResourceLocation(mapping)).filter(Boolean))).join(', ') || 'Unassigned'}</p>
-                          <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                            {Number(item.openDesks || 0)} open / {Number(item.cabinDesks || 0)} cabin / {Number(item.totalSeats || item.seatsIncluded || 0)} seats
-                          </p>
-                        </div>
-                      ) : 'N/A'}
-                    </td>
-                    <td className="px-3.5 py-2">
-                      {item.category === 'Tenant' ? (
-                        <div className="flex flex-col gap-1">
-                          <span className="inline-flex items-center gap-1 rounded border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[10px] font-pmedium uppercase text-indigo-700">
-                            <Tag size={10} /> {Number(item.monthlyCredits || item.creditsIncluded || 0)} Monthly Credits
-                          </span>
-                          <span className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                            {Math.round(Number(item.creditsPerSeat || 0))} / seat, expires monthly
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[10px] font-pmedium uppercase text-indigo-700"><Tag size={10} /> {item.creditsIncluded} Credits</span>
-                      )}
-                    </td>
-                    <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{durationLabel(item.durationMonths)}</td>
-                    <td className="px-3.5 py-2 text-[12px] font-pmedium text-emerald-600">
-                      <div>{formatCurrency(item.price)}</div>
-                      <div className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                        {item.category === 'Tenant' && item.durationMonths > 0
-                          ? `${formatCurrency(item.price / item.durationMonths)} / month`
-                          : 'Total price'}
-                      </div>
-                    </td>
-                    <td className="px-3.5 py-2 text-center">{statusBadge(item.status)}</td>
-                    <td className="px-3.5 py-2">
-                      <div className="flex justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openPackageModal(item.category, item, 'view')}
-                          className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                          title="View Details"
-                        >
-                          <Eye size={14} />
-                        </button>
-                        {!item.assignedTenantCompanyId ? (
-                          <button
-                            type="button"
-                            onClick={() => openPackageModal(item.category, item)}
-                            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
-                            title="Edit Package"
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePackage(item)}
-                          disabled={Boolean(item.assignedTenantCompanyId)}
-                          className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-600"
-                        >
-                          <Trash size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-
-                {((activeTab === 'resource' && filteredResources.length === 0) || (activeTab !== 'resource' && filteredPackages.length === 0)) ? (
-                  <tr>
-                    <td colSpan={activeTab === 'resource' ? 12 : activeTab === 'membership' ? 6 : 7} className="bg-slate-50/50 py-20 text-center text-slate-400">
-                      <div className="mx-auto max-w-md">
-                        <p className="text-sm font-pmedium">{activeTab === 'resource' ? 'No resources found.' : 'No packages found yet.'}</p>
-                        <p className="mt-2 text-xs font-pmedium leading-relaxed">
-                          {activeTab === 'resource' ? 'Add resources from Resource Management first, then price them here.' : 'Create a package to make it available for tenant companies.'}
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
+          }
+          toolbarActions={
+            activeTab === 'resource' ? (
+              <>
+                {!isNightlyScope ? (
+                  <button data-tour="resource-pricing-hours-btn" onClick={openHoursModal} className="bg-white border border-slate-200 text-slate-600 px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-slate-50 active:scale-95 transition-all whitespace-nowrap" title="Set the booking timings used across meeting room, walk-in and tenant bookings">
+                    <Clock size={13} strokeWidth={2.5} /> {bookingHours.is24Hours ? 'Open 24 hours' : `${formatTime12h(bookingHours.start)} – ${formatTime12h(bookingHours.end)}`}
+                  </button>
                 ) : null}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                <button data-tour="resource-pricing-add-resource-btn" onClick={openAddResourceModal} className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap">
+                  <Plus size={13} strokeWidth={3} /> ADD RESOURCE
+                </button>
+              </>
+            ) : (
+              // Memberships disabled — this button always creates Tenant packages now.
+              <button data-tour="resource-pricing-add-package-btn" onClick={() => openPackageModal('Tenant')} className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap">
+                <Plus size={13} strokeWidth={3} /> ADD PACKAGE
+              </button>
+            )
+          }
+          columns={activeTab === 'resource' ? resourceColumns : packageColumns}
+          actions={activeTab === 'resource' ? resourceActions : packageActions}
+        />
+      </PageShell>
 
-        {/* ── Bulk Upload Modal ─────────────────────────────────────────── */}
-        <BulkUploadModal
+      {/* ── Bulk Upload Modal ─────────────────────────────────────────── */}
+      <BulkUploadModal
           open={isBulkUploadOpen}
           onClose={() => setIsBulkUploadOpen(false)}
           title="Bulk Upload Resources"
@@ -3486,7 +3445,6 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
             </div>
           </div>
         ) : null}
-      </PageFrame>
 
       <ExportReportModal
         isOpen={showExportModal}

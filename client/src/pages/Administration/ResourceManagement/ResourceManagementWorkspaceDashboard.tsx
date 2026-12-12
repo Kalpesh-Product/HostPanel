@@ -10,16 +10,25 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import PageFrame from "@/components/Pages/PageFrame";
 import { getResources } from "@/services/resources";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "@/components/UnitScopeSelector";
+import {
+  isFounderScopeRole,
+  tagUnitRows,
+  unitScopeReads,
+} from "@/utils/unitScopeReads";
 import resourceBannerImage from "@/assets/resource-management-dashboard-banner.png";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../AdministrationModuleDashboardShared";
 import { normalizeDashboardLabel } from "../AdministrationDashboardUtils";
 
@@ -53,23 +62,41 @@ export default function ResourceManagementWorkspaceDashboard() {
   const [resources, setResources] = useState<ResourceRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
 
   useEffect(() => {
     let cancelled = false;
-    getResources()
-      .then((response: any) => {
+    const reads = unitScopeReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
+    setIsLoading(true);
+    Promise.allSettled(
+      reads.map((read) =>
+        getResources(read.workspaceId ? { workspaceId: read.workspaceId } : undefined),
+      ),
+    )
+      .then((results) => {
         if (cancelled) return;
-        const payload = response?.data?.data || response?.data || {};
-        setResources(Array.isArray(payload.resources) ? payload.resources : []);
-        setLoadError("");
-      })
-      .catch((error: any) => {
-        if (!cancelled) {
-          setLoadError(
-            error?.message || "Resource data could not be refreshed just now.",
+        const merged = results.flatMap((result, index) => {
+          if (result.status !== "fulfilled") return [];
+          const payload =
+            result.value?.data?.data || result.value?.data || {};
+          return tagUnitRows(
+            Array.isArray(payload.resources) ? payload.resources : [],
+            reads[index]?.unitName,
           );
-          setResources([]);
-        }
+        });
+        setResources(merged);
+        setLoadError(
+          results.some((result) => result.status === "rejected")
+            ? "Resource data could not be refreshed just now."
+            : "",
+        );
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -77,7 +104,7 @@ export default function ResourceManagementWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const stats = useMemo(() => {
     const active = resources.filter(
@@ -167,6 +194,18 @@ export default function ResourceManagementWorkspaceDashboard() {
           description="Resource availability, operational status, capacity, tenant allocation, locations, and maintenance visibility."
           tags={["Resources", "Capacity", "Allocation", "Maintenance"]}
           image={resourceBannerImage}
+          dataTour="admin-resource-management-dashboard-banner"
+          rightSlot={
+            isFounder ? (
+              <div data-tour="admin-resource-management-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : undefined
+          }
         />
 
         {loadError && !isLoading ? (
@@ -176,98 +215,130 @@ export default function ResourceManagementWorkspaceDashboard() {
         ) : null}
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <div
                 key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile
-              icon={<LayoutGrid size={20} />}
-              label="Total Resources"
-              value={stats.total}
-              sub="Resources registered in the workspace"
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Active"
-              value={stats.active}
-              sub="Resources currently available"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<Wrench size={20} />}
-              label="Maintenance"
-              value={stats.maintenance}
-              sub="Resources requiring attention"
-              tone="amber"
-            />
-            <DashboardStatTile
-              icon={<ShieldAlert size={20} />}
-              label="Disabled"
-              value={stats.disabled}
-              sub="Resources unavailable for use"
-              tone="rose"
-            />
-            <DashboardStatTile
-              icon={<Users size={20} />}
-              label="Total Capacity"
-              value={stats.capacity}
-              sub="Combined resource capacity"
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<Building2 size={20} />}
-              label="Currently Booked"
-              value={stats.booked}
-              sub="Resources in active use"
-              tone="cyan"
-            />
-            <DashboardStatTile
-              icon={<Tags size={20} />}
-              label="Tenant Assigned"
-              value={stats.assigned}
-              sub="Resources allocated to tenant companies"
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<MapPinned size={20} />}
-              label="Locations"
-              value={stats.locations}
-              sub="Distinct resource locations"
-              tone="slate"
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="admin-resource-management-stats"
+              columns={4}
+              cards={[
+                {
+                  label: "Total resources",
+                  value: stats.total,
+                  note: "Resources registered in the workspace",
+                  badge: "Register",
+                  icon: LayoutGrid,
+                  tone: "blue",
+                },
+                {
+                  label: "Active",
+                  value: stats.active,
+                  note: "Resources currently available",
+                  badge: "Available",
+                  progress: stats.total
+                    ? Math.round((stats.active / stats.total) * 100)
+                    : 0,
+                  icon: CheckCircle2,
+                  tone: "emerald",
+                },
+                {
+                  label: "Maintenance",
+                  value: stats.maintenance,
+                  note: "Resources requiring attention",
+                  badge: stats.maintenance ? "Action" : "Clear",
+                  progress: stats.total
+                    ? Math.round((stats.maintenance / stats.total) * 100)
+                    : 0,
+                  icon: Wrench,
+                  tone: "amber",
+                },
+                {
+                  label: "Disabled",
+                  value: stats.disabled,
+                  note: "Resources unavailable for use",
+                  badge: "Out of use",
+                  progress: stats.total
+                    ? Math.round((stats.disabled / stats.total) * 100)
+                    : 0,
+                  icon: ShieldAlert,
+                  tone: "rose",
+                },
+                {
+                  label: "Total capacity",
+                  value: stats.capacity,
+                  note: "Combined resource capacity",
+                  badge: "Seats",
+                  icon: Users,
+                  tone: "violet",
+                },
+                {
+                  label: "Currently booked",
+                  value: stats.booked,
+                  note: "Resources in active use",
+                  badge: "In use",
+                  progress: stats.total
+                    ? Math.round((stats.booked / stats.total) * 100)
+                    : 0,
+                  icon: Building2,
+                  tone: "cyan",
+                },
+                {
+                  label: "Tenant assigned",
+                  value: stats.assigned,
+                  note: "Resources allocated to tenant companies",
+                  badge: "Allocated",
+                  progress: stats.total
+                    ? Math.round((stats.assigned / stats.total) * 100)
+                    : 0,
+                  icon: Tags,
+                  tone: "blue",
+                },
+                {
+                  label: "Locations",
+                  value: stats.locations,
+                  note: "Distinct resource locations",
+                  badge: "Sites",
+                  icon: MapPinned,
+                  tone: "slate",
+                },
+              ]}
             />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Manage resources
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the resource register to add, update, allocate, maintain, or
-            export workspace resources.
-          </p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4">
-            <DashboardModuleCard
-              icon={<LayoutList size={19} />}
-              title="Resource Management"
-              route="/department-accesses/administration-department/resource-management/manage"
-              description="Manage resource inventory, capacity, locations, status, and tenant assignments"
-              color="#2563EB"
-            />
-          </div>
+          <ModuleGridSection
+            tourId="admin-resource-management-modules"
+            title="Manage resources"
+            description="Open the resource register to add, update, allocate, maintain, or export workspace resources."
+            columns={2}
+            items={[
+              {
+                icon: <LayoutList size={19} />,
+                title: "Resource Management",
+                route:
+                  "/department-accesses/administration-department/resource-management/manage",
+                description:
+                  "Manage resource inventory, capacity, locations, status, and tenant assignments",
+                color: "#2563EB",
+                meta: `${stats.total} resources`,
+              },
+            ]}
+          />
         </div>
 
         {!isLoading ? (
           <>
             <div className="mb-4">
               <DashboardSection
+                dataTour="admin-resource-management-capacity-chart"
                 title="Capacity by resource category"
                 subtitle="Combined operational capacity available across each resource category."
               >
@@ -297,7 +368,7 @@ export default function ResourceManagementWorkspaceDashboard() {
               </DashboardSection>
             </div>
 
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="admin-resource-management-status-charts" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
                 title="Resource categories"
                 subtitle="Registered resources grouped by operational category."
@@ -356,6 +427,7 @@ export default function ResourceManagementWorkspaceDashboard() {
             </div>
 
             <DashboardSection
+              dataTour="admin-resource-management-recent"
               title="Recent resources"
               subtitle="Latest resources added to the workspace inventory."
               bodyClassName="max-h-[420px] overflow-auto p-0"

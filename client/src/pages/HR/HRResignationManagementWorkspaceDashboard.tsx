@@ -13,16 +13,19 @@ import {
   XCircle,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import resignationBannerImage from "@/assets/resignation-management-dashboard-banner.png";
 import { getResignationRequests } from "@/services/resignation-management";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
+import { tagUnitRows } from "@/utils/unitScopeReads";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import { useActivityPeriods, type ActivityBand } from "@/hooks/useActivityPeriods";
 
@@ -66,24 +69,37 @@ export default function HRResignationManagementWorkspaceDashboard() {
   const [history, setHistory] = useState<ResignationRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const { unitScope, setUnitScope, isFounder, reads } = useHrUnitScope();
 
   useEffect(() => {
     let cancelled = false;
-    getResignationRequests()
-      .then((response) => {
+    setIsLoading(true);
+    Promise.allSettled(
+      reads.map((read) =>
+        getResignationRequests(
+          read.workspaceId ? { workspaceId: read.workspaceId } : undefined,
+        ),
+      ),
+    )
+      .then((results) => {
         if (cancelled) return;
-        const payload = response?.data || response || {};
-        setRequests(Array.isArray(payload.exitRequests) ? payload.exitRequests : []);
-        setActiveNotice(Array.isArray(payload.activeNoticeRequests) ? payload.activeNoticeRequests : []);
-        setHistory(Array.isArray(payload.historyRequests) ? payload.historyRequests : []);
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        setRequests([]);
-        setActiveNotice([]);
-        setHistory([]);
-        setLoadError(error?.message || "Resignation management data could not be refreshed just now.");
+        const payloads = results.map((result) =>
+          result.status === "fulfilled" ? (result.value?.data || result.value || {}) : {},
+        );
+        const collect = (key: string) =>
+          results.flatMap((result, index) => {
+            if (result.status !== "fulfilled") return [];
+            const list = Array.isArray(payloads[index]?.[key]) ? payloads[index][key] : [];
+            return tagUnitRows(list, reads[index]?.unitName);
+          });
+        setRequests(collect("exitRequests"));
+        setActiveNotice(collect("activeNoticeRequests"));
+        setHistory(collect("historyRequests"));
+        setLoadError(
+          results.some((result) => result.status === "rejected")
+            ? "Resignation management data could not be refreshed just now."
+            : "",
+        );
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -268,6 +284,17 @@ export default function HRResignationManagementWorkspaceDashboard() {
           description="A live offboarding view across resignation requests, active notice periods, checklist progress, and completed employee exits."
           tags={["Requests", "Notice Period", "Handover", "History"]}
           image={resignationBannerImage}
+          rightSlot={
+            isFounder ? (
+              <div data-tour="hr-resignation-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : undefined
+          }
           moduleCount={3}
         />
 
@@ -280,26 +307,36 @@ export default function HRResignationManagementWorkspaceDashboard() {
             {Array.from({ length: 8 }, (_, index) => <div key={index} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />)}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile icon={<ListChecks size={20} />} label="Total Requests" value={stats.total} sub="Resignation requests received" tone="blue" />
-            <DashboardStatTile icon={<Clock3 size={20} />} label="Pending Review" value={stats.pending} sub="Requests awaiting HR action" tone="amber" />
-            <DashboardStatTile icon={<UserMinus size={20} />} label="Active Notice" value={stats.activeNotice} sub="Employees serving notice" tone="cyan" />
-            <DashboardStatTile icon={<CheckSquare size={20} />} label="Ready To Complete" value={stats.readyToComplete} sub="Offboarding checklists completed" tone="green" />
-            <DashboardStatTile icon={<CheckCircle2 size={20} />} label="Completed Exits" value={stats.completed} sub="Completed resignation workflows" tone="green" />
-            <DashboardStatTile icon={<XCircle size={20} />} label="Rejected" value={stats.rejected} sub="Rejected resignation requests" tone="rose" />
-            <DashboardStatTile icon={<ShieldCheck size={20} />} label="Checklist Items" value={stats.checklistItems} sub="Handover and clearance requirements" tone="violet" />
-            <DashboardStatTile icon={<Archive size={20} />} label="Checklist Completed" value={stats.completedChecklistItems} sub="Completed offboarding requirements" tone="slate" />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="hr-resignation-stats"
+              columns={4}
+              cards={[
+                { label: "Total Requests", value: stats.total, note: "Resignation requests received", badge: "Total", progress: stats.total ? 100 : 0, icon: ListChecks, tone: "blue" },
+                { label: "Pending Review", value: stats.pending, note: "Requests awaiting HR action", badge: "Pending", progress: stats.total ? Math.round((stats.pending / stats.total) * 100) : 0, icon: Clock3, tone: "amber" },
+                { label: "Active Notice", value: stats.activeNotice, note: "Employees serving notice", badge: "Notice", progress: stats.total ? Math.round((stats.activeNotice / stats.total) * 100) : 0, icon: UserMinus, tone: "cyan" },
+                { label: "Ready To Complete", value: stats.readyToComplete, note: "Offboarding checklists completed", badge: "Ready", progress: stats.total ? Math.round((stats.readyToComplete / stats.total) * 100) : 0, icon: CheckSquare, tone: "emerald" },
+                { label: "Completed Exits", value: stats.completed, note: "Completed resignation workflows", badge: "Done", progress: stats.total ? Math.round((stats.completed / stats.total) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+                { label: "Rejected", value: stats.rejected, note: "Rejected resignation requests", badge: "Rejected", progress: stats.total ? Math.round((stats.rejected / stats.total) * 100) : 0, icon: XCircle, tone: "rose" },
+                { label: "Checklist Items", value: stats.checklistItems, note: "Handover and clearance requirements", badge: "Items", progress: stats.checklistItems ? 100 : 0, icon: ShieldCheck, tone: "violet" },
+                { label: "Checklist Completed", value: stats.completedChecklistItems, note: "Completed offboarding requirements", badge: "Cleared", progress: stats.checklistItems ? Math.round((stats.completedChecklistItems / stats.checklistItems) * 100) : 0, icon: Archive, tone: "slate" },
+              ]}
+            />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Resignation management modules</p>
-          <p className="mt-1 text-[10px] text-slate-500">Open the request queue, active notice workflow, or historical exit records directly.</p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <DashboardModuleCard icon={<LogOut size={19} />} title="Resignation Requests" route="/department-accesses/hr-department/resignation-management/requests" description="Review, approve, or reject newly submitted resignation requests" color="#2563EB" />
-            <DashboardModuleCard icon={<Clock3 size={19} />} title="Active Notice" route="/department-accesses/hr-department/resignation-management/notice" description="Manage notice periods, handover checklists, extensions, and completion" color="#EA580C" />
-            <DashboardModuleCard icon={<Archive size={19} />} title="Resignation History" route="/department-accesses/hr-department/resignation-management/history" description="Review completed and rejected resignation records" color="#7C3AED" />
-          </div>
+          <ModuleGridSection
+            tourId="hr-resignation-modules"
+            title="Resignation management modules"
+            description="Open the request queue, active notice workflow, or historical exit records directly."
+            columns={3}
+            items={[
+              { icon: <LogOut size={19} />, title: "Resignation Requests", route: "/department-accesses/hr-department/resignation-management/requests", description: "Review, approve, or reject newly submitted resignation requests", color: "#2563EB", meta: `${stats.pending} pending` },
+              { icon: <Clock3 size={19} />, title: "Active Notice", route: "/department-accesses/hr-department/resignation-management/notice", description: "Manage notice periods, handover checklists, extensions, and completion", color: "#EA580C", meta: `${stats.activeNotice} in notice` },
+              { icon: <Archive size={19} />, title: "Resignation History", route: "/department-accesses/hr-department/resignation-management/history", description: "Review completed and rejected resignation records", color: "#7C3AED", meta: `${stats.completed} completed` },
+            ]}
+          />
         </div>
 
         {!isLoading ? (

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Bed, Building2, Eye, History, Home, Search, UtensilsCrossed, X } from 'lucide-react';
 import PageFrame from '@/components/Pages/PageFrame';
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
+import { isFounderScopeRole } from '@/utils/unitScopeReads';
 import BookingStatCard, { type BookingStatTone } from '@/components/BookingStatCard';
 import { BookingsSkeleton } from '@/components/ui/Skeleton';
 import { statusPillClass } from '@/lib/status-pill';
@@ -64,6 +66,12 @@ export default function AllBookingHistoryPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewingDetails, setViewingDetails] = useState<HistoryRow | null>(null);
 
+  const [unitScope, setUnitScope] = useState<UnitScope>('current');
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
+  const scopeParam = isFounder && unitScope !== 'current' ? unitScope : undefined;
+  const scoped = scopeParam ? { unitScope: scopeParam } : {};
+
   const showHostel = hasModuleAccess('hostel-booking');
   const showCoLiving = hasModuleAccess('room-booking');
   const showCafe = hasModuleAccess('cafe-orders');
@@ -83,10 +91,14 @@ export default function AllBookingHistoryPage() {
     const now = Date.now();
 
     Promise.allSettled([
-      dashboardWorkspaceId ? getMeetingRoomBookings(dashboardWorkspaceId) : Promise.resolve(null),
-      showHostel ? getRoomBookings({ scope: 'history', roomType: 'Dorm' }) : Promise.resolve(null),
-      showCoLiving ? getRoomBookings({ scope: 'history', roomType: 'Room' }) : Promise.resolve(null),
-      showCafe ? getCafeOrders({ scope: 'history' }) : Promise.resolve(null),
+      scopeParam
+        ? getMeetingRoomBookings({ unitScope: scopeParam })
+        : dashboardWorkspaceId
+          ? getMeetingRoomBookings(dashboardWorkspaceId)
+          : Promise.resolve(null),
+      showHostel ? getRoomBookings({ scope: 'history', roomType: 'Dorm', ...scoped }) : Promise.resolve(null),
+      showCoLiving ? getRoomBookings({ scope: 'history', roomType: 'Room', ...scoped }) : Promise.resolve(null),
+      showCafe ? getCafeOrders({ scope: 'history', ...scoped }) : Promise.resolve(null),
     ]).then(([meetingResult, hostelResult, coLivingResult, cafeResult]) => {
       if (cancelled) return;
       const combined: HistoryRow[] = [];
@@ -125,7 +137,7 @@ export default function AllBookingHistoryPage() {
       setIsLoading(false);
     });
     return () => { cancelled = true; };
-  }, [showHostel, showCoLiving, showCafe]);
+  }, [showHostel, showCoLiving, showCafe, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const formatCurrency = (value: unknown) =>
     formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 0 });
@@ -150,6 +162,11 @@ export default function AllBookingHistoryPage() {
               <h2 className="text-title font-pmedium text-primary uppercase">All Booking History</h2>
               <p className="text-xs font-pmedium text-slate-500 mt-1">Every vertical's completed, checked-out, or paid records in one list.</p>
             </div>
+            {isFounder ? (
+              <div data-tour="admin-booking-history-unit-scope" className="shrink-0">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              </div>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">

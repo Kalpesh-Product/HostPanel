@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Building2,
   Crown,
-  Lock,
   Mail,
   ShieldCheck,
   UserCheck,
@@ -13,7 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import organizationBannerImage from "../../assets/WONO_images/img/website-builder/emerald-studio-professional-team.png";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
@@ -93,48 +93,6 @@ const memberDate = (member: OrganizationMember) => {
   });
 };
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub: string;
-  tone?: "blue" | "green" | "amber" | "rose" | "violet";
-}) {
-  const tones = {
-    blue: "border-l-blue-600 bg-blue-50 text-blue-700",
-    green: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    amber: "border-l-amber-500 bg-amber-50 text-amber-700",
-    rose: "border-l-rose-500 bg-rose-50 text-rose-700",
-    violet: "border-l-violet-500 bg-violet-50 text-violet-700",
-  };
-  const hoverBorders = {
-    blue: "hover:border-blue-200 hover:border-l-blue-600",
-    green: "hover:border-emerald-200 hover:border-l-emerald-500",
-    amber: "hover:border-amber-200 hover:border-l-amber-500",
-    rose: "hover:border-rose-200 hover:border-l-rose-500",
-    violet: "hover:border-violet-200 hover:border-l-violet-500",
-  };
-
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[tone]}`}>
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone]}`}>
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">{label}</p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">{value}</p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
-
 function SectionCard({
   title,
   subtitle,
@@ -159,38 +117,6 @@ function SectionCard({
       </div>
       <div className={bodyClassName}>{children}</div>
     </section>
-  );
-}
-
-function LockedModuleCard({
-  module,
-  isBasic,
-}: {
-  module: OrganizationDashboardModule;
-  isBasic: boolean;
-}) {
-  const Icon = module.icon;
-  const reason = isBasic
-    ? "Available on Professional and eligible Custom plans"
-    : "This section has not been granted for your access";
-
-  return (
-    <button
-      type="button"
-      disabled
-      title={reason}
-      className="relative flex min-h-[154px] min-w-0 cursor-not-allowed flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-5 text-center opacity-75 shadow-[0_2px_8px_rgba(15,23,42,0.04)]"
-    >
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-slate-300" />
-      <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-[9px] font-pmedium text-slate-500">
-        <Lock size={11} /> Locked
-      </span>
-      <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-200/70 text-slate-500">
-        <Icon size={19} />
-      </span>
-      <span className="text-[13px] font-pmedium text-slate-600">{module.label}</span>
-      <span className="mt-1.5 max-w-[220px] text-[9px] font-pmedium leading-4 text-slate-400">{reason}</span>
-    </button>
   );
 }
 
@@ -403,43 +329,133 @@ export default function OrganizationWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <div
-            data-tour="organization-dashboard-stats"
-            className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <StatTile icon={<Users size={20} />} label="Total users" value={members.length} sub="All workspace user records" />
-            <StatTile icon={<UserCheck size={20} />} label="Active users" value={activeCount} sub={userLimit ? `${activeCount}/${userLimit} account capacity used` : "Enabled workspace accounts"} tone="green" />
-            <StatTile icon={<UserX size={20} />} label="Disabled users" value={disabledMembers.length} sub="Accounts without workspace access" tone="rose" />
-            <StatTile icon={<Mail size={20} />} label="Pending invites" value={invitedMembers.length} sub="Invitations awaiting onboarding" tone="amber" />
-            <StatTile icon={<Building2 size={20} />} label="Departments" value={isModuleEnabled(ORGANIZATION_DASHBOARD_MODULES[1]) ? departments.length : "—"} sub="Departments available on this plan" tone="violet" />
-            <StatTile icon={<Crown size={20} />} label="Managers assigned" value={isModuleEnabled(ORGANIZATION_DASHBOARD_MODULES[1]) ? managersAssigned : "—"} sub="Departments with accountable managers" tone="green" />
-            <StatTile icon={<AlertTriangle size={20} />} label="Need manager" value={isModuleEnabled(ORGANIZATION_DASHBOARD_MODULES[1]) ? departmentsNeedingManager : "—"} sub="Departments missing a manager" tone="amber" />
-            <StatTile icon={<ShieldCheck size={20} />} label="Member assignments" value={isModuleEnabled(ORGANIZATION_DASHBOARD_MODULES[1]) ? departmentAssignments : "—"} sub="Department-linked member records" />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="organization-dashboard-stats"
+              columns={4}
+              cards={[
+                {
+                  label: "Total users",
+                  value: members.length,
+                  note: "All workspace user records",
+                  badge: "Users",
+                  progress: 100,
+                  icon: Users,
+                  tone: "blue",
+                },
+                {
+                  label: "Active users",
+                  value: activeCount,
+                  note: userLimit
+                    ? `${activeCount}/${userLimit} account capacity used`
+                    : "Enabled workspace accounts",
+                  badge: "Active",
+                  progress: userLimit ? Math.round((activeCount / userLimit) * 100) : 100,
+                  icon: UserCheck,
+                  tone: "emerald",
+                },
+                {
+                  label: "Disabled users",
+                  value: disabledMembers.length,
+                  note: "Accounts without workspace access",
+                  badge: "Disabled",
+                  progress: members.length
+                    ? Math.round((disabledMembers.length / members.length) * 100)
+                    : 0,
+                  icon: UserX,
+                  tone: "rose",
+                },
+                {
+                  label: "Pending invites",
+                  value: invitedMembers.length,
+                  note: "Invitations awaiting onboarding",
+                  badge: "Invited",
+                  progress: members.length
+                    ? Math.round((invitedMembers.length / members.length) * 100)
+                    : 0,
+                  icon: Mail,
+                  tone: "amber",
+                },
+                {
+                  label: "Departments",
+                  value: isModuleEnabled(ORGANIZATION_DASHBOARD_MODULES[1])
+                    ? departments.length
+                    : "—",
+                  note: "Departments available on this plan",
+                  badge: "Plan",
+                  progress: isModuleEnabled(ORGANIZATION_DASHBOARD_MODULES[1]) ? 100 : 0,
+                  icon: Building2,
+                  tone: "violet",
+                },
+                {
+                  label: "Managers assigned",
+                  value: isModuleEnabled(ORGANIZATION_DASHBOARD_MODULES[1])
+                    ? managersAssigned
+                    : "—",
+                  note: "Departments with accountable managers",
+                  badge: "Managers",
+                  progress: departments.length
+                    ? Math.round((managersAssigned / departments.length) * 100)
+                    : 0,
+                  icon: Crown,
+                  tone: "emerald",
+                },
+                {
+                  label: "Need manager",
+                  value: isModuleEnabled(ORGANIZATION_DASHBOARD_MODULES[1])
+                    ? departmentsNeedingManager
+                    : "—",
+                  note: "Departments missing a manager",
+                  badge: "Action",
+                  progress: departments.length
+                    ? Math.round((departmentsNeedingManager / departments.length) * 100)
+                    : 0,
+                  icon: AlertTriangle,
+                  tone: "amber",
+                },
+                {
+                  label: "Member assignments",
+                  value: isModuleEnabled(ORGANIZATION_DASHBOARD_MODULES[1])
+                    ? departmentAssignments
+                    : "—",
+                  note: "Department-linked member records",
+                  badge: "Linked",
+                  progress: members.length
+                    ? Math.round((departmentAssignments / members.length) * 100)
+                    : 0,
+                  icon: ShieldCheck,
+                  tone: "cyan",
+                },
+              ]}
+            />
           </div>
         )}
 
-        <div data-tour="organization-dashboard-modules" className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Manage organization</p>
-          <p className="mt-1 text-[10px] text-slate-500">Open the organization sections enabled for your plan and access.</p>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-2">
-            {ORGANIZATION_DASHBOARD_MODULES.map((module) => {
-              if (!isModuleEnabled(module)) {
-                return <LockedModuleCard key={module.id} module={module} isBasic={access.plan === "basic"} />;
-              }
+        <div className="mb-6">
+          <ModuleGridSection
+            tourId="organization-dashboard-modules"
+            title="Manage organization"
+            description="Open the organization sections enabled for your plan and access."
+            columns={2}
+            items={ORGANIZATION_DASHBOARD_MODULES.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{ fromSection: "organization-dashboard" }}
-                />
-              );
+              const locked = !isModuleEnabled(module);
+              return {
+                icon: <Icon size={19} />,
+                title: module.label,
+                route: module.route,
+                description: module.description,
+                color: module.color,
+                locked,
+                lockedReason: locked
+                  ? access.plan === "basic"
+                    ? "Available on Professional and eligible Custom plans"
+                    : "This section has not been granted for your access"
+                  : undefined,
+                state: { fromSection: "organization-dashboard" },
+              };
             })}
-          </div>
+          />
         </div>
 
         {!loading ? (

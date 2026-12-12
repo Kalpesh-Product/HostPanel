@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BadgeCheck, Building2, CalendarDays, CheckCircle2,
   ChevronRight, Mail, Phone, RotateCcw, Eye,
-  Search, ShieldCheck, Sparkles, Target, User, X,
+  ShieldCheck, Sparkles, Target, User, X,
   Briefcase, DollarSign, Home, Clock, Tag, Download,
   FileText, Users, XCircle, History,
 } from "lucide-react";
@@ -18,8 +18,13 @@ import { isDateInExportPeriod } from '@/utils/export-period';
 import { getSalesTourLeads, getWebsiteLeads, updateWebsiteLeadHostStatus } from "../../../services/sales-leads";
 import { getUnitTourLeads, updateUnitTourLeadStatus } from "../../../services/visitors";
 import { downloadReportFile } from "../../../utils/report-download";
-import PageFrame from "../../../components/Pages/PageFrame";
 import { statusPillClass } from '../../../lib/status-pill';
+import PageShell from "../../../components/page/PageShell";
+import ModuleHeader from "../../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "../../../components/page/DataTable";
+import UnitScopeSelector from "../../../components/UnitScopeSelector";
+import useUnitReadScope from "../../../hooks/useUnitReadScope";
 
 const STAGES = ["New", "Contacted", "Qualified", "Converted", "Lost"];
 
@@ -55,7 +60,7 @@ function getActivityIcon(type) {
   return <ShieldCheck size={14} />;
 }
 
-function buildLeadReportRows(leads = [], filters = {}, stats = {}) {
+function buildLeadReportRows(leads: any[] = [], filters: any = {}, stats: any = {}) {
   const rows = [
     { label: "Total Leads", value: String(stats.total ?? leads.length ?? 0) },
     { label: "Active Pipeline", value: String(stats.active ?? 0) },
@@ -185,10 +190,10 @@ export default function LeadsManagementPage({
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [stageFilter, setStageFilter] = useState("All");
-  const [leads, setLeads] = useState([]);
-  const [leadStages, setLeadStages] = useState({});
+  const [leads, setLeads] = useState<any[]>([]);
+  const [leadStages, setLeadStages] = useState<Record<string, string>>({});
   const pendingStageIds = useRef(new Set());
-  const [savingStages, setSavingStages] = useState({});
+  const [savingStages, setSavingStages] = useState<Record<string, boolean>>({});
   const [selectedLeadId, setSelectedLeadId] = useState(null);
   const [isExportingReport, setIsExportingReport] = useState("");
   const [showExportModal, setShowExportModal] = useState(false);
@@ -199,8 +204,10 @@ export default function LeadsManagementPage({
       ? "unit-tour"
       : "website-leads",
   );
-  const [websiteLeads, setWebsiteLeads] = useState([]);
-  const [websiteLeadStages, setWebsiteLeadStages] = useState({});
+  const { unitScope, setUnitScope, isFounder, unitParams, scopeParams } =
+    useUnitReadScope();
+  const [websiteLeads, setWebsiteLeads] = useState<any[]>([]);
+  const [websiteLeadStages, setWebsiteLeadStages] = useState<Record<string, string>>({});
   const [selectedWebsiteLeadId, setSelectedWebsiteLeadId] = useState(null);
   const [isWebsiteLoading, setIsWebsiteLoading] = useState(false);
   const [websiteError, setWebsiteError] = useState("");
@@ -228,7 +235,7 @@ export default function LeadsManagementPage({
     setIsWebsiteLoading(true);
     setWebsiteError("");
     try {
-      const params = { workspaceId, companyId };
+      const params = { workspaceId: unitParams.workspaceId || workspaceId, companyId };
       const result = await getWebsiteLeads(params);
       const nextLeads = Array.isArray(result?.data) ? result.data : [];
       setWebsiteLeads(nextLeads);
@@ -239,7 +246,7 @@ export default function LeadsManagementPage({
         });
         return nextStages;
       });
-    } catch (fetchError) {
+    } catch (fetchError: any) {
       setWebsiteError(fetchError.message || "Unable to load website leads right now.");
     } finally {
       setIsWebsiteLoading(false);
@@ -247,16 +254,16 @@ export default function LeadsManagementPage({
   };
 
   useEffect(() => {
-    if (mainTab === "website-leads" && websiteLeads.length === 0) {
+    if (mainTab === "website-leads") {
       loadWebsiteLeads();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mainTab]);
+  }, [mainTab, unitScope, isFounder]);
 
   const loadLeads = async () => {
     setIsLoading(true);
     try {
-      const result = await getUnitTourLeads({ limit: 100 });
+      const result = await getUnitTourLeads({ limit: 100, ...scopeParams });
       // The visitor overview returns visitors array; filter for Workspace Tour purpose
       const allVisitors = Array.isArray(result?.visitors) ? result.visitors : [];
       const tourVisitors = allVisitors.filter((v) => {
@@ -273,7 +280,7 @@ export default function LeadsManagementPage({
         return nextStages;
       });
       setError("");
-    } catch (fetchError) {
+    } catch (fetchError: any) {
       // Fallback: try the old sales-leads endpoint
       try {
         const fallback = await getSalesTourLeads({ limit: 100 });
@@ -295,7 +302,7 @@ export default function LeadsManagementPage({
     }
   };
 
-  useEffect(() => { loadLeads(); }, []);
+  useEffect(() => { loadLeads(); }, [unitScope, isFounder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const normalizedLeads = useMemo(
     () => leads.map((lead) => ({ ...lead, status: leadStages[lead.id] || lead.status || "New" })),
@@ -395,7 +402,7 @@ export default function LeadsManagementPage({
       }
       setLeadStages((current) => ({ ...current, [leadId]: nextStage }));
       toast.success("Lead status updated");
-    } catch (updateError) {
+    } catch (updateError: any) {
       toast.error(updateError?.response?.data?.message || "Unable to update lead status");
     } finally {
       pendingStageIds.current.delete(leadId);
@@ -408,7 +415,7 @@ export default function LeadsManagementPage({
     try {
       await updateWebsiteLeadHostStatus(leadId, nextStatus);
       toast.success("HostPanel lead status updated");
-    } catch (updateError) {
+    } catch (updateError: any) {
       setWebsiteLeadStages((current) => {
         const next = { ...current };
         delete next[leadId];
@@ -448,60 +455,115 @@ export default function LeadsManagementPage({
       toast.success(reportFormat === "PDF" ? "Report saved to Reports." : "Report saved to Reports. Preview it before downloading.");
       navigate(createdReportId ? `/dashboard/reports?reportId=${createdReportId}` : "/dashboard/reports");
       window.dispatchEvent(new Event("reports:refresh"));
-    } catch (exportError) { toast.error(exportError?.message || "Failed to export leads report."); }
+    } catch (exportError: any) { toast.error(exportError?.message || "Failed to export leads report."); }
     finally { setIsExportingReport(""); }
   };
 
   if (isLoading || (mainTab === "website-leads" && isWebsiteLoading)) return <TablePageSkeleton rows={6} columns={6} />;
+
+  const selectClass =
+    "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
+  const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
+
+  const unitTourCards: MetricCard[] = [
+    {
+      label: "Total Leads",
+      value: stats[0]?.value ?? 0,
+      note: "Every unit-tour lead currently tracked",
+      badge: `${stats[1]?.value ?? 0} active`,
+      progress: shareOf(Number(stats[1]?.value ?? 0), Number(stats[0]?.value ?? 0)),
+      icon: Target,
+      tone: "slate",
+    },
+    {
+      label: "Active Pipeline",
+      value: stats[1]?.value ?? 0,
+      note: "Leads in New, Contacted or Qualified",
+      badge: "In progress",
+      progress: shareOf(Number(stats[1]?.value ?? 0), Number(stats[0]?.value ?? 0)),
+      icon: BadgeCheck,
+      tone: "amber",
+    },
+    {
+      label: "High Priority",
+      value: stats[2]?.value ?? 0,
+      note: "Leads flagged high priority",
+      badge: stats[2]?.value ? "Hot" : "Clear",
+      progress: shareOf(Number(stats[2]?.value ?? 0), Number(stats[0]?.value ?? 0)),
+      icon: Sparkles,
+      tone: "blue",
+    },
+    {
+      label: "Converted",
+      value: stats[3]?.value ?? 0,
+      note: "Leads marked Converted",
+      badge: "Won",
+      progress: shareOf(Number(stats[3]?.value ?? 0), Number(stats[0]?.value ?? 0)),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+  ];
+
+  const websiteLeadTotal = Number(websiteLeadStats[0]?.value ?? 0);
+  const websiteCardTones: MetricCard["tone"][] = ["blue", "violet", "slate", "amber", "emerald"];
+  const websiteCardBadges = [
+    `${websiteLeadStats[3]?.value ?? 0} pending`,
+    "Nomad",
+    "Website",
+    websiteLeadStats[3]?.value ? "Follow up" : "Clear",
+    "Closed",
+  ];
+  const websiteCardNotes = [
+    "Every website & Nomad enquiry",
+    "Enquiries sourced via Nomad",
+    "Enquiries sourced via Website Builder",
+    "Enquiries awaiting first contact",
+    "Enquiries marked Closed",
+  ];
+  const websiteCards: MetricCard[] = websiteLeadStats.map((stat, index) => ({
+    label: stat.label,
+    value: stat.value,
+    note: websiteCardNotes[index] || stat.label,
+    badge: websiteCardBadges[index],
+    progress: shareOf(Number(stat.value), websiteLeadTotal),
+    icon: stat.icon,
+    tone: websiteCardTones[index] || "slate",
+  }));
+
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div data-active-tab={mainTab} className="flex flex-col gap-4 text-slate-700 font-sans">
+    <>
+      <PageShell tourId="leads-page">
+        <ModuleHeader
+          tourId="leads-header"
+          icon={Target}
+          title={lockedTab ? LEADS_VIEW_META[lockedTab]?.title || "Leads Management" : "Leads Management"}
+          subtitle={
+            lockedTab
+              ? LEADS_VIEW_META[lockedTab]?.subtitle ||
+                "Sales synced from Visitor Management and Website Builder."
+              : "Sales synced from Visitor Management and Website Builder."
+          }
+          actions={
+            isFounder || showReportExports ? (
+              <div className="flex items-center gap-2">
+                {isFounder ? (
+                  <div data-tour="sales-leads-page-unit-scope">
+                    <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                  </div>
+                ) : null}
+                {showReportExports ? (
+                  <ReportExportButton onClick={() => setShowExportModal(true)} isExporting={Boolean(isExportingReport)} aria-label="Export leads" />
+                ) : null}
+              </div>
+            ) : null
+          }
+        />
 
-        {/* 1. HEADER */}
-        <div data-tour="leads-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-              {lockedTab
-                ? LEADS_VIEW_META[lockedTab]?.title || "Leads Management"
-                : "Leads Management"}
-            </h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">
-              {lockedTab
-                ? LEADS_VIEW_META[lockedTab]?.subtitle ||
-                  "Sales synced from Visitor Management and Website Builder."
-                : "Sales synced from Visitor Management and Website Builder."}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap self-end md:self-auto">
-            {showReportExports && (
-              <>
-                <ReportExportButton onClick={() => setShowExportModal(true)} isExporting={Boolean(isExportingReport)} aria-label="Export leads" />
-              </>
-            )}
-            {/* <button
-              type="button"
-              onClick={mainTab === "website-leads" ? loadWebsiteLeads : loadLeads}
-              disabled={mainTab === "website-leads" ? isWebsiteLoading : isLoading}
-              title="Refresh"
-              className="px-4 py-2.5 bg-white text-[#0F172A] rounded-xl font-pmedium text-[10px] border border-slate-200 hover:border-slate-300 hover:bg-slate-50 shadow-sm transition-all flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <RotateCcw size={14} /> Refresh
-            </button> */}
-          </div>
-        </div>
-
-        {/* {(error || (mainTab === "website-leads" && websiteError)) && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-pmedium text-rose-600">{mainTab === "website-leads" ? websiteError : error}</div>
-        )} */}
-
-        
-
-        {/* 2. MAIN TABS (Website & Nomad Leads | Unit Tour List) */}
+        {/* MAIN TABS (Website & Nomad Leads | Unit Tour List) */}
         {/* Hidden on the dedicated single-view routes — those pages are
             locked to one tab, so the switcher would be noise. */}
         {!lockedTab ? (
-        <div data-tour="leads-tabs" className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+        <div data-tour="leads-tabs" data-active-tab={mainTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
           {[
             { key: "website-leads", label: "All Website & Nomad Leads" },
             { key: "unit-tour", label: "Unit Tour Leads" },
@@ -513,244 +575,158 @@ export default function LeadsManagementPage({
         </div>
         ) : null}
 
-        {/* 3. STAT CARDS (DESIGN.md 4-col grid with border-left accents) */}
-        {mainTab === "unit-tour" ? (
-        <div data-tour="leads-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-          <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md">
-            <div className="min-w-0">
-              <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Total Leads</p>
-              <p className="text-[15px] font-pmedium text-slate-900">{stats[0]?.value ?? 0}</p>
-            </div>
-            <div className="p-2 rounded-2xl bg-slate-50 text-slate-600 shrink-0"><Target size={16}/></div>
-          </div>
-          <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500">
-            <div className="min-w-0">
-              <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Active Pipeline</p>
-              <p className="text-[15px] font-pmedium text-slate-900">{stats[1]?.value ?? 0}</p>
-            </div>
-            <div className="p-2 rounded-2xl bg-amber-50 text-amber-600 shrink-0"><BadgeCheck size={16}/></div>
-          </div>
-          <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500">
-            <div className="min-w-0">
-              <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">High Priority</p>
-              <p className="text-[15px] font-pmedium text-slate-900">{stats[2]?.value ?? 0}</p>
-            </div>
-            <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><Sparkles size={16}/></div>
-          </div>
-          <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
-            <div className="min-w-0">
-              <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Converted</p>
-              <p className="text-[15px] font-pmedium text-slate-900">{stats[3]?.value ?? 0}</p>
-            </div>
-            <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><CheckCircle2 size={16}/></div>
-          </div>
-        </div>
-        ) : (
-        <div data-tour="leads-summary" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-3 shrink-0">
-          {websiteLeadStats.map((stat) => (
-            <div key={stat.label} className={`bg-white p-5 rounded-[2rem] border border-slate-100 border-l-4 shadow-sm flex justify-between items-center gap-3 ${stat.accent}`}>
-              <div className="min-w-0">
-                <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${stat.labelTone}`}>{stat.label}</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{stat.value}</p>
-              </div>
-              <div className={`p-2 rounded-2xl shrink-0 ${stat.iconTone}`}><stat.icon size={16} /></div>
-            </div>
-          ))}
-        </div>
-        )}
+        <MetricCardGrid
+          tourId="leads-summary"
+          columns={mainTab === "unit-tour" ? 4 : 5}
+          cards={mainTab === "unit-tour" ? unitTourCards : websiteCards}
+        />
 
-        
 
-        {/* 4. TABLES (Website Leads | Unit Tour List) */}
+        {/* TABLES (Website Leads | Unit Tour List) */}
         {mainTab === "unit-tour" ? (
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-          <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-          {/* STATUS SUB-TABS */}
-          <div data-tour="leads-filters" className="w-full overflow-x-auto mb-3 [&::-webkit-scrollbar]:hidden">
-            <div className="flex items-center gap-1.5 overflow-x-auto">
-              <button onClick={() => setStageFilter("All")}
-                className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${stageFilter === "All" ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-              >All</button>
-              {STAGES.map((status) => {
-                return (
-                  <button key={status} onClick={() => setStageFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${stageFilter === status ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-                  >{status}</button>
-                );
-              })}
-            </div>
-          </div>
-            <div />
-            <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-              <div data-tour="leads-search" className="relative flex-1 min-w-[180px]">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input type="text" placeholder="Search leads, companies, visitor codes..."
-                  value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500" />
+          <DataTable
+            tableTourId="leads-table"
+            searchTourId="leads-search"
+            rows={visibleLeads}
+            rowKey={(lead: any) => lead.id}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search leads, companies, visitor codes..."
+            emptyText="No matching leads found."
+            emptyIcon={Target}
+            filters={
+              <div data-tour="leads-filters">
+                <select
+                  value={stageFilter}
+                  onChange={(e) => setStageFilter(e.target.value)}
+                  aria-label="Filter by stage"
+                  className={selectClass}
+                >
+                  <option value="All">All stages</option>
+                  {STAGES.map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
               </div>
-            </div>
-          </div>
-          {visibleLeads.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center">
-              <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-slate-50 text-slate-400"><Target size={28} /></div>
-              <p className="text-slate-400 font-pmedium">No matching leads found.</p>
-            </div>
-          ) : (
-          <div className="overflow-x-auto flex-1">
-            <table data-tour="leads-table" className="w-full text-left min-w-[860px]">
-              <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                <tr>
-                  <th className="px-5 py-4">ID</th>
-                  <th className="px-5 py-4">POC Name</th>
-                  <th className="px-5 py-4">Company</th>
-                  <th className="px-5 py-4">Phone Number</th>
-                  <th className="px-5 py-4">Email</th>
-                  <th className="px-5 py-4">Status</th>
-                  <th className="px-5 py-4 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100/60">
-                {visibleLeads.map((lead) => {
+            }
+            columns={[
+              { key: "id", header: "ID", render: (lead: any) => lead.visitorCode || lead.id },
+              { key: "poc", header: "POC Name", render: (lead: any) => lead.name || "Not shared" },
+              { key: "company", header: "Company", render: (lead: any) => lead.company || "Individual" },
+              { key: "phone", header: "Phone Number", render: (lead: any) => lead.phone || "Not shared", className: "whitespace-nowrap" },
+              { key: "email", header: "Email", render: (lead: any) => lead.email || "Not shared", className: "break-all" },
+              {
+                key: "status",
+                header: "Status",
+                render: (lead: any) => {
                   const stageMeta = STAGE_META[lead.status] || STAGE_META.New;
                   return (
-                    <tr key={lead.id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4 text-[12px] font-pmedium text-slate-600">{lead.visitorCode || lead.id}</td>
-                      <td className="px-5 py-4 text-[12px] font-pmedium text-slate-900">{lead.name || "Not shared"}</td>
-                      <td className="px-5 py-4 text-[12px] font-pmedium text-slate-600">{lead.company || "Individual"}</td>
-                      <td className="px-5 py-4 text-[12px] font-pmedium text-slate-600 whitespace-nowrap">{lead.phone || "Not shared"}</td>
-                      <td className="px-5 py-4 text-[12px] font-pmedium text-slate-600 break-all">{lead.email || "Not shared"}</td>
-                      <td className="px-5 py-4">
-                        <select value={lead.status} disabled={Boolean(savingStages[lead.id])}
-                          aria-label={`Status for ${lead.name}`} aria-busy={Boolean(savingStages[lead.id])}
-                          onChange={(e) => handleUpdateStage(lead.id, e.target.value)}
-                          className={`rounded-full border px-2.5 py-1 text-[11px] font-pmedium cursor-pointer focus:ring-2 focus:ring-blue-500/30 disabled:opacity-60 disabled:cursor-wait ${stageMeta.tone}`}>
-                          {STAGES.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
-                        </select>
-                        {savingStages[lead.id] && <span className="block mt-1 text-[10px] text-slate-500" role="status">Saving...</span>}
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <button type="button" data-tour="leads-row-action" onClick={() => setSelectedLeadId(lead.id)} title="View details" aria-label={`View details for ${lead.name}`}
-                          className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg focus-visible:ring-2 focus-visible:ring-blue-500/40"><Eye size={15} strokeWidth={2.5} /></button>
-                      </td>
-                    </tr>
+                    <>
+                      <select value={lead.status} disabled={Boolean(savingStages[lead.id])}
+                        aria-label={`Status for ${lead.name}`} aria-busy={Boolean(savingStages[lead.id])}
+                        onChange={(e) => handleUpdateStage(lead.id, e.target.value)}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-pmedium cursor-pointer focus:ring-2 focus:ring-blue-500/30 disabled:opacity-60 disabled:cursor-wait ${stageMeta.tone}`}>
+                        {STAGES.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+                      </select>
+                      {savingStages[lead.id] && <span className="block mt-1 text-[10px] text-slate-500" role="status">Saving...</span>}
+                    </>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
-          )}
-        </div>
+                },
+              },
+            ]}
+            actions={(lead: any) => (
+              <button type="button" data-tour="leads-row-action" onClick={() => setSelectedLeadId(lead.id)} title="View details" aria-label={`View details for ${lead.name}`}
+                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg focus-visible:ring-2 focus-visible:ring-blue-500/40"><Eye size={15} strokeWidth={2.5} /></button>
+            )}
+          />
         ) : (
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-          <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-          {/* STATUS SUB-TABS (stage filter pills, above main tabs) */}
-        <div data-tour="leads-filters" className="w-full overflow-x-auto mb-3 [&::-webkit-scrollbar]:hidden">
-          <div className="flex items-center gap-1.5 overflow-x-auto">
-            <button onClick={() => setStageFilter("All")}
-              className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${stageFilter === "All" ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-            >All</button>
-            {(mainTab === "website-leads" ? WEBSITE_STATUSES : STAGES).map((status) => {
-              return (
-                <button key={status} onClick={() => setStageFilter(status)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${stageFilter === status ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-                >{status}</button>
-              );
-            })}
-          </div>
-        </div>
-            <div />
-            <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-              <div data-tour="leads-search" className="relative flex-1 min-w-[180px]">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input type="text" placeholder="Search by name, email, phone..."
-                  value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500" />
+          <DataTable
+            tableTourId="leads-table"
+            searchTourId="leads-search"
+            rows={visibleWebsiteLeads}
+            rowKey={(lead: any) => lead._id}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search by name, email, phone..."
+            emptyText="No matching website leads found."
+            emptyIcon={Target}
+            filters={
+              <div data-tour="leads-filters">
+                <select
+                  value={stageFilter}
+                  onChange={(e) => setStageFilter(e.target.value)}
+                  aria-label="Filter by status"
+                  className={selectClass}
+                >
+                  <option value="All">All statuses</option>
+                  {WEBSITE_STATUSES.map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
               </div>
-            </div>
-          </div>
-          {visibleWebsiteLeads.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center">
-              <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-slate-50 text-slate-400"><Target size={28} /></div>
-              <p className="text-slate-400 font-pmedium">No matching website leads found.</p>
-            </div>
-          ) : (
-          <div className="overflow-x-auto flex-1">
-            <table data-tour="leads-table" className="w-full text-left min-w-[900px]">
-              <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                <tr>
-                  <th className="px-5 py-4">Lead Names</th>
-                  <th className="px-5 py-4">Contact</th>
-                  <th className="px-5 py-4">Source</th>
-                  <th className="px-5 py-4">Product</th>
-                  <th className="px-5 py-4">Status</th>
-                  <th className="px-5 py-4">Received Date</th>
-                  <th className="px-5 py-4 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100/60">
-                {visibleWebsiteLeads.map((lead) => {
+            }
+            columns={[
+              {
+                key: "name",
+                header: "Lead Names",
+                render: (lead: any) => (
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-[10px] font-pmedium text-white shadow-sm">{getInitials(lead.fullName)}</div>
+                    <p className="text-[12px] font-pmedium text-slate-900">{lead.fullName}</p>
+                  </div>
+                ),
+              },
+              {
+                key: "contact",
+                header: "Contact",
+                render: (lead: any) => (
+                  <div className="space-y-0.5 text-[12px] font-pmedium text-slate-600">
+                    <p className="flex items-center gap-1.5"><Phone size={11} className="text-slate-400" /> {lead.mobileNumber || "Not shared"}</p>
+                    <p className="flex items-center gap-1.5"><Mail size={11} className="text-slate-400" /> {lead.email || "Not shared"}</p>
+                  </div>
+                ),
+              },
+              { key: "source", header: "Source", render: (lead: any) => <span className="text-[12px] font-pmedium text-slate-700">{lead.source || "Website"}</span> },
+              {
+                key: "product",
+                header: "Product",
+                render: (lead: any) => {
+                  const pt = (lead.productType || "").trim();
+                  const v = (lead.vertical || "").trim();
+                  const product = pt && pt.toLowerCase() !== "co-working" ? pt : (v && v.toLowerCase() !== "co-working" ? v : "co-working");
+                  return <p className="text-[12px] font-pmedium text-slate-700">{product}</p>;
+                },
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (lead: any) => {
                   const websiteStageStyle = {
                     Pending: "bg-amber-50 text-amber-700 border-amber-100",
                     Contacted: "bg-blue-50 text-blue-700 border-blue-100",
                     Closed: "bg-emerald-50 text-emerald-700 border-emerald-100",
                   }[lead.hostPanelStatus] || "bg-slate-50 text-slate-600 border-slate-200";
                   return (
-                    <tr key={lead._id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-[10px] font-pmedium text-white shadow-sm">{getInitials(lead.fullName)}</div>
-                          <div>
-                            <p className="text-[12px] font-pmedium text-slate-900">{lead.fullName}</p>
-                            
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="space-y-0.5 text-[12px] font-pmedium text-slate-600">
-                          <p className="flex items-center gap-1.5"><Phone size={11} className="text-slate-400" /> {lead.mobileNumber || "Not shared"}</p>
-                          <p className="flex items-center gap-1.5"><Mail size={11} className="text-slate-400" /> {lead.email || "Not shared"}</p>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4"><span className="text-[12px] font-pmedium text-slate-700">{lead.source || "Website"}</span></td>
-                      <td className="px-5 py-4">
-                        {(() => {
-                          const pt = (lead.productType || "").trim();
-                          const v  = (lead.vertical || "").trim();
-                          const product = pt && pt.toLowerCase() !== "co-working" ? pt : (v && v.toLowerCase() !== "co-working" ? v : "co-working");
-                          return <p className="text-[12px] font-pmedium text-slate-700">{product}</p>;
-                        })()}
-                      </td>
-                      <td className="px-5 py-4">
-                        <select
-                          value={lead.hostPanelStatus}
-                          onChange={(e) => handleUpdateWebsiteLeadStatus(lead._id, e.target.value)}
-                          className={`rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider cursor-pointer outline-none focus:ring-2 focus:ring-[#2563EB]/20 ${websiteStageStyle}`}
-                        >
-                          {WEBSITE_STATUSES.map((s) => (
-                            <option key={s} value={s}>{s}</option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="px-5 py-4">
-                        <p className="text-[12px] font-pmedium text-slate-700">{formatDateLabel(lead.recievedDate || lead.createdAt)}</p>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button type="button" data-tour="leads-row-action" onClick={() => setSelectedWebsiteLeadId(lead._id)}
-                            title="View details" aria-label={`View details for ${lead.fullName}`}
-                            className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"><Eye size={15} strokeWidth={2.5} aria-hidden="true" /></button>
-                          {/* <button type="button" onClick={() => handleUpdateWebsiteLeadStatus(lead._id, "Closed")}
-                            className="p-1.5 bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-600 rounded-lg transition-all"><CheckCircle2 size={15} strokeWidth={2.5} /></button> */}
-                        </div>
-                      </td>
-                    </tr>
+                    <select
+                      value={lead.hostPanelStatus}
+                      onChange={(e) => handleUpdateWebsiteLeadStatus(lead._id, e.target.value)}
+                      className={`rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider cursor-pointer outline-none focus:ring-2 focus:ring-[#2563EB]/20 ${websiteStageStyle}`}
+                    >
+                      {WEBSITE_STATUSES.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
-          )}
-        </div>
+                },
+              },
+              { key: "received", header: "Received Date", render: (lead: any) => <p className="text-[12px] font-pmedium text-slate-700">{formatDateLabel(lead.recievedDate || lead.createdAt)}</p> },
+            ]}
+            actions={(lead: any) => (
+              <button type="button" data-tour="leads-row-action" onClick={() => setSelectedWebsiteLeadId(lead._id)}
+                title="View details" aria-label={`View details for ${lead.fullName}`}
+                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"><Eye size={15} strokeWidth={2.5} aria-hidden="true" /></button>
+            )}
+          />
         )}
 
       {mainTab === "unit-tour" && selectedLead && (
@@ -850,7 +826,7 @@ export default function LeadsManagementPage({
                     {qualificationEntries.map((item) => (
                       <div key={item.label}>
                         <p className="text-[9px] text-slate-500 uppercase font-pmedium tracking-widest mb-1">{item.label}</p>
-                        <p className="text-[12px] font-pmedium text-slate-900">{item.value}</p>
+                        <p className="text-[12px] font-pmedium text-slate-900">{String(item.value)}</p>
                       </div>
                     ))}
                   </div>
@@ -1087,8 +1063,7 @@ export default function LeadsManagementPage({
         </div>
       )}
 
-        </div>
-      </PageFrame>
+      </PageShell>
 
       <ExportReportModal
         isOpen={showExportModal}
@@ -1102,6 +1077,6 @@ export default function LeadsManagementPage({
         defaultDataWindow="Custom"
         onExport={handleExportReport}
       />
-    </div>
+    </>
   );
 }

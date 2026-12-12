@@ -15,9 +15,11 @@ import {
   WalletCards,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
-import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
@@ -34,6 +36,15 @@ import { getPrintoutRequests } from "../../services/printouts";
 import { getResources } from "../../services/resources";
 import { getTenantCompanies } from "../../services/tenant-companies";
 import { getVisitorManagementOverview } from "../../services/visitors";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
+import {
+  isFounderScopeRole,
+  tagUnitRows,
+  unitScopeReads,
+} from "../../utils/unitScopeReads";
 
 type DataRecord = Record<string, any>;
 type AdministrationDashboardData = {
@@ -207,48 +218,6 @@ function ChartCard({
     </section>
   );
 }
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string | number;
-  sub: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const tones = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[status]}`}
-      >
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
 function SummaryCard({
   title,
   icon,
@@ -346,6 +315,9 @@ export default function AdministrationWorkspaceDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
 
   useEffect(() => {
     let cancelled = false;
@@ -358,23 +330,43 @@ export default function AdministrationWorkspaceDashboardPage() {
         storedUser?.workspaceId ||
         "",
     );
+    // Tenants, bookings, visitors, and printouts can read every unit in one
+    // call; housekeeping and resources read one unit at a time, so they loop.
+    const scopeParam = isFounder && unitScope !== "current" ? unitScope : undefined;
+    const scoped = scopeParam ? { unitScope: scopeParam } : {};
+    const reads = unitScopeReads(unitScope, isFounder, accessibleUnits, activeUnitId);
+
     setIsLoading(true);
     setLoadError("");
-    Promise.allSettled([
-      getTenantCompanies(),
-      workspaceId ? getMeetingRoomBookings(workspaceId) : Promise.resolve(null),
-      getResources(),
-      getHousekeepingOverview(),
-      getVisitorManagementOverview(),
-      getPrintoutRequests(),
-      getDepartmentFinanceData(DEFAULT_FISCAL_YEAR, "Administration"),
-    ]).then((results) => {
+    Promise.all([
+      Promise.allSettled([
+        getTenantCompanies(scoped),
+        scopeParam
+          ? getMeetingRoomBookings({ unitScope: scopeParam })
+          : workspaceId
+            ? getMeetingRoomBookings(workspaceId)
+            : Promise.resolve(null),
+        getVisitorManagementOverview(scopeParam),
+        getPrintoutRequests(scoped),
+        getDepartmentFinanceData(DEFAULT_FISCAL_YEAR, "Administration"),
+      ]),
+      Promise.all(
+        reads.map(async (read) => {
+          const unitParams = read.workspaceId
+            ? { workspaceId: read.workspaceId }
+            : {};
+          const results = await Promise.allSettled([
+            getHousekeepingOverview(unitParams),
+            getResources(unitParams),
+          ]);
+          return { read, results };
+        }),
+      ),
+    ]).then(([results, unitResults]) => {
       if (cancelled) return;
       const [
         tenantsResult,
         bookingsResult,
-        resourcesResult,
-        housekeepingResult,
         visitorsResult,
         printoutsResult,
         financeResult,
@@ -385,14 +377,6 @@ export default function AdministrationWorkspaceDashboardPage() {
           : {};
       const bookingPayload =
         bookingsResult.status === "fulfilled" ? bookingsResult.value || {} : {};
-      const resourcePayload =
-        resourcesResult.status === "fulfilled"
-          ? resourcesResult.value?.data || {}
-          : {};
-      const housekeepingPayload =
-        housekeepingResult.status === "fulfilled"
-          ? housekeepingResult.value?.data || {}
-          : {};
       const visitorPayload =
         visitorsResult.status === "fulfilled" ? visitorsResult.value || {} : {};
       const printoutPayload =
@@ -403,6 +387,37 @@ export default function AdministrationWorkspaceDashboardPage() {
         financeResult.status === "fulfilled"
           ? financeResult.value || null
           : null;
+
+      const housekeepingTasks = unitResults.flatMap(({ read, results: unitReads }) =>
+        unitReads[0].status === "fulfilled"
+          ? tagUnitRows(
+              list(unitReads[0].value?.data?.tasks),
+              read.unitName,
+            )
+          : [],
+      );
+      const housekeepingSummary = unitResults.reduce(
+        (totals: DataRecord, { results: unitReads }) => {
+          const summary: DataRecord =
+            (unitReads[0].status === "fulfilled"
+              ? unitReads[0].value?.data?.summary
+              : {}) || {};
+          return {
+            pendingTasks: numeric(totals.pendingTasks) + numeric(summary.pendingTasks),
+            activeTasks: numeric(totals.activeTasks) + numeric(summary.activeTasks),
+            completedToday: numeric(totals.completedToday) + numeric(summary.completedToday),
+            bookingTriggers: numeric(totals.bookingTriggers) + numeric(summary.bookingTriggers),
+          };
+        },
+        {} as DataRecord,
+      );
+      const resources = unitResults.flatMap(({ read, results: unitReads }) => {
+        if (unitReads[1].status !== "fulfilled") return [];
+        const payload =
+          unitReads[1].value?.data?.data || unitReads[1].value?.data || {};
+        return tagUnitRows(list(payload.resources), read.unitName);
+      });
+
       setData({
         tenants: list(
           tenantPayload.tenants ||
@@ -415,19 +430,9 @@ export default function AdministrationWorkspaceDashboardPage() {
             bookingPayload.data ||
             bookingPayload,
         ),
-        resources: list(
-          resourcePayload.data?.resources ||
-            resourcePayload.resources ||
-            resourcePayload.data ||
-            resourcePayload,
-        ),
-        housekeepingTasks: list(
-          housekeepingPayload.tasks || housekeepingPayload.data?.tasks,
-        ),
-        housekeepingSummary:
-          housekeepingPayload.summary ||
-          housekeepingPayload.data?.summary ||
-          {},
+        resources,
+        housekeepingTasks,
+        housekeepingSummary,
         dailyVisitors: list(
           visitorPayload.dailyVisitors || visitorPayload.data?.dailyVisitors,
         ),
@@ -444,7 +449,9 @@ export default function AdministrationWorkspaceDashboardPage() {
           financePayload?.data?.data || financePayload?.data || financePayload,
       });
       setLoadError(
-        results.some((result) => result.status === "rejected")
+        [...results, ...unitResults.flatMap(({ results: unitReads }) => unitReads)].some(
+          (result) => result.status === "rejected",
+        )
           ? "Some tenant, booking, visitor, facilities, housekeeping, printout, or budget data could not be refreshed."
           : "",
       );
@@ -453,7 +460,7 @@ export default function AdministrationWorkspaceDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const enabledModules = useMemo(() => {
     if (access.isLoading) return [...ADMINISTRATION_MODULES];
@@ -731,10 +738,101 @@ export default function AdministrationWorkspaceDashboardPage() {
     },
   };
 
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Tenant companies",
+      value: data.tenants.length,
+      note: `${stats.activeTenants} active tenants`,
+      badge: "Tenants",
+      progress: share(stats.activeTenants, data.tenants.length),
+      icon: Building2,
+      tone: "blue",
+    },
+    {
+      label: "Active tenants",
+      value: stats.activeTenants,
+      note: `${stats.pendingTenants} need attention`,
+      badge: stats.pendingTenants ? "Action" : "Clear",
+      progress: share(stats.activeTenants, data.tenants.length),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Bookings today",
+      value: stats.todayBookings,
+      note: `${stats.confirmedBookings} confirmed overall`,
+      badge: "Today",
+      icon: CalendarCheck,
+      tone: "violet",
+    },
+    {
+      label: "Active resources",
+      value: stats.activeResources,
+      note: `${stats.availableResources} currently available`,
+      badge: "Resources",
+      progress: share(stats.availableResources, stats.activeResources),
+      icon: HandCoins,
+      tone: "cyan",
+    },
+    {
+      label: "Visitors today",
+      value: data.dailyVisitors.length,
+      note: `${data.liveVisitors.length} currently checked in`,
+      badge: "Front desk",
+      icon: ContactRound,
+      tone: "amber",
+    },
+    {
+      label: "Housekeeping pending",
+      value: stats.pendingHousekeeping,
+      note: `${stats.activeHousekeeping} assigned or in progress`,
+      badge: stats.pendingHousekeeping ? "Action" : "Clear",
+      progress: share(
+        stats.activeHousekeeping,
+        stats.activeHousekeeping + stats.pendingHousekeeping,
+      ),
+      icon: Sparkles,
+      tone: "rose",
+    },
+    {
+      label: "Available resources",
+      value: stats.availableResources,
+      note: `${stats.maintenanceResources} under maintenance`,
+      badge: stats.maintenanceResources ? "Maintenance" : "Ready",
+      progress: share(stats.availableResources, stats.activeResources),
+      icon: Store,
+      tone: "emerald",
+    },
+    {
+      label: "Open printout requests",
+      value: stats.pendingPrintouts + stats.inProgressPrintouts,
+      note: `${stats.pendingPrintouts} pending \u00b7 ${stats.inProgressPrintouts} in progress`,
+      badge: stats.pendingPrintouts ? "Pending" : "Clear",
+      progress: share(
+        stats.inProgressPrintouts,
+        stats.pendingPrintouts + stats.inProgressPrintouts,
+      ),
+      icon: Printer,
+      tone: "slate",
+    },
+  ];
+
+  const moduleMeta: Record<string, string> = {
+    "tenant-companies-admin": `${data.tenants.length} tenants`,
+    bookings: `${stats.todayBookings} today`,
+    "visitors-management": `${data.dailyVisitors.length} today`,
+    "resource-management": `${stats.availableResources} available`,
+    "house-keeping": `${stats.pendingHousekeeping} pending`,
+    "printout-management": `${stats.pendingPrintouts + stats.inProgressPrintouts} open`,
+  };
+
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <header className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <header data-tour="administration-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={administrationBannerImage}
@@ -762,6 +860,18 @@ export default function AdministrationWorkspaceDashboardPage() {
                   "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
+            {isFounder ? (
+              <div
+                data-tour="administration-unit-scope"
+                className="absolute right-4 top-4 z-10"
+              >
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
               <h1 className="text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">Administration</span>{" "}
@@ -793,72 +903,25 @@ export default function AdministrationWorkspaceDashboardPage() {
           </div>
         ) : null}
         {isLoading || access.isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, key) => (
               <div
                 key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile
-              icon={<Building2 size={20} />}
-              label="Tenant companies"
-              value={data.tenants.length}
-              sub={`${stats.activeTenants} active tenants`}
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Active tenants"
-              value={stats.activeTenants}
-              sub={`${stats.pendingTenants} need attention`}
-              status={stats.pendingTenants ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<CalendarCheck size={20} />}
-              label="Bookings today"
-              value={stats.todayBookings}
-              sub={`${stats.confirmedBookings} confirmed overall`}
-            />
-            <StatTile
-              icon={<HandCoins size={20} />}
-              label="Active resources"
-              value={stats.activeResources}
-              sub={`${stats.availableResources} currently available`}
-            />
-            <StatTile
-              icon={<ContactRound size={20} />}
-              label="Visitors today"
-              value={data.dailyVisitors.length}
-              sub={`${data.liveVisitors.length} currently checked in`}
-            />
-            <StatTile
-              icon={<Sparkles size={20} />}
-              label="Housekeeping pending"
-              value={stats.pendingHousekeeping}
-              sub={`${stats.activeHousekeeping} assigned or in progress`}
-              status={stats.pendingHousekeeping ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<Store size={20} />}
-              label="Available resources"
-              value={stats.availableResources}
-              sub={`${stats.maintenanceResources} under maintenance`}
-              status={stats.maintenanceResources ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<Printer size={20} />}
-              label="Printout requests"
-              value={stats.pendingPrintouts + stats.inProgressPrintouts}
-              sub={`${stats.pendingPrintouts} pending · ${stats.inProgressPrintouts} in progress`}
-              status={stats.pendingPrintouts ? "attention" : "success"}
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="administration-dept-stats"
+              columns={4}
+              cards={metricCards}
             />
           </div>
         )}
         {!isLoading ? (
-          <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <section data-tour="administration-dept-activity" className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <TeamLiveStatusCard
               department="administration"
               viewAllRoute="/department-accesses/administration-department/bookings"
@@ -870,7 +933,7 @@ export default function AdministrationWorkspaceDashboardPage() {
           </section>
         ) : null}
         {!isLoading ? (
-          <section className="mb-6">
+          <section data-tour="administration-dept-overview" className="mb-6">
             <div className="mb-3">
               <h2 className="text-sm font-pmedium text-slate-900">
                 Administration operations overview
@@ -933,16 +996,7 @@ export default function AdministrationWorkspaceDashboardPage() {
           </section>
         ) : null}
         <section className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-pmedium text-slate-900">
-                Manage administration operations
-              </h2>
-              <p className="mt-1 text-[10px] text-slate-500">
-                Open the same enabled modules available in the Administration
-                Dashboard dropdown.
-              </p>
-            </div>
+          <div className="mb-2 flex items-center justify-end">
             <button
               type="button"
               onClick={() => setRefreshKey((key) => key + 1)}
@@ -956,26 +1010,28 @@ export default function AdministrationWorkspaceDashboardPage() {
               Refresh
             </button>
           </div>
-          <div className={getModuleGridClass(enabledModules.length)}>
-            {enabledModules.map((module) => {
+          <ModuleGridSection
+            tourId="administration-dept-modules"
+            title="Manage administration operations"
+            description="Open the same enabled modules available in the Administration Dashboard dropdown."
+            columns={3}
+            items={enabledModules.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{ fromSection: "administration-department" }}
-                />
-              );
+              return {
+                icon: <Icon size={19} />,
+                title: module.label,
+                route: module.route,
+                description: module.description,
+                color: module.color,
+                meta: moduleMeta[module.id],
+                state: { fromSection: "administration-department" },
+              };
             })}
-          </div>
+          />
         </section>
         {!isLoading ? (
           <>
-            <div className="mb-4">
+            <div data-tour="administration-dept-budget-chart" className="mb-4">
               <ChartCard
                 title="Administration Budget: Projected vs Actual Spent"
                 subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plan for Administration.`}
@@ -1012,7 +1068,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
             </div>
-            <div className="mb-4">
+            <div data-tour="administration-dept-booking-trend" className="mb-4">
               <ChartCard
                 title="Monthly Booking Activity"
                 subtitle="Meeting-room bookings recorded during the last 12 calendar months."
@@ -1023,7 +1079,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 />
               </ChartCard>
             </div>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="administration-dept-status-breakdown" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 title="Booking Status"
                 subtitle="Bookings grouped by their current workflow status."
@@ -1139,7 +1195,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
             </div>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="administration-dept-frontdesk-recent" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 title="Recent Visitors"
                 subtitle="Latest visitor activity at the front desk."
@@ -1254,7 +1310,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
             </div>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="administration-dept-tenant-booking-recent" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 title="Recent Tenant Companies"
                 subtitle="Latest tenant records and their current account status."
@@ -1345,7 +1401,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 />
               </ChartCard>
             </div>
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div data-tour="administration-dept-resource-printout-recent" className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
                 title="Resource Directory"
                 subtitle="Recently added resources and current availability status."

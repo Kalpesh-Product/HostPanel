@@ -81,6 +81,18 @@ const MODULE_GROUPS = [
       { id: "finance-budget", label: "Expenses & Budget", implemented: false },
       { id: "billing-payments", label: "Billing & Payments", implemented: false },
       { id: "accounting", label: "Accounting", implemented: false },
+      // Custom-plan-only finance add-ons — each rides on an existing finance
+      // grant once enabled (see FINANCE_CHILD_MODULE_IDS in
+      // client/src/components/Sidebar.tsx and dashboardUtils.ts) but is
+      // listed here as its own add-on so it is selectable on its own in the
+      // Custom plan / Upgrade-to-Customize picker and Master Panel's
+      // per-host module toggle.
+      { id: "landlord-payables", label: "Landlord Payables", route: "/department-accesses/finance-department/landlord-payables", implemented: true },
+      { id: "statutory-payments", label: "Statutory Payments", route: "/department-accesses/finance-department/statutory-payments", implemented: true },
+      { id: "cashflow", label: "Cashflow & Calendar", route: "/department-accesses/finance-department/cashflow", implemented: true },
+      { id: "vendors", label: "Vendors & Payables", route: "/department-accesses/finance-department/vendors", implemented: true },
+      { id: "client-invoices", label: "Client Invoices", route: "/department-accesses/finance-department/client-invoices", implemented: true },
+      { id: "insights", label: "Finance Insights", route: "/department-accesses/finance-department/insights", implemented: true },
       { id: "maintenance-repair-logs", label: "Maintenance Repair Logs", implemented: false },
       { id: "amc-maintenance-scheduler", label: "AMC Maintenance Scheduler", implemented: false },
       { id: "tech-website-builder", label: "Website Builder", route: "/company-settings/website-builder", implemented: true },

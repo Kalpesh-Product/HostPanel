@@ -1,7 +1,7 @@
 import { axiosPrivate } from "../utils/axios";
 
-export const getResources = async () => {
-  return axiosPrivate.get("/api/v1/resources");
+export const getResources = async (params?: Record<string, any>) => {
+  return axiosPrivate.get("/api/v1/resources", { params });
 };
 
 export const createResource = async (payload: Record<string, unknown>) => {
@@ -37,10 +37,10 @@ export const releaseResourceSeatAssignment = async (recordId: string, seatNumber
   return axiosPrivate.delete(`/api/v1/resources/${recordId}/seats/${seatNumber}/assignment`);
 };
 
-export const getResourceSeatSummary = async (params: { floor?: string; wing?: string; resourceCategory?: string } = {}) => {
+export const getResourceSeatSummary = async (params: { floor?: string; wing?: string; resourceCategory?: string; workspaceId?: string } = {}) => {
   return axiosPrivate.get("/api/v1/resources/seat-summary", { params });
 };
 
-export const getResourceSeatAssignments = async () => {
-  return axiosPrivate.get("/api/v1/resources/seat-assignments");
+export const getResourceSeatAssignments = async (params?: Record<string, any>) => {
+  return axiosPrivate.get("/api/v1/resources/seat-assignments", { params });
 };

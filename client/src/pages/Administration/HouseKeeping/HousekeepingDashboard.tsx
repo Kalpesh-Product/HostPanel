@@ -12,8 +12,10 @@ import {
   Zap,
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../../components/DashboardModuleCard";
-import { getModuleGridClass } from "@/pages/Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import administrationBannerImage from "../../../assets/module-banners/housekeeping-management-banner.png";
@@ -22,6 +24,15 @@ import {
   getHousekeepingStaffPerformance,
 } from "../../../services/housekeeping";
 import { statusPillClass } from "../../../lib/status-pill";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../../components/UnitScopeSelector";
+import {
+  isFounderScopeRole,
+  tagUnitRows,
+  unitScopeReads,
+} from "../../../utils/unitScopeReads";
 
 type HousekeepingTask = {
   id?: string;
@@ -172,68 +183,6 @@ function ChartCard({
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub: string;
-  tone?: "blue" | "amber" | "violet" | "emerald" | "orange";
-}) {
-  // Sales-module KPI convention: the tile stays neutral at rest, and on
-  // hover the KPI's own colour shows on the left border.
-  const tones = {
-    blue: {
-      card: "hover:border-l-blue-600",
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-    },
-    amber: {
-      card: "hover:border-l-amber-500",
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-    },
-    violet: {
-      card: "hover:border-l-violet-500",
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-    },
-    emerald: {
-      card: "hover:border-l-emerald-500",
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    orange: {
-      card: "hover:border-l-orange-500",
-      icon: "border-l-orange-500 bg-orange-50 text-orange-700",
-    },
-  };
-
-  return (
-    <div
-      className={`flex min-h-[108px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${tones[tone].card}`}
-    >
-      <div
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 truncate text-[20px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[9px] font-pmedium text-slate-500">
-          {sub}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 export default function HousekeepingDashboard() {
   const [tasks, setTasks] = useState<HousekeepingTask[]>([]);
   const [staff, setStaff] = useState<HousekeepingStaffRecord[]>([]);
@@ -241,35 +190,94 @@ export default function HousekeepingDashboard() {
   const [performance, setPerformance] = useState<StaffPerformanceRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
+    const reads = unitScopeReads(
+      unitScope,
+      isFounder,
+      accessibleUnits,
+      activeUnitId,
+    );
 
-    Promise.allSettled([
-      getHousekeepingOverview(),
-      getHousekeepingStaffPerformance(),
-    ]).then(([overviewResult, performanceResult]) => {
+    Promise.all(
+      reads.map(async (read) => {
+        const params = read.workspaceId
+          ? { workspaceId: read.workspaceId }
+          : {};
+        const results = await Promise.allSettled([
+          getHousekeepingOverview(params),
+          getHousekeepingStaffPerformance(params),
+        ]);
+        return { read, results };
+      }),
+    ).then((unitResults) => {
       if (cancelled) return;
 
-      if (overviewResult.status === "fulfilled") {
-        const data = overviewResult.value?.data || {};
-        setTasks(Array.isArray(data.tasks) ? data.tasks : []);
-        setStaff(Array.isArray(data.staff) ? data.staff : []);
-        setSummary(data.summary || {});
-      }
-      if (performanceResult.status === "fulfilled") {
-        const rows =
-          performanceResult.value?.data?.performance ||
-          performanceResult.value?.performance ||
-          [];
-        setPerformance(Array.isArray(rows) ? rows : []);
-      }
+      const mergedTasks = unitResults.flatMap(({ read, results }) =>
+        results[0].status === "fulfilled"
+          ? tagUnitRows(
+              Array.isArray(results[0].value?.data?.tasks)
+                ? results[0].value.data.tasks
+                : [],
+              read.unitName,
+            )
+          : [],
+      );
+      const mergedStaff = unitResults.flatMap(({ read, results }) =>
+        results[0].status === "fulfilled"
+          ? tagUnitRows(
+              Array.isArray(results[0].value?.data?.staff)
+                ? results[0].value.data.staff
+                : [],
+              read.unitName,
+            )
+          : [],
+      );
+      const mergedSummary = unitResults.reduce(
+        (totals: HousekeepingSummary, { results }) => {
+          const next: HousekeepingSummary =
+            (results[0].status === "fulfilled"
+              ? results[0].value?.data?.summary
+              : {}) || {};
+          return {
+            pendingTasks: (totals.pendingTasks || 0) + Number(next.pendingTasks || 0),
+            activeTasks: (totals.activeTasks || 0) + Number(next.activeTasks || 0),
+            completedToday: (totals.completedToday || 0) + Number(next.completedToday || 0),
+            bookingTriggers: (totals.bookingTriggers || 0) + Number(next.bookingTriggers || 0),
+          };
+        },
+        {} as HousekeepingSummary,
+      );
+      const mergedPerformance = unitResults.flatMap(({ read, results }) =>
+        results[1].status === "fulfilled"
+          ? tagUnitRows(
+              (Array.isArray(results[1].value?.data?.performance)
+                ? results[1].value.data.performance
+                : Array.isArray(results[1].value?.performance)
+                  ? results[1].value.performance
+                  : []) as StaffPerformanceRow[],
+              read.unitName,
+            )
+          : [],
+      );
+
+      setTasks(mergedTasks);
+      setStaff(mergedStaff);
+      setSummary(mergedSummary);
+      setPerformance(mergedPerformance);
       if (
-        overviewResult.status === "rejected" ||
-        performanceResult.status === "rejected"
+        unitResults.some(({ results }) =>
+          results.some((result) => result.status === "rejected"),
+        )
       ) {
         setLoadError("Some housekeeping data could not be refreshed.");
+      } else {
+        setLoadError("");
       }
       setIsLoading(false);
     });
@@ -277,7 +285,7 @@ export default function HousekeepingDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const stats = useMemo(() => {
     const openBookingTasks = tasks.filter(
@@ -442,6 +450,18 @@ export default function HousekeepingDashboard() {
                   "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
+            {isFounder ? (
+              <div
+                data-tour="admin-housekeeping-unit-scope"
+                className="absolute right-4 top-4 z-10"
+              >
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[70%]">
               <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">Housekeeping</span>
@@ -479,83 +499,103 @@ export default function HousekeepingDashboard() {
             {Array.from({ length: 6 }, (_, key) => (
               <div
                 key={key}
-                className="h-[108px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[108px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div
-            data-tour="admin-housekeeping-dashboard-summary"
-            className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3"
-          >
-            <StatTile
-              icon={<ClipboardList size={18} />}
-              label="Total tasks"
-              value={stats.total}
-              sub="Every housekeeping task on record"
-            />
-            <StatTile
-              icon={<Hourglass size={18} />}
-              label="Pending"
-              value={stats.pending}
-              sub="Scheduled tasks waiting to start"
-              tone="amber"
-            />
-            <StatTile
-              icon={<Clock3 size={18} />}
-              label="Active tasks"
-              value={stats.active}
-              sub="Assigned or in progress right now"
-              tone="violet"
-            />
-            <StatTile
-              icon={<CheckCircle2 size={18} />}
-              label="Completed today"
-              value={stats.completedToday}
-              sub="Finished since midnight"
-              tone="emerald"
-            />
-            <StatTile
-              icon={<Zap size={18} />}
-              label="Booking tasks open"
-              value={stats.bookingTriggers}
-              sub="Auto-generated from bookings"
-              tone="orange"
-            />
-            <StatTile
-              icon={<Users size={18} />}
-              label="Housekeeping staff"
-              value={stats.staff}
-              sub={`${stats.activeStaff} currently active`}
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="admin-housekeeping-dashboard-summary"
+              columns={3}
+              cards={[
+                {
+                  label: "Total tasks",
+                  value: stats.total,
+                  note: "Every housekeeping task on record",
+                  badge: "Tasks",
+                  icon: ClipboardList,
+                  tone: "blue",
+                },
+                {
+                  label: "Pending",
+                  value: stats.pending,
+                  note: "Scheduled tasks waiting to start",
+                  badge: stats.pending ? "To start" : "Clear",
+                  progress: stats.total
+                    ? Math.round((stats.pending / stats.total) * 100)
+                    : 0,
+                  icon: Hourglass,
+                  tone: "amber",
+                },
+                {
+                  label: "Active tasks",
+                  value: stats.active,
+                  note: "Assigned or in progress right now",
+                  badge: "Live",
+                  progress: stats.total
+                    ? Math.round((stats.active / stats.total) * 100)
+                    : 0,
+                  icon: Clock3,
+                  tone: "violet",
+                },
+                {
+                  label: "Completed today",
+                  value: stats.completedToday,
+                  note: "Finished since midnight",
+                  badge: "Today",
+                  icon: CheckCircle2,
+                  tone: "emerald",
+                },
+                {
+                  label: "Booking tasks open",
+                  value: stats.bookingTriggers,
+                  note: "Auto-generated from bookings",
+                  badge: "Bookings",
+                  icon: Zap,
+                  tone: "amber",
+                },
+                {
+                  label: "Housekeeping staff",
+                  value: stats.staff,
+                  note: `${stats.activeStaff} currently active`,
+                  badge: "Staff",
+                  progress: stats.staff
+                    ? Math.round((stats.activeStaff / stats.staff) * 100)
+                    : 0,
+                  icon: Users,
+                  tone: "cyan",
+                },
+              ]}
             />
           </div>
         )}
 
-        <div className="mb-6" data-tour="admin-housekeeping-dashboard-modules">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">
-              Manage housekeeping
-            </p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-              Each console view opens directly — staff, scheduled work,
-              booking-driven tasks, history, and performance.
-            </p>
-          </div>
-          <div className={getModuleGridClass(modules.length)}>
-            {modules.map((module) => {
+        <div className="mb-6">
+          <ModuleGridSection
+            tourId="admin-housekeeping-dashboard-modules"
+            title="Manage housekeeping"
+            description="Each console view opens directly — staff, scheduled work, booking-driven tasks, history, and performance."
+            columns={3}
+            items={modules.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.title}
-                  route={module.path}
-                  description={module.description}
-                  color={module.color}
-                />
-              );
+              const meta: Record<string, string> = {
+                staff: `${stats.staff} staff`,
+                scheduled: `${stats.pending} pending`,
+                auto: `${stats.bookingTriggers} open`,
+                history: `${stats.completedToday} today`,
+                performance: `${stats.staff} rated`,
+              };
+              return {
+                icon: <Icon size={19} />,
+                title: module.title,
+                route: module.path,
+                description: module.description,
+                color: module.color,
+                meta: meta[module.id],
+              };
             })}
-          </div>
+          />
         </div>
 
         {!isLoading ? (

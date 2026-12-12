@@ -11,17 +11,19 @@ import {
   XCircle,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import attendanceBannerImage from "@/assets/module-banners/attendance-management-banner.webp";
 import { getHrAttendanceReview } from "@/services/attendance";
 import { getEmployeeManagementOverview } from "@/services/hr";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 import { formatTime12h } from "@/utils/time";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 
 type AttendanceRecord = Record<string, any>;
@@ -77,18 +79,25 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
   const [totalEmployees, setTotalEmployees] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const { unitScope, setUnitScope, isFounder, reads, scopeParams } =
+    useHrUnitScope();
 
   useEffect(() => {
     let cancelled = false;
+    setIsLoading(true);
     const today = indiaTodayKey();
     const fromDate = new Date(`${today}T12:00:00.000Z`);
     fromDate.setUTCDate(fromDate.getUTCDate() - 6);
     const from = fromDate.toISOString().slice(0, 10);
 
     Promise.allSettled([
-      getHrAttendanceReview({ from, to: today }),
-      getEmployeeManagementOverview(),
-    ]).then(([attendanceResult, employeeResult]) => {
+      getHrAttendanceReview({ from, to: today, ...scopeParams }),
+      ...reads.map((read) =>
+        getEmployeeManagementOverview(
+          read.workspaceId ? { workspaceId: read.workspaceId } : undefined,
+        ),
+      ),
+    ]).then(([attendanceResult, ...employeeResults]) => {
       if (cancelled) return;
 
       if (attendanceResult.status === "fulfilled") {
@@ -108,14 +117,18 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
         setLoadError("Attendance review data could not be refreshed just now.");
       }
 
-      if (employeeResult.status === "fulfilled") {
-        const response = employeeResult.value as any;
-        const payload = response?.data?.data || response?.data || response || {};
-        setTotalEmployees(
-          Number(payload?.summary?.totalEmployees) ||
-            (Array.isArray(payload?.employees) ? payload.employees.length : 0),
-        );
-      }
+      setTotalEmployees(
+        employeeResults.reduce((total, result) => {
+          if (result.status !== "fulfilled") return total;
+          const response = result.value as any;
+          const payload = response?.data?.data || response?.data || response || {};
+          return (
+            total +
+            (Number(payload?.summary?.totalEmployees) ||
+              (Array.isArray(payload?.employees) ? payload.employees.length : 0))
+          );
+        }, 0),
+      );
 
       setIsLoading(false);
     });
@@ -123,7 +136,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, isFounder, reads.length]);
 
   const todayKey = indiaTodayKey();
 
@@ -337,6 +350,17 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
           description="A live HR view of daily attendance, punctuality, employee punches, correction requests, and review outcomes."
           tags={["Attendance", "Punctuality", "Corrections", "Review"]}
           image={attendanceBannerImage}
+          rightSlot={
+            isFounder ? (
+              <div data-tour="hr-attendance-review-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : undefined
+          }
           moduleCount={2}
         />
 
@@ -353,39 +377,49 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile icon={<Users size={20} />} label="Employees" value={stats.employees} sub="Employees within HR attendance scope" tone="blue" />
-            <DashboardStatTile icon={<UserCheck size={20} />} label="Present Today" value={stats.present} sub="Employees marked present today" tone="green" />
-            <DashboardStatTile icon={<UserMinus size={20} />} label="Absent Today" value={stats.absent} sub="Employees marked absent today" tone="rose" />
-            <DashboardStatTile icon={<Clock3 size={20} />} label="Late Arrivals" value={stats.late} sub="Late punches recorded today" tone="amber" />
-            <DashboardStatTile icon={<CalendarCheck size={20} />} label="Half Day" value={stats.halfDay} sub="Half-day attendance records" tone="cyan" />
-            <DashboardStatTile icon={<ClipboardCheck size={20} />} label="Pending Corrections" value={stats.pending} sub="Requests received in the latest 7 days" tone="amber" />
-            <DashboardStatTile icon={<CheckCircle2 size={20} />} label="Approved" value={stats.approved} sub="Approved within the latest 7 days" tone="green" />
-            <DashboardStatTile icon={<XCircle size={20} />} label="Rejected" value={stats.rejected} sub="Rejected within the latest 7 days" tone="slate" />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="hr-attendance-review-stats"
+              columns={4}
+              cards={[
+                { label: "Employees", value: stats.employees, note: "Employees within HR attendance scope", badge: "Scope", progress: stats.employees ? 100 : 0, icon: Users, tone: "blue" },
+                { label: "Present Today", value: stats.present, note: "Employees marked present today", badge: "Present", progress: stats.employees ? Math.round((stats.present / stats.employees) * 100) : 0, icon: UserCheck, tone: "emerald" },
+                { label: "Absent Today", value: stats.absent, note: "Employees marked absent today", badge: "Absent", progress: stats.employees ? Math.round((stats.absent / stats.employees) * 100) : 0, icon: UserMinus, tone: "rose" },
+                { label: "Late Arrivals", value: stats.late, note: "Late punches recorded today", badge: "Late", progress: stats.employees ? Math.round((stats.late / stats.employees) * 100) : 0, icon: Clock3, tone: "amber" },
+                { label: "Half Day", value: stats.halfDay, note: "Half-day attendance records", badge: "Half day", progress: stats.employees ? Math.round((stats.halfDay / stats.employees) * 100) : 0, icon: CalendarCheck, tone: "cyan" },
+                { label: "Pending Corrections", value: stats.pending, note: "Requests received in the latest 7 days", badge: "Pending", progress: stats.pending + stats.approved + stats.rejected ? Math.round((stats.pending / (stats.pending + stats.approved + stats.rejected)) * 100) : 0, icon: ClipboardCheck, tone: "amber" },
+                { label: "Approved", value: stats.approved, note: "Approved within the latest 7 days", badge: "Approved", progress: stats.pending + stats.approved + stats.rejected ? Math.round((stats.approved / (stats.pending + stats.approved + stats.rejected)) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+                { label: "Rejected", value: stats.rejected, note: "Rejected within the latest 7 days", badge: "Rejected", progress: stats.pending + stats.approved + stats.rejected ? Math.round((stats.rejected / (stats.pending + stats.approved + stats.rejected)) * 100) : 0, icon: XCircle, tone: "slate" },
+              ]}
+            />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Attendance review modules</p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the attendance register or correction-review queue directly.
-          </p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
-            <DashboardModuleCard
-              icon={<ClipboardCheck size={19} />}
-              title="Attendance Master"
-              route="/department-accesses/hr-department/attendance-review/attendance-master"
-              description="Review employee punches, hours, punctuality, status, and daily attendance records"
-              color="#2563EB"
-            />
-            <DashboardModuleCard
-              icon={<Clock3 size={19} />}
-              title="Correction Requests"
-              route="/department-accesses/hr-department/attendance-review/correction-requests"
-              description="Approve or reject requested corrections to employee attendance records"
-              color="#EA580C"
-            />
-          </div>
+          <ModuleGridSection
+            tourId="hr-attendance-review-modules"
+            title="Attendance review modules"
+            description="Open the attendance register or correction-review queue directly."
+            columns={2}
+            items={[
+              {
+                icon: <ClipboardCheck size={19} />,
+                title: "Attendance Master",
+                route: "/department-accesses/hr-department/attendance-review/attendance-master",
+                description: "Review employee punches, hours, punctuality, status, and daily attendance records",
+                color: "#2563EB",
+                meta: `${stats.employees} employees`,
+              },
+              {
+                icon: <Clock3 size={19} />,
+                title: "Correction Requests",
+                route: "/department-accesses/hr-department/attendance-review/correction-requests",
+                description: "Approve or reject requested corrections to employee attendance records",
+                color: "#EA580C",
+                meta: `${stats.pending} pending`,
+              },
+            ]}
+          />
         </div>
 
         {!isLoading ? (

@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import unitSettingsBanner from "../../assets/module-banners/unit-operations-banner.webp";
 import { formatTime12hLabel } from "../../components/ui/TimePicker12h";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import PageFrame from "../../components/Pages/PageFrame";
@@ -107,60 +108,6 @@ const unitStatus = (workspace: WorkspaceItem) => {
   }
   return "Active";
 };
-
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub: string;
-  tone?: "blue" | "green" | "amber" | "violet";
-}) {
-  const tones = {
-    blue: {
-      card: "hover:border-l-blue-600",
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-    },
-    green: {
-      card: "hover:border-l-emerald-500",
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    amber: {
-      card: "hover:border-l-amber-500",
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-    },
-    violet: {
-      card: "hover:border-l-violet-500",
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-    },
-  };
-
-  return (
-    <div
-      className={`flex min-h-[108px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${tones[tone].card}`}
-    >
-      <div
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 truncate text-[20px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        <p className="mt-2 truncate text-[9px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
 
 function SectionCard({
   title,
@@ -438,92 +385,119 @@ export default function UnitSettingsDashboard() {
           </div>
         ) : (
           <>
-            <div data-tour="unit-settings-dashboard-stats" className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-              <StatTile
-                icon={<Building2 size={18} />}
-                label="Total units"
-                value={overview.workspaceCount ?? workspaces.length}
-                sub="All linked unit records"
-              />
-              <StatTile
-                icon={<CheckCircle2 size={18} />}
-                label="Active units"
-                value={overview.activeWorkspaceCount ?? activeUnits.length}
-                sub="Currently enabled units"
-                tone="green"
-              />
-              <StatTile
-                icon={<AlertTriangle size={18} />}
-                label="Disabled units"
-                value={disabledUnits.length}
-                sub="Units unavailable for use"
-                tone="amber"
-              />
-              <StatTile
-                icon={<Users size={18} />}
-                label="Employees"
-                value={totalEmployees}
-                sub="Across linked units"
-                tone="violet"
-              />
-              <StatTile
-                icon={<Settings2 size={18} />}
-                label="Departments"
-                value={Number(overview.summary?.totalDepartments || 0)}
-                sub="Across managed units"
-              />
-              <StatTile
-                icon={<Clock3 size={18} />}
-                label="Business hours"
-                value={businessHours}
-                sub={`Schedule for ${selectedUnitName}`}
-                tone="green"
-              />
-              <StatTile
-                icon={<Globe2 size={18} />}
-                label="Timezone"
-                value={preferences.timezone || "Not set"}
-                sub={`${preferences.currency || "Currency not set"} · Financial Year starts ${fiscalMonth}`}
-                tone="violet"
-              />
-              <StatTile
-                icon={<CreditCard size={18} />}
-                label="Payment methods"
-                value={paymentMethods.length}
-                sub={
-                  preferences.billing?.tax?.enabled
-                    ? `${preferences.billing.tax.label || "Tax"} ${Number(
-                        preferences.billing.tax.ratePercent || 0,
-                      )}% enabled`
-                    : "Tax collection disabled"
-                }
-                tone="amber"
+            <div className="mb-4">
+              <MetricCardGrid
+                tourId="unit-settings-dashboard-stats"
+                columns={4}
+                cards={[
+                  {
+                    label: "Total units",
+                    value: overview.workspaceCount ?? workspaces.length,
+                    note: "All linked unit records",
+                    badge: "Units",
+                    progress: 100,
+                    icon: Building2,
+                    tone: "blue",
+                  },
+                  {
+                    label: "Active units",
+                    value: overview.activeWorkspaceCount ?? activeUnits.length,
+                    note: "Currently enabled units",
+                    badge: "Active",
+                    progress: workspaces.length
+                      ? Math.round((activeUnits.length / workspaces.length) * 100)
+                      : 0,
+                    icon: CheckCircle2,
+                    tone: "emerald",
+                  },
+                  {
+                    label: "Disabled units",
+                    value: disabledUnits.length,
+                    note: "Units unavailable for use",
+                    badge: "Disabled",
+                    progress: workspaces.length
+                      ? Math.round((disabledUnits.length / workspaces.length) * 100)
+                      : 0,
+                    icon: AlertTriangle,
+                    tone: "amber",
+                  },
+                  {
+                    label: "Employees",
+                    value: totalEmployees,
+                    note: "Across linked units",
+                    badge: "People",
+                    progress: totalEmployees ? 100 : 0,
+                    icon: Users,
+                    tone: "violet",
+                  },
+                  {
+                    label: "Departments",
+                    value: Number(overview.summary?.totalDepartments || 0),
+                    note: "Across managed units",
+                    badge: "Structure",
+                    progress: Number(overview.summary?.totalDepartments || 0) ? 100 : 0,
+                    icon: Settings2,
+                    tone: "cyan",
+                  },
+                  {
+                    label: "Business hours",
+                    value: businessHours,
+                    note: `Schedule for ${selectedUnitName}`,
+                    badge: "Hours",
+                    progress: 100,
+                    icon: Clock3,
+                    tone: "emerald",
+                  },
+                  {
+                    label: "Timezone",
+                    value: preferences.timezone || "Not set",
+                    note: `${preferences.currency || "Currency not set"} · Financial Year starts ${fiscalMonth}`,
+                    badge: "Region",
+                    progress: preferences.timezone ? 100 : 0,
+                    icon: Globe2,
+                    tone: "violet",
+                  },
+                  {
+                    label: "Payment methods",
+                    value: paymentMethods.length,
+                    note: preferences.billing?.tax?.enabled
+                      ? `${preferences.billing.tax.label || "Tax"} ${Number(
+                          preferences.billing.tax.ratePercent || 0,
+                        )}% enabled`
+                      : "Tax collection disabled",
+                    badge: "Billing",
+                    progress: paymentMethods.length ? 100 : 0,
+                    icon: CreditCard,
+                    tone: "amber",
+                  },
+                ]}
               />
             </div>
 
-            <div data-tour="unit-settings-dashboard-modules" className="mb-6">
-              <p className="text-sm font-pmedium text-slate-900">
-                Manage Unit Settings
-              </p>
-              <p className="mt-1 text-[10px] text-slate-500">
-                Open the relevant settings workspace without searching through
-                the full configuration page.
-              </p>
-              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {modules.map((module) => {
+            <div className="mb-6">
+              <ModuleGridSection
+                tourId="unit-settings-dashboard-modules"
+                title="Manage Unit Settings"
+                description="Open the relevant settings workspace without searching through the full configuration page."
+                columns={4}
+                items={modules.map((module) => {
                   const Icon = module.icon;
-                  return (
-                    <DashboardModuleCard
-                      key={module.id}
-                      icon={<Icon size={19} />}
-                      title={module.title}
-                      route={module.route}
-                      description={module.description}
-                      color={module.color}
-                    />
-                  );
+                  const meta: Record<string, string> = {
+                    units: `${workspaces.length} units`,
+                    "business-hours": businessHours,
+                    "fiscal-year": `Starts ${fiscalMonth}`,
+                    billing: `${paymentMethods.length} methods`,
+                  };
+                  return {
+                    icon: <Icon size={19} />,
+                    title: module.title,
+                    route: module.route,
+                    description: module.description,
+                    color: module.color,
+                    meta: meta[module.id],
+                  };
                 })}
-              </div>
+              />
             </div>
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">

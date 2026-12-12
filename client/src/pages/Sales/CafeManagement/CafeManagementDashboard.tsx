@@ -22,9 +22,14 @@ import {
   XCircle,
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import cafeBannerImage from "../../../assets/cafe-banner.jpg";
+import UnitScopeSelector from "../../../components/UnitScopeSelector";
+import useUnitReadScope from "../../../hooks/useUnitReadScope";
 import {
   getCafeAnalytics,
   getCafeMenuItems,
@@ -210,67 +215,6 @@ function RecordCountChip({ count }: { count: number }) {
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  tone?: "blue" | "amber" | "violet" | "emerald" | "orange";
-}) {
-  // Sales-module KPI convention: the tile stays neutral at rest, and on
-  // hover the KPI's own colour shows on the left border — blue = volume,
-  // violet = money in flight, emerald = occupancy/earned, amber = waiting,
-  // orange = waste/attention.
-  const tones = {
-    blue: {
-      card: "hover:border-l-blue-600",
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-    },
-    amber: {
-      card: "hover:border-l-amber-500",
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-    },
-    violet: {
-      card: "hover:border-l-violet-500",
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-    },
-    emerald: {
-      card: "hover:border-l-emerald-500",
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    orange: {
-      card: "hover:border-l-orange-500",
-      icon: "border-l-orange-500 bg-orange-50 text-orange-700",
-    },
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${tones[tone].card}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 const ALL_TABLES = "All tables";
 const managementRoute = "/key-apps/cafe-management/dashboard";
 const ordersRoute = "/common-modules/cafe-orders";
@@ -289,6 +233,7 @@ export default function CafeManagementDashboard() {
   const [selectedTable, setSelectedTable] = useState(ALL_TABLES);
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const { unitScope, setUnitScope, isFounder, scopeParams } = useUnitReadScope();
 
   // Banner reads "<Title> Dashboard" — the two-tone split every module
   // dashboard uses (primary title + accent "Dashboard").
@@ -300,12 +245,12 @@ export default function CafeManagementDashboard() {
     setIsLoading(true);
     setLoadError("");
     Promise.allSettled([
-      getCafeTables(),
-      getCafeOrders({ scope: "open" }),
-      getCafeOrders({ scope: "history" }),
-      getCafeReservations(localDateInput(0)),
+      getCafeTables(scopeParams),
+      getCafeOrders({ scope: "open", ...scopeParams }),
+      getCafeOrders({ scope: "history", ...scopeParams }),
+      getCafeReservations(localDateInput(0), scopeParams),
       getCafeMenuItems(),
-      getCafeAnalytics(30),
+      getCafeAnalytics(30, scopeParams),
     ]).then((results) => {
       if (cancelled) return;
       const [tablesResult, openResult, historyResult, reservationsResult, menuResult, analyticsResult] =
@@ -336,7 +281,7 @@ export default function CafeManagementDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder]);
 
   const now = useMemo(() => new Date(), []);
   const fiscalStartYear = fiscalYearOf(now);
@@ -664,6 +609,87 @@ export default function CafeManagementDashboard() {
     [tables],
   );
 
+  const shareOf = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const openTableCount = new Set(
+    scopedOpenOrders.map((order) => tableNameOf(order)),
+  ).size;
+  const menuAvailable = menuItems.length - unavailableItems.length;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Open orders",
+      value: scopedOpenOrders.length,
+      note: `${readyOrders.length} ready to serve \u00b7 ${Math.max(0, scopedOpenOrders.length - readyOrders.length)} in progress`,
+      badge: `${scopedOpenOrders.length} live`,
+      progress: shareOf(readyOrders.length, scopedOpenOrders.length),
+      icon: Receipt,
+      tone: "blue",
+    },
+    {
+      label: "Open order value",
+      value: currency(openOrderValue),
+      note: `${openOrderItems} items across ${openTableCount} table${openTableCount === 1 ? "" : "s"}`,
+      badge: "Unbilled",
+      icon: IndianRupee,
+      tone: "violet",
+    },
+    {
+      label: "Tables occupied",
+      value: `${occupiedTables}/${activeTables}`,
+      note: `${Math.max(0, activeTables - occupiedTables)} free of ${scopedTables.length} in the selected scope`,
+      badge: `${shareOf(occupiedTables, activeTables)}% full`,
+      progress: shareOf(occupiedTables, activeTables),
+      icon: Armchair,
+      tone: "emerald",
+    },
+    {
+      label: "Reservations today",
+      value: scopedReservations.length,
+      note: `${seatedReservations.length} seated \u00b7 ${pendingReservations.length} still to arrive`,
+      badge: "Today",
+      progress: shareOf(seatedReservations.length, scopedReservations.length),
+      icon: CalendarCheck,
+      tone: "amber",
+    },
+    {
+      label: "Billed value",
+      value: currency(fiscalYearEntry.revenue),
+      note: `${fiscalYearLabel} \u00b7 ${fiscalYearEntry.bills} paid bill${fiscalYearEntry.bills === 1 ? "" : "s"} in scope`,
+      badge: fiscalYearLabel,
+      icon: Wallet,
+      tone: "emerald",
+    },
+    {
+      label: "Average bill (30 days)",
+      value: avgBill30 > 0 ? currency(avgBill30) : "\u2014",
+      note: selectedTableId
+        ? "From paid bills at this table"
+        : "Per paid bill, outlet-wide",
+      badge: "30 days",
+      icon: Coffee,
+      tone: "blue",
+    },
+    {
+      label: "Menu availability",
+      value: `${menuAvailable}/${menuItems.length}`,
+      note: `${unavailableItems.length} unavailable \u00b7 ${categoryMix.length} categories`,
+      badge: "Menu",
+      progress: shareOf(menuAvailable, menuItems.length),
+      icon: ChefHat,
+      tone: "violet",
+    },
+    {
+      label: "Cancellation rate",
+      value: `${cancellationRate}%`,
+      note: `${scopedCancelledOrders.length} of ${settledCount} settled bills cancelled`,
+      badge: scopedCancelledOrders.length ? "Review" : "Clear",
+      progress: cancellationRate,
+      icon: XCircle,
+      tone: "rose",
+    },
+  ];
+
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
@@ -697,6 +723,11 @@ export default function CafeManagementDashboard() {
                   "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
+            {isFounder ? (
+              <div className="absolute right-4 top-4 z-10" data-tour="sales-cafe-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[68%]">
               <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">{headingPrimary}</span>
@@ -746,95 +777,26 @@ export default function CafeManagementDashboard() {
         ) : null}
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, key) => (
               <div
                 key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile
-              icon={<Receipt size={20} />}
-              label="Open orders"
-              value={scopedOpenOrders.length}
-              sub={`${readyOrders.length} ready to serve · ${Math.max(0, scopedOpenOrders.length - readyOrders.length)} in progress`}
-              tone="blue"
-            />
-            <StatTile
-              icon={<IndianRupee size={20} />}
-              label="Open order value"
-              value={currency(openOrderValue)}
-              sub={`${openOrderItems} items across ${new Set(scopedOpenOrders.map((order) => tableNameOf(order))).size} table${new Set(scopedOpenOrders.map((order) => tableNameOf(order))).size === 1 ? "" : "s"}`}
-              tone="violet"
-            />
-            <StatTile
-              icon={<Armchair size={20} />}
-              label="Tables occupied"
-              value={`${occupiedTables}/${activeTables}`}
-              sub={`${Math.max(0, activeTables - occupiedTables)} free of ${scopedTables.length} in the selected scope`}
-              tone="emerald"
-            />
-            <StatTile
-              icon={<CalendarCheck size={20} />}
-              label="Reservations today"
-              value={scopedReservations.length}
-              sub={`${seatedReservations.length} seated · ${pendingReservations.length} still to arrive`}
-              tone="amber"
-            />
-            <StatTile
-              icon={<Wallet size={20} />}
-              label="Billed value"
-              value={currency(fiscalYearEntry.revenue)}
-              sub={`${fiscalYearLabel} · ${fiscalYearEntry.bills} paid bill${fiscalYearEntry.bills === 1 ? "" : "s"} in scope`}
-              tone="emerald"
-            />
-            <StatTile
-              icon={<Coffee size={20} />}
-              label="Average bill (30 days)"
-              value={avgBill30 > 0 ? currency(avgBill30) : "—"}
-              sub={
-                selectedTableId
-                  ? "From paid bills at this table"
-                  : "Per paid bill, outlet-wide"
-              }
-              tone="blue"
-            />
-            <StatTile
-              icon={<ChefHat size={20} />}
-              label="Menu availability"
-              value={`${menuItems.length - unavailableItems.length}/${menuItems.length}`}
-              sub={`${unavailableItems.length} unavailable · ${categoryMix.length} categories`}
-              tone="violet"
-            />
-            <StatTile
-              icon={<XCircle size={20} />}
-              label="Cancellation rate"
-              value={`${cancellationRate}%`}
-              sub={`${scopedCancelledOrders.length} of ${settledCount} settled bills cancelled`}
-              tone="orange"
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="cafe-management-stats"
+              columns={4}
+              cards={metricCards}
             />
           </div>
         )}
 
         <div className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-sm font-pmedium text-slate-900">
-                Manage cafe operations
-              </p>
-              <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-                Open the underlying records used by this dashboard.
-                {lastUpdated
-                  ? ` Last refreshed ${lastUpdated.toLocaleTimeString("en-IN", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}.`
-                  : ""}
-              </p>
-            </div>
+          <div className="mb-2 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={() => setRefreshKey((key) => key + 1)}
@@ -844,64 +806,73 @@ export default function CafeManagementDashboard() {
               Refresh
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <DashboardModuleCard
-              icon={<CalendarCheck />}
-              title="Reservations"
-              route="/key-apps/cafe-management/reservations"
-              state={{ fromSection: "cafe-management" }}
-              description="Book tables and manage today's seating"
-              color="#2563EB"
-            />
-            <DashboardModuleCard
-              icon={<ClipboardList />}
-              title="Orders Management"
-              route="/key-apps/cafe-management/orders"
-              state={{ fromSection: "cafe-management" }}
-              description="Track floor orders live and settle bills"
-              color="#0F766E"
-            />
-            <DashboardModuleCard
-              icon={<Armchair />}
-              title="Tables & Menu Items"
-              route="/key-apps/cafe-management/tables-menu"
-              state={{ fromSection: "cafe-management" }}
-              description="Table layout and menu availability in one place"
-              color="#0D9488"
-            />
-            <DashboardModuleCard
-              icon={<Clock />}
-              title="Order History"
-              route="/key-apps/cafe-management/order-history"
-              state={{ fromSection: "cafe-management" }}
-              description="Review settled and cancelled bills"
-              color="#DB2777"
-            />
-            <DashboardModuleCard
-              icon={<BarChart3 />}
-              title="Reports & Settings"
-              route="/key-apps/cafe-management/reports-settings"
-              state={{ fromSection: "cafe-management" }}
-              description="Cafe performance reports and outlet controls"
-              color="#D97706"
-            />
-            <DashboardModuleCard
-              icon={<ShoppingCart />}
-              title="Cafe Orders"
-              route={ordersRoute}
-              state={{ fromSection: "cafe-management" }}
-              description="Live orders, billing, and settlement"
-              color="#EA580C"
-            />
-            <DashboardModuleCard
-              icon={<ShoppingCart />}
-              title="Cafe Architecture"
-              route={salesArchitectureRoute}
-              state={{ fromSection: "cafe-management" }}
-              description="Cafe resources and service structure"
-              color="#F59E0B"
-            />
-          </div>
+          <ModuleGridSection
+            tourId="cafe-management-modules"
+            title="Manage cafe operations"
+            description={`Open the underlying records used by this dashboard.${lastUpdated ? ` Last refreshed ${lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}.` : ""}`}
+            items={[
+              {
+                icon: <CalendarCheck size={19} />,
+                title: "Reservations",
+                route: "/key-apps/cafe-management/reservations",
+                state: { fromSection: "cafe-management" },
+                description: "Book tables and manage today's seating",
+                color: "#2563EB",
+                meta: `${scopedReservations.length} today`,
+              },
+              {
+                icon: <ClipboardList size={19} />,
+                title: "Orders Management",
+                route: "/key-apps/cafe-management/orders",
+                state: { fromSection: "cafe-management" },
+                description: "Track floor orders live and settle bills",
+                color: "#0F766E",
+                meta: `${scopedOpenOrders.length} open`,
+              },
+              {
+                icon: <Armchair size={19} />,
+                title: "Tables & Menu Items",
+                route: "/key-apps/cafe-management/tables-menu",
+                state: { fromSection: "cafe-management" },
+                description: "Table layout and menu availability in one place",
+                color: "#0D9488",
+                meta: `${scopedTables.length} tables`,
+              },
+              {
+                icon: <Clock size={19} />,
+                title: "Order History",
+                route: "/key-apps/cafe-management/order-history",
+                state: { fromSection: "cafe-management" },
+                description: "Review settled and cancelled bills",
+                color: "#DB2777",
+                meta: `${scopedPaidOrders.length} paid`,
+              },
+              {
+                icon: <BarChart3 size={19} />,
+                title: "Reports & Settings",
+                route: "/key-apps/cafe-management/reports-settings",
+                state: { fromSection: "cafe-management" },
+                description: "Cafe performance reports and outlet controls",
+                color: "#D97706",
+              },
+              {
+                icon: <ShoppingCart size={19} />,
+                title: "Cafe Orders",
+                route: ordersRoute,
+                state: { fromSection: "cafe-management" },
+                description: "Live orders, billing, and settlement",
+                color: "#EA580C",
+              },
+              {
+                icon: <ShoppingCart size={19} />,
+                title: "Cafe Architecture",
+                route: salesArchitectureRoute,
+                state: { fromSection: "cafe-management" },
+                description: "Cafe resources and service structure",
+                color: "#F59E0B",
+              },
+            ]}
+          />
         </div>
 
         {/* ───────────────────────── Charts ───────────────────────── */}

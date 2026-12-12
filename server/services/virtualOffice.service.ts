@@ -434,7 +434,9 @@ function ensureExists(record, workspaceId) {
 
 export async function listVirtualOfficesForCurrentUser(userId, query = {}) {
   const access = await resolveWorkspaceAccess(userId);
-  const workspaceId = access.workspaceId;
+  // `query.workspaceId` is only set after the controller checked that the
+  // caller may read that unit; otherwise stay on the active workspace.
+  const workspaceId = String(query.workspaceId || access.workspaceId);
 
   const baseFilter = { workspaceId };
   await syncOverdueRentStatuses(baseFilter);

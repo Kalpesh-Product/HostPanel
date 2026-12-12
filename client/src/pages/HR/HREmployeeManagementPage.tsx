@@ -32,6 +32,8 @@ import { downloadReportFile } from "@/utils/report-download";
 import ExportReportModal, { type ExportParams } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
 import { getCountries, getStates, getCities, getCountryIsoCode } from "@/utils/locationApi";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import type { CountryCode } from "libphonenumber-js";
 import { uploadEmployeeDocuments } from "@/services/hr";
@@ -1119,6 +1121,7 @@ export default function HREmployeeManagementPage({
 }: {
   modulePage?: CompanyManagementModulePage;
 } = {}): React.ReactElement {
+  const { unitScope, setUnitScope, isFounder, unitParams } = useHrUnitScope();
   const isMountedRef = useRef(true);
   const navigate = useNavigate();
   const location = useLocation();
@@ -1255,7 +1258,7 @@ export default function HREmployeeManagementPage({
   const loadEmployees = async ({ silent = false }: { silent?: boolean } = {}) => {
     try {
       if (!silent) setIsLoading(true);
-      const response = await getEmployeeManagementOverview();
+      const response = await getEmployeeManagementOverview(unitParams);
       if (!isMountedRef.current) return;
       const overview = (response?.data as Record<string, unknown>) || {};
       // Register real department names (custom ones included) before mapping
@@ -1306,7 +1309,7 @@ export default function HREmployeeManagementPage({
     setErrorMessage("");
     const userId = currentUser?.id || currentUser?._id;
     if (userId) loadEmployees();
-  }, [currentUser?.id, currentUser?._id, (currentUser as Record<string, unknown>)?.activeWorkspaceId, (currentUser as Record<string, unknown>)?.workspace?.id]);
+  }, [currentUser?.id, currentUser?._id, (currentUser as Record<string, unknown>)?.activeWorkspaceId, (currentUser as Record<string, unknown>)?.workspace?.id, unitScope, isFounder]);
 
 
 
@@ -1376,7 +1379,7 @@ export default function HREmployeeManagementPage({
     let isActive = true;
     const loadRecruitmentOpenings = async () => {
       try {
-        const response = await getRecruitmentOverview();
+        const response = await getRecruitmentOverview(unitParams);
         const overview = (response || {}) as Record<string, unknown>;
         const openings = Array.isArray(overview.jobOpenings) ? overview.jobOpenings : [];
         const mapped = openings.map((opening: Record<string, unknown>) => ({
@@ -2577,6 +2580,15 @@ export default function HREmployeeManagementPage({
                 <UploadCloud size={16} className="text-blue-500" />
                 <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
               </button>
+              {isFounder ? (
+                <div data-tour="hr-company-management-page-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    allowAllUnits={false}
+                  />
+                </div>
+              ) : null}
               <ReportExportButton onClick={() => setShowExportModal(true)} />
               </div>
             ) : null}

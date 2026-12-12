@@ -11,8 +11,6 @@ import {
   CheckCircle2,
   ChevronDown,
   Eye,
-  Filter,
-  Search,
   ShieldCheck,
   UploadCloud,
   UserPlus,
@@ -21,6 +19,14 @@ import {
 } from 'lucide-react';
 import BulkUploadModal from '@/components/BulkUploadModal';
 import DatePickerField from '@/components/ui/DatePickerField';
+import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable, { type DataColumn } from '@/components/page/DataTable';
+
+const selectClass =
+  'h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20';
 
 interface Member {
   userId?: string;
@@ -641,162 +647,170 @@ export function DepartmentAssetsPage() {
     }
   }
 
-  return (
-    <div className="p-6 lg:p-8 bg-[#F8FAFC] min-h-screen text-[#1E293B] font-sans flex flex-col">
-      {isInitialLoading && (
+  if (isInitialLoading) {
+    return (
+      <PageFrame>
         <div className="space-y-4">
           <div className="h-12 w-56 bg-slate-100 rounded-2xl animate-pulse" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-24 bg-white rounded-3xl border border-gray-100 animate-pulse" />)}
+            {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-24 bg-white rounded-2xl border border-gray-100 animate-pulse" />)}
           </div>
-          <div className="h-105 bg-white rounded-[2.5rem] border border-gray-100 animate-pulse" />
+          <div className="h-105 bg-white rounded-2xl border border-gray-100 animate-pulse" />
         </div>
-      )}
+      </PageFrame>
+    );
+  }
 
-      {!isInitialLoading && (
-        <>
-          <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
-            <div>
-              <h1 className="text-3xl font-black text-[#0F172A] tracking-tight">Tracked Assets</h1>
-              <p className="text-sm font-bold text-[#2563EB] uppercase tracking-widest mt-1">{deptLabel} &bull; Department Assets</p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+  const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
+  const assetSummaryCards: MetricCard[] = [
+    { icon: Box, label: 'Tracked Assets', value: totalCount, note: 'Every asset on record', badge: 'All', progress: 100, tone: 'slate' },
+    { icon: ShieldCheck, label: 'Assigned', value: assignedCount, note: 'Assets currently assigned', badge: assignedCount ? 'Assigned' : 'None', progress: shareOf(assignedCount, totalCount), tone: 'blue' },
+    { icon: CheckCircle2, label: 'Available', value: availableCount, note: 'Ready to assign', badge: 'Free', progress: shareOf(availableCount, totalCount), tone: 'emerald' },
+    { icon: Wrench, label: 'In Repair', value: repairCount, note: 'Under maintenance', badge: repairCount ? 'Action' : 'Clear', progress: shareOf(repairCount, totalCount), tone: 'amber' },
+  ];
+  const assetColumns: DataColumn<Asset>[] = [
+    {
+      key: 'asset',
+      header: 'Asset Info',
+      render: (asset) => (
+        <div>
+          <div className="font-bold text-gray-900">{asset.name}</div>
+          <div className="text-[10px] font-pmedium text-[#2563EB] tracking-wider uppercase mt-0.5">{asset.assetCode || asset.id}</div>
+          <div className="mt-2 flex flex-wrap gap-2 text-[9px] font-pmedium uppercase tracking-widest text-gray-500">
+            <span className="px-2 py-1 rounded-md bg-gray-50 border border-gray-100">Location: {asset.location || '--'}</span>
+            <span className="px-2 py-1 rounded-md bg-blue-50 border border-blue-100 text-[#2563EB]">Owning Dept: {asset.department || deptLabel}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'type',
+      header: 'Type',
+      render: (asset) => (
+        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[10px] font-pmedium uppercase tracking-widest ${asset.category === 'Hardware' ? 'bg-slate-100 text-slate-700' : 'bg-purple-50 text-purple-700'}`}>
+          {getAssetCategoryLabel(asset.category)}
+        </span>
+      ),
+    },
+    {
+      key: 'quantity',
+      header: 'Quantity',
+      className: 'text-center',
+      render: (asset) => (
+        <span className="inline-flex min-w-12 items-center justify-center rounded-xl bg-slate-100 px-3 py-1.5 text-sm font-black text-slate-800">{asset.quantity || 1}</span>
+      ),
+    },
+    {
+      key: 'assignment',
+      header: 'Assignment',
+      render: (asset) => {
+        const meta = getAssignmentMeta(asset);
+        return (
+          <div>
+            <div className="font-bold text-gray-900">{meta.primary}</div>
+            {meta.departmentBadge ? <div className="mt-1"><span className="inline-flex rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wide text-[#2563EB]">{meta.departmentBadge}</span></div> : null}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      className: 'text-center',
+      render: (asset) => {
+        const state = getAssetState(asset);
+        return <span className={`px-3 py-1.5 rounded-md text-[9px] font-pmedium uppercase tracking-widest border ${getStatusStyle(state)}`}>{state}</span>;
+      },
+    },
+    {
+      key: 'updated',
+      header: 'Last Updated',
+      render: (asset) => <span className="text-sm font-bold text-gray-600">{asset.issueDate}</span>,
+    },
+  ];
+
+  return (
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="dept-assets-header"
+          icon={Box}
+          title="Tracked Assets"
+          subtitle={`${deptLabel} • Department Assets`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                data-tour="dept-assets-bulk-upload"
                 onClick={() => { setBulkUploadSummary(null); setBulkUploadFileName(''); setIsBulkUploadOpen(true); }}
-                className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm self-center"
-                title="Bulk Upload"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
               >
-                <UploadCloud size={16} className="text-blue-500" />
-                <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
+                <UploadCloud size={15} className="text-blue-500" /> Bulk upload
               </button>
-              <button onClick={() => setIsAddModalOpen(true)} className="bg-white text-[#2563EB] px-5 py-3 rounded-2xl text-sm font-black flex items-center gap-2 border border-blue-200 shadow-sm hover:border-blue-300 transition-all">
-                <Box size={18} strokeWidth={2.75} /> ADD ASSET
+              <button
+                type="button"
+                data-tour="dept-assets-add-btn"
+                onClick={() => setIsAddModalOpen(true)}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-[0.06em] text-blue-600 shadow-sm transition hover:border-blue-300"
+              >
+                <Box size={14} strokeWidth={2.5} /> Add asset
               </button>
-              <button onClick={() => { setAssignmentData({ assetId: '', assignmentType: 'department', department: '', employee: '', quantity: '1' }); setShowAssignDialog(true); }} className="bg-[#2563EB] text-white px-5 py-3 rounded-2xl text-sm font-black flex items-center gap-2 shadow-lg shadow-blue-200 hover:scale-[1.01] transition-all">
-                <UserPlus size={18} strokeWidth={2.75} /> ASSIGN ASSET
+              <button
+                type="button"
+                data-tour="dept-assets-assign-btn"
+                onClick={() => { setAssignmentData({ assetId: '', assignmentType: 'department', department: '', employee: '', quantity: '1' }); setShowAssignDialog(true); }}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
+              >
+                <UserPlus size={14} strokeWidth={2.5} /> Assign asset
               </button>
             </div>
-          </div>
-          {errorMessage ? <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">{errorMessage}</div> : null}
+          }
+        />
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8 shrink-0">
-            {[
-              { label: 'Tracked Assets', count: totalCount, color: 'gray', icon: <Box size={24} /> },
-              { label: 'Assigned', count: assignedCount, color: 'blue', icon: <ShieldCheck size={24} /> },
-              { label: 'Available', count: availableCount, color: 'green', icon: <CheckCircle2 size={24} /> },
-              { label: 'In Repair', count: repairCount, color: 'orange', icon: <Wrench size={24} /> },
-            ].map((stat) => (
-              <div key={stat.label} className={`bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex justify-between items-center border-l-4 border-l-${stat.color}-500`}>
-                <div>
-                  <p className={`text-[10px] font-pmedium text-${stat.color}-500 uppercase tracking-widest mb-1`}>{stat.label}</p>
-                  <p className={`text-4xl font-black text-${stat.color}-600`}>{stat.count}</p>
-                </div>
-                <div className={`p-4 rounded-2xl bg-${stat.color}-50 text-${stat.color}-600`}>{stat.icon}</div>
-              </div>
-            ))}
-          </div>
+        {errorMessage ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">{errorMessage}</div>
+        ) : null}
 
-          <div className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm overflow-hidden flex flex-col flex-1 min-h-100">
-            <div className="p-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-center gap-4 bg-gray-50/50 shrink-0">
-              <div className="relative w-full md:w-80">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                <input type="text" placeholder="Search name, code, location, or assignee..." className="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-[#2563EB] outline-none shadow-sm" value={searchQuery} onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)} />
-              </div>
-              <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-                <div className="relative w-full md:w-48">
-                  <select className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-700 focus:ring-2 focus:ring-[#2563EB] outline-none appearance-none cursor-pointer shadow-sm" value={statusFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}>
-                    <option value="all">All Statuses</option>
-                    <option value="available">Available</option>
-                    <option value="assigned">Assigned</option>
-                    <option value="under repair">Under Repair</option>
-                  </select>
-                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
-                </div>
-                <div className="relative w-full md:w-52">
-                  <select className="w-full px-4 py-3 pl-11 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-700 focus:ring-2 focus:ring-[#2563EB] outline-none appearance-none cursor-pointer shadow-sm" value={categoryFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => setCategoryFilter(e.target.value)}>
-                    <option value="all">All Categories</option>
-                    {CATEGORY_OPTIONS.map((c) => <option key={c} value={c.toLowerCase()}>{c}</option>)}
-                  </select>
-                  <Filter className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
-                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
-                </div>
-              </div>
+        <MetricCardGrid tourId="dept-assets-summary" columns={4} cards={assetSummaryCards} />
+
+        <DataTable
+          tableTourId="dept-assets-table"
+          searchTourId="dept-assets-search"
+          rows={displayedAssets}
+          rowKey={(asset) => asset.id || asset.assetCode || ''}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search name, code, location, or assignee..."
+          emptyText="No assets found. Try adjusting your filters or search terms."
+          emptyIcon={Box}
+          filters={
+            <div data-tour="dept-assets-filters" className="flex flex-wrap items-center gap-2">
+              <select value={statusFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)} aria-label="Filter by status" className={selectClass}>
+                <option value="all">All Statuses</option>
+                <option value="available">Available</option>
+                <option value="assigned">Assigned</option>
+                <option value="under repair">Under Repair</option>
+              </select>
+              <select value={categoryFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => setCategoryFilter(e.target.value)} aria-label="Filter by category" className={selectClass}>
+                <option value="all">All Categories</option>
+                {CATEGORY_OPTIONS.map((c) => <option key={c} value={c.toLowerCase()}>{c}</option>)}
+              </select>
             </div>
-
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left">
-                <thead className="bg-white text-[10px] font-pmedium text-gray-400 uppercase tracking-widest border-b border-gray-100 sticky top-0 z-10">
-                  <tr>
-                    <th className="px-8 py-5">Asset Info</th>
-                    <th className="px-8 py-5">Type</th>
-                    <th className="px-8 py-5 text-center">Quantity</th>
-                    <th className="px-8 py-5">Assignment</th>
-                    <th className="px-8 py-5 text-center">Status</th>
-                    <th className="px-8 py-5">Last Updated</th>
-                    <th className="px-8 py-5 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {displayedAssets.map((asset) => {
-                    const state = getAssetState(asset);
-                    const meta = getAssignmentMeta(asset);
-                    return (
-                      <tr key={asset.id} className="hover:bg-blue-50/30 transition-all group">
-                        <td className="px-8 py-5">
-                          <div className="font-bold text-gray-900">{asset.name}</div>
-                          <div className="text-[10px] font-pmedium text-[#2563EB] tracking-wider uppercase mt-0.5">{asset.assetCode || asset.id}</div>
-                          <div className="mt-2 flex flex-wrap gap-2 text-[9px] font-pmedium uppercase tracking-widest text-gray-500">
-                            <span className="px-2 py-1 rounded-md bg-gray-50 border border-gray-100">Location: {asset.location || '--'}</span>
-                            <span className="px-2 py-1 rounded-md bg-blue-50 border border-blue-100 text-[#2563EB]">Owning Dept: {asset.department || deptLabel}</span>
-                          </div>
-                        </td>
-                        <td className="px-8 py-5">
-                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[10px] font-pmedium uppercase tracking-widest ${asset.category === 'Hardware' ? 'bg-slate-100 text-slate-700' : 'bg-purple-50 text-purple-700'}`}>
-                            {getAssetCategoryLabel(asset.category)}
-                          </span>
-                        </td>
-                        <td className="px-8 py-5 text-center">
-                          <span className="inline-flex min-w-12 items-center justify-center rounded-xl bg-slate-100 px-3 py-1.5 text-sm font-black text-slate-800">{asset.quantity || 1}</span>
-                        </td>
-                        <td className="px-8 py-5">
-                          <div className="font-bold text-gray-900">{meta.primary}</div>
-                          {meta.departmentBadge ? <div className="mt-1"><span className="inline-flex rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wide text-[#2563EB]">{meta.departmentBadge}</span></div> : null}
-                        </td>
-                        <td className="px-8 py-5 text-center">
-                          <span className={`px-3 py-1.5 rounded-md text-[9px] font-pmedium uppercase tracking-widest border ${getStatusStyle(state)}`}>{state}</span>
-                        </td>
-                        <td className="px-8 py-5">
-                          <span className="text-sm font-bold text-gray-600">{asset.issueDate}</span>
-                        </td>
-                        <td className="px-8 py-5 text-center">
-                          <div className="flex items-center justify-center gap-2">
-                            {state === 'Available' ? (
-                              <button onClick={() => { setAssignmentData({ assetId: asset.id || '', assignmentType: 'department', department: '', employee: '', quantity: '1' }); setShowAssignDialog(true); }} className="px-3 py-1.5 bg-blue-50 text-[#2563EB] border border-blue-100 hover:border-blue-200 hover:bg-blue-100 rounded-full text-[10px] font-pmedium tracking-wide transition-all shadow-sm">Assign</button>
-                            ) : null}
-                            <button onClick={() => setViewingAsset(asset)} className="p-2 bg-white border border-gray-200 text-gray-600 hover:bg-blue-50 hover:text-[#2563EB] hover:border-blue-200 rounded-lg transition-all shadow-sm"><Eye size={16} /></button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {displayedAssets.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-8 py-16 text-center">
-                        <div className="flex flex-col items-center gap-3">
-                          <div className="w-14 h-14 rounded-full bg-gray-50 border border-gray-100 flex items-center justify-center"><Box className="text-gray-300" size={24} /></div>
-                          <p className="text-gray-500 font-bold text-sm">No assets found</p>
-                          <p className="text-gray-400 text-xs">Try adjusting your filters or search terms.</p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
-      )}
+          }
+          columns={assetColumns}
+          actions={(asset) => {
+            const state = getAssetState(asset);
+            return (
+              <>
+                {state === 'Available' ? (
+                  <button onClick={() => { setAssignmentData({ assetId: asset.id || '', assignmentType: 'department', department: '', employee: '', quantity: '1' }); setShowAssignDialog(true); }} className="px-3 py-1.5 bg-blue-50 text-[#2563EB] border border-blue-100 hover:border-blue-200 hover:bg-blue-100 rounded-full text-[10px] font-pmedium tracking-wide transition-all shadow-sm">Assign</button>
+                ) : null}
+                <button onClick={() => setViewingAsset(asset)} className="p-2 bg-white border border-gray-200 text-gray-600 hover:bg-blue-50 hover:text-[#2563EB] hover:border-blue-200 rounded-lg transition-all shadow-sm"><Eye size={16} /></button>
+              </>
+            );
+          }}
+        />
+      </PageShell>
 
       {showAssignDialog && (
         <div className="fixed inset-0 bg-[#0F172A]/80 backdrop-blur-md flex items-center justify-center z-150 p-4">
@@ -1082,7 +1096,7 @@ export function DepartmentAssetsPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

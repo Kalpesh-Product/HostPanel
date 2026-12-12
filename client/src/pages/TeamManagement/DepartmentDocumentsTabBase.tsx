@@ -4,13 +4,15 @@ import { useOutletContext } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Controller, useForm } from "react-hook-form";
-import { CheckCircle2, ChevronDown, Edit3, FileText, Loader2, Plus, Search, Share2, Trash2, Upload, Users, X, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, Edit3, FileText, Loader2, Plus, Share2, Trash2, Upload, Users, X, XCircle } from "lucide-react";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
 import useManagedDepartment from "@/hooks/useManagedDepartment";
 import useDashboardAccess from "@/hooks/useDashboardAccess";
 import { getDepartments, getOrganizationOverview } from "@/services/organization";
 import { noOnlyWhitespace, isAlphanumeric } from "@/utils/validators";
 import humanDate from "@/utils/humanDateForamt";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
 import {
   getDepartmentDocuments,
   uploadDepartmentDocument,
@@ -25,24 +27,9 @@ interface DepartmentDocumentsTabBaseProps {
   title: string;
 }
 
-const STATUS_PILLS = [
-  { key: "all", label: "All" },
-  { key: "active", label: "Active" },
-  { key: "inactive", label: "Inactive" },
-];
+const selectClass =
+  "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
 
-function DocumentsTableRowSkeleton() {
-  return (
-    <tr className="animate-pulse">
-      <td className="px-5 py-4"><div className="h-4 w-40 rounded-md bg-gray-200" /></td>
-      <td className="px-5 py-4"><div className="h-3 w-16 rounded-md bg-gray-100" /></td>
-      <td className="px-5 py-4"><div className="h-3 w-24 rounded-md bg-gray-100" /></td>
-      <td className="px-5 py-4"><div className="h-3 w-24 rounded-md bg-gray-100" /></td>
-      <td className="px-5 py-4"><div className="mx-auto h-5 w-16 rounded-full bg-gray-200" /></td>
-      <td className="px-5 py-4"><div className="mx-auto h-8 w-8 rounded-lg bg-gray-200" /></td>
-    </tr>
-  );
-}
 
 // Click-to-open dropdown of checkboxes — shows ~5 rows before scrolling, so
 // picking departments/employees to assign visibility to doesn't need a
@@ -142,8 +129,9 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
   const { roleBand, departments: assignedDepartments } = useDashboardAccess();
   const isAdmin = roleBand === "admin";
   const [selectedDepartmentId, setSelectedDepartmentId] = useState("");
+  const isAllDepartments = selectedDepartmentId === "all";
   const departmentId = isOwnerOrSuperAdmin || isAdmin
-    ? selectedDepartmentId
+    ? (isAllDepartments ? "" : selectedDepartmentId)
     : managedDepartment?.id || "";
 
   const [openModal, setOpenModal] = useState(false);
@@ -153,17 +141,6 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
   const [visibilityAssignedDepartmentIds, setVisibilityAssignedDepartmentIds] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-
-  const queryKey = ["department-documents", departmentId, docType];
-
-  const { data = [], isLoading } = useQuery({
-    queryKey,
-    queryFn: async () => {
-      const response = await getDepartmentDocuments(axiosPrivate, departmentId, docType);
-      return response?.data?.data?.documents || [];
-    },
-    enabled: Boolean(departmentId),
-  });
 
   // All other departments this doc could be shared/assigned to.
   const { data: allDepartments = [] } = useQuery({
@@ -192,9 +169,39 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
     return allDepartments.filter((item: any) => String(item?.id) === String(managedDepartment?.id || ""));
   }, [allDepartments, assignedDepartments, isAdmin, isOwnerOrSuperAdmin, managedDepartment?.id]);
 
+  const queryKey = ["department-documents", departmentId, docType];
+
+  const { data = [], isLoading } = useQuery({
+    queryKey: [...queryKey, isAllDepartments ? "all" : "one", accessibleDepartments.map((d: any) => d.id).join(",")],
+    queryFn: async () => {
+      if (isAllDepartments) {
+        const results = await Promise.all(
+          accessibleDepartments.map(async (dept: any) => {
+            try {
+              const response = await getDepartmentDocuments(axiosPrivate, String(dept.id), docType);
+              const docs = response?.data?.data?.documents || [];
+              return docs.map((doc: any) => ({ ...doc, departmentName: doc.departmentName || dept.name, departmentId: doc.departmentId || dept.id }));
+            } catch {
+              return [];
+            }
+          })
+        );
+        return results.flat();
+      }
+      const response = await getDepartmentDocuments(axiosPrivate, departmentId, docType);
+      return response?.data?.data?.documents || [];
+    },
+    enabled: isAllDepartments ? accessibleDepartments.length > 0 : Boolean(departmentId),
+  });
+
   useEffect(() => {
-    if ((!isOwnerOrSuperAdmin && !isAdmin) || selectedDepartmentId || !accessibleDepartments.length) return;
-    setSelectedDepartmentId(String(accessibleDepartments[0]?.id || ""));
+    if (!accessibleDepartments.length) return;
+    if (isOwnerOrSuperAdmin || isAdmin) {
+      const valid = selectedDepartmentId === "all" || accessibleDepartments.some((item: any) => String(item?.id) === selectedDepartmentId);
+      if (!valid) setSelectedDepartmentId("all");
+      return;
+    }
+    if (!selectedDepartmentId) setSelectedDepartmentId(String(accessibleDepartments[0]?.id || ""));
   }, [accessibleDepartments, isAdmin, isOwnerOrSuperAdmin, selectedDepartmentId]);
   const otherDepartments = useMemo(
     () => accessibleDepartments.filter((d: any) => String(d.id) !== String(departmentId)).map((d: any) => ({ id: String(d.id), name: d.name })),
@@ -316,10 +323,10 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
     return { total, active, inactive };
   }, [documents]);
 
-  const statCards = [
-    { key: "total", label: `Total ${title}s`, value: stats.total, icon: FileText, toneClass: "bg-blue-50 text-[#2563EB]", borderClass: "", labelClass: "text-slate-400" },
-    { key: "active", label: "Active", value: stats.active, icon: CheckCircle2, toneClass: "bg-emerald-50 text-emerald-600", borderClass: "border-l-4 border-l-emerald-500", labelClass: "text-emerald-600" },
-    { key: "inactive", label: "Inactive", value: stats.inactive, icon: XCircle, toneClass: "bg-rose-50 text-rose-600", borderClass: "border-l-4 border-l-rose-500", labelClass: "text-rose-600" },
+  const statCards: MetricCard[] = [
+    { label: `Total ${title}s`, value: stats.total, note: "In this department", icon: FileText, tone: "blue", progress: 100 },
+    { label: "Active", value: stats.active, note: "Visible by status", icon: CheckCircle2, tone: "emerald", badge: stats.total ? `${Math.round((stats.active / stats.total) * 100)}%` : "0%", progress: stats.total ? Math.round((stats.active / stats.total) * 100) : 0 },
+    { label: "Inactive", value: stats.inactive, note: "Hidden from employees", icon: XCircle, tone: "rose", badge: stats.inactive ? "Review" : "Clear", progress: stats.total ? Math.round((stats.inactive / stats.total) * 100) : 0 },
   ];
 
   const visible = useMemo(() => {
@@ -347,7 +354,7 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
     setOpenModal(true);
   };
 
-  if (!departmentId) {
+  if (!isAllDepartments && !departmentId) {
     return (
       <p className="text-[11px] font-pmedium text-slate-400 text-center py-10">
         No managed department found for this account.
@@ -359,199 +366,159 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
-        {statCards.map((card) => {
-          const CardIcon = card.icon;
-          return (
-            <div
-              key={card.key}
-              className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass}`}
-            >
-              <div className="min-w-0">
-                <p className={`text-[10px] font-pmedium ${card.labelClass || "text-slate-400"} uppercase tracking-widest mb-1`}>{card.label}</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-              </div>
-              <div className={`p-2 rounded-2xl ${card.toneClass} shrink-0`}>
-                <CardIcon size={16} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {isOwnerOrSuperAdmin || isAdmin ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-[10px] font-pmedium uppercase tracking-[0.12em] text-blue-700">Department filter</p>
-            <p className="mt-1 text-[11px] font-pmedium text-slate-600">
-              {isOwnerOrSuperAdmin ? `View ${title.toLowerCase()}s for any department.` : `View ${title.toLowerCase()}s for your assigned departments.`}
-            </p>
-          </div>
-          <select
-            value={selectedDepartmentId}
-            onChange={(event) => setSelectedDepartmentId(event.target.value)}
-            className="min-w-[240px] rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-[12px] font-pmedium text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          >
-            {accessibleDepartments.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </div>
-      ) : null}
-
-      <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-        <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-          <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-            {STATUS_PILLS.map((pill) => (
-              <button
-                key={pill.key}
-                type="button"
-                onClick={() => setStatusFilter(pill.key)}
-                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium transition-all sm:text-[12px] ${
-                  statusFilter === pill.key
-                    ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                    : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                }`}
+      <MetricCardGrid tourId="team-doc-summary" cards={statCards} columns={3} />
+      <DataTable
+        loading={isLoading}
+        columns={[
+          {
+            key: "name",
+            header: `${title} Name`,
+            render: (item: any) => (
+              <a
+                className="text-[12px] font-pmedium text-[#2563EB] underline cursor-pointer"
+                href={item.fileUrl || "#"}
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                {pill.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-            <div className="relative min-w-[180px] flex-1 xl:w-72">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input
-                type="text"
-                placeholder={`Search ${title.toLowerCase()}s...`}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-              />
-            </div>
-            <button
-              type="button"
-              disabled={isAllUnits}
-              title={isAllUnits ? "Pick one unit to add a document" : undefined}
-              onClick={() => {
-                setModalType("add");
-                setOpenModal(true);
-              }}
-              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300"
+                {item.name || "Untitled"}
+              </a>
+            ),
+          },
+          {
+            key: "assignedBy",
+            header: "Assigned By",
+            render: (item: any) => {
+              const owned = isAllDepartments
+                ? accessibleDepartments.some((d: any) => String(d.id) === String(item.departmentId))
+                : String(item.departmentId) === String(departmentId);
+              if (isAllDepartments) return item.departmentName || (owned ? "Own" : "Other");
+              return owned ? "Own" : (item.departmentName || "Other");
+            },
+          },
+          { key: "createdAt", header: "Upload Date", render: (item: any) => humanDate(item.createdAt) },
+          { key: "updatedAt", header: "Modified Date", render: (item: any) => humanDate(item.updatedAt) },
+          {
+            key: "status",
+            header: "Status",
+            className: "text-center",
+            render: (item: any) => <StatusBadge isActive={item.isActive !== false} />,
+          },
+        ] as DataColumn<any>[]}
+        rows={visible}
+        rowKey={(item: any) => String(item._id)}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={`Search ${title.toLowerCase()}s...`}
+        searchTourId="team-doc-search"
+        tableTourId="team-doc-table"
+        emptyText={`No ${title.toLowerCase()}s found.`}
+        emptyIcon={FileText}
+        filters={(
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              data-tour="team-doc-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by status"
+              className={selectClass}
             >
-              <Plus size={14} /> Add {title}
-            </button>
+              <option value="all">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            {(isOwnerOrSuperAdmin || isAdmin) ? (
+              <select
+                data-tour="team-doc-dept-filter"
+                value={selectedDepartmentId}
+                onChange={(event) => setSelectedDepartmentId(event.target.value)}
+                aria-label="Filter by department"
+                className={selectClass}
+              >
+                <option value="all">All Departments</option>
+                {accessibleDepartments.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            ) : null}
           </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left">
-            <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-              <tr>
-                <th className="px-5 py-4">{title} Name</th>
-                <th className="px-5 py-4">Assigned By</th>
-                <th className="px-5 py-4">Upload Date</th>
-                <th className="px-5 py-4">Modified Date</th>
-                <th className="px-5 py-4 text-center">Status</th>
-                <th className="px-5 py-4 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100/60">
-              {isLoading ? (
-                Array.from({ length: 6 }).map((_, rowIndex) => <DocumentsTableRowSkeleton key={rowIndex} />)
-              ) : visible.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-16 text-slate-400 font-pmedium">
-                    <FileText size={28} className="mx-auto text-slate-300 mb-2" />
-                    No {title.toLowerCase()}s found.
-                  </td>
-                </tr>
-              ) : (
-                visible.map((item: any) => {
-                  const isActive = item.isActive !== false;
-                  const isOwned = String(item.departmentId) === String(departmentId);
-                  return (
-                    <tr key={item._id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4">
-                        <a
-                          className="text-[12px] font-pmedium text-[#2563EB] underline cursor-pointer"
-                          href={item.fileUrl || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {item.name || "Untitled"}
-                        </a>
-                      </td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">
-                        {isOwned ? "Own" : item.departmentName || "Other"}
-                      </td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{humanDate(item.createdAt)}</td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{humanDate(item.updatedAt)}</td>
-                      <td className="px-5 py-4 text-center">
-                        <StatusBadge isActive={isActive} />
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={isAllUnits}
-                            onClick={() => openVisibilityModal(item)}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            title={isAllUnits ? "Pick one unit to change visibility" : "Manage visibility"}
-                          >
-                            <Users size={14} strokeWidth={2.5} />
-                          </button>
-                          {isOwned && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={isAllUnits}
-                                onClick={() => {
-                                  setModalType("edit");
-                                  setSelectedDoc(item);
-                                  setEditValue("newName", item.name || "");
-                                  setEditValue("file", null);
-                                  setOpenModal(true);
-                                }}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                title={isAllUnits ? "Pick one unit to edit a document" : `Edit ${title.toLowerCase()}`}
-                              >
-                                <Edit3 size={14} strokeWidth={2.5} />
-                              </button>
-                              {isActive ? (
-                                <button
-                                  type="button"
-                                  disabled={isAllUnits}
-                                  onClick={() => {
-                                    setModalType("delete");
-                                    setSelectedDoc(item);
-                                    setOpenModal(true);
-                                  }}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
-                                  title={isAllUnits ? "Pick one unit to change a document" : "Mark as inactive"}
-                                >
-                                  <Trash2 size={14} strokeWidth={2.5} />
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => toggleStatus({ documentId: item._id, nextActive: true })}
-                                  disabled={isTogglingStatus || isAllUnits}
-                                  title={isAllUnits ? "Pick one unit to change a document" : "Mark as active"}
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-emerald-100 hover:text-emerald-700 disabled:opacity-50"
-                                >
-                                  <CheckCircle2 size={14} strokeWidth={2.5} />
-                                </button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+        )}
+        toolbarActions={(
+          <button
+            data-tour="team-doc-add-btn"
+            type="button"
+            disabled={isAllUnits || isAllDepartments}
+            title={isAllUnits ? "Pick one unit to add a document" : (isAllDepartments ? "Pick a department to add a document" : undefined)}
+            onClick={() => {
+              setModalType("add");
+              setOpenModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            <Plus size={13} strokeWidth={3} /> Add {title}
+          </button>
+        )}
+        actions={(item: any) => {
+          const isActive = item.isActive !== false;
+          const isOwned = isAllDepartments
+            ? accessibleDepartments.some((d: any) => String(d.id) === String(item.departmentId))
+            : String(item.departmentId) === String(departmentId);
+          return (
+            <>
+              <button
+                type="button"
+                disabled={isAllUnits || isAllDepartments}
+                onClick={() => openVisibilityModal(item)}
+                className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                title={isAllUnits ? "Pick one unit to change visibility" : (isAllDepartments ? "Pick a department to manage visibility" : "Manage visibility")}
+              >
+                <Users size={14} strokeWidth={2.5} />
+              </button>
+              {isOwned && (
+                <>
+                  <button
+                    type="button"
+                    disabled={isAllUnits}
+                    onClick={() => {
+                      setModalType("edit");
+                      setSelectedDoc(item);
+                      setEditValue("newName", item.name || "");
+                      setEditValue("file", null);
+                      setOpenModal(true);
+                    }}
+                    className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    title={isAllUnits ? "Pick one unit to edit a document" : `Edit ${title.toLowerCase()}`}
+                  >
+                    <Edit3 size={14} strokeWidth={2.5} />
+                  </button>
+                  {isActive ? (
+                    <button
+                      type="button"
+                      disabled={isAllUnits}
+                      onClick={() => {
+                        setModalType("delete");
+                        setSelectedDoc(item);
+                        setOpenModal(true);
+                      }}
+                      className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-rose-100 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      title={isAllUnits ? "Pick one unit to change a document" : "Mark as inactive"}
+                    >
+                      <Trash2 size={14} strokeWidth={2.5} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => toggleStatus({ documentId: item._id, nextActive: true })}
+                      disabled={isTogglingStatus || isAllUnits}
+                      title={isAllUnits ? "Pick one unit to change a document" : "Mark as active"}
+                      className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-emerald-100 hover:text-emerald-700 disabled:opacity-50"
+                    >
+                      <CheckCircle2 size={14} strokeWidth={2.5} />
+                    </button>
+                  )}
+                </>
               )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </>
+          );
+        }}
+      />
 
       {openModal && (
         <div

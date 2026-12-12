@@ -342,11 +342,13 @@ export default function CustomerSupportDashboard() {
           ))}
         </div>
       ) : (
-        <MetricCardGrid
-          cards={metricCards}
-          columns={3}
-          tourId="cs-dashboard-stats"
-        />
+        <div className="mb-6">
+          <MetricCardGrid
+            cards={metricCards}
+            columns={3}
+            tourId="cs-dashboard-stats"
+          />
+        </div>
       )}
 
       <ModuleGridSection

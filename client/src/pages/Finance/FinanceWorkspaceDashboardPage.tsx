@@ -493,6 +493,17 @@ export default function FinanceWorkspaceDashboardPage() {
     () => data.rents.filter((row) => isPaid(status(row))).length,
     [data.rents],
   );
+  // Module-card meta pills — only set for modules this dashboard actually has
+  // data for; the rest (Landlord Payables, Statutory Payments, Vendors &
+  // Payables, Finance Insights) don't have a dedicated fetch yet, so they're
+  // left without a meta rather than showing a made-up number.
+  const financeModuleMeta: Record<string, string> = {
+    "finance-budget": `${budget.utilization}% used`,
+    "billing-payments": `${paidDeposits.length}/${data.billing.length} deposits paid`,
+    accounting: `${ledger.length} entries`,
+    "client-invoices": `${data.income.length} invoices`,
+    cashflow: `${data.revenue.length} entries`,
+  };
   const monthlyRevenue = useMemo(() => {
     const now = new Date();
     const rows = Array.from({ length: 12 }, (_, offset) => {
@@ -694,12 +705,13 @@ export default function FinanceWorkspaceDashboardPage() {
                 <RefreshCw size={13} /> Refresh
               </button>
             }
-            items={modules.map(({ icon: Icon, label, route, description, color }) => ({
+            items={modules.map(({ id, icon: Icon, label, route, description, color }) => ({
               icon: <Icon size={19} />,
               title: label,
               route,
               description,
               color,
+              meta: financeModuleMeta[id],
               state: { fromSection: "finance-department" },
             }))}
           />

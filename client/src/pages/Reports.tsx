@@ -1,17 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FileText, Search, ChevronDown, Download, Eye, Calendar,
-  FileDown, X, Layers, UserCheck
+  FileDown, X, Layers, UserCheck, FileSpreadsheet, Users, CalendarRange
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { downloadReport, getReports, getReportsFiltered } from '@/services/reports';
-import { ReportsSkeleton } from '@/components/ui/Skeleton';
 import { downloadReportFile } from '@/utils/report-download';
-import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable, { type DataColumn } from '@/components/page/DataTable';
 import ReportExportButton from '@/components/ReportExportButton';
 import UnitScopeSelector, { type UnitScope } from '@/components/UnitScopeSelector';
 
 const REPORTS_PAGE_SIZE = 50;
+
+const selectClass =
+  'h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20';
+
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
 
 interface MonthlyData {
   month: string;
@@ -52,15 +59,6 @@ interface Pagination {
   limit: number;
   total: number;
   hasNextPage: boolean;
-}
-
-interface StatCard {
-  label: string;
-  value: number;
-  icon: React.ReactNode;
-  iconClass: string;
-  labelClass?: string;
-  borderClass?: string;
 }
 
 interface ReportsPageProps {
@@ -356,7 +354,7 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   }, []);
 
-  const statCards: StatCard[] = useMemo(() => {
+  const summaryCards: MetricCard[] = useMemo(() => {
     const total = reports.length;
     const thisMonth = reports.filter((r) => {
       const key = r.reportMonth || deriveReportMonthKey(r);
@@ -367,33 +365,124 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
       return key === prevMonthKey;
     }).length;
     const pdfCount = reports.filter((r) => String(r.format || '').toUpperCase() === 'PDF').length;
+    const excelCount = reports.filter((r) => String(r.format || '').toLowerCase() === 'excel').length;
+    const departmentCount = new Set(reports.map((r) => r.department || 'General')).size;
 
     return [
-      {
-        label: 'Total Reports', value: total,
-        icon: <Layers size={16} />, iconClass: 'bg-slate-100 text-slate-600', labelClass: 'text-slate-400', borderClass: '',
-      },
-      {
-        label: 'This Month', value: thisMonth,
-        icon: <Calendar size={16} />, iconClass: 'bg-blue-50 text-blue-600', labelClass: 'text-blue-600', borderClass: 'border-l-4 border-l-blue-500',
-      },
-      {
-        label: 'Previous Month', value: prevMonth,
-        icon: <Calendar size={16} />, iconClass: 'bg-amber-50 text-amber-600', labelClass: 'text-amber-600', borderClass: 'border-l-4 border-l-amber-500',
-      },
-      {
-        label: 'PDF Reports', value: pdfCount,
-        icon: <FileDown size={16} />, iconClass: 'bg-red-50 text-red-600', labelClass: 'text-red-600', borderClass: 'border-l-4 border-l-red-500',
-      },
+      { label: 'Total reports', value: total, note: 'Reports visible within your role scope', badge: 'All', progress: 100, icon: Layers, tone: 'blue' },
+      { label: 'This month', value: thisMonth, note: 'Reports generated in the current month', badge: 'Month', progress: shareOf(thisMonth, total), icon: Calendar, tone: 'emerald' },
+      { label: 'Previous month', value: prevMonth, note: 'Reports generated last month', badge: 'Month', progress: shareOf(prevMonth, total), icon: CalendarRange, tone: 'violet' },
+      { label: 'PDF reports', value: pdfCount, note: 'Reports stored in PDF format', badge: 'PDF', progress: shareOf(pdfCount, total), icon: FileDown, tone: 'rose' },
+      { label: 'Excel reports', value: excelCount, note: 'Reports stored in Excel format', badge: 'Excel', progress: shareOf(excelCount, total), icon: FileSpreadsheet, tone: 'cyan' },
+      { label: 'Departments', value: departmentCount, note: 'Departments represented in the archive', badge: 'Scope', progress: 100, icon: Users, tone: 'amber' },
     ];
   }, [reports, thisMonthKey, prevMonthKey]);
 
   const isViewingExcelReport = String(viewingReport?.format || '').toLowerCase() === 'excel';
   const viewingCatStyle = viewingReport ? getCategoryStyle(viewingReport.category) : null;
 
+  const reportColumns: DataColumn<Report>[] = [
+    {
+      key: 'title',
+      header: 'Report Title',
+      render: (report) => {
+        const catStyle = getCategoryStyle(report.category);
+        return (
+          <div className="flex items-center gap-2.5">
+            <div className={`rounded-xl p-2 ${catStyle.iconBg}`}>
+              <FileText size={14} className={catStyle.text} />
+            </div>
+            <div>
+              <p className="text-[13px] font-pmedium text-[#0F172A]">{report.title}</p>
+              <p className="text-[11px] font-pmedium text-slate-400">{report.size}</p>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'department',
+      header: 'Department',
+      render: (report) => (
+        <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider text-slate-700">
+          {report.department || 'General'}
+        </span>
+      ),
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      render: (report) => {
+        const catStyle = getCategoryStyle(report.category);
+        return (
+          <span className={`rounded-md border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider ${catStyle.bg} ${catStyle.text} ${catStyle.border}`}>
+            {report.category}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'dataWindow',
+      header: 'Data Window',
+      render: (report) => (
+        <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider text-blue-700">
+          {report.dataWindow || 'Monthly'}
+        </span>
+      ),
+    },
+    {
+      key: 'generatedBy',
+      header: 'Generated By',
+      render: (report) => (
+        <div className="flex items-center gap-2 font-pmedium text-slate-900">
+          <UserCheck size={14} className="text-slate-400" />
+          <span className="text-[12px]">{report.generatedBy}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'period',
+      header: 'Period',
+      render: (report) => (
+        <div className="flex items-center gap-1.5 text-[12px] font-pmedium text-slate-600">
+          <Calendar size={13} className="text-slate-400" /> {report.period}
+        </div>
+      ),
+    },
+    {
+      key: 'date',
+      header: 'Date',
+      render: (report) => <span className="text-[12px] font-pmedium text-slate-500">{report.generatedDate}</span>,
+    },
+    {
+      key: 'format',
+      header: 'Format',
+      render: (report) => (
+        <span className={`rounded-md border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider ${getFormatStyle(report.format)}`}>
+          {report.format}
+        </span>
+      ),
+    },
+  ];
+
   const pageContent = (
-    <>
-      {isLoadingReports && <ReportsSkeleton />}
+    <PageShell>
+      <ModuleHeader
+        tourId="reports-header"
+        icon={FileText}
+        title="Manage Reports"
+        subtitle="View, preview and download structured department reports."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div data-tour="reports-unit-scope">
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+            </div>
+            <div data-tour="reports-export">
+              <ReportExportButton onClick={() => openDownloadPicker('PDF')} />
+            </div>
+          </div>
+        }
+      />
 
       {errorMessage ? (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
@@ -401,209 +490,94 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
         </div>
       ) : null}
 
-      <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-        <div>
-          <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-            Manage Reports
-          </h2>
-          <p className="text-xs font-pmedium text-slate-500 mt-1">
-            View, preview and download structured department reports.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <div data-tour="reports-unit-scope">
-            <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+      <MetricCardGrid tourId="reports-summary" columns={4} cards={summaryCards} />
+
+      <DataTable
+        tableTourId="reports-table"
+        searchTourId="reports-search"
+        rows={filteredReports}
+        rowKey={(report) => report.recordId || report.id}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search reports..."
+        loading={isLoadingReports}
+        emptyText="No reports found matching your criteria."
+        emptyIcon={FileText}
+        paginate={false}
+        filters={
+          <div data-tour="reports-filters" className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              aria-label="Filter by category"
+              className={selectClass}
+            >
+              <option value="all">All Categories</option>
+              <option value="attendance">Attendance</option>
+              <option value="employee">Employees</option>
+              <option value="task">Tasks</option>
+              <option value="ticket">Tickets</option>
+              <option value="financial">Financial</option>
+            </select>
+            <select
+              value={selectedDepartment}
+              onChange={(e) => setSelectedDepartment(e.target.value)}
+              aria-label="Filter by department"
+              className={selectClass}
+            >
+              <option value="all">All Departments</option>
+              {reportDepartments.filter((dep) => dep !== 'all').map((department) => (
+                <option key={department} value={department}>{department}</option>
+              ))}
+            </select>
+            <select
+              value={selectedReportMonth}
+              onChange={(e) => setSelectedReportMonth(e.target.value)}
+              aria-label="Filter by month"
+              className={selectClass}
+            >
+              <option value="all">All Months</option>
+              {reportMonths.filter((month) => month !== 'all').map((month) => (
+                <option key={month} value={month}>{formatMonthLabel(month)}</option>
+              ))}
+            </select>
+            <select
+              value={selectedDataWindow}
+              onChange={(e) => setSelectedDataWindow(e.target.value)}
+              aria-label="Filter by data window"
+              className={selectClass}
+            >
+              <option value="all">All Data Windows</option>
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
+              <option value="annual">Annual</option>
+              <option value="custom">Custom</option>
+            </select>
           </div>
-          <ReportExportButton onClick={() => openDownloadPicker('PDF')} />
-        </div>
-      </div>
-
-      <div data-tour="reports-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-        {statCards.map((card) => (
-          <div key={card.label} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass || ''}`}>
-            <div className="min-w-0">
-              <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.labelClass || 'text-slate-400'}`}>{card.label}</p>
-              <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-            </div>
-            <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>{card.icon}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-        <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-          <div data-tour="reports-filters" className="flex flex-col sm:flex-row flex-wrap gap-2 w-full xl:w-auto">
-            <div className="relative w-full sm:w-auto">
-              <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full sm:w-auto pl-3.5 pr-8 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[11px] font-pmedium text-[#0F172A] outline-none appearance-none cursor-pointer transition-all shadow-sm focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]">
-                <option value="all">All Categories</option>
-                <option value="attendance">Attendance</option>
-                <option value="employee">Employees</option>
-                <option value="task">Tasks</option>
-                <option value="ticket">Tickets</option>
-                <option value="financial">Financial</option>
-              </select>
-              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
-            </div>
-            <div className="relative w-full sm:w-auto">
-              <select value={selectedDepartment} onChange={(e) => setSelectedDepartment(e.target.value)}
-                className="w-full sm:w-auto pl-3.5 pr-8 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 rounded-lg text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] outline-none appearance-none cursor-pointer transition-all shadow-sm">
-                <option value="all">All Departments</option>
-                {reportDepartments.filter((dep) => dep !== 'all').map((department) => (
-                  <option key={department} value={department}>{department}</option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none" size={13} />
-            </div>
-            <div className="relative w-full sm:w-auto">
-              <select value={selectedReportMonth} onChange={(e) => setSelectedReportMonth(e.target.value)}
-                className="w-full sm:w-auto pl-3.5 pr-8 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[11px] font-pmedium text-[#0F172A] outline-none appearance-none cursor-pointer transition-all shadow-sm focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]">
-                <option value="all">All Months</option>
-                {reportMonths.filter((month) => month !== 'all').map((month) => (
-                  <option key={month} value={month}>{formatMonthLabel(month)}</option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
-            </div>
-            <div className="relative w-full sm:w-auto">
-              <select value={selectedDataWindow} onChange={(e) => setSelectedDataWindow(e.target.value)}
-                className="w-full sm:w-auto pl-3.5 pr-8 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[11px] font-pmedium text-[#0F172A] outline-none appearance-none cursor-pointer transition-all shadow-sm focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]">
-                <option value="all">All Data Windows</option>
-                <option value="monthly">Monthly</option>
-                <option value="quarterly">Quarterly</option>
-                <option value="annual">Annual</option>
-                <option value="custom">Custom</option>
-              </select>
-              <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={13} />
-            </div>
-          </div>
-          <div className="relative w-full sm:w-[220px] shrink-0">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-            <input data-tour="reports-search" type="text" placeholder="Search reports..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20" />
-          </div>
-        </div>
-
-        <div className="hidden md:block overflow-x-auto">
-          <table data-tour="reports-table" className="w-full min-w-[1120px] text-left font-pmedium">
-            <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-              <tr>
-                <th className="px-5 py-4">Report Title</th>
-                <th className="px-5 py-4">Department</th>
-                <th className="px-5 py-4">Category</th>
-                <th className="px-5 py-4">Data Window</th>
-                <th className="px-5 py-4">Generated By</th>
-                <th className="px-5 py-4">Period</th>
-                <th className="px-5 py-4">Date</th>
-                <th className="px-5 py-4">Format</th>
-                <th className="px-5 py-4 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100/60">
-              {filteredReports.length === 0 ? (
-                <tr><td colSpan={9} className="py-16 text-center font-pmedium text-slate-400">No reports found matching your criteria.</td></tr>
-              ) : filteredReports.map((report) => {
-                const catStyle = getCategoryStyle(report.category);
-                return (
-                  <tr key={report.id} className="group hover:bg-slate-50/50 transition-colors">
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-2.5">
-                        <div className={`p-2 ${catStyle.iconBg} rounded-xl`}><FileText size={14} className={catStyle.text} /></div>
-                        <div>
-                          <p className="font-pmedium text-[#0F172A] text-[13px]">{report.title}</p>
-                          <p className="text-[11px] font-pmedium text-slate-400">{report.size}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className="px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider bg-slate-50 text-slate-700 border border-slate-200">{report.department || 'General'}</span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider ${catStyle.bg} ${catStyle.text} border ${catStyle.border}`}>{report.category}</span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className="px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">{report.dataWindow || 'Monthly'}</span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                        <UserCheck size={14} className="text-slate-400" />
-                        <span className="text-[12px]">{report.generatedBy}</span>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-1.5 text-[12px] font-pmedium text-slate-600">
-                        <Calendar size={13} className="text-slate-400" /> {report.period}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4"><span className="text-[12px] font-pmedium text-slate-500">{report.generatedDate}</span></td>
-                    <td className="px-5 py-4">
-                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider border ${getFormatStyle(report.format)}`}>{report.format}</span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex justify-center gap-1.5">
-                        <button onClick={() => setViewingReport(report)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700" title="View Details">
-                          <Eye size={15} strokeWidth={2.5} />
-                        </button>
-                        <button onClick={() => handleDownload(report)} disabled={isDownloadingReportId === report.recordId}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-emerald-100 hover:text-emerald-600 disabled:opacity-60 disabled:cursor-not-allowed" title={`Download ${report.format}`}>
-                          <Download size={15} strokeWidth={2.5} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div data-tour="reports-table" className="md:hidden flex flex-col p-4 gap-4 bg-slate-50/30">
-          {filteredReports.map((report) => {
-            const catStyle = getCategoryStyle(report.category);
-            return (
-              <div key={report.id} className="bg-white border border-slate-200/60 rounded-2xl p-4 shadow-sm flex flex-col gap-3 font-pmedium">
-                <div className="flex justify-between items-start">
-                  <div className="flex items-center gap-2">
-                    <div className={`w-8 h-8 rounded-full ${catStyle.iconBg} flex items-center justify-center ${catStyle.text}`}><FileText size={14} strokeWidth={2.5} /></div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-pmedium text-[#0F172A] text-sm leading-tight">{report.title}</p>
-                      <p className="text-[11px] font-pmedium text-slate-500 flex items-center gap-1"><UserCheck size={11} className="text-slate-400" />{report.generatedBy}</p>
-                    </div>
-                  </div>
-                  <span className={`px-2 py-0.5 rounded-md text-[9px] font-pmedium uppercase tracking-wider ${catStyle.bg} ${catStyle.text} border ${catStyle.border} shrink-0 ml-2`}>{report.category}</span>
-                </div>
-                <div className="text-[11px] font-pmedium text-slate-500">Department: <span className="text-slate-700">{report.department || 'General'}</span></div>
-                <div className="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs font-pmedium text-slate-600">
-                  <div><span className="text-[10px] text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Period</span>{report.period}</div>
-                  <div><span className="text-[10px] text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Format</span><span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-pmedium ${getFormatStyle(report.format)} border`}>{report.format}</span></div>
-                  <div><span className="text-[10px] text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Size</span>{report.size}</div>
-                  <div><span className="text-[10px] text-slate-400 uppercase tracking-wider font-pmedium block mb-0.5">Window</span>{report.dataWindow || 'Monthly'}</div>
-                </div>
-                <div className="flex justify-end gap-2 pt-1 border-t border-slate-100">
-                  <button onClick={() => setViewingReport(report)} className="flex-1 py-2 bg-white border border-slate-200 text-slate-600 font-pmedium text-xs rounded-xl shadow-sm">View</button>
-                  <button onClick={() => handleDownload(report)} disabled={isDownloadingReportId === report.recordId}
-                    className="flex-1 py-2 bg-emerald-50 border border-emerald-200 text-emerald-700 font-pmedium text-xs rounded-xl shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed">
-                    <Download size={12} /> {isDownloadingReportId === report.recordId ? 'Downloading...' : 'Download'}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          {filteredReports.length === 0 && (
-            <div className="py-20 text-center text-sm font-pmedium text-slate-400">No reports found.</div>
-          )}
-        </div>
-
-        {pagination?.hasNextPage && (
-          <div className="flex flex-col items-center gap-2 border-t border-slate-100/70 bg-white/70 px-4 py-5">
-            <p className="text-[12px] font-pmedium text-slate-500">Showing {reports.length} of {pagination?.total || reports.length} reports.</p>
-            <button type="button" onClick={handleLoadMoreReports} disabled={isLoadingMoreReports}
-              className="rounded-xl border border-blue-100 bg-blue-50 px-5 py-2.5 text-[12px] font-pmedium uppercase tracking-wider text-[#2563EB] shadow-sm transition-all hover:border-blue-200 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60">
-              {isLoadingMoreReports ? 'Loading...' : 'Load More Reports'}
+        }
+        columns={reportColumns}
+        actions={(report) => (
+          <>
+            <button onClick={() => setViewingReport(report)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700" title="View Details">
+              <Eye size={15} strokeWidth={2.5} />
             </button>
-          </div>
+            <button onClick={() => handleDownload(report)} disabled={isDownloadingReportId === report.recordId}
+              className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-emerald-100 hover:text-emerald-600 disabled:cursor-not-allowed disabled:opacity-60" title={`Download ${report.format}`}>
+              <Download size={15} strokeWidth={2.5} />
+            </button>
+          </>
         )}
-      </div>
+      />
+
+      {pagination?.hasNextPage && (
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-slate-100 bg-white px-4 py-4">
+          <p className="text-[11px] font-pmedium text-slate-500">Showing {reports.length} of {pagination?.total || reports.length} reports.</p>
+          <button type="button" onClick={handleLoadMoreReports} disabled={isLoadingMoreReports}
+            className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-[0.06em] text-[#2563EB] shadow-sm transition-all hover:border-blue-200 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60">
+            {isLoadingMoreReports ? 'Loading...' : 'Load More Reports'}
+          </button>
+        </div>
+      )}
 
       {viewingReport && viewingCatStyle ? (
         <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
@@ -810,20 +784,12 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
           </div>
         </div>
       )}
-    </>
+    </PageShell>
   );
 
-  if (embedded) return <>{pageContent}</>;
+  if (embedded) return pageContent;
 
-  return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          {pageContent}
-        </div>
-      </PageFrame>
-    </div>
-  );
+  return pageContent;
 }
 
 function PickerField({ label, children }: { label: string; children: React.ReactNode }) {

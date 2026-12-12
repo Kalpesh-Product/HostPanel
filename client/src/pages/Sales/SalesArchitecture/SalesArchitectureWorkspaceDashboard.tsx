@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Briefcase,
   Building2,
@@ -12,8 +12,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useLocation } from "react-router-dom";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
 import PageFrame from "@/components/Pages/PageFrame";
+import MetricCardGrid, {
+  type MetricCard,
+} from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import salesBannerImage from "@/assets/sales-dashboard-banner.webp";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
 import { getStoredUser } from "@/lib/auth-session";
@@ -32,9 +35,11 @@ import {
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../../Administration/AdministrationModuleDashboardShared";
 import InsightDonutChart from "../../Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useUnitReadScope from "@/hooks/useUnitReadScope";
+import { tagUnitRows } from "@/utils/unitScopeReads";
 
 type ArchitectureRow = Record<string, any>;
 
@@ -329,6 +334,9 @@ export default function SalesArchitectureWorkspaceDashboard() {
   const [snapshot, setSnapshot] = useState<ArchitectureSnapshot>(EMPTY_SNAPSHOT);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const { unitScope, setUnitScope, isFounder, reads, scopeParams } =
+    useUnitReadScope();
+  const unitCount = reads.length;
 
   const fromSection = String(
     (location.state as Record<string, unknown> | null)?.fromSection || "",
@@ -349,21 +357,55 @@ export default function SalesArchitectureWorkspaceDashboard() {
     setIsLoading(true);
     setLoadError("");
 
-    Promise.allSettled([
-      getResources(),
-      getTenantCompanies(),
-      getOrganizationOverview(axiosPrivate),
-      getVirtualOffices({ page: 1, limit: 200 }),
-      getResourceSeatAssignments(),
-      getCafeTables(),
-    ]).then(([resourcesResult, tenantsResult, orgResult, voResult, seatsResult, cafeResult]) => {
-      if (cancelled) return;
+    const unitParams = (read: { workspaceId?: string }) =>
+      read.workspaceId ? { workspaceId: String(read.workspaceId) } : undefined;
 
-      const rawResources =
-        resourcesResult.status === "fulfilled"
-          ? resourcesResult.value?.data?.data?.resources ||
-            resourcesResult.value?.data?.resources
-          : [];
+    Promise.allSettled([
+      ...reads.map((read) => getResources(unitParams(read))),
+      getTenantCompanies({ page: 1, limit: 100, ...scopeParams }),
+      getOrganizationOverview(axiosPrivate, scopeParams.unitScope),
+      ...reads.map((read) =>
+        getVirtualOffices({
+          page: 1,
+          limit: 200,
+          ...(read.workspaceId ? { workspaceId: String(read.workspaceId) } : {}),
+        }),
+      ),
+      ...reads.map((read) => getResourceSeatAssignments(unitParams(read))),
+      getCafeTables(scopeParams),
+    ]).then((results) => {
+      if (cancelled) return;
+      let cursor = 0;
+      const chunk = (mapper: (value: any) => ArchitectureRow[]) => {
+        const slice = results.slice(cursor, cursor + unitCount);
+        cursor += unitCount;
+        return slice.flatMap((result, index) =>
+          result.status === "fulfilled"
+            ? tagUnitRows(mapper(result.value), reads[index]?.unitName)
+            : [],
+        );
+      };
+
+      const rawResources = chunk(
+        (value) => value?.data?.data?.resources || value?.data?.resources || [],
+      );
+      const tenantsResult = results[cursor++];
+      const orgResult = results[cursor++];
+      const rawVirtualOffices = chunk(
+        (value) => value?.data?.records || value?.data?.data?.records || [],
+      );
+      const seatResults = results.slice(cursor, cursor + unitCount);
+      cursor += unitCount;
+      const seatRowsFor = (key: "tenant" | "department") =>
+        seatResults.flatMap((result, index) =>
+          result.status === "fulfilled"
+            ? tagUnitRows(
+                rows((result.value?.data?.data || {})?.[key]),
+                reads[index]?.unitName,
+              )
+            : [],
+        );
+      const cafeResult = results[cursor++];
       const cafePayload =
         cafeResult.status === "fulfilled"
           ? cafeResult.value?.data?.data ?? cafeResult.value?.data ?? []
@@ -394,40 +436,28 @@ export default function SalesArchitectureWorkspaceDashboard() {
         tenantsResult.status === "fulfilled"
           ? tenantsResult.value?.data?.data?.tenants || tenantsResult.value?.data?.tenants
           : [];
-      const voPayload =
-        voResult.status === "fulfilled"
-          ? voResult.value?.data?.records || voResult.value?.data?.data?.records
-          : [];
-      const seatPayload =
-        seatsResult.status === "fulfilled" ? seatsResult.value?.data?.data || {} : {};
 
       setSnapshot({
         resources,
         tenants: rows(tenantPayload),
-        virtualOffices: rows(voPayload),
+        virtualOffices: rawVirtualOffices,
         departments,
-        tenantSeatAssignments: rows(seatPayload?.tenant),
-        departmentSeatAssignments: rows(seatPayload?.department),
+        tenantSeatAssignments: seatRowsFor("tenant"),
+        departmentSeatAssignments: seatRowsFor("department"),
       });
 
-      if (resourcesResult.status === "rejected") {
-        setLoadError("Space inventory could not be refreshed just now.");
-      } else if (
-        tenantsResult.status === "rejected" ||
-        voResult.status === "rejected" ||
-        orgResult.status === "rejected"
-      ) {
-        setLoadError(
-          "Some architecture context could not be refreshed. Available inventory is shown below.",
-        );
-      }
+      setLoadError(
+        results.some((result) => result.status === "rejected")
+          ? "Some architecture context could not be refreshed. Available inventory is shown below."
+          : "",
+      );
       setIsLoading(false);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [axiosPrivate]);
+  }, [axiosPrivate, unitScope, isFounder, unitCount]);
 
   const scopedResources = useMemo(
     () =>
@@ -582,6 +612,102 @@ export default function SalesArchitectureWorkspaceDashboard() {
   );
   const moduleState = fromSection ? { fromSection } : undefined;
   const dashboardTourKey = contextKey;
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+  const moduleMetric = (module: ModuleCard) => {
+    if (module.key === "tenants") return `${stats.activeTenants} tenants`;
+    if (module.key === "virtualOffices")
+      return `${stats.virtualOfficeCompanies} companies`;
+    if (module.key === "departments")
+      return `${stats.assignedDepartments} departments`;
+    return `${stats.totalSpaces} spaces`;
+  };
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total Spaces",
+      value: stats.totalSpaces,
+      note: `Across ${stats.floors} floor${stats.floors === 1 ? "" : "s"} and ${stats.buildings} location${stats.buildings === 1 ? "" : "s"}`,
+      badge: `${stats.availableSpaces} open`,
+      progress: share(stats.availableSpaces, stats.totalSpaces),
+      icon: MapIcon,
+      tone: "blue",
+    },
+    {
+      label: "Available",
+      value: stats.availableSpaces,
+      note: "Active spaces ready for assignment",
+      badge: "Ready",
+      progress: share(stats.availableSpaces, stats.totalSpaces),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Seat Capacity",
+      value: stats.totalCapacity,
+      note: "Total seats across visible inventory",
+      badge: `${stats.tenantSeats} tenant`,
+      progress: share(stats.tenantSeats, stats.totalCapacity),
+      icon: Users,
+      tone: "violet",
+    },
+    {
+      label: "Tenant Seats",
+      value: stats.tenantSeats,
+      note: `${stats.activeTenants} active tenant companies`,
+      badge: "Tenants",
+      progress: share(stats.tenantSeats, stats.totalCapacity),
+      icon: Building2,
+      tone: "cyan",
+    },
+    {
+      label: "Department Seats",
+      value: stats.departmentSeats,
+      note: `${stats.assignedDepartments} departments on this plan`,
+      badge: "Internal",
+      progress: share(stats.departmentSeats, stats.totalCapacity),
+      icon: Briefcase,
+      tone: "amber",
+    },
+    {
+      label: "Virtual Offices",
+      value: stats.virtualOfficeSpaces,
+      note: `${stats.virtualOfficeCompanies} virtual-office companies`,
+      badge: "VO",
+      icon: DoorOpen,
+      tone: "blue",
+    },
+    {
+      label: "Booking Rooms",
+      value: stats.bookingSpaces,
+      note: "Meeting and conference rooms",
+      badge: "Bookable",
+      icon: CalendarClock,
+      tone: "violet",
+    },
+    {
+      label: "Maintenance",
+      value: stats.maintenance,
+      note: "Spaces currently under maintenance",
+      badge: stats.maintenance ? "Service" : "Clear",
+      progress: share(stats.maintenance, stats.totalSpaces),
+      icon: Wrench,
+      tone: "rose",
+    },
+  ];
+
+  const moduleItems = visibleModules.map((module) => {
+    const Icon = module.icon;
+    return {
+      icon: <Icon size={19} />,
+      title: module.title,
+      route: `${BASE_ROUTE}/${module.route}${location.search}`,
+      state: moduleState,
+      description: module.description,
+      color: module.color,
+      meta: moduleMetric(module),
+    };
+  });
 
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
@@ -592,6 +718,17 @@ export default function SalesArchitectureWorkspaceDashboard() {
           description={context.description}
           tags={[...context.tags]}
           image={salesBannerImage}
+          rightSlot={
+            isFounder ? (
+              <div data-tour="sales-architecture-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : undefined
+          }
         />
 
         {loadError && !isLoading ? (
@@ -601,105 +738,31 @@ export default function SalesArchitectureWorkspaceDashboard() {
         ) : null}
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <div
                 key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div
-            data-tour="sa-workspace-summary"
-            className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <DashboardStatTile
-              icon={<MapIcon size={20} />}
-              label="Total Spaces"
-              value={stats.totalSpaces}
-              sub={`Across ${stats.floors} floor${stats.floors === 1 ? "" : "s"} and ${stats.buildings} location${stats.buildings === 1 ? "" : "s"}`}
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Available"
-              value={stats.availableSpaces}
-              sub="Active spaces ready for assignment"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<Users size={20} />}
-              label="Seat Capacity"
-              value={stats.totalCapacity}
-              sub="Total seats across visible inventory"
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<Building2 size={20} />}
-              label="Tenant Seats"
-              value={stats.tenantSeats}
-              sub={`${stats.activeTenants} active tenant companies`}
-              tone="cyan"
-            />
-            <DashboardStatTile
-              icon={<Briefcase size={20} />}
-              label="Department Seats"
-              value={stats.departmentSeats}
-              sub={`${stats.assignedDepartments} departments on this plan`}
-              tone="amber"
-            />
-            <DashboardStatTile
-              icon={<DoorOpen size={20} />}
-              label="Virtual Offices"
-              value={stats.virtualOfficeSpaces}
-              sub={`${stats.virtualOfficeCompanies} virtual-office companies`}
-              tone="slate"
-            />
-            <DashboardStatTile
-              icon={<CalendarClock size={20} />}
-              label="Booking Rooms"
-              value={stats.bookingSpaces}
-              sub="Meeting and conference rooms"
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<Wrench size={20} />}
-              label="Maintenance"
-              value={stats.maintenance}
-              sub="Spaces currently under maintenance"
-              tone={stats.maintenance ? "rose" : "green"}
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="sa-workspace-summary"
+              columns={4}
+              cards={metricCards}
             />
           </div>
         )}
 
-        <div data-tour="sa-workspace-modules" className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Sales architecture modules
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open one curated workspace at a time. Only the modules available for
-            this architecture context are shown.
-          </p>
-          <div
-            className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": Math.min(visibleModules.length, 4) } as CSSProperties}
-          >
-            {visibleModules.map((module) => {
-              const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.key}
-                  icon={<Icon size={19} />}
-                  title={module.title}
-                  route={`${BASE_ROUTE}/${module.route}${location.search}`}
-                  state={moduleState}
-                  description={module.description}
-                  color={module.color}
-                />
-              );
-            })}
-          </div>
+        <div className="mb-6">
+          <ModuleGridSection
+            tourId="sa-workspace-modules"
+            title="Sales architecture modules"
+            description="Open one curated workspace at a time. Only the modules available for this architecture context are shown."
+            items={moduleItems}
+          />
         </div>
 
         {!isLoading ? (

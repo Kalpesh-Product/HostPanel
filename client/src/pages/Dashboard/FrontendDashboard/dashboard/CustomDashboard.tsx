@@ -60,6 +60,7 @@ import {
   hasModuleUse,
   resolveWorkspaceId,
   getModuleGridClass,
+  MODULE_CARD_ITEM_CLASS,
 } from "./dashboardUtils";
 import { getStoredUser } from "../../../../lib/auth-session";
 import useWorkspacePreferences from "../../../../hooks/useWorkspacePreferences";
@@ -989,18 +990,19 @@ const CustomDashboard = ({ access }: CustomDashboardProps) => {
               <SlidersHorizontal size={13} /> Manage modules
             </button>
           </div>
-          <div className={getModuleGridClass(moduleCards.length)}>
+          <div className={getModuleGridClass()}>
             {moduleCards.map((module) => {
               const Icon = module.icon;
               return (
-                <DashboardModuleCard
-                  key={module.route}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  description={module.description}
-                  route={module.route}
-                  color={module.color}
-                />
+                <div key={module.route} className={MODULE_CARD_ITEM_CLASS}>
+                  <DashboardModuleCard
+                    icon={<Icon size={19} />}
+                    title={module.label}
+                    description={module.description}
+                    route={module.route}
+                    color={module.color}
+                  />
+                </div>
               );
             })}
           </div>

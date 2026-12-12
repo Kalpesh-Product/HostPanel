@@ -17,7 +17,10 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import PageFrame from "../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import salesBannerImage from "../../assets/sales-dashboard-banner.webp";
@@ -41,10 +44,10 @@ import {
 } from "./salesDashboardModules";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
-import {
-  getModuleGridClass,
-  isModuleUsable,
-} from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import UnitScopeSelector from "../../components/UnitScopeSelector";
+import useUnitReadScope from "../../hooks/useUnitReadScope";
+import { tagUnitRows } from "../../utils/unitScopeReads";
 
 type LeadRecord = {
   id?: string;
@@ -213,52 +216,6 @@ function RecordCountChip({ count }: { count: number }) {
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function FinanceSummaryCard({
   title,
   icon,
@@ -327,83 +284,74 @@ export default function SalesWorkspaceDashboardPage() {
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const { unitScope, setUnitScope, isFounder, reads, scopeParams } =
+    useUnitReadScope();
+  const unitCount = reads.length;
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
 
+    const unitParams = (read: { workspaceId?: string }) =>
+      read.workspaceId ? { workspaceId: String(read.workspaceId) } : undefined;
+
     Promise.allSettled([
-      getWebsiteLeads(),
-      getTenantCompanies(),
-      getPricingPackages(),
-      getResources(),
-      getCafeTables(),
-      getVirtualOffices({ page: 1, limit: 200 }),
-      getTenantBillingSnapshot(),
-      getTenantRentRecords(),
-      getVirtualOfficeRentRecords(),
-      getFinanceIncomeLedger(),
-      getFinanceRevenueEntries(),
+      ...reads.map((read) => getWebsiteLeads(unitParams(read))),
+      getTenantCompanies({ page: 1, limit: 100, ...scopeParams }),
+      ...reads.map((read) => getPricingPackages(unitParams(read))),
+      ...reads.map((read) => getResources(unitParams(read))),
+      getCafeTables(scopeParams),
+      ...reads.map((read) =>
+        getVirtualOffices({
+          page: 1,
+          limit: 200,
+          ...(read.workspaceId ? { workspaceId: String(read.workspaceId) } : {}),
+        }),
+      ),
+      getTenantBillingSnapshot(scopeParams),
+      getTenantRentRecords(scopeParams),
+      getVirtualOfficeRentRecords(scopeParams),
+      getFinanceIncomeLedger(scopeParams),
+      getFinanceRevenueEntries(scopeParams),
     ]).then((results) => {
       if (cancelled) return;
-      const [
-        leads,
-        tenants,
-        packages,
-        resources,
-        cafeTables,
-        virtualOffices,
-        tenantBills,
-        rentRecords,
-        virtualOfficeRentRecords,
-        incomeEntries,
-        revenueEntries,
-      ] = results;
+      let cursor = 0;
+      const chunk = (keys: string[]) => {
+        const slice = results.slice(cursor, cursor + unitCount);
+        cursor += unitCount;
+        return slice.flatMap((result, index) =>
+          result.status === "fulfilled"
+            ? tagUnitRows(listFrom(result.value, keys), reads[index]?.unitName)
+            : [],
+        );
+      };
+      const leads = chunk(["leads"]);
+      const tenantsResult = results[cursor++];
+      const packages = chunk(["packages"]);
+      const resources = chunk(["resources"]);
+      const cafeTablesResult = results[cursor++];
+      const virtualOffices = chunk(["records", "virtualOffices"]);
+      const tenantBillsResult = results[cursor++];
+      const rentRecordsResult = results[cursor++];
+      const virtualOfficeRentResult = results[cursor++];
+      const incomeResult = results[cursor++];
+      const revenueResult = results[cursor++];
+      const from = (result: PromiseSettledResult<any>, keys: string[]) =>
+        result.status === "fulfilled" ? listFrom(result.value, keys) : [];
 
       setData({
-        leads:
-          leads.status === "fulfilled" ? listFrom(leads.value, ["leads"]) : [],
-        tenants:
-          tenants.status === "fulfilled"
-            ? listFrom(tenants.value, ["tenants"])
-            : [],
-        packages:
-          packages.status === "fulfilled"
-            ? listFrom(packages.value, ["packages"])
-            : [],
-        resources:
-          resources.status === "fulfilled"
-            ? listFrom(resources.value, ["resources"])
-            : [],
-        cafeTables:
-          cafeTables.status === "fulfilled"
-            ? listFrom(cafeTables.value, ["tables"])
-            : [],
-        virtualOffices:
-          virtualOffices.status === "fulfilled"
-            ? listFrom(virtualOffices.value, ["records", "virtualOffices"])
-            : [],
-        tenantBills:
-          tenantBills.status === "fulfilled"
-            ? listFrom(tenantBills.value, ["tenantBills", "records"])
-            : [],
-        rentRecords:
-          rentRecords.status === "fulfilled"
-            ? listFrom(rentRecords.value, ["records"])
-            : [],
-        virtualOfficeRentRecords:
-          virtualOfficeRentRecords.status === "fulfilled"
-            ? listFrom(virtualOfficeRentRecords.value, ["records"])
-            : [],
-        incomeEntries:
-          incomeEntries.status === "fulfilled"
-            ? listFrom(incomeEntries.value, ["entries", "records"])
-            : [],
-        revenueEntries:
-          revenueEntries.status === "fulfilled"
-            ? listFrom(revenueEntries.value, ["records", "entries"])
-            : [],
+        leads,
+        tenants: from(tenantsResult, ["tenants"]),
+        packages,
+        resources,
+        cafeTables: from(cafeTablesResult, ["tables"]),
+        virtualOffices,
+        tenantBills: from(tenantBillsResult, ["tenantBills", "records"]),
+        rentRecords: from(rentRecordsResult, ["records"]),
+        virtualOfficeRentRecords: from(virtualOfficeRentResult, ["records"]),
+        incomeEntries: from(incomeResult, ["entries", "records"]),
+        revenueEntries: from(revenueResult, ["records", "entries"]),
       });
 
       const failures = results.filter((result) => result.status === "rejected");
@@ -419,7 +367,7 @@ export default function SalesWorkspaceDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, unitScope, isFounder, unitCount]);
 
   const enabledModules = useMemo(
     () =>
@@ -766,6 +714,84 @@ export default function SalesWorkspaceDashboardPage() {
     return data.resources.length;
   };
 
+  const tenantAttention = Math.max(0, data.tenants.length - stats.activeTenants);
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total leads",
+      value: data.leads.length,
+      note: `${stats.newLeads} awaiting first action`,
+      badge: `${stats.convertedLeads} converted`,
+      progress: share(stats.convertedLeads, data.leads.length),
+      icon: Magnet,
+      tone: "blue",
+    },
+    {
+      label: "Lead conversion",
+      value: `${stats.conversionRate}%`,
+      note: `${stats.convertedLeads} leads converted`,
+      badge: stats.conversionRate ? "Converting" : "None",
+      progress: stats.conversionRate,
+      icon: Target,
+      tone: "emerald",
+    },
+    {
+      label: "Active tenants",
+      value: stats.activeTenants,
+      note: `${data.tenants.length} total tenant companies`,
+      badge: `${tenantAttention} need attention`,
+      progress: share(stats.activeTenants, data.tenants.length),
+      icon: Building2,
+      tone: "violet",
+    },
+    {
+      label: "Active pricing",
+      value: stats.activePackages,
+      note: `${data.packages.length} total pricing packages`,
+      badge: "Published",
+      progress: share(stats.activePackages, data.packages.length),
+      icon: PackageCheck,
+      tone: "amber",
+    },
+    {
+      label: "Vertical inventory",
+      value: stats.portfolioRecords,
+      note: "Resources and cafe tables mapped",
+      badge: `${data.resources.length} resources`,
+      progress: 100,
+      icon: Layers3,
+      tone: "cyan",
+    },
+    {
+      label: "Active resources",
+      value: stats.activeResources,
+      note: `${data.resources.length} resources in the portfolio`,
+      badge: "Live",
+      progress: share(stats.activeResources, data.resources.length),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Virtual offices",
+      value: data.virtualOffices.length,
+      note: "Saved virtual-office records",
+      badge: "Sales",
+      icon: CircleGauge,
+      tone: "blue",
+    },
+    {
+      label: "Tenant attention",
+      value: tenantAttention,
+      note: "Tenant records not currently active",
+      badge: tenantAttention ? "Action" : "Clear",
+      progress: share(tenantAttention, data.tenants.length),
+      icon: Users,
+      tone: "rose",
+    },
+  ];
+
   const chartOptions = {
     chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "44%" } },
@@ -827,6 +853,11 @@ export default function SalesWorkspaceDashboardPage() {
                   "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
+            {isFounder ? (
+              <div className="absolute right-4 top-4 z-10" data-tour="sales-dashboard-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
               <h1 className="text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">Sales</span>{" "}
@@ -858,73 +889,20 @@ export default function SalesWorkspaceDashboardPage() {
         ) : null}
 
         {isLoading || access.isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, key) => (
               <div
                 key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div
-            data-tour="sales-dept-stats"
-            className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <StatTile
-              icon={<Magnet size={20} />}
-              label="Total leads"
-              value={data.leads.length}
-              sub={`${stats.newLeads} awaiting first action`}
-            />
-            <StatTile
-              icon={<Target size={20} />}
-              label="Lead conversion"
-              value={`${stats.conversionRate}%`}
-              sub={`${stats.convertedLeads} leads converted`}
-              status={stats.convertedLeads ? "success" : "default"}
-            />
-            <StatTile
-              icon={<Building2 size={20} />}
-              label="Active tenants"
-              value={stats.activeTenants}
-              sub={`${data.tenants.length} total tenant companies`}
-            />
-            <StatTile
-              icon={<PackageCheck size={20} />}
-              label="Active pricing"
-              value={stats.activePackages}
-              sub={`${data.packages.length} total pricing packages`}
-            />
-            <StatTile
-              icon={<Layers3 size={20} />}
-              label="Vertical inventory"
-              value={stats.portfolioRecords}
-              sub="Resources and cafe tables mapped"
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Active resources"
-              value={stats.activeResources}
-              sub={`${data.resources.length} resources in the sales portfolio`}
-              status="success"
-            />
-            <StatTile
-              icon={<CircleGauge size={20} />}
-              label="Virtual offices"
-              value={data.virtualOffices.length}
-              sub="Saved virtual-office records"
-            />
-            <StatTile
-              icon={<Users size={20} />}
-              label="Tenant attention"
-              value={Math.max(0, data.tenants.length - stats.activeTenants)}
-              sub="Tenant records not currently active"
-              status={
-                data.tenants.length - stats.activeTenants > 0
-                  ? "attention"
-                  : "success"
-              }
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="sales-dept-stats"
+              columns={4}
+              cards={metricCards}
             />
           </div>
         )}
@@ -1033,38 +1011,24 @@ export default function SalesWorkspaceDashboardPage() {
           </div>
         ) : null}
 
-        <div data-tour="sales-dept-modules" className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-sm font-pmedium text-slate-900">
-                Manage sales operations
-              </p>
-              <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-                Open the same enabled modules available in the Sales Dashboard
-                dropdown.
-                {/* {lastUpdated ? ` Last refreshed ${lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}.` : ""} */}
-              </p>
-            </div>
-            {/* <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-600 transition hover:border-blue-200 hover:text-blue-700">
-              <RefreshCw size={13} /> Refresh
-            </button> */}
-          </div>
-          <div className={getModuleGridClass(enabledModules.length)}>
-            {enabledModules.map((module) => {
+        <div className="mb-6">
+          <ModuleGridSection
+            tourId="sales-dept-modules"
+            title="Manage sales operations"
+            description="Open the same enabled modules available in the Sales Dashboard dropdown."
+            items={enabledModules.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.id}
-                  icon={<Icon size={19} />}
-                  title={module.label}
-                  route={module.route}
-                  description={module.description}
-                  color={module.color}
-                  state={{ fromSection: "sales-department" }}
-                />
-              );
+              return {
+                icon: <Icon size={19} />,
+                title: module.label,
+                route: module.route,
+                description: module.description,
+                color: module.color,
+                meta: `${moduleMetric(module)} records`,
+                state: { fromSection: "sales-department" },
+              };
             })}
-          </div>
+          />
         </div>
 
         {!isLoading && !access.isLoading ? (

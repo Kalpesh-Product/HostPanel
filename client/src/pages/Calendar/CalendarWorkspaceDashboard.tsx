@@ -302,7 +302,9 @@ export default function CalendarWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid tourId="calendar-dashboard-stats" columns={4} cards={metricCards} />
+          <div className="mb-6">
+            <MetricCardGrid tourId="calendar-dashboard-stats" columns={4} cards={metricCards} />
+          </div>
         )}
 
         <ModuleGridSection

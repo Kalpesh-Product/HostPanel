@@ -2,14 +2,28 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search, X, Eye, Download, Calendar,
-  User, UserCheck, AlertCircle, FileText, ChevronDown,
+  User, UserCheck, AlertCircle, FileText,
   ShieldCheck, CheckCircle2, History,
   Send, Calculator, Plus, Minus, Lock,
-  Coins, Building2, UserX, UserPlus, RotateCcw, RefreshCw,
+  Coins, UserX, UserPlus, RotateCcw, RefreshCw, SlidersHorizontal,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import PageFrame from "@/components/Pages/PageFrame";
-import Skeleton, { HRPayrollSkeleton } from "@/components/ui/Skeleton";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import Skeleton from "@/components/ui/Skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   addPayrollAdjustment,
   getPayrollSnapshot,
@@ -127,6 +141,7 @@ interface CycleData {
 interface HistoryRecord {
   id?: string;
   month?: string;
+  year?: string | number;
   monthLabel?: string;
   displayMonth?: string;
   status?: string;
@@ -179,8 +194,6 @@ const PAYROLL_MONTH_NAMES = [
 ];
 
 const PAYROLL_TIME_ZONE = "Asia/Kolkata";
-
-const YEARS_LIST = ["2024", "2025", "2026", "2027"];
 
 type PayslipTemplateId = "classic-mono" | "modern-blue" | "aqua-wave" | "indigo-banner";
 
@@ -1098,6 +1111,16 @@ export default function HRPayrollPage({
   const canConfigurePayrollTemplate = payrollData.settings?.canConfigurePayslipTemplate === true;
   const isIndiaWorkspace = payrollData.settings?.isIndiaWorkspace === true;
   const statutoryEnabled = payrollData.settings?.statutoryEnabled !== false;
+  const selectedPeriodValue = `${selectedYear}-${String(PAYROLL_MONTH_NAMES.indexOf(selectedMonth) + 1).padStart(2, "0")}`;
+  const activeFilterCount = Number(roleFilter !== "All Roles") + Number(departmentFilter !== "All Departments");
+
+  const handlePeriodChange = (value: string) => {
+    const [year, month] = value.split("-");
+    const monthName = PAYROLL_MONTH_NAMES[Number(month) - 1];
+    if (!year || !monthName) return;
+    setSelectedYear(year);
+    setSelectedMonth(monthName);
+  };
 
   const ctcPayrollEmployees = useMemo(
     () => payrollMaster.filter((emp) => (
@@ -1271,6 +1294,23 @@ export default function HRPayrollPage({
       return matchesDept && matchesRole && matchesSearch && matchesStatus;
     });
   }, [ctcPayrollEmployees, departmentFilter, roleFilter, searchQuery, masterStatusFilter]);
+
+  const filteredHistory = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return payrollHistory.filter((record) => {
+      const recordEmployees = Array.isArray(record.employees) ? record.employees : [];
+      const matchesDepartment = departmentFilter === "All Departments"
+        || recordEmployees.some((employee) => employee.department === departmentFilter);
+      const matchesRole = roleFilter === "All Roles"
+        || recordEmployees.some((employee) => employee.role === roleFilter);
+      if (!matchesDepartment || !matchesRole) return false;
+      if (!query) return true;
+      const cycleLabel = `${record.monthLabel || ""} ${record.displayMonth || ""} ${record.month || ""} ${record.status || ""}`.toLowerCase();
+      return cycleLabel.includes(query) || recordEmployees.some((employee) =>
+        `${employee.name || ""} ${employee.id || ""}`.toLowerCase().includes(query),
+      );
+    });
+  }, [departmentFilter, payrollHistory, roleFilter, searchQuery]);
 
   const currentTotalNet = payablePayrollEmployees.reduce((sum, emp) => sum + (emp.financials?.netSalary || 0), 0);
   const currentTotalBonus = payablePayrollEmployees.reduce(
@@ -1515,7 +1555,7 @@ export default function HRPayrollPage({
     const totalEmployees = payrollHistory.reduce((sum, r) => sum + (r.totalEmployees || 0), 0);
     const latestDate = payrollHistory.length > 0
       ? formatPayrollHistoryDate(
-          payrollHistory.sort((a, b) => new Date(b.sentToFinanceAt || b.processedOn || "").getTime() - new Date(a.sentToFinanceAt || a.processedOn || "").getTime())[0]
+          [...payrollHistory].sort((a, b) => new Date(b.sentToFinanceAt || b.processedOn || "").getTime() - new Date(a.sentToFinanceAt || a.processedOn || "").getTime())[0]
             ?.sentToFinanceAt || payrollHistory[0]?.processedOn,
           payrollTimeZone,
         )
@@ -1523,71 +1563,73 @@ export default function HRPayrollPage({
     return { totalDisbursed, totalEmployees, latestDate };
   }, [payrollHistory, payrollTimeZone]);
 
-  const statCards = useMemo(() => {
+  const statCards = useMemo<MetricCard[]>(() => {
     if (activeTab === "master") {
+      const cycleProgress = payrollMaster.length
+        ? Math.round((payrollMaster.filter((employee) => String(employee.financials?.paymentStatus || employee.payment?.status || "").toLowerCase() === "paid").length / payrollMaster.length) * 100)
+        : 0;
       return [
         {
-          key: "total-employees", label: "Total Employees",
-          value: payrollMaster.length, type: "number",
-          extra: `${payablePayrollEmployees.length} ready to process`,
-          icon: User, className: "border-l-4 border-l-blue-500",
-          iconClass: "bg-blue-50 text-blue-600",
-          valueClass: "text-blue-600",
+          label: "Employees in cycle",
+          value: payrollMaster.length,
+          note: `${payablePayrollEmployees.length} ready for payroll`,
+          badge: `${zeroNetPayrollEmployees} zero pay`,
+          progress: payrollMaster.length ? Math.round((payablePayrollEmployees.length / payrollMaster.length) * 100) : 0,
+          icon: User,
+          tone: "blue",
         },
         {
-          key: "total-payout", label: `Total Payout (${selectedMonth})`,
-          value: currentTotalNet, type: "currency",
-          icon: Coins, className: "border-l-4 border-l-emerald-500",
-          iconClass: "bg-emerald-50 text-emerald-600",
-          valueClass: "text-emerald-600",
+          label: "Net payroll",
+          value: formatCurrency(currentTotalNet, payrollCurrency),
+          note: `${selectedMonth} ${selectedYear} payable`,
+          badge: "Net pay",
+          progress: payablePayrollEmployees.length ? 100 : 0,
+          icon: Coins,
+          tone: "emerald",
         },
         {
-          key: "additions-bonus", label: "Additions & Bonus",
-          value: currentTotalBonus, type: "currency",
-          icon: Calculator, className: "border-l-4 border-l-amber-500",
-          iconClass: "bg-amber-50 text-amber-600",
-          valueClass: "text-amber-600",
+          label: "Additions & bonus",
+          value: formatCurrency(currentTotalBonus, payrollCurrency),
+          note: "Benefits and HR adjustments",
+          badge: "Added",
+          progress: currentTotalNet ? Math.round((currentTotalBonus / currentTotalNet) * 100) : 0,
+          icon: Calculator,
+          tone: "amber",
         },
         {
-          key: "cycle-status", label: "Cycle Status",
-          value: payrollStatus, type: "text",
-          icon: CheckCircle2, className: "border-l-4 border-l-purple-500",
-          iconClass: "bg-purple-50 text-purple-600",
-          valueClass: "text-purple-600",
+          label: "Cycle status",
+          value: payrollStatus,
+          note: payrollStatus === "Pending" ? "Review before locking" : "Payroll workflow progress",
+          badge: payrollStatus,
+          progress: payrollStatus === "Paid" ? 100 : payrollStatus === "Sent to Finance" ? 75 : payrollStatus === "Prepared" ? 50 : cycleProgress,
+          icon: CheckCircle2,
+          tone: payrollStatus === "Paid" ? "emerald" : payrollStatus === "Prepared" ? "amber" : "violet",
         },
       ];
     }
     return [
       {
-        key: "total-employees", label: "Total Employees",
-        value: historyStats.totalEmployees, type: "number",
-        icon: User, className: "border-l-4 border-l-blue-500",
-        iconClass: "bg-blue-50 text-blue-600",
-        valueClass: "text-blue-600",
+        label: "Employee records", value: historyStats.totalEmployees,
+        note: "Across all handed-off cycles", badge: "History", progress: payrollHistory.length ? 100 : 0,
+        icon: User, tone: "blue",
       },
       {
-        key: "total-cycles", label: "Cycles Processed",
-        value: payrollHistory.length, type: "number",
-        icon: History, className: "border-l-4 border-l-blue-500",
-        iconClass: "bg-blue-50 text-blue-600",
-        valueClass: "text-blue-600",
+        label: "Cycles processed", value: payrollHistory.length,
+        note: "Cycles handed to Finance", badge: "Cycles", progress: payrollHistory.length ? 100 : 0,
+        icon: History, tone: "cyan",
       },
       {
-        key: "total-disbursed", label: "Total Disbursed",
-        value: historyStats.totalDisbursed, type: "currency",
-        icon: Coins, className: "border-l-4 border-l-emerald-500",
-        iconClass: "bg-emerald-50 text-emerald-600",
-        valueClass: "text-emerald-600",
+        label: "Total disbursed", value: formatCurrency(historyStats.totalDisbursed, payrollCurrency),
+        note: "Recorded payroll value", badge: "Paid", progress: payrollHistory.length ? 100 : 0,
+        icon: Coins, tone: "emerald",
       },
       {
-        key: "latest-handoff", label: "Latest Handoff",
-        value: historyStats.latestDate, type: "text",
-        icon: Calendar, className: "border-l-4 border-l-purple-500",
-        iconClass: "bg-purple-50 text-purple-600",
-        valueClass: "text-purple-600",
+        label: "Latest handoff", value: historyStats.latestDate,
+        note: "Most recent Finance transfer", badge: "Handoff", progress: payrollHistory.length ? 100 : 0,
+        icon: Calendar, tone: "violet",
       },
     ];
-  }, [activeTab, payrollMaster, currentTotalNet, payablePayrollEmployees, currentTotalBonus, payrollStatus, selectedMonth, payrollHistory, historyStats]);
+  }, [activeTab, payrollMaster, currentTotalNet, payablePayrollEmployees, currentTotalBonus, payrollStatus, selectedMonth, selectedYear, payrollHistory, historyStats, payrollCurrency, zeroNetPayrollEmployees]);
 
   const getStatusBadge = (status: string) => {
     if (status === "Pending") return "bg-slate-50 text-slate-500 border-slate-200";
@@ -1595,83 +1637,148 @@ export default function HRPayrollPage({
     return "bg-blue-50 text-blue-600 border-blue-200";
   };
 
-  /* ────────── Loading skeleton rows for master table ────────── */
-  function MasterSkeletonRows() {
-    return (
-      <>
-        {Array.from({ length: 7 }).map((_, idx) => (
-          <tr key={`payroll-master-skel-${idx}`} className="animate-pulse">
-            <td className="px-5 py-4"><Skeleton className="h-3 w-16" /></td>
-            <td className="px-5 py-4">
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-6 w-6 rounded-md" />
-                <Skeleton className="h-4 w-40" />
-              </div>
-            </td>
-            <td className="px-5 py-4"><Skeleton className="h-3 w-20" /></td>
-            <td className="px-5 py-4"><Skeleton className="h-3 w-24" /></td>
-            <td className="px-5 py-4 text-right"><Skeleton className="h-4 w-28 ml-auto mb-2" /><Skeleton className="h-3 w-24 ml-auto" /></td>
-            <td className="px-5 py-4">
-              <div className="space-y-2">
-                <Skeleton className="h-3 w-32 mx-auto" /><Skeleton className="h-3 w-24 mx-auto" />
-                <Skeleton className="h-3 w-24 mx-auto" /><Skeleton className="h-3 w-24 mx-auto" />
-              </div>
-            </td>
-            <td className="px-5 py-4 text-right"><Skeleton className="h-4 w-28 ml-auto mb-2" /><Skeleton className="h-3 w-24 ml-auto" /></td>
-            <td className="px-5 py-4 text-center"><Skeleton className="h-6 w-20 rounded-full mx-auto" /></td>
-            <td className="px-5 py-4 text-center"><Skeleton className="h-8 w-8 rounded-lg mx-auto" /></td>
-          </tr>
-        ))}
-      </>
-    );
-  }
-
-  function HistorySkeletonRows() {
-    return (
-      <>
-        {Array.from({ length: 6 }).map((_, idx) => (
-          <tr key={`payroll-history-skel-${idx}`} className="animate-pulse">
-            <td className="px-5 py-4">
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-10 w-10 rounded-2xl" />
-                <div className="space-y-2"><Skeleton className="h-4 w-32" /><Skeleton className="h-3 w-20" /></div>
-              </div>
-            </td>
-            <td className="px-5 py-4"><Skeleton className="h-4 w-24" /></td>
-            <td className="px-5 py-4 text-right"><Skeleton className="h-4 w-24 ml-auto" /></td>
-            <td className="px-5 py-4 text-center"><Skeleton className="h-6 w-12 rounded-full mx-auto" /></td>
-            <td className="px-5 py-4 text-center"><Skeleton className="h-6 w-12 rounded-full mx-auto" /></td>
-            <td className="px-5 py-4 text-center"><Skeleton className="h-6 w-12 rounded-full mx-auto" /></td>
-            <td className="px-5 py-4 text-center"><Skeleton className="h-8 w-8 rounded-lg mx-auto" /></td>
-          </tr>
-        ))}
-      </>
-    );
-  }
-
-  return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-
-          {/* ── Header ── */}
-          <div className="mb-3 flex flex-col items-start justify-between gap-3 md:flex-row md:items-center">
-            <div>
-              <h2 className="text-title flex items-center gap-1.5 font-pmedium uppercase text-primary">
-                Payroll Management
-              </h2>
-              <p className="mt-1 text-xs font-pmedium text-slate-500">
-                Calculate monthly salary from employee CTC, apply attendance deductions and send the cycle to Finance.
-              </p>
+  const masterColumns: DataColumn<EmployeePayrollData>[] = [
+    {
+      key: "employee",
+      header: "Employee",
+      render: (employee) => (
+        <div className="min-w-[180px]">
+          <div className="flex items-center gap-2 text-slate-900">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[10px] text-blue-700">
+              {getInitials(employee.name || "Employee")}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-pmedium">{employee.name || "Employee"}</p>
+              <p className="mt-0.5 text-[9px] uppercase tracking-wider text-slate-400">{employee.id || "No employee ID"}</p>
             </div>
+            {employee.isExcluded ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[8px] uppercase text-slate-500">Excluded</span> : null}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "team",
+      header: "Team",
+      render: (employee) => (
+        <div className="min-w-[120px]">
+          <p className="text-[11px] text-slate-700">{employee.department || "Not assigned"}</p>
+          <p className="mt-1 text-[9px] capitalize text-slate-400">{employee.role || "No role"}</p>
+        </div>
+      ),
+    },
+    {
+      key: "gross",
+      header: "Monthly gross",
+      className: "text-right",
+      render: (employee) => (
+        <div className="min-w-[120px] text-right">
+          <p className="text-[12px] text-slate-900">{formatCurrency(employee.salaryPackage?.monthlyCtc || employee.salaryPackage?.grossMonthly, employee.salaryPackage?.currency || payrollCurrency)}</p>
+          <p className="mt-1 text-[9px] text-slate-400">{formatCurrency(employee.salaryPackage?.annualCtc || employee.salaryPackage?.grossAnnual, employee.salaryPackage?.currency || payrollCurrency)} CTC</p>
+        </div>
+      ),
+    },
+    {
+      key: "attendance",
+      header: "Attendance",
+      className: "text-center",
+      render: (employee) => (
+        <div className="min-w-[110px] text-center">
+          <p className="text-[12px] text-slate-900">{employee.attendance?.present || 0}/{employee.attendance?.workingDays || 0} days</p>
+          <p className="mt-1 text-[9px] text-slate-400">{employee.attendance?.absentDays ?? employee.attendance?.unpaidLeaves ?? 0} absent</p>
+        </div>
+      ),
+    },
+    {
+      key: "net",
+      header: "Net pay",
+      className: "text-right",
+      render: (employee) => (
+        <div className="min-w-[130px] text-right">
+          <p className="text-[13px] font-pmedium text-slate-900">{formatCurrency(employee.financials?.netSalary, employee.financials?.currency || payrollCurrency)}</p>
+          <p className="mt-1 text-[9px] text-slate-400">Open to review breakdown</p>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      className: "text-center",
+      render: (employee) => {
+        const employeeStatus = String(employee.financials?.paymentStatus || employee.payment?.status || payrollStatus);
+        const normalized = employeeStatus.toLowerCase();
+        const style = normalized === "paid"
+          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+          : normalized === "processing"
+            ? "border-amber-200 bg-amber-50 text-amber-700"
+            : getStatusBadge(payrollStatus);
+        return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[9px] uppercase tracking-wider ${style}`}>{employeeStatus}</span>;
+      },
+    },
+  ];
 
-            <div className="flex items-center gap-2 flex-wrap">
-              {isFullAccessRole && (
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
-              )}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
+  const historyColumns: DataColumn<HistoryRecord>[] = [
+    {
+      key: "cycle",
+      header: "Payroll cycle",
+      render: (record) => (
+        <div className="min-w-[160px]">
+          <p className="text-[12px] text-slate-900">{record.monthLabel || record.displayMonth || `Month ${record.month}`}</p>
+          <p className="mt-1 text-[9px] uppercase tracking-wider text-slate-400">{record.status || "Sent to Finance"}</p>
+        </div>
+      ),
+    },
+    {
+      key: "handoff",
+      header: "Handed to Finance",
+      render: (record) => formatPayrollHistoryDate(record.sentToFinanceAt || record.processedOn, payrollTimeZone),
+    },
+    {
+      key: "amount",
+      header: "Total payroll",
+      className: "text-right",
+      render: (record) => formatCurrency(Number(record.totalAmount || 0), record.employees?.[0]?.financials?.currency || record.employees?.[0]?.salaryPackage?.currency || payrollCurrency),
+    },
+    {
+      key: "progress",
+      header: "Payment progress",
+      className: "text-center",
+      render: (record) => {
+        const employees = Array.isArray(record.employees) ? record.employees : [];
+        const paid = employees.filter((employee) => String(employee.financials?.paymentStatus || employee.payment?.status || "").toLowerCase() === "paid").length;
+        return (
+          <div className="min-w-[130px] text-center">
+            <p className="text-[11px] text-slate-700">{paid} of {record.totalEmployees || employees.length} paid</p>
+            <div className="mx-auto mt-2 h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${employees.length ? Math.round((paid / employees.length) * 100) : 0}%` }} />
             </div>
           </div>
+        );
+      },
+    },
+  ];
+
+
+  return (
+    <div className="min-h-full text-[#0F172A] text-[12px]">
+      <PageShell>
+          <ModuleHeader
+            tourId="hr-payroll-header"
+            icon={activeTab === "history" ? History : Calculator}
+            title={modulePage ? (activeTab === "master" ? "Payroll Master" : "Payroll History") : "Payroll Management"}
+            subtitle={activeTab === "master"
+              ? "Review attendance-based salary calculations, make adjustments, then hand the approved cycle to Finance."
+              : "Review payroll cycles already handed to Finance and track their payment progress."}
+            actions={(
+              <div className="flex flex-wrap items-center gap-2">
+                {isFullAccessRole && (
+                  <div data-tour="hr-payroll-page-unit-scope">
+                    <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                  </div>
+                )}
+                <ReportExportButton onClick={() => setShowExportModal(true)} />
+              </div>
+            )}
+          />
 
           {/* Error message */}
           {errorMessage && (
@@ -1711,106 +1818,108 @@ export default function HRPayrollPage({
             </div>
           )}
 
-          {/* ── Stat Cards ── */}
-          <div data-tour="hr-payroll-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {statCards.map((card) => {
-              const Icon = card.icon;
-              const isLoadingActive = isLoading && activeTab === "master" && card.key !== "cycle-status";
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.className}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.valueClass || "text-slate-400"}`}>{card.label}</p>
-                    {isLoadingActive ? (
-                      <Skeleton className="h-6 w-20 mt-1" />
-                    ) : card.type === "currency" ? (
-                      <p className={`text-[15px] font-pmedium ${card.valueClass || "text-slate-900"}`}>{formatCurrency(card.value as number, payrollCurrency)}</p>
-                    ) : card.type === "text" ? (
-                      <p className={`text-[15px] font-pmedium mt-1 truncate ${card.valueClass || "text-slate-900"}`}>{String(card.value)}</p>
-                    ) : (
-                      <p className={`text-[15px] font-pmedium ${card.valueClass || "text-slate-900"}`}>{String(card.value)}</p>
-                    )}
-                    {"extra" in card && card.extra && !isLoading && (
-                      <p className="text-[9px] font-pmedium text-amber-600 uppercase tracking-wider mt-1">{card.extra}</p>
-                    )}
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {isLoading ? (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-tour="hr-payroll-summary">
+              {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-[112px] rounded-2xl" />)}
+            </div>
+          ) : (
+            <MetricCardGrid tourId="hr-payroll-summary" columns={4} cards={statCards} />
+          )}
 
           {/* ── Data Panel ── */}
           <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
 
-            {/* Data panel header row — same filters on both tabs */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-center gap-4 bg-slate-50/50">
-              {/* Status sub-tabs */}
-              {activeTab === "master" ? (
-                <div data-tour="hr-payroll-status-filters" className="flex flex-wrap items-center gap-1.5">
-                  {([
-                    { key: "all", label: "All" },
-                    { key: "pending", label: "Pending" },
-                    { key: "completed", label: "Completed" },
-                  ] as const).map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setMasterStatusFilter(tab.key)}
-                      className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
-                        masterStatusFilter === tab.key
-                          ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                          : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              ) : <div />}
+            {/* Shared toolbar order: search, status, role, department. */}
+            <div className="flex flex-col gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:p-4 lg:p-5 xl:flex-row xl:items-center">
+              <div className="relative min-w-[220px] flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                <input
+                  data-tour="hr-payroll-search"
+                  type="search"
+                  placeholder={activeTab === "master" ? "Search employee name or ID..." : "Search cycle or employee..."}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-400 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                />
+              </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-3 w-full xl:w-auto">
-                <div className="relative" data-tour="hr-payroll-role-filter">
-                  <select
-                    className="min-w-[120px] cursor-pointer appearance-none rounded-lg border border-blue-100 bg-blue-50/50 py-2.5 pl-3 pr-8 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none hover:bg-blue-50"
-                    value={roleFilter}
-                    onChange={(e) => setRoleFilter(e.target.value)}
-                  >
-                    {roles.map((r) => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#2563EB]/60 pointer-events-none" />
-                </div>
-                {isFullAccessRole ? (
-                  <div
-                    title="Full workspace access"
-                    className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm"
-                  >
-                    <Building2 size={13} />
-                    All Departments
+              <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
+                {activeTab === "master" ? (
+                  <div data-tour="hr-payroll-status-filters" className="flex items-center gap-1.5 overflow-x-auto">
+                    {([
+                      { key: "all", label: "All" },
+                      { key: "pending", label: "Pending" },
+                      { key: "completed", label: "Paid" },
+                    ] as const).map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setMasterStatusFilter(tab.key)}
+                        className={`whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-pmedium transition-all ${
+                          masterStatusFilter === tab.key
+                            ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
+                            : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
-                ) : (
-                  <div className="relative" data-tour="hr-payroll-department-filter">
-                    <select
-                      className="min-w-[150px] cursor-pointer appearance-none rounded-lg border border-blue-100 bg-blue-50/50 py-2.5 pl-3 pr-8 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none hover:bg-blue-50"
-                      value={departmentFilter}
-                      onChange={(e) => setDepartmentFilter(e.target.value)}
+                ) : null}
+                <div data-tour="hr-payroll-filters">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
                     >
-                      {departments.map((d) => <option key={d} value={d}>{d}</option>)}
-                    </select>
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#2563EB]/60 pointer-events-none" />
-                  </div>
-                )}
-                <div className="relative min-w-[220px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    data-tour="hr-payroll-search"
-                    type="text"
-                    placeholder="Search employee..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                  />
+                      <SlidersHorizontal size={14} />
+                      Filters
+                      {activeFilterCount > 0 ? (
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[9px] text-white">{activeFilterCount}</span>
+                      ) : null}
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56 bg-white p-2">
+                      <DropdownMenuLabel className="px-2 text-[10px] uppercase tracking-wider text-slate-400">Payroll filters</DropdownMenuLabel>
+                      <DropdownMenuSub>
+                        <DropdownMenuSubTrigger className="px-2 py-2 text-[11px] text-slate-700">
+                          Role <span className="ml-auto max-w-24 truncate text-[9px] text-slate-400">{roleFilter}</span>
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="w-48 bg-white p-1.5">
+                          {roles.map((role) => (
+                            <DropdownMenuItem key={role} onClick={() => setRoleFilter(role)} className="px-2 py-2 text-[11px]">
+                              {roleFilter === role ? <CheckCircle2 size={13} className="text-blue-600" /> : <span className="w-[13px]" />}
+                              {role}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                      {!isFullAccessRole ? (
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger className="px-2 py-2 text-[11px] text-slate-700">
+                            Department <span className="ml-auto max-w-20 truncate text-[9px] text-slate-400">{departmentFilter}</span>
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent className="w-52 bg-white p-1.5">
+                            {departments.map((department) => (
+                              <DropdownMenuItem key={department} onClick={() => setDepartmentFilter(department)} className="px-2 py-2 text-[11px]">
+                                {departmentFilter === department ? <CheckCircle2 size={13} className="text-blue-600" /> : <span className="w-[13px]" />}
+                                {department}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                      ) : null}
+                      {activeFilterCount > 0 ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => { setRoleFilter("All Roles"); setDepartmentFilter("All Departments"); }}
+                            className="px-2 py-2 text-[11px] text-blue-700"
+                          >
+                            <RotateCcw size={13} /> Clear filters
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
             </div>
@@ -1819,23 +1928,26 @@ export default function HRPayrollPage({
             {activeTab === "master" && (
               <div className="flex flex-col flex-1">
                 {/* Cycle action banner */}
-                <div data-tour="hr-payroll-cycle-actions" className="bg-linear-to-r from-slate-900 to-slate-800 p-4 flex flex-col sm:flex-row justify-between items-center px-8 gap-4">
-                  <div className="text-white">
-                    <p className="text-sm font-semibold">Prepare Payroll for {selectedMonth} {selectedYear}</p>
-                    <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-wider mt-0.5 flex items-center gap-2">
-                      Current Status:{" "}
-                      <span className={`px-2 py-0.5 rounded ${payrollStatus === "Pending" ? "bg-slate-700" : payrollStatus === "Prepared" ? "bg-amber-500/20 text-amber-300" : "bg-emerald-500 text-white"}`}>
+                <div data-tour="hr-payroll-cycle-actions" className="border-b border-blue-100 bg-blue-50/40 p-4 sm:p-5">
+                  <div className="mb-4 flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-[13px] font-pmedium text-slate-900">Run the {selectedMonth} {selectedYear} payroll cycle</p>
+                        <span className={`rounded-full border px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${payrollStatus === "Pending" ? "border-slate-200 bg-white text-slate-600" : payrollStatus === "Prepared" ? "border-amber-200 bg-amber-50 text-amber-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
                         {payrollStatus}
-                      </span>
-                    </p>
+                        </span>
+                      </div>
+                      <p className="mt-1 max-w-2xl text-[10px] leading-5 text-slate-500">
+                        1. Choose the pay period. 2. Review attendance, salaries, and adjustments below. 3. Lock the cycle and send the approved totals to Finance.
+                      </p>
                     {zeroNetPayrollEmployees > 0 && (
-                      <p className="mt-2 text-[10px] font-pmedium text-amber-300 uppercase tracking-wider">
-                        {zeroNetPayrollEmployees} employee(s) with zero net pay are hidden from finance handoff
+                      <p className="mt-1 text-[10px] font-pmedium text-amber-700">
+                        {zeroNetPayrollEmployees} employee(s) have zero net pay and will not be included in the Finance handoff.
                       </p>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div data-tour="hr-payroll-period" className="flex flex-wrap items-center gap-2">
 
                     {canConfigurePayrollTemplate && isIndiaWorkspace && !isLoading && (
                       <button
@@ -1846,33 +1958,23 @@ export default function HRPayrollPage({
                         title={statutoryEnabled
                           ? "PF/ESI/TDS are deducted automatically. Click to disable until your company is EPFO/ESIC-registered."
                           : "PF/ESI/TDS are currently disabled for this workspace. Click to enable."}
-                        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${statutoryEnabled ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}`}
+                        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-wider shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${statutoryEnabled ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}`}
                       >
                         <ShieldCheck size={13} />
                         Statutory (PF/ESI/TDS): {statutoryEnabled ? "On" : "Off"}
                       </button>
                     )}
 
-                    <div className="relative">
-                      <select
-                        className="min-w-[130px] cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-8 text-[10px] font-pmedium uppercase tracking-widest text-[#0F172A] shadow-sm outline-none hover:bg-slate-50"
-                        value={selectedMonth}
-                        onChange={(e) => setSelectedMonth(e.target.value)}
-                      >
-                        {PAYROLL_MONTH_NAMES.map((m) => <option key={m} value={m}>{m}</option>)}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    </div>
-                    <div className="relative">
-                      <select
-                        className="min-w-[90px] cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white py-2.5 pl-3 pr-8 text-[10px] font-pmedium uppercase tracking-widest text-[#0F172A] shadow-sm outline-none hover:bg-slate-50"
-                        value={selectedYear}
-                        onChange={(e) => setSelectedYear(e.target.value)}
-                      >
-                        {YEARS_LIST.map((y) => <option key={y} value={y}>{y}</option>)}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    </div>
+                    <label className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-wider text-slate-500 shadow-sm">
+                      <Calendar size={14} className="text-blue-600" />
+                      <span className="sr-only">Payroll month</span>
+                      <input
+                        type="month"
+                        value={selectedPeriodValue}
+                        onChange={(event) => handlePeriodChange(event.target.value)}
+                        className="bg-transparent text-[11px] font-pmedium text-slate-700 outline-none"
+                      />
+                    </label>
 
                     {canConfigurePayrollTemplate && !payrollData.settings?.payslipTemplateLocked && !isLoading && (
                       <button
@@ -1883,7 +1985,7 @@ export default function HRPayrollPage({
                         }}
                         className="inline-flex items-center gap-2 rounded-xl border border-blue-300/60 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-[#2563EB] shadow-lg shadow-slate-950/20 transition hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-300"
                       >
-                        <FileText size={14} /> Payroll Templates
+                        <FileText size={14} /> Choose payslip template
                       </button>
                     )}
                     {workspacePayslipTemplate && !isLoading && (
@@ -1903,27 +2005,27 @@ export default function HRPayrollPage({
                         onClick={() => openPayrollHandoffModal("prepare")}
                         disabled={payablePayrollEmployees.length === 0}
                         title={payablePayrollEmployees.length === 0 ? "Add a valid CTC and attendance data before preparing payroll." : undefined}
-                        className="px-6 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-xs hover:bg-blue-500 shadow-lg shadow-blue-900/50 transition-all flex items-center gap-2 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none"
+                        className="flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-[11px] font-pmedium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
                       >
-                        <Calculator size={14} /> PREPARE PAYROLL (LOCK DATA)
+                        <Calculator size={14} /> Review & lock payroll
                       </button>
                     )}
                     {payrollStatus === "Prepared" && (
                       <button
                         onClick={() => openPayrollHandoffModal("send")}
-                        className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-pmedium text-xs hover:bg-blue-500 shadow-lg shadow-blue-900/50 transition-all flex items-center gap-2 animate-pulse"
+                        className="flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-[11px] font-pmedium text-white shadow-sm transition hover:bg-blue-700"
                       >
-                        <Send size={14} /> SEND TO FINANCE
+                        <Send size={14} /> Send approved cycle to Finance
                       </button>
                     )}
                     {payrollStatus === "Sent to Finance" && (
-                      <div className="px-6 py-2.5 bg-emerald-500 text-white rounded-xl font-semibold text-xs flex items-center gap-2 shadow-lg shadow-emerald-900/40">
-                        <CheckCircle2 size={14} /> AWAITING FINANCE PROCESSING
+                      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-emerald-700">
+                        <CheckCircle2 size={14} /> With Finance for processing
                       </div>
                     )}
                     {payrollStatus === "Paid" && (
-                      <div className="px-6 py-2.5 bg-emerald-500 text-white rounded-xl font-semibold text-xs flex items-center gap-2 shadow-lg shadow-emerald-900/40">
-                        <CheckCircle2 size={14} /> PAYMENT COMPLETED
+                      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-emerald-700">
+                        <CheckCircle2 size={14} /> Payroll paid
                       </div>
                     )}
                     {(payrollStatus === "Sent to Finance" || payrollStatus === "Paid") && (
@@ -1940,226 +2042,78 @@ export default function HRPayrollPage({
                     )}
                   </div>
                 </div>
-
-                {/* Master table */}
-                <div className="overflow-x-auto flex-1">
-                  <table data-tour="hr-payroll-table" className="w-full min-w-[1120px] text-left font-pmedium">
-                    <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                      <tr>
-                        <th className="px-5 py-4">Emp ID</th>
-                        <th className="px-5 py-4">Employee</th>
-                        <th className="px-5 py-4">Role</th>
-                        <th className="px-5 py-4">Department</th>
-                        <th className="px-5 py-4 text-right">CTC & Monthly Salary</th>
-                        <th className="px-5 py-4 text-center">Attendance Base</th>
-                        <th className="px-5 py-4 text-right">Net Salary</th>
-                        <th className="px-5 py-4 text-center">Status</th>
-                        <th className="px-5 py-4 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {isLoading ? <MasterSkeletonRows /> : (
-                        filteredMaster.length > 0 ? (
-                          filteredMaster.map((emp) => (
-                            <tr key={emp.id} className={`group transition-colors hover:bg-slate-50/50 ${emp.isExcluded ? "opacity-50" : ""}`}>
-                              <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{emp.id || "--"}</td>
-                              <td className="px-5 py-4">
-                                <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                                  <UserCheck size={14} className="text-slate-400" />
-                                  {emp.name}
-                                  {emp.isExcluded && (
-                                    <span className="rounded-md border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[9px] font-pmedium uppercase tracking-wider text-slate-500">Excluded</span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="px-5 py-4 text-[11px] font-pmedium capitalize text-slate-600">{emp.role}</td>
-                              <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{emp.department}</td>
-                              <td className="px-5 py-4 text-right">
-                                <div className="font-pmedium text-slate-900 text-sm">
-                                  {formatCurrency(emp.salaryPackage?.annualCtc || emp.salaryPackage?.grossAnnual, emp.salaryPackage?.currency || payrollCurrency)}
-                                </div>
-                                <div className="mt-0.5 text-[10px] font-pmedium uppercase tracking-wider text-blue-600">
-                                  {formatCurrency(emp.salaryPackage?.monthlyCtc || emp.salaryPackage?.grossMonthly, emp.salaryPackage?.currency || payrollCurrency)} / month
-                                </div>
-                              </td>
-                              <td className="px-5 py-4">
-                                <div className="flex flex-col items-center justify-center text-xs">
-                                  <span className="font-pmedium text-slate-900">{emp.attendance?.workingDays} <span className="text-[10px] text-slate-400 font-pmedium uppercase">Working Days</span></span>
-                                  <span className="text-[10px] font-pmedium text-green-600 mt-0.5">{emp.attendance?.present} Present Days</span>
-                                  <span className="text-[10px] font-pmedium text-amber-600 mt-0.5">{emp.attendance?.halfDays || 0} Half Days</span>
-                                  <span className="text-[10px] font-pmedium text-red-500 mt-0.5">{emp.attendance?.absentDays ?? emp.attendance?.unpaidLeaves} Absent Days</span>
-                                </div>
-                              </td>
-                              <td className="px-5 py-4 text-right">
-                                <div className="font-pmedium text-slate-900 text-base">{formatCurrency(emp.financials?.netSalary, emp.financials?.currency || payrollCurrency)}</div>
-                                {(emp.financials?.benefits ?? 0) > 0 && <div className="text-[9px] font-pmedium text-indigo-600 uppercase tracking-wider mt-0.5">+ Benefits Added</div>}
-                                {(emp.financials?.hrBonus ?? 0) > 0 && <div className="text-[9px] font-pmedium text-green-600 uppercase tracking-wider mt-0.5">+ Manual Bonus</div>}
-                                {((emp.financials?.attendanceDeductions ?? 0) > 0 || (emp.financials?.hrDeductions ?? 0) > 0) && (
-                                  <div className="text-[9px] font-pmedium text-red-500 uppercase tracking-wider mt-0.5">- Deductions Applied</div>
-                                )}
-                              </td>
-                              <td className="px-5 py-4 text-center">
-                                {(() => {
-                                  const empPaymentStatus = String(emp.financials?.paymentStatus || emp.payment?.status || payrollStatus);
-                                  const normalized = empPaymentStatus.toLowerCase();
-                                  const cls = normalized === "paid"
-                                    ? "bg-emerald-50 text-emerald-600 border-emerald-200"
-                                    : normalized === "processing"
-                                      ? "bg-amber-50 text-amber-600 border-amber-200"
-                                      : getStatusBadge(payrollStatus);
-                                  return (
-                                    <span className={`inline-flex px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider border ${cls}`}>
-                                      {empPaymentStatus}
-                                    </span>
-                                  );
-                                })()}
-                              </td>
-                              <td className="px-5 py-4 text-center">
-                                <div className="flex items-center justify-center gap-1.5">
-                                  <button
-                                    onClick={() => setViewingEmployee({ ...(emp as EmployeePayrollData), isHistory: false })}
-                                    title="View breakdown"
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
-                                  >
-                                    <Eye size={15} strokeWidth={2.5} />
-                                  </button>
-                                  {payrollStatus === "Pending" && emp.profileId && (
-                                    <button
-                                      onClick={() => handleToggleExclude(emp.profileId as string, !emp.isExcluded)}
-                                      data-readonly-write
-                                      title={emp.isExcluded ? "Re-include in this cycle" : "Exclude from this cycle"}
-                                      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${emp.isExcluded ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100" : "bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600"}`}
-                                    >
-                                      {emp.isExcluded ? <UserPlus size={15} strokeWidth={2.5} /> : <UserX size={15} strokeWidth={2.5} />}
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan={9} className="px-5 py-16 text-center">
-                              <div className="mx-auto flex max-w-md flex-col items-center">
-                                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB]">
-                                  <User size={20} />
-                                </div>
-                                <p className="text-sm font-pmedium text-slate-800">
-                                  {ctcPayrollEmployees.length > 0 ? "No employees match these filters" : "No employees with CTC found"}
-                                </p>
-                                <p className="mt-1 text-xs font-pmedium leading-5 text-slate-500">
-                                  {ctcPayrollEmployees.length > 0
-                                    ? "Clear or change the search, department, and role filters."
-                                    : "Add an Annual CTC in Company Management before calculating payroll."}
-                                </p>
-                                {ctcPayrollEmployees.length === 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => navigate("/department-accesses/hr-department/company-management")}
-                                    className="mt-4 flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white transition-colors hover:bg-blue-700"
-                                  >
-                                    <Plus size={14} /> Open Company Management
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        )
-                      )}
-                    </tbody>
-                  </table>
                 </div>
+
+                <DataTable
+                  columns={masterColumns}
+                  rows={filteredMaster}
+                  rowKey={(employee) => employee.profileId || employee.id || employee.name || "employee"}
+                  loading={isLoading}
+                  emptyIcon={User}
+                  emptyText={ctcPayrollEmployees.length ? "No employees match the current search and filters." : "No employees with a salary package are ready for payroll."}
+                  tableTourId="hr-payroll-table"
+                  compact
+                  paginate
+                  stickyFirstColumn
+                  onRowClick={(employee) => setViewingEmployee({ ...employee, isHistory: false })}
+                  actions={(employee) => (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setViewingEmployee({ ...employee, isHistory: false })}
+                        title="Review payroll breakdown"
+                        aria-label={`Review ${employee.name || "employee"} payroll breakdown`}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 text-[9px] font-pmedium uppercase tracking-wider text-blue-700 transition hover:bg-blue-100"
+                      >
+                        <Eye size={13} /> Review
+                      </button>
+                      {payrollStatus === "Pending" && employee.profileId ? (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleExclude(employee.profileId as string, !employee.isExcluded)}
+                          data-readonly-write
+                          title={employee.isExcluded ? "Include in this cycle" : "Exclude from this cycle"}
+                          aria-label={employee.isExcluded ? `Include ${employee.name || "employee"}` : `Exclude ${employee.name || "employee"}`}
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${employee.isExcluded ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-700"}`}
+                        >
+                          {employee.isExcluded ? <UserPlus size={14} /> : <UserX size={14} />}
+                        </button>
+                      ) : null}
+                    </>
+                  )}
+                />
+
               </div>
             )}
 
             {/* Payroll History Tab */}
             {activeTab === "history" && (
-              <div className="overflow-x-auto flex-1">
-                    <table data-tour="hr-payroll-table" className="w-full min-w-[1120px] text-left font-pmedium">
-                      <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                        <tr>
-                          <th className="px-5 py-4">Month</th>
-                          <th className="px-5 py-4">Sent Date</th>
-                          <th className="px-5 py-4 text-right">Total Amount</th>
-                          <th className="px-5 py-4 text-center">Employees</th>
-                          <th className="px-5 py-4 text-center">Remaining</th>
-                          <th className="px-5 py-4 text-center">Paid</th>
-                          <th className="px-5 py-4 text-center">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100/60">
-                        {isLoading ? <HistorySkeletonRows /> : (
-                          payrollHistory.length > 0 ? (
-                            payrollHistory.map((record) => {
-                              const recordEmployees = Array.isArray(record.employees) ? record.employees : [];
-                              const paidCount = recordEmployees.filter((e) =>
-                                String(e.financials?.paymentStatus || e.payment?.status || "").toLowerCase() === "paid"
-                              ).length;
-                              const remainingCount = recordEmployees.filter((e) =>
-                                String(e.financials?.paymentStatus || e.payment?.status || "Pending").toLowerCase() !== "paid"
-                              ).length;
-                              const label = record.monthLabel || record.displayMonth || `Month ${record.month}`;
-
-                              return (
-                                <tr key={record.id} className="group transition-colors hover:bg-slate-50/50">
-                                  <td className="px-5 py-4">
-                                    <div className="flex items-center gap-3">
-                                      <div className="h-10 w-10 rounded-2xl bg-green-50 text-green-600 flex items-center justify-center shrink-0">
-                                        <History size={18} />
-                                      </div>
-                                      <div>
-                                        <div className="font-pmedium text-slate-900">{label} Payroll</div>
-                                        <div className="text-[10px] font-pmedium text-slate-500 uppercase tracking-wider mt-0.5">{record.status}</div>
-                                      </div>
-                                    </div>
-                                  </td>
-                                  <td className="px-5 py-4 text-sm font-pmedium text-slate-700">
-                                    {formatPayrollHistoryDate(record.sentToFinanceAt || record.processedOn, payrollTimeZone)}
-                                  </td>
-                                  <td className="px-5 py-4 text-right">
-                                    <div className="font-pmedium text-blue-600">
-                                      {formatCurrency(
-                                        Number(record.totalAmount || 0),
-                                        recordEmployees[0]?.financials?.currency || recordEmployees[0]?.salaryPackage?.currency || payrollCurrency,
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="px-5 py-4 text-center">
-                                    <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-[11px] font-pmedium text-slate-700">{record.totalEmployees}</span>
-                                  </td>
-                                  <td className="px-5 py-4 text-center">
-                                    <span className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-[11px] font-pmedium text-amber-700">{remainingCount}</span>
-                                  </td>
-                                  <td className="px-5 py-4 text-center">
-                                    <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-pmedium text-emerald-700">{paidCount}</span>
-                                  </td>
-                                  <td className="px-5 py-4 text-center">
-                                    <button
-                                      onClick={() => setViewingHistoryCycle(record)}
-                                      title="View payroll record"
-                                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
-                                    >
-                                      <Eye size={15} strokeWidth={2.5} />
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          ) : (
-                            <tr>
-                              <td colSpan={7} className="px-5 py-16 text-center font-pmedium text-slate-400">
-                                No payroll history is available yet.
-                              </td>
-                            </tr>
-                          )
-                        )}
-                      </tbody>
-                    </table>
+              <div className="flex-1">
+                <DataTable
+                  columns={historyColumns}
+                  rows={filteredHistory}
+                  rowKey={(record) => record.id || `${record.month || record.monthLabel}-${record.year || "cycle"}`}
+                  loading={isLoading}
+                  emptyIcon={History}
+                  emptyText={payrollHistory.length ? "No payroll cycles match the current search and filters." : "No payroll history is available yet."}
+                  tableTourId="hr-payroll-table"
+                  compact
+                  paginate
+                  onRowClick={setViewingHistoryCycle}
+                  actions={(record) => (
+                    <button
+                      type="button"
+                      onClick={() => setViewingHistoryCycle(record)}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 text-[9px] font-pmedium uppercase tracking-wider text-blue-700 transition hover:bg-blue-100"
+                    >
+                      <Eye size={13} /> Review
+                    </button>
+                  )}
+                />
                   </div>
             )}
           </div>
-        </div>
-      </PageFrame>
+      </PageShell>
 
       {/* Modals */}
       <PayrollTemplateModal

@@ -8,13 +8,19 @@ import {
   XCircle,
 } from "lucide-react";
 import PageFrame from "../../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import resourcePricingBannerImage from "../../../assets/coworking-banner.jpg";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
 import { getResources } from "../../../services/resources";
 import { getPricingPackages } from "../../../services/pricing-packages";
+import UnitScopeSelector from "../../../components/UnitScopeSelector";
+import useUnitReadScope from "../../../hooks/useUnitReadScope";
+import { tagUnitRows } from "../../../utils/unitScopeReads";
 
 type ResourceRecord = {
   resourceCategory?: string;
@@ -63,41 +69,6 @@ function ChartCard({ title, subtitle, dataTour, children }: { title: string; sub
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}>{icon}</div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">{label}</p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">{value}</p>
-        {sub ? <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p> : null}
-      </div>
-    </div>
-  );
-}
-
 export default function ResourcePricingDashboard() {
   const workspacePreferences = useWorkspacePreferences();
   const currency = (value: number) =>
@@ -107,20 +78,46 @@ export default function ResourcePricingDashboard() {
   const [packages, setPackages] = useState<PackageRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const { unitScope, setUnitScope, isFounder, reads } = useUnitReadScope();
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    Promise.all([getResources(), getPricingPackages()])
-      .then(([resourceResponse, packageResponse]) => {
+    const unitParams = (read: { workspaceId?: string }) =>
+      read.workspaceId ? { workspaceId: String(read.workspaceId) } : undefined;
+    Promise.allSettled(
+      reads.map((read) =>
+        Promise.all([getResources(unitParams(read)), getPricingPackages(unitParams(read))]),
+      ),
+    )
+      .then((results) => {
         if (cancelled) return;
-        setResources(resourceResponse?.data?.data?.resources || resourceResponse?.data?.resources || []);
-        setPackages(packageResponse?.data?.data?.packages || packageResponse?.data?.packages || []);
-        setLoadError("");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setLoadError("Resource and pricing data could not be loaded.");
+        const resourceRows: ResourceRecord[] = [];
+        const packageRows: PackageRecord[] = [];
+        results.forEach((result, index) => {
+          if (result.status !== "fulfilled") return;
+          const [resourceResponse, packageResponse] = result.value;
+          const unitName = reads[index]?.unitName;
+          resourceRows.push(
+            ...tagUnitRows(
+              resourceResponse?.data?.data?.resources || resourceResponse?.data?.resources || [],
+              unitName,
+            ),
+          );
+          packageRows.push(
+            ...tagUnitRows(
+              packageResponse?.data?.data?.packages || packageResponse?.data?.packages || [],
+              unitName,
+            ),
+          );
+        });
+        setResources(resourceRows);
+        setPackages(packageRows);
+        setLoadError(
+          results.some((result) => result.status === "rejected")
+            ? "Resource and pricing data could not be loaded."
+            : "",
+        );
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -128,7 +125,7 @@ export default function ResourcePricingDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, isFounder, reads.length]);
 
   const stats = useMemo(() => {
     const active = resources.filter((resource) => normalize(resource.status) === "active").length;
@@ -174,6 +171,66 @@ export default function ResourcePricingDashboard() {
     return prices.length ? prices.reduce((sum, value) => sum + value, 0) / prices.length : 0;
   }, [packages]);
 
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total resources",
+      value: resources.length,
+      note: "Every priced resource in the workspace",
+      badge: `${stats.active} active`,
+      progress: share(stats.active, resources.length),
+      icon: Monitor,
+      tone: "blue",
+    },
+    {
+      label: "Active resources",
+      value: stats.active,
+      note: "Available for booking or assignment",
+      badge: "Live",
+      progress: share(stats.active, resources.length),
+      icon: CheckCircle2,
+      tone: "emerald",
+    },
+    {
+      label: "Under maintenance",
+      value: stats.maintenance,
+      note: "Temporarily unavailable",
+      badge: stats.maintenance ? "Service" : "Clear",
+      progress: share(stats.maintenance, resources.length),
+      icon: AlertTriangle,
+      tone: "amber",
+    },
+    {
+      label: "Disabled resources",
+      value: stats.disabled,
+      note: "Removed from availability",
+      badge: stats.disabled ? "Offline" : "None",
+      progress: share(stats.disabled, resources.length),
+      icon: XCircle,
+      tone: "rose",
+    },
+    {
+      label: "Active packages",
+      value: stats.activePackages,
+      note: `${packages.length} total packages`,
+      badge: "Pricing",
+      progress: share(stats.activePackages, packages.length),
+      icon: Tag,
+      tone: "violet",
+    },
+    {
+      label: "Tenant packages assigned",
+      value: `${stats.assignedTenantPackages} / ${stats.tenantPackages}`,
+      note: "Tenant packages currently assigned to a company",
+      badge: "Tenants",
+      progress: share(stats.assignedTenantPackages, stats.tenantPackages),
+      icon: Users,
+      tone: "cyan",
+    },
+  ];
+
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
@@ -203,6 +260,11 @@ export default function ResourcePricingDashboard() {
                 maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
               }}
             />
+            {isFounder ? (
+              <div className="absolute right-4 top-4 z-10" data-tour="sales-resource-pricing-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              </div>
+            ) : null}
             <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
               <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
                 <span className="text-primary">Resource & Pricing</span> <span className="text-accent">Dashboard</span>
@@ -235,43 +297,46 @@ export default function ResourcePricingDashboard() {
         {isLoading ? (
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3">
             {Array.from({ length: 6 }, (_, key) => (
-              <div key={key} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />
+              <div key={key} className="h-[112px] animate-pulse rounded-2xl bg-slate-100" />
             ))}
           </div>
         ) : (
-          <div data-tour="resource-pricing-dashboard-stats" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3">
-            <StatTile icon={<Monitor size={20} />} label="Total resources" value={resources.length} sub="Every priced resource in the workspace" />
-            <StatTile icon={<CheckCircle2 size={20} />} label="Active resources" value={stats.active} sub="Available for booking or assignment" status="success" />
-            <StatTile icon={<AlertTriangle size={20} />} label="Under maintenance" value={stats.maintenance} sub="Temporarily unavailable" status={stats.maintenance ? "attention" : "success"} />
-            <StatTile icon={<XCircle size={20} />} label="Disabled resources" value={stats.disabled} sub="Removed from availability" status={stats.disabled ? "attention" : "success"} />
-            <StatTile icon={<Tag size={20} />} label="Active packages" value={stats.activePackages} sub={`${packages.length} total packages`} />
-            <StatTile icon={<Users size={20} />} label="Tenant packages assigned" value={`${stats.assignedTenantPackages} / ${stats.tenantPackages}`} sub="Tenant packages currently assigned to a company" />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="resource-pricing-dashboard-stats"
+              columns={3}
+              cards={metricCards}
+            />
           </div>
         )}
 
-        <div data-tour="resource-pricing-dashboard-modules" className="mb-6">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">Manage resources & pricing</p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">Open the full resource register or the tenant package list.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <DashboardModuleCard
-              icon={<Monitor size={19} />}
-              title="Resources"
-              route="/department-accesses/sales-department/resource-pricing/list"
-              state={{ tab: "resource" }}
-              description="Pricing, credits, and availability by category"
-              color="#2563EB"
-            />
-            <DashboardModuleCard
-              icon={<Tag size={19} />}
-              title="Tenant Packages"
-              route="/department-accesses/sales-department/resource-pricing/list"
-              state={{ tab: "tenant" }}
-              description="Membership and tenant package plans"
-              color="#7C3AED"
-            />
-          </div>
+        <div className="mb-6">
+          <ModuleGridSection
+            tourId="resource-pricing-dashboard-modules"
+            title="Manage resources & pricing"
+            description="Open the full resource register or the tenant package list."
+            columns={2}
+            items={[
+              {
+                icon: <Monitor size={19} />,
+                title: "Resources",
+                route: "/department-accesses/sales-department/resource-pricing/list",
+                state: { tab: "resource" },
+                description: "Pricing, credits, and availability by category",
+                color: "#2563EB",
+                meta: `${resources.length} resources`,
+              },
+              {
+                icon: <Tag size={19} />,
+                title: "Tenant Packages",
+                route: "/department-accesses/sales-department/resource-pricing/list",
+                state: { tab: "tenant" },
+                description: "Membership and tenant package plans",
+                color: "#7C3AED",
+                meta: `${packages.length} packages`,
+              },
+            ]}
+          />
         </div>
 
         {!isLoading ? (

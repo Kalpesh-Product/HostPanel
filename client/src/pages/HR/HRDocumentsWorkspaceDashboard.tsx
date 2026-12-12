@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Archive, CheckCircle2, FileCheck2, Files, FolderOpen, UserCheck, UserMinus, Users } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import documentsBannerImage from "@/assets/hr-documents-dashboard-banner.png";
 import { getEmployeeDocumentsVault } from "@/services/hr";
-import { DashboardBanner, DashboardSection, DashboardStatTile } from "../Administration/AdministrationModuleDashboardShared";
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
+import { tagUnitRows } from "@/utils/unitScopeReads";
+import { DashboardBanner, DashboardSection } from "../Administration/AdministrationModuleDashboardShared";
 
 type EmployeeRecord = Record<string, any>;
 type DocumentRecord = Record<string, any>;
@@ -29,35 +33,52 @@ export default function HRDocumentsWorkspaceDashboard() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const { unitScope, setUnitScope, isFounder, reads } = useHrUnitScope();
 
   useEffect(() => {
     let cancelled = false;
-    getEmployeeDocumentsVault()
-      .then((response) => {
+    setIsLoading(true);
+    Promise.allSettled(
+      reads.map((read) =>
+        getEmployeeDocumentsVault(
+          read.workspaceId ? { workspaceId: read.workspaceId } : undefined,
+        ),
+      ),
+    )
+      .then((results) => {
         if (cancelled) return;
-        const payload = response?.data?.data || response?.data || {};
-        const nextEmployees = Array.isArray(payload.employees) ? payload.employees : [];
-        const nextDocuments = Array.isArray(payload.documents)
-          ? payload.documents
-          : nextEmployees.flatMap((employee: EmployeeRecord) =>
-              Array.isArray(employee.documents)
-                ? employee.documents.map((document: DocumentRecord) => ({ ...document, employeeId: employee.employeeId || employee.id, employeeName: employee.fullName || employee.name, employeeDepartment: employee.department }))
-                : [],
-            );
-        setEmployees(nextEmployees);
-        setDocuments(nextDocuments);
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          setEmployees([]);
-          setDocuments([]);
-          setLoadError(error?.message || "Document vault data could not be refreshed just now.");
-        }
+        const units = results.map((result, index) => {
+          const payload =
+            result.status === "fulfilled"
+              ? result.value?.data?.data || result.value?.data || {}
+              : {};
+          const unitEmployees: EmployeeRecord[] = Array.isArray(payload.employees)
+            ? payload.employees
+            : [];
+          const unitDocuments: DocumentRecord[] = Array.isArray(payload.documents)
+            ? payload.documents
+            : unitEmployees.flatMap((employee: EmployeeRecord) =>
+                Array.isArray(employee.documents)
+                  ? employee.documents.map((document: DocumentRecord) => ({ ...document, employeeId: employee.employeeId || employee.id, employeeName: employee.fullName || employee.name, employeeDepartment: employee.department }))
+                  : [],
+              );
+          return {
+            unitName: reads[index]?.unitName,
+            employees: unitEmployees,
+            documents: unitDocuments,
+          };
+        });
+        setEmployees(units.flatMap((unit) => tagUnitRows(unit.employees, unit.unitName)));
+        setDocuments(units.flatMap((unit) => tagUnitRows(unit.documents, unit.unitName)));
+        setLoadError(
+          results.some((result) => result.status === "rejected")
+            ? "Document vault data could not be refreshed just now."
+            : "",
+        );
       })
       .finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [unitScope, isFounder, reads.length]);
 
   const stats = useMemo(() => {
     const activeEmployees = employees.filter((employee) => !inactiveStatuses.has(String(employee.statusKey || employee.status || "").toLowerCase()));
@@ -106,28 +127,49 @@ export default function HRDocumentsWorkspaceDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <DashboardBanner title="Documents" description="A live view of employee files, document coverage, vault activity, departments, and records that still need attention." tags={["Vault", "Employee Files", "Coverage", "Compliance"]} image={documentsBannerImage} moduleCount={2} />
+        <DashboardBanner title="Documents" description="A live view of employee files, document coverage, vault activity, departments, and records that still need attention." tags={["Vault", "Employee Files", "Coverage", "Compliance"]}           image={documentsBannerImage}
+          rightSlot={
+            isFounder ? (
+              <div data-tour="hr-documents-unit-scope">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  variant="banner"
+                />
+              </div>
+            ) : undefined
+          } moduleCount={2} />
         {loadError && !isLoading ? <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">{loadError}</div> : null}
         {isLoading ? <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 8 }, (_, index) => <div key={index} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />)}</div> : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile icon={<Files size={20} />} label="Total Documents" value={stats.documents} sub="Files stored in the employee vault" tone="blue" />
-            <DashboardStatTile icon={<Users size={20} />} label="Employees" value={stats.employees} sub="People represented in the vault" tone="cyan" />
-            <DashboardStatTile icon={<CheckCircle2 size={20} />} label="Active Employees" value={stats.activeEmployees} sub="Current employee records" tone="green" />
-            <DashboardStatTile icon={<UserMinus size={20} />} label="Inactive Employees" value={stats.inactiveEmployees} sub="Archived workforce records" tone="slate" />
-            <DashboardStatTile icon={<FileCheck2 size={20} />} label="With Documents" value={stats.employeesWithDocuments} sub="Employees with at least one file" tone="green" />
-            <DashboardStatTile icon={<Archive size={20} />} label="Missing Files" value={stats.missingDocuments} sub="Employees without uploaded files" tone="amber" />
-            <DashboardStatTile icon={<FolderOpen size={20} />} label="Departments" value={stats.departments} sub="Departments represented in the vault" tone="violet" />
-            <DashboardStatTile icon={<FileCheck2 size={20} />} label="Medical Files" value={stats.medical} sub="Medical certificates on record" tone="rose" />
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="hr-documents-stats"
+              columns={4}
+              cards={[
+                { label: "Total Documents", value: stats.documents, note: "Files stored in the employee vault", badge: "Vault", progress: stats.documents ? 100 : 0, icon: Files, tone: "blue" },
+                { label: "Employees", value: stats.employees, note: "People represented in the vault", badge: "People", progress: stats.employees ? 100 : 0, icon: Users, tone: "cyan" },
+                { label: "Active Employees", value: stats.activeEmployees, note: "Current employee records", badge: "Active", progress: stats.employees ? Math.round((stats.activeEmployees / stats.employees) * 100) : 0, icon: CheckCircle2, tone: "emerald" },
+                { label: "Inactive Employees", value: stats.inactiveEmployees, note: "Archived workforce records", badge: "Archived", progress: stats.employees ? Math.round((stats.inactiveEmployees / stats.employees) * 100) : 0, icon: UserMinus, tone: "slate" },
+                { label: "With Documents", value: stats.employeesWithDocuments, note: "Employees with at least one file", badge: "Covered", progress: stats.employees ? Math.round((stats.employeesWithDocuments / stats.employees) * 100) : 0, icon: FileCheck2, tone: "emerald" },
+                { label: "Missing Files", value: stats.missingDocuments, note: "Employees without uploaded files", badge: "Missing", progress: stats.employees ? Math.round((stats.missingDocuments / stats.employees) * 100) : 0, icon: Archive, tone: "amber" },
+                { label: "Departments", value: stats.departments, note: "Departments represented in the vault", badge: "Units", progress: 100, icon: FolderOpen, tone: "violet" },
+                { label: "Medical Files", value: stats.medical, note: "Medical certificates on record", badge: "Medical", progress: stats.documents ? Math.round((stats.medical / stats.documents) * 100) : 0, icon: FileCheck2, tone: "rose" },
+              ]}
+            />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Document vault modules</p>
-          <p className="mt-1 text-[10px] text-slate-500">Open the active or archived employee record set directly.</p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
-            <DashboardModuleCard icon={<UserCheck size={19} />} title="Active Employee Documents" route="/department-accesses/hr-department/documents/active-employees" description="Review files for employees currently active in the unit" color="#10B981" />
-            <DashboardModuleCard icon={<UserMinus size={19} />} title="Inactive Employee Documents" route="/department-accesses/hr-department/documents/inactive-employees" description="Access document records for inactive and terminated employees" color="#7C3AED" />
-          </div>
+          <ModuleGridSection
+            tourId="hr-documents-modules"
+            title="Document vault modules"
+            description="Open the active or archived employee record set directly."
+            columns={2}
+            items={[
+              { icon: <UserCheck size={19} />, title: "Active Employee Documents", route: "/department-accesses/hr-department/documents/active-employees", description: "Review files for employees currently active in the unit", color: "#10B981", meta: `${stats.activeEmployees} employees` },
+              { icon: <UserMinus size={19} />, title: "Inactive Employee Documents", route: "/department-accesses/hr-department/documents/inactive-employees", description: "Access document records for inactive and terminated employees", color: "#7C3AED", meta: `${stats.inactiveEmployees} employees` },
+            ]}
+          />
         </div>
 
         {!isLoading ? <>

@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  Search,
   Eye,
   X,
   Calendar,
@@ -10,8 +9,6 @@ import {
   XCircle,
   AlertCircle,
   User,
-  Building2,
-  ChevronDown,
   RefreshCw,
   Edit3,
   AlertTriangle,
@@ -22,6 +19,10 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
 import {
   getMyAttendance,
   getTeamAttendance,
@@ -1063,146 +1064,52 @@ export function AttendancePage() {
   }, [myRecords, allRecords]);
 
   /* ── Stats for tabs ── */
-  const tabCards = useMemo(() => {
+  const tabCards: MetricCard[] = useMemo(() => {
+    const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
     if (activeTab === "my-attendance") {
       const weeklyHours = myStats.weeklyHours;
       const weeklyHoursValue =
         weeklyHours?.targetHours != null
           ? `${weeklyHours.workedHours}/${weeklyHours.targetHours} hrs`
           : `${weeklyHours?.workedHours ?? 0} hrs`;
+      const total = myStats.total || 1;
+      const weeklyProgress = weeklyHours?.targetHours
+        ? shareOf(weeklyHours.workedHours, weeklyHours.targetHours)
+        : 100;
       return [
-        {
-          key: "present",
-          label: "Present",
-          value: myStats.present,
-          color: "emerald",
-          icon: CheckCircle2,
-        },
-        {
-          key: "absent",
-          label: "Absent",
-          value: myStats.absent,
-          color: "rose",
-          icon: XCircle,
-        },
-        {
-          key: "late",
-          label: "Late",
-          value: myStats.late,
-          color: "amber",
-          icon: AlertCircle,
-        },
-        {
-          key: "weekly-hours",
-          label: "Weekly Hours",
-          value: weeklyHoursValue,
-          color: "blue",
-          icon: Clock,
-        },
+        { key: "present", label: "Present", value: myStats.present, note: "Days present this period", badge: "Present", progress: shareOf(myStats.present, total), icon: CheckCircle2, tone: "emerald" },
+        { key: "absent", label: "Absent", value: myStats.absent, note: "Days absent this period", badge: myStats.absent ? "Action" : "Clear", progress: shareOf(myStats.absent, total), icon: XCircle, tone: "rose" },
+        { key: "late", label: "Late", value: myStats.late, note: "Late clock-ins this period", badge: myStats.late ? "Action" : "Clear", progress: shareOf(myStats.late, total), icon: AlertCircle, tone: "amber" },
+        { key: "weekly-hours", label: "Weekly Hours", value: weeklyHoursValue, note: "Hours worked this week", badge: "This week", progress: weeklyProgress, icon: Clock, tone: "blue" },
       ];
     }
     if (activeTab === "team-attendance") {
+      const total = teamStats.total || 1;
       return [
-        {
-          key: "present",
-          label: "Present Today",
-          value: teamStats.present,
-          color: "emerald",
-          icon: Users,
-        },
-        {
-          key: "absent",
-          label: "Absent",
-          value: teamStats.absent,
-          color: "rose",
-          icon: Users,
-        },
-        {
-          key: "late",
-          label: "Late",
-          value: teamStats.late,
-          color: "amber",
-          icon: AlertCircle,
-        },
-        {
-          key: "percentage",
-          label: "Attendance %",
-          value: `${teamStats.attendancePercentage}%`,
-          color: "blue",
-          icon: Calendar,
-        },
+        { key: "present", label: "Present Today", value: teamStats.present, note: "Team members present today", badge: "Present", progress: shareOf(teamStats.present, total), icon: Users, tone: "emerald" },
+        { key: "absent", label: "Absent", value: teamStats.absent, note: "Team members absent today", badge: teamStats.absent ? "Action" : "Clear", progress: shareOf(teamStats.absent, total), icon: Users, tone: "rose" },
+        { key: "late", label: "Late", value: teamStats.late, note: "Late clock-ins today", badge: teamStats.late ? "Action" : "Clear", progress: shareOf(teamStats.late, total), icon: AlertCircle, tone: "amber" },
+        { key: "percentage", label: "Attendance %", value: `${teamStats.attendancePercentage}%`, note: "Share of team present today", badge: "Rate", progress: teamStats.attendancePercentage, icon: Calendar, tone: "blue" },
       ];
     }
     if (activeTab === "corrections") {
-      const pending = correctionRecords.filter(
-        (r) => r.correction?.status === "pending",
-      ).length;
-      const approved = correctionRecords.filter(
-        (r) => r.correction?.status === "approved",
-      ).length;
-      const rejected = correctionRecords.filter(
-        (r) => r.correction?.status === "rejected",
-      ).length;
+      const pending = correctionRecords.filter((r) => r.correction?.status === "pending").length;
+      const approved = correctionRecords.filter((r) => r.correction?.status === "approved").length;
+      const rejected = correctionRecords.filter((r) => r.correction?.status === "rejected").length;
+      const total = correctionRecords.length || 1;
       return [
-        {
-          key: "total",
-          label: "Total Requests",
-          value: correctionRecords.length,
-          color: "slate",
-          icon: Calendar,
-        },
-        {
-          key: "pending",
-          label: "Pending Corrections",
-          value: pending,
-          color: "amber",
-          icon: Clock,
-        },
-        {
-          key: "approved",
-          label: "Approved",
-          value: approved,
-          color: "emerald",
-          icon: CheckCircle2,
-        },
-        {
-          key: "rejected",
-          label: "Rejected",
-          value: rejected,
-          color: "rose",
-          icon: XCircle,
-        },
+        { key: "total", label: "Total Requests", value: correctionRecords.length, note: "Every correction request on record", badge: "All", progress: 100, icon: Calendar, tone: "slate" },
+        { key: "pending", label: "Pending Corrections", value: pending, note: "Awaiting review", badge: pending ? "Action" : "Clear", progress: shareOf(pending, total), icon: Clock, tone: "amber" },
+        { key: "approved", label: "Approved", value: approved, note: "Corrections approved", badge: "Approved", progress: shareOf(approved, total), icon: CheckCircle2, tone: "emerald" },
+        { key: "rejected", label: "Rejected", value: rejected, note: "Corrections rejected", badge: rejected ? "Rejected" : "Clear", progress: shareOf(rejected, total), icon: XCircle, tone: "rose" },
       ];
     }
+    const total = allRecords.length || 1;
     return [
-      {
-        key: "total",
-        label: "Total",
-        value: allRecords.length,
-        color: "slate",
-        icon: Calendar,
-      },
-      {
-        key: "present",
-        label: "Present",
-        value: teamStats.present,
-        color: "emerald",
-        icon: CheckCircle2,
-      },
-      {
-        key: "absent",
-        label: "Absent",
-        value: teamStats.absent,
-        color: "rose",
-        icon: XCircle,
-      },
-      {
-        key: "late",
-        label: "Late",
-        value: teamStats.late,
-        color: "amber",
-        icon: AlertCircle,
-      },
+      { key: "total", label: "Total", value: allRecords.length, note: "Every record in view", badge: "All", progress: 100, icon: Calendar, tone: "slate" },
+      { key: "present", label: "Present", value: teamStats.present, note: "Present in view", badge: "Present", progress: shareOf(teamStats.present, total), icon: CheckCircle2, tone: "emerald" },
+      { key: "absent", label: "Absent", value: teamStats.absent, note: "Absent in view", badge: teamStats.absent ? "Action" : "Clear", progress: shareOf(teamStats.absent, total), icon: XCircle, tone: "rose" },
+      { key: "late", label: "Late", value: teamStats.late, note: "Late in view", badge: teamStats.late ? "Action" : "Clear", progress: shareOf(teamStats.late, total), icon: AlertCircle, tone: "amber" },
     ];
   }, [activeTab, myStats, teamStats, allRecords, correctionRecords]);
 
@@ -1295,31 +1202,107 @@ export function AttendancePage() {
     );
   }
 
+  const selectClass =
+    "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
+
+  const myAttendanceColumns: DataColumn<AttendanceRecord>[] = [
+    { key: "date", header: "Date", render: (record) => <span className="font-pmedium text-slate-900">{formatDateDMY(record.date)}</span> },
+    { key: "checkIn", header: "Check In", render: (record) => <span className="font-pmedium text-slate-700">{getTimeDisplay(record.checkIn)}</span> },
+    { key: "checkOut", header: "Check Out", render: (record) => <span className="font-pmedium text-slate-700">{getTimeDisplay(record.checkOut)}</span> },
+    { key: "status", header: "Status", render: (record) => getStatusBadge(record.status) },
+    {
+      key: "workingHours",
+      header: "Working Hours",
+      render: (record) => (
+        <span className="font-pmedium text-slate-700">
+          {formatDuration(
+            record.totalHours || record.workingHours
+              ? Number(record.totalHours || record.workingHours)
+              : undefined,
+          )}
+        </span>
+      ),
+    },
+  ];
+
+  const teamAttendanceColumns: DataColumn<TeamMemberAttendance>[] = [
+    { key: "employeeId", header: "Emp ID", render: (record) => <span className="text-[11px] font-pmedium text-slate-700">{record.employeeId || "--"}</span> },
+    {
+      key: "employee",
+      header: "Employee",
+      render: (record) => (
+        <div className="font-pmedium text-slate-900 flex items-center gap-2">
+          <User size={14} className="text-slate-400" />
+          {record.employeeName || "Unknown"}
+        </div>
+      ),
+    },
+    { key: "role", header: "Role", render: (record) => <span className="font-pmedium text-slate-600">{formatRoleLabel(record.employeeRole)}</span> },
+    { key: "department", header: "Department", render: (record) => <span className="font-pmedium text-slate-600">{record.department || "--"}</span> },
+    { key: "date", header: "Date", render: (record) => <span className="font-pmedium text-slate-700">{formatDateDMY(record.date)}</span> },
+    { key: "checkIn", header: "Check In", render: (record) => <span className="font-pmedium text-slate-700">{getTimeDisplay(record.checkIn)}</span> },
+    { key: "checkOut", header: "Check Out", render: (record) => <span className="font-pmedium text-slate-700">{getTimeDisplay(record.checkOut)}</span> },
+    { key: "status", header: "Status", render: (record) => getStatusBadge(record.status) },
+  ];
+
+  const correctionColumns: DataColumn<AttendanceRecord>[] = [
+    {
+      key: "employee",
+      header: "Employee",
+      render: (record) => (
+        <div className="font-pmedium text-slate-900 flex items-center gap-2">
+          <User size={14} className="text-slate-400" />
+          {record.employeeName || profile.name}
+        </div>
+      ),
+    },
+    { key: "attendanceDate", header: "Attendance Date", render: (record) => <span className="text-slate-700 font-pmedium">{formatDateDMY(record.date)}</span> },
+    { key: "submittedOn", header: "Submitted On", render: (record) => <span className="text-slate-500 font-pmedium">{formatDateDMY(record.correction?.requestedAt)}</span> },
+    { key: "type", header: "Type", render: (record) => <span className="font-pmedium text-slate-700 capitalize">{record.correction?.type?.replace(/_/g, " ") || "--"}</span> },
+    {
+      key: "current",
+      header: "Current",
+      render: (record) => (
+        <span className="text-slate-500 text-[11px]">
+          {record.correction?.originalCheckIn ? `In: ${formatTime12b(record.correction.originalCheckIn)}` : ""}
+          {record.correction?.originalCheckOut ? ` Out: ${formatTime12b(record.correction.originalCheckOut)}` : ""}
+        </span>
+      ),
+    },
+    {
+      key: "requested",
+      header: "Requested",
+      render: (record) => (
+        <span className="text-[#2563EB] font-pmedium text-[11px]">
+          {record.correction?.requestedCheckIn ? `In: ${formatTime12b(record.correction.requestedCheckIn)}` : ""}
+          {record.correction?.requestedCheckOut ? ` Out: ${formatTime12b(record.correction.requestedCheckOut)}` : ""}
+        </span>
+      ),
+    },
+    { key: "status", header: "Status", render: (record) => getStatusBadge(record.correction?.status) },
+  ];
+
   /* ── Render ── */
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          {/* HEADER */}
-          <div data-tour="attendance-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {fixedAttendanceModule
-                  ? attendanceModuleTitle
-                  : "Attendance Management"}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {fixedAttendanceModule
-                  ? attendanceModuleDescription
-                  : "Track attendance, manage corrections, and view team availability."}
-              </p>
-            </div>
-            {isFounderScope ? (
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="attendance-header"
+          icon={Calendar}
+          title={fixedAttendanceModule ? attendanceModuleTitle : "Attendance Management"}
+          subtitle={
+            fixedAttendanceModule
+              ? attendanceModuleDescription
+              : "Track attendance, manage corrections, and view team availability."
+          }
+          actions={
+            isFounderScope ? (
               <div data-tour="attendance-unit-scope">
                 <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
               </div>
-            ) : null}
-          </div>
+            ) : null
+          }
+        />
 
           {errorMessage ? (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600 flex items-center gap-2">
@@ -1408,47 +1391,7 @@ export function AttendancePage() {
           )}
 
           {/* STAT CARDS */}
-          <div
-            data-tour="attendance-summary"
-            className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0"
-          >
-            {tabCards.map((card) => {
-              const Icon = card.icon;
-              const colorMap: Record<string, string> = {
-                emerald: "border-l-emerald-500 bg-emerald-50 text-emerald-600",
-                rose: "border-l-rose-500 bg-rose-50 text-rose-600",
-                amber: "border-l-amber-500 bg-amber-50 text-amber-600",
-                blue: "border-l-blue-500 bg-blue-50 text-blue-600",
-                slate: "border-l-slate-500 bg-slate-50 text-slate-600",
-              };
-              const iconBg = colorMap[card.color]
-                ? `bg-${card.color}-50 text-${card.color}-600`
-                : "bg-slate-50 text-slate-600";
-              const labelColor = colorMap[card.color]
-                ? `text-${card.color}-600`
-                : "text-slate-400";
-              return (
-                <div
-                  key={card.key}
-                  className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-${card.color}-500`}
-                >
-                  <div className="min-w-0">
-                    <p
-                      className={`text-[10px] font-pmedium ${labelColor} uppercase tracking-widest mb-1`}
-                    >
-                      {card.label}
-                    </p>
-                    <p className="text-[15px] font-pmedium text-slate-900">
-                      {card.value}
-                    </p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconBg}`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid tourId="attendance-summary" columns={4} cards={tabCards} />
 
           {/* CLOCK IN/OUT CARD — my attendance only; team/corrections don't clock anyone in */}
           {activeTab === "my-attendance" && (
@@ -1498,366 +1441,198 @@ export function AttendancePage() {
             </div>
           )}
 
-          {/* DATA PANEL */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-            {/* Toolbar */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col gap-3 sm:gap-4 bg-slate-50/50">
-              <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4">
-                {/* LEFT: sub-tabs, standard across every tab */}
-                <div
-                  data-tour="attendance-status-filters"
-                  className="flex items-center gap-1.5 flex-wrap overflow-x-auto [&::-webkit-scrollbar]:hidden"
+          {/* TAB: My Attendance */}
+          {activeTab === "my-attendance" && (
+            <DataTable
+              tableTourId="attendance-table"
+              searchTourId="attendance-search"
+              columns={myAttendanceColumns}
+              rows={visibleMyRecords}
+              rowKey={(record) => String(record.recordId || record.id || record.date)}
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search employee..."
+              emptyText="No completed clock-ins for this month yet."
+              filters={
+                <>
+                  <select
+                    data-tour="attendance-status-filters"
+                    value={subTab}
+                    onChange={(e) => setSubTab(e.target.value)}
+                    aria-label="Filter by status"
+                    className={selectClass}
+                  >
+                    {subTabs.map((status) => (
+                      <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>
+                    ))}
+                  </select>
+                  <select
+                    data-tour="attendance-month-select"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    aria-label="Select month"
+                    className={selectClass}
+                  >
+                    {monthOptions().map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              toolbarActions={
+                <button
+                  data-tour="attendance-view-month"
+                  onClick={() => handleViewMonth(selectedMonth)}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-600 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
                 >
-                  {subTabs.map((status) => (
-                    <button
-                      key={status}
-                      type="button"
-                      onClick={() => setSubTab(status)}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${subTab === status ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}
-                    >
-                      {status.charAt(0).toUpperCase() + status.slice(1)}
-                    </button>
-                  ))}
-                </div>
+                  <Calendar size={13} /> View Month
+                </button>
+              }
+              actions={(record) => (
+                <>
+                  <button
+                    onClick={() => handleViewDay(record.date || "")}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all text-[10px] font-pmedium uppercase tracking-wider"
+                    title="View Timeline & Calculations"
+                  >
+                    <Eye size={13} strokeWidth={2.5} />
+                  </button>
+                  <button
+                    onClick={() => handleOpenCorrectionForm(record)}
+                    disabled={
+                      record.correction?.status === "pending" ||
+                      record.correction?.status === "approved"
+                    }
+                    className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all disabled:opacity-40 disabled:hover:bg-slate-100 disabled:hover:text-slate-600 disabled:cursor-not-allowed"
+                    title={
+                      record.correction?.status === "pending"
+                        ? "A correction request is already pending review"
+                        : record.correction?.status === "approved"
+                          ? "This day has an approved correction"
+                          : "Request Correction"
+                    }
+                  >
+                    <Edit3 size={15} strokeWidth={2.5} />
+                  </button>
+                </>
+              )}
+            />
+          )}
 
-                {/* RIGHT: month dropdown, always immediately before search */}
-                <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                  <div className="relative">
-                    <Calendar
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]"
-                      size={13}
-                    />
+          {/* TAB: Team Attendance */}
+          {activeTab === "team-attendance" && (
+            <DataTable
+              tableTourId="attendance-table"
+              searchTourId="attendance-search"
+              columns={teamAttendanceColumns}
+              rows={filteredTeamRecords}
+              rowKey={(record) => String(record.userId || record.employeeId || record.employeeName)}
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search employee..."
+              emptyText="No team records found."
+              filters={
+                <>
+                  <select
+                    data-tour="attendance-status-filters"
+                    value={subTab}
+                    onChange={(e) => setSubTab(e.target.value)}
+                    aria-label="Filter by status"
+                    className={selectClass}
+                  >
+                    {subTabs.map((status) => (
+                      <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>
+                    ))}
+                  </select>
+                  <select
+                    data-tour="attendance-month-select"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    aria-label="Select month"
+                    className={selectClass}
+                  >
+                    {monthOptions().map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                  {allDepartments.length > 0 && (
                     <select
-                      data-tour="attendance-month-select"
-                      value={selectedMonth}
-                      onChange={(e) => setSelectedMonth(e.target.value)}
-                      className="pl-9 pr-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[140px]"
+                      data-tour="attendance-department-filter"
+                      value={departmentFilter}
+                      onChange={(e) => setDepartmentFilter(e.target.value)}
+                      aria-label="Filter by department"
+                      className={selectClass}
                     >
-                      {monthOptions().map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
+                      <option value="All">All Depts</option>
+                      {allDepartments.map((d: string) => (
+                        <option key={d} value={d}>{d}</option>
                       ))}
                     </select>
-                    {/* <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none" size={11} /> */}
-                  </div>
-                  {activeTab === "my-attendance" && (
-                    <button
-                      data-tour="attendance-view-month"
-                      onClick={() => handleViewMonth(selectedMonth)}
-                      className="px-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest transition-colors flex items-center gap-1.5 shadow-sm"
-                    >
-                      <Calendar size={13} /> View Month
-                    </button>
                   )}
-                  <div className="relative flex-1 min-w-[180px]">
-                    <Search
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={15}
-                    />
-                    <input
-                      data-tour="attendance-search"
-                      type="text"
-                      placeholder="Search employee..."
-                      className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-                  {activeTab === "team-attendance" &&
-                    allDepartments.length > 0 && (
-                      <div className="relative">
-                        <Building2
-                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]"
-                          size={13}
-                        />
-                        <select
-                          data-tour="attendance-department-filter"
-                          className="pl-9 pr-8 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[120px]"
-                          value={departmentFilter}
-                          onChange={(e) => setDepartmentFilter(e.target.value)}
-                        >
-                          <option value="All">All Depts</option>
-                          {allDepartments.map((d: string) => (
-                            <option key={d} value={d}>
-                              {d}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                </div>
-              </div>
-            </div>
-
-            {/* Content */}
-            <div className="flex-1 overflow-x-auto">
-              {/* TAB: My Attendance */}
-              {activeTab === "my-attendance" && (
-                <table
-                  data-tour="attendance-table"
-                  className="w-full text-left min-w-[700px]"
+                </>
+              }
+              actions={(record) => (
+                <button
+                  onClick={() => handleViewEmployee(record.userId, record.employeeName, record.department)}
+                  className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
+                  title="View Details"
                 >
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4">Date</th>
-                      <th className="px-5 py-4">Check In</th>
-                      <th className="px-5 py-4">Check Out</th>
-                      <th className="px-5 py-4">Status</th>
-                      <th className="px-5 py-4">Working Hours</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {visibleMyRecords.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={6}
-                          className="text-center py-16 text-slate-400 font-pmedium"
-                        >
-                          No completed clock-ins for this month yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      visibleMyRecords.map((record, idx) => (
-                        <tr
-                          key={record.recordId || record.id || idx}
-                          className="hover:bg-slate-50/50 transition-colors group"
-                        >
-                          <td className="px-5 py-4 font-pmedium text-slate-900">
-                            {formatDateDMY(record.date)}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-700">
-                            {getTimeDisplay(record.checkIn)}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-700">
-                            {getTimeDisplay(record.checkOut)}
-                          </td>
-                          <td className="px-5 py-4">
-                            {getStatusBadge(record.status)}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-700">
-                            {formatDuration(
-                              record.totalHours || record.workingHours
-                                ? Number(
-                                    record.totalHours || record.workingHours,
-                                  )
-                                : undefined,
-                            )}
-                          </td>
-                          <td className="px-5 py-4 text-center">
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                onClick={() => handleViewDay(record.date || "")}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all text-[10px] font-pmedium uppercase tracking-wider"
-                                title="View Timeline & Calculations"
-                              >
-                                <Eye size={13} strokeWidth={2.5} />
-                              </button>
-                              <button
-                                onClick={() => handleOpenCorrectionForm(record)}
-                                disabled={
-                                  record.correction?.status === "pending" ||
-                                  record.correction?.status === "approved"
-                                }
-                                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all disabled:opacity-40 disabled:hover:bg-slate-100 disabled:hover:text-slate-600 disabled:cursor-not-allowed"
-                                title={
-                                  record.correction?.status === "pending"
-                                    ? "A correction request is already pending review"
-                                    : record.correction?.status === "approved"
-                                      ? "This day has an approved correction"
-                                      : "Request Correction"
-                                }
-                              >
-                                <Edit3 size={15} strokeWidth={2.5} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                  <Eye size={15} strokeWidth={2.5} />
+                </button>
               )}
+            />
+          )}
 
-              {/* TAB: Team Attendance */}
-              {activeTab === "team-attendance" && (
-                <table
-                  data-tour="attendance-table"
-                  className="w-full text-left min-w-[800px]"
+          {/* TAB: Corrections */}
+          {activeTab === "corrections" && (
+            <DataTable
+              tableTourId="attendance-table"
+              searchTourId="attendance-search"
+              columns={correctionColumns}
+              rows={correctionRecords}
+              rowKey={(record) => String(record.recordId || record.id || `${record.userId}-${record.date}`)}
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search employee..."
+              emptyText="No correction requests found."
+              filters={
+                <>
+                  <select
+                    data-tour="attendance-status-filters"
+                    value={subTab}
+                    onChange={(e) => setSubTab(e.target.value)}
+                    aria-label="Filter by status"
+                    className={selectClass}
+                  >
+                    {subTabs.map((status) => (
+                      <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>
+                    ))}
+                  </select>
+                  <select
+                    data-tour="attendance-month-select"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    aria-label="Select month"
+                    className={selectClass}
+                  >
+                    {monthOptions().map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              actions={(record) => (
+                <button
+                  onClick={() => setViewingCorrection(record)}
+                  className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
+                  title="View Correction"
                 >
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4">Emp ID</th>
-                      <th className="px-5 py-4">Employee</th>
-                      <th className="px-5 py-4">Role</th>
-                      <th className="px-5 py-4">Department</th>
-                      <th className="px-5 py-4">Date</th>
-                      <th className="px-5 py-4">Check In</th>
-                      <th className="px-5 py-4">Check Out</th>
-                      <th className="px-5 py-4">Status</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredTeamRecords.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={9}
-                          className="text-center py-16 text-slate-400 font-pmedium"
-                        >
-                          No team records found.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredTeamRecords.map((record, idx) => (
-                        <tr
-                          key={record.userId || idx}
-                          className="hover:bg-slate-50/50 transition-colors group"
-                        >
-                          <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">
-                            {record.employeeId || "--"}
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="font-pmedium text-slate-900 flex items-center gap-2">
-                              <User size={14} className="text-slate-400" />
-                              {record.employeeName || "Unknown"}
-                            </div>
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-600">
-                            {formatRoleLabel(record.employeeRole)}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-600">
-                            {record.department || "--"}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-700">
-                            {formatDateDMY(record.date)}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-700">
-                            {getTimeDisplay(record.checkIn)}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-700">
-                            {getTimeDisplay(record.checkOut)}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium">
-                            {getStatusBadge(record.status)}
-                          </td>
-                          <td className="px-5 py-4 text-center">
-                            <button
-                              onClick={() =>
-                                handleViewEmployee(
-                                  record.userId,
-                                  record.employeeName,
-                                  record.department,
-                                )
-                              }
-                              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all mx-auto block"
-                              title="View Details"
-                            >
-                              <Eye size={15} strokeWidth={2.5} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                  <Eye size={15} strokeWidth={2.5} />
+                </button>
               )}
-
-              {/* TAB: Corrections */}
-              {activeTab === "corrections" && (
-                <table
-                  data-tour="attendance-table"
-                  className="w-full text-left min-w-[800px]"
-                >
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      {/* <th className="px-5 py-4">Emp ID</th> */}
-                      <th className="px-5 py-4">Employee</th>
-                      <th className="px-5 py-4">Attendance Date</th>
-                      <th className="px-5 py-4">Submitted On</th>
-                      <th className="px-5 py-4">Type</th>
-                      <th className="px-5 py-4">Current</th>
-                      <th className="px-5 py-4">Requested</th>
-                      <th className="px-5 py-4">Status</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {correctionRecords.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={8}
-                          className="text-center py-16 text-slate-400 font-pmedium"
-                        >
-                          No correction requests found.
-                        </td>
-                      </tr>
-                    ) : (
-                      correctionRecords.map((record, idx) => (
-                        <tr
-                          key={record.recordId || record.id || idx}
-                          className="hover:bg-slate-50/50 transition-colors group"
-                        >
-                          {/* <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{record.employeeId || '--'}</td> */}
-                          <td className="px-5 py-4">
-                            <div className="font-pmedium text-slate-900 flex items-center gap-2">
-                              <User size={14} className="text-slate-400" />
-                              {record.employeeName || profile.name}
-                            </div>
-                          </td>
-                          <td className="px-5 py-4 text-slate-700 font-pmedium">
-                            {formatDateDMY(record.date)}
-                          </td>
-                          <td className="px-5 py-4 text-slate-500 font-pmedium">
-                            {formatDateDMY(record.correction?.requestedAt)}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-700 capitalize">
-                            {record.correction?.type?.replace(/_/g, " ") ||
-                              "--"}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-700">
-                            <span className="text-slate-500 text-[11px]">
-                              {record.correction?.originalCheckIn
-                                ? `In: ${formatTime12b(record.correction.originalCheckIn)}`
-                                : ""}
-                              {record.correction?.originalCheckOut
-                                ? ` Out: ${formatTime12b(record.correction.originalCheckOut)}`
-                                : ""}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className="text-[#2563EB] font-pmedium text-[11px]">
-                              {record.correction?.requestedCheckIn
-                                ? `In: ${formatTime12b(record.correction.requestedCheckIn)}`
-                                : ""}
-                              {record.correction?.requestedCheckOut
-                                ? ` Out: ${formatTime12b(record.correction.requestedCheckOut)}`
-                                : ""}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4">
-                            {getStatusBadge(record.correction?.status)}
-                          </td>
-                          <td className="px-5 py-4 text-center">
-                            <button
-                              onClick={() => setViewingCorrection(record)}
-                              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all mx-auto block"
-                              title="View Correction"
-                            >
-                              <Eye size={15} strokeWidth={2.5} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </div>
-        </div>
-      </PageFrame>
+            />
+          )}
+      </PageShell>
 
       {/* ── MODALS ── */}
 
@@ -2590,6 +2365,6 @@ export function AttendancePage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 }

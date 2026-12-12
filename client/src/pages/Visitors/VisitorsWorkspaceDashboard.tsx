@@ -461,11 +461,13 @@ export default function VisitorsWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <MetricCardGrid
-            cards={metricCards}
-            columns={4}
-            tourId="visitors-dashboard-stats"
-          />
+          <div className="mb-6">
+            <MetricCardGrid
+              cards={metricCards}
+              columns={4}
+              tourId="visitors-dashboard-stats"
+            />
+          </div>
         )}
         <ModuleGridSection
           tourId="visitors-dashboard-modules"

@@ -25,11 +25,24 @@ import { getOrganizationOverview } from "../../../services/organization";
 import { downloadReportFile } from "../../../utils/report-download";
 import { toast } from "sonner";
 import PageFrame from "../../../components/Pages/PageFrame";
+import PageShell from "../../../components/page/PageShell";
+import ModuleHeader from "../../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import DataTable from "../../../components/page/DataTable";
 import { getWorkspacePlan, isDepartmentAllowedForPlan } from "../../../utils/workspacePlanAccess";
 import { SalesArchitectureSkeleton } from "../../../components/ui/SalesPageSkeletons";
+import UnitScopeSelector from "../../../components/UnitScopeSelector";
+import useUnitReadScope from "../../../hooks/useUnitReadScope";
+import { tagUnitRows } from "../../../utils/unitScopeReads";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
 import { getCafeTables } from "../../../services/cafe";
+
+const selectClass =
+  "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
+
+// Share of a row's first/primary metric, 0-100, for MetricCardGrid's progress bar.
+const shareOf = (value: number, total: number) => (total ? Math.round((value / total) * 100) : 0);
 
 // sessionStorage only — see client/src/lib/auth-session.ts for why localStorage
 // (shared across tabs) must not be used as a fallback for the cached user.
@@ -205,14 +218,6 @@ const toneFor = (r = {}, isPackageLocked = false) => {
   if (stayCats.has(r.resourceCategory)) return ["bg-emerald-50 border-emerald-200 text-emerald-700", "bg-green-50 border-green-300", "Stay Inventory", "text-emerald-600"];
   if (bookingOnlyCats.has(r.resourceCategory)) return ["bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700", "bg-fuchsia-50 border-fuchsia-200", "Booking", "text-fuchsia-600"];
   return ["bg-emerald-50 border-emerald-200 text-emerald-700", "bg-green-50 border-green-300", "Available", "text-emerald-600"];
-};
-
-// Stat card text takes the card's accent color (parsed from its iconClass,
-// e.g. "bg-emerald-50 text-emerald-600"). Cards without an accent color
-// default to slate-600 grey.
-const statTextClassFor = (iconClass = "") => {
-  const m = String(iconClass || "").match(/text-[a-z]+-\d+/);
-  return m ? m[0] : "text-slate-600";
 };
 
 const matchesSearch = (r = {}, q = "") => {
@@ -402,6 +407,9 @@ export default function SalesArchitecturePage({
 }: {
   modulePage?: SalesArchitectureModulePage;
 } = {}) {
+  const { unitScope, setUnitScope, isFounder, reads, scopeParams } =
+    useUnitReadScope();
+  const unitCount = reads.length;
     const [searchParams] = useSearchParams();
     const location = useLocation();
     const navigate = useNavigate();
@@ -523,12 +531,47 @@ export default function SalesArchitecturePage({
     let alive = true;
     (async () => {
       try {
-        const [rRes, tRes, oRes, voRes, seatRes, cafeTablesRes] = await Promise.allSettled([
-          getResources(), getTenantCompanies(), getOrganizationOverview(axiosPrivate), getVirtualOffices({ page: 1, limit: 200 }), getResourceSeatAssignments(), getCafeTables(),
+        const unitParams = (read: { workspaceId?: string }) =>
+          read.workspaceId ? { workspaceId: String(read.workspaceId) } : undefined;
+        const results = await Promise.allSettled([
+          ...reads.map((read) => getResources(unitParams(read))),
+          getTenantCompanies({ page: 1, limit: 100, ...scopeParams }),
+          getOrganizationOverview(axiosPrivate, scopeParams.unitScope),
+          ...reads.map((read) =>
+            getVirtualOffices({
+              page: 1,
+              limit: 200,
+              ...(read.workspaceId ? { workspaceId: String(read.workspaceId) } : {}),
+            }),
+          ),
+          ...reads.map((read) => getResourceSeatAssignments(unitParams(read))),
+          getCafeTables(scopeParams),
         ]);
         if (!alive) return;
+        let cursor = 0;
+        const take = () => {
+          const slice = results.slice(cursor, cursor + unitCount);
+          cursor += unitCount;
+          return slice;
+        };
+        const mergeRows = (subset: typeof results, mapFn: (value: any) => any[]) =>
+          subset.flatMap((result, index) =>
+            result.status === "fulfilled"
+              ? tagUnitRows(mapFn(result.value), reads[index]?.unitName)
+              : [],
+          );
 
-        const rawResources = rRes.status === "fulfilled" ? (rRes.value?.data?.data?.resources || rRes.value?.data?.resources || []) : [];
+        const resourceSubset = take();
+        const tRes = results[cursor++];
+        const oRes = results[cursor++];
+        const virtualOfficeSubset = take();
+        const seatSubset = take();
+        const cafeTablesRes = results[cursor++];
+
+        const rawResources = mergeRows(
+          resourceSubset,
+          (value) => value?.data?.data?.resources || value?.data?.resources || [],
+        );
         const cafePayload = cafeTablesRes.status === "fulfilled" ? (cafeTablesRes.value?.data?.data ?? cafeTablesRes.value?.data ?? []) : [];
         const cafeTables = Array.isArray(cafePayload) ? cafePayload.map(normalizeCafeTable) : [];
         const nextResources = [
@@ -536,8 +579,10 @@ export default function SalesArchitecturePage({
           ...cafeTables,
         ];
 
-        const seatGroups = seatRes.status === "fulfilled" ? (seatRes.value?.data?.data || {}) : {};
-        setSeatAssignmentGroups({ tenant: seatGroups.tenant || [], department: seatGroups.department || [] });
+        setSeatAssignmentGroups({
+          tenant: mergeRows(seatSubset, (value) => (value?.data?.data || {})?.tenant || []),
+          department: mergeRows(seatSubset, (value) => (value?.data?.data || {})?.department || []),
+        });
 
         const rawTenants = tRes.status === "fulfilled" ? (tRes.value?.data?.data?.tenants || tRes.value?.data?.tenants || []) : [];
         const nextTenants = Array.isArray(rawTenants) ? rawTenants : [];
@@ -580,7 +625,10 @@ export default function SalesArchitecturePage({
           );
         }
         
-        const rawVOs = voRes.status === "fulfilled" ? (voRes.value?.data?.records || []) : [];
+        const rawVOs = mergeRows(
+          virtualOfficeSubset,
+          (value) => value?.data?.records || value?.data?.data?.records || [],
+        );
         const nextVirtualOffices = Array.isArray(rawVOs) ? rawVOs : [];
 
         setResources(nextResources);
@@ -596,7 +644,7 @@ export default function SalesArchitecturePage({
       }
     })();
     return () => { alive = false; };
-  }, [axiosPrivate]);
+  }, [axiosPrivate, unitScope, isFounder, unitCount]);
 
   const scopedResources = useMemo(() => {
     if (!architectureContext.categories) return resources;
@@ -857,29 +905,29 @@ export default function SalesArchitecturePage({
     const capacity = filtered.reduce((sum, r) => sum + Math.max(1, Number(r.capacity || 1)), 0);
     const occupied = filtered.filter((r) => Boolean(r.assignmentLabel)).length;
     if (contextKey === "meeting-room") return [
-      { icon: Presentation, label: "Total Rooms", value: filtered.length, iconClass: "bg-fuchsia-50 text-fuchsia-600" },
-      { icon: CalendarClock, label: "Available Rooms", value: active.length, iconClass: "bg-emerald-50 text-emerald-600" },
-      { icon: Users, label: "Total Capacity", value: capacity, iconClass: "bg-blue-50 text-blue-600" },
-      { icon: Wrench, label: "Maintenance", value: maintenance, iconClass: "bg-slate-100 text-slate-600" },
-    ];
+      { icon: Presentation, label: "Total Rooms", value: filtered.length, note: "Meeting & conference rooms in view", tone: "violet" },
+      { icon: CalendarClock, label: "Available Rooms", value: active.length, note: "Rooms currently active", tone: "emerald" },
+      { icon: Users, label: "Total Capacity", value: capacity, note: "Seats across all rooms", tone: "blue" },
+      { icon: Wrench, label: "Maintenance", value: maintenance, note: "Rooms under maintenance", tone: "slate" },
+    ] as MetricCard[];
     if (contextKey === "cafe") return [
-      { icon: Armchair, label: "Total Tables", value: filtered.length, iconClass: "bg-blue-50 text-blue-600" },
-      { icon: CheckCircle2, label: "Available Tables", value: available, iconClass: "bg-emerald-50 text-emerald-600" },
-      { icon: Clock, label: "Occupied Tables", value: occupied, iconClass: "bg-amber-50 text-amber-600" },
-      { icon: Users, label: "Total Seats", value: capacity, iconClass: "bg-indigo-50 text-indigo-600" },
-    ];
+      { icon: Armchair, label: "Total Tables", value: filtered.length, note: "Cafe tables in view", tone: "blue" },
+      { icon: CheckCircle2, label: "Available Tables", value: available, note: "Tables free right now", tone: "emerald" },
+      { icon: Clock, label: "Occupied Tables", value: occupied, note: "Tables with an open order", tone: "amber" },
+      { icon: Users, label: "Total Seats", value: capacity, note: "Seats across all tables", tone: "violet" },
+    ] as MetricCard[];
     if (contextKey === "hostel") return [
-      { icon: BedDouble, label: "Total Dorms", value: filtered.length, iconClass: "bg-blue-50 text-blue-600" },
-      { icon: CheckCircle2, label: "Active Dorms", value: active.length, iconClass: "bg-emerald-50 text-emerald-600" },
-      { icon: Users, label: "Total Beds", value: capacity, iconClass: "bg-indigo-50 text-indigo-600" },
-      { icon: Wrench, label: "Maintenance", value: maintenance, iconClass: "bg-slate-100 text-slate-600" },
-    ];
+      { icon: BedDouble, label: "Total Dorms", value: filtered.length, note: "Dorms in view", tone: "blue" },
+      { icon: CheckCircle2, label: "Active Dorms", value: active.length, note: "Dorms currently active", tone: "emerald" },
+      { icon: Users, label: "Total Beds", value: capacity, note: "Beds across all dorms", tone: "violet" },
+      { icon: Wrench, label: "Maintenance", value: maintenance, note: "Dorms under maintenance", tone: "slate" },
+    ] as MetricCard[];
     if (contextKey === "coliving") return [
-      { icon: House, label: "Total Rooms", value: filtered.length, iconClass: "bg-blue-50 text-blue-600" },
-      { icon: CheckCircle2, label: "Active Rooms", value: active.length, iconClass: "bg-emerald-50 text-emerald-600" },
-      { icon: CreditCard, label: "Total Keys", value: capacity, iconClass: "bg-indigo-50 text-indigo-600" },
-      { icon: Wrench, label: "Maintenance", value: maintenance, iconClass: "bg-slate-100 text-slate-600" },
-    ];
+      { icon: House, label: "Total Rooms", value: filtered.length, note: "Co-living rooms in view", tone: "blue" },
+      { icon: CheckCircle2, label: "Active Rooms", value: active.length, note: "Rooms currently active", tone: "emerald" },
+      { icon: CreditCard, label: "Total Keys", value: capacity, note: "Keys across all rooms", tone: "violet" },
+      { icon: Wrench, label: "Maintenance", value: maintenance, note: "Rooms under maintenance", tone: "slate" },
+    ] as MetricCard[];
     return null;
   }, [contextKey, filtered]);
 
@@ -1268,69 +1316,62 @@ export default function SalesArchitecturePage({
     </div>
   );
 
-  // Shared filter bar — consistent across all tabs
-  const renderFilterBar = (showStatusPills = false) => (
-    <div className="px-3 sm:px-4 lg:px-5 py-2 border-b border-slate-100/40 bg-white flex flex-wrap items-center gap-2">
-      <div data-tour="sa-filter-bar" className="flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
-        <Building2 size={13} className="text-blue-600" />
-        <select value={selectedBuilding} onChange={(e) => selectBuilding(e.target.value)}
-          aria-label="Select location"
-          className="bg-transparent text-[12px] font-pmedium text-slate-900 outline-none cursor-pointer"
-        >
-          <option value="All">All Locations</option>
-          {availableBuildings.map((building) => <option key={building} value={building}>{building}</option>)}
-        </select>
-      </div>
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
-        <LayoutGrid size={13} className="text-blue-600" />
-        <select value={selectedFloor} onChange={(e) => selectFloor(e.target.value)}
-          className="bg-transparent text-[12px] font-pmedium text-slate-900 outline-none cursor-pointer"
-        >
-          <option value="All">All Floors</option>
-          {floorCards.map((f) => <option key={f.floor} value={f.floor}>Floor {f.floor} ({f.open} open)</option>)}
-        </select>
-      </div>
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
-        <Filter size={13} className="text-blue-600" />
-        <select value={selectedWing} onChange={(e) => setSelectedWing(e.target.value)}
-          className="bg-transparent text-[12px] font-pmedium text-slate-900 outline-none cursor-pointer"
-        >
-          <option value="All">All Wings</option>
-          {availableWings.map((w) => <option key={w} value={w}>Wing {w}</option>)}
-        </select>
-      </div>
-      </div>
+  // Location filters — the building/floor/wing selects, shared across every tab's toolbar.
+  // Styled the same as every other filter dropdown in this page (selectClass).
+  const renderLocationFilters = () => (
+    <div data-tour="sa-filter-bar" className="flex flex-wrap items-center gap-2">
+      <select value={selectedBuilding} onChange={(e) => selectBuilding(e.target.value)}
+        aria-label="Select location"
+        className={selectClass}
+      >
+        <option value="All">All Locations</option>
+        {availableBuildings.map((building) => <option key={building} value={building}>{building}</option>)}
+      </select>
+      <select value={selectedFloor} onChange={(e) => selectFloor(e.target.value)}
+        aria-label="Select floor"
+        className={selectClass}
+      >
+        <option value="All">All Floors</option>
+        {floorCards.map((f) => <option key={f.floor} value={f.floor}>Floor {f.floor} ({f.open} open)</option>)}
+      </select>
+      <select value={selectedWing} onChange={(e) => setSelectedWing(e.target.value)}
+        aria-label="Select wing"
+        className={selectClass}
+      >
+        <option value="All">All Wings</option>
+        {availableWings.map((w) => <option key={w} value={w}>Wing {w}</option>)}
+      </select>
+    </div>
+  );
 
-      {showStatusPills && (
-        <div data-tour="sa-status-filters" className="flex items-center gap-1.5 ml-auto flex-wrap">
-          {[
-            { key: "all",         label: "All",         dot: "bg-slate-400",   active: "bg-slate-800 text-white border-slate-800",   idle: "bg-white text-slate-600 border-slate-200 hover:border-slate-400" },
-            { key: "available",   label: "Available",   dot: "bg-emerald-400", active: "bg-emerald-500 text-white border-emerald-500", idle: "bg-white text-emerald-700 border-emerald-200 hover:border-emerald-400" },
-            { key: "tenant",      label: "Tenant",      dot: "bg-indigo-400",  active: "bg-indigo-600 text-white border-indigo-600",  idle: "bg-white text-indigo-700 border-indigo-200 hover:border-indigo-400" },
-            { key: "virtualOffice", label: "Virtual Office", dot: "bg-teal-400", active: "bg-teal-600 text-white border-teal-600", idle: "bg-white text-teal-700 border-teal-200 hover:border-teal-400" },
-            { key: "department",  label: "Department",  dot: "bg-amber-400",   active: "bg-amber-500 text-white border-amber-500",    idle: "bg-white text-amber-700 border-amber-200 hover:border-amber-400" },
-            { key: "booking",     label: "Booking",     dot: "bg-fuchsia-400", active: "bg-fuchsia-600 text-white border-fuchsia-600", idle: "bg-white text-fuchsia-700 border-fuchsia-200 hover:border-fuchsia-400" },
-            { key: "maintenance", label: "Maintenance", dot: "bg-slate-300",   active: "bg-slate-500 text-white border-slate-500",    idle: "bg-white text-slate-500 border-slate-200 hover:border-slate-400" },
-          ].map(({ key, label, dot, active, idle }) => (
-            <button key={key} type="button" onClick={() => setSpaceFilter(key)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[9px] font-pmedium uppercase tracking-wider transition-all ${
-                spaceFilter === key ? active : idle
-              }`}
-            >
-              <span className={`w-2 h-2 rounded-full shrink-0 ${spaceFilter === key ? "bg-white/70" : dot}`} />
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+  // Assignment-type pill filter — Architecture tab only.
+  const renderSpaceStatusFilter = () => (
+    <div data-tour="sa-status-filters">
+      <select
+        value={spaceFilter}
+        onChange={(e) => setSpaceFilter(e.target.value)}
+        aria-label="Filter spaces by assignment"
+        className={selectClass}
+      >
+        {[
+          { key: "all", label: "All" },
+          { key: "available", label: "Available" },
+          { key: "tenant", label: "Tenant" },
+          { key: "virtualOffice", label: "Virtual Office" },
+          { key: "department", label: "Department" },
+          { key: "booking", label: "Booking" },
+          { key: "maintenance", label: "Maintenance" },
+        ].map(({ key, label }) => (
+          <option key={key} value={key}>{label}</option>
+        ))}
+      </select>
     </div>
   );
 
   const renderArchitecture = () => (
     <>
       {error && (
-        <div className="rounded-[2rem] border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 shrink-0 text-amber-500" size={16} />
             <div>
@@ -1341,29 +1382,19 @@ export default function SalesArchitecturePage({
         </div>
       )}
 
-      {renderFilterBar(architectureContext.showOperationalTabs)}
-
-      <div data-tour="sa-arch-summary-cards" className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-4 gap-2 mb-3 shrink-0">
-        {(verticalSummaryCards || [
-          { icon: Monitor, label: "Total Desks", value: topSpaceStats.totalDesks, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-slate-500', iconClass: 'bg-slate-50 text-slate-600' },
-          { icon: DoorOpen, label: "Available Desks", value: topSpaceStats.availableDesks, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-emerald-500', iconClass: 'bg-emerald-50 text-emerald-600' },
-          { icon: Presentation, label: "Meeting & Conference", value: topSpaceStats.totalBooking, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-fuchsia-500', iconClass: 'bg-fuchsia-50 text-fuchsia-600' },
-          // { icon: CalendarClock, label: "M&C Available", value: topSpaceStats.availableBooking, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-fuchsia-300', iconClass: 'bg-fuchsia-50 text-fuchsia-500' },
-          { icon: Building, label: "Virtual Offices", value: topSpaceStats.totalVO, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-teal-500', iconClass: 'bg-teal-50 text-teal-600' },
-          // { icon: DoorOpen, label: "VO Available", value: topSpaceStats.availableVO, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-teal-300', iconClass: 'bg-teal-50 text-teal-500' },
-          { icon: Building2, label: "Tenant Assigned Desks", value: topSpaceStats.tenantAssignedDesks, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-indigo-500', iconClass: 'bg-indigo-50 text-indigo-600' },
-          { icon: Briefcase, label: "Dept Assigned Desks", value: topSpaceStats.deptAssignedDesks, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-amber-500', iconClass: 'bg-amber-50 text-amber-600' },
-          { icon: Wrench, label: "Maintenance", value: topSpaceStats.maintenance, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-slate-500', iconClass: 'bg-slate-100 text-slate-600' },
-        ]).map(({ icon: Icon, label, value, cardClass, iconClass }) => (
-          <div key={label} className={cardClass || 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-blue-500'}>
-            <div className="min-w-0">
-              <p className={`text-[8px] leading-tight font-pmedium ${statTextClassFor(iconClass)} uppercase tracking-wide mb-1`}>{label}</p>
-              <p className={`text-[13px] font-pmedium ${statTextClassFor(iconClass)}`}>{value}</p>
-            </div>
-            <div className={`p-1.5 rounded-xl ${iconClass} shrink-0`}><Icon size={14} /></div>
-          </div>
-        ))}
-      </div>
+      <MetricCardGrid
+        tourId="sa-arch-summary-cards"
+        columns={4}
+        cards={verticalSummaryCards || [
+          { icon: Monitor, label: "Total Desks", value: topSpaceStats.totalDesks, note: "Open + cabin desks in view", badge: "All", progress: 100, tone: "slate" },
+          { icon: DoorOpen, label: "Available Desks", value: topSpaceStats.availableDesks, note: "Desks free to assign", badge: "Free", progress: shareOf(topSpaceStats.availableDesks, topSpaceStats.totalDesks), tone: "emerald" },
+          { icon: Presentation, label: "Meeting & Conference", value: topSpaceStats.totalBooking, note: "Bookable rooms in view", badge: "Bookable", progress: shareOf(topSpaceStats.totalBooking, topSpaceStats.totalDesks), tone: "violet" },
+          { icon: Building, label: "Virtual Offices", value: topSpaceStats.totalVO, note: "Virtual-office spaces in view", badge: "VO", progress: shareOf(topSpaceStats.totalVO, topSpaceStats.totalDesks), tone: "cyan" },
+          { icon: Building2, label: "Tenant Assigned Desks", value: topSpaceStats.tenantAssignedDesks, note: "Desks held by tenants", badge: "Tenant", progress: shareOf(topSpaceStats.tenantAssignedDesks, topSpaceStats.totalDesks), tone: "blue" },
+          { icon: Briefcase, label: "Dept Assigned Desks", value: topSpaceStats.deptAssignedDesks, note: "Desks held by departments", badge: "Dept", progress: shareOf(topSpaceStats.deptAssignedDesks, topSpaceStats.totalDesks), tone: "amber" },
+          { icon: Wrench, label: "Maintenance", value: topSpaceStats.maintenance, note: "Spaces under maintenance", badge: topSpaceStats.maintenance ? "Action" : "Clear", progress: shareOf(topSpaceStats.maintenance, topSpaceStats.totalDesks), tone: "rose" },
+        ]}
+      />
 
       <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
         <div className="p-3 sm:p-4 lg:p-1 border-b border-slate-100/60 flex flex-col gap-3 bg-slate-50/50">
@@ -1386,6 +1417,8 @@ export default function SalesArchitecturePage({
                 className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
                 value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
+            {renderLocationFilters()}
+            {architectureContext.showOperationalTabs && renderSpaceStatusFilter()}
             {assignableIds.length > 0 && (
               <button data-tour="sa-arch-assign-btn" onClick={() => { setSelectedCompanyId(""); setIsAssignModalOpen(true); }}
                 className="px-3 py-2.5 bg-[#2563EB] text-white rounded-lg font-pmedium text-[11px] uppercase tracking-wider flex items-center gap-1.5 shadow-sm hover:bg-blue-700 transition-all whitespace-nowrap"
@@ -1401,7 +1434,7 @@ export default function SalesArchitecturePage({
 
         {viewMode === "map" && (
           <div className="p-3 sm:p-4 lg:p-5 space-y-3 flex-1">
-            <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm p-4">
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
               <div data-tour="sa-arch-map-header" className="mb-3 flex items-center gap-2">
                 <MapIcon size={18} className="text-blue-600" />
                 <h2 className="text-[15px] font-pmedium text-primary">{selectedBuilding} {selectedFloor === "All" ? "— All Floors" : `Floor ${selectedFloor}`}</h2>
@@ -1461,7 +1494,7 @@ export default function SalesArchitecturePage({
                           const id = String(r.recordId || r.id);
                           return <SpaceCard key={id} resource={r} selected={selectedIds.includes(id)} disabled={r.status !== "Active"} packageLocked={packageLockedIds.has(id)} onToggle={toggleResource} onManageSeats={openSeatModal} />;
                         }) : (
-                          <div className="rounded-[2rem] border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center text-[12px] font-pmedium text-slate-500 md:col-span-2 xl:col-span-3">
+                          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center text-[12px] font-pmedium text-slate-500 md:col-span-2 xl:col-span-3">
                             No desks mapped to Wing {wing} on Floor {selectedFloor}.
                           </div>
                         )}
@@ -1476,33 +1509,27 @@ export default function SalesArchitecturePage({
 
         {viewMode === "dashboard" && (
           <div className="p-3 sm:p-4 lg:p-5 space-y-3">
-            <div data-tour="sa-arch-dashboard-header" className="rounded-[2rem] border border-slate-100 bg-white p-4 shadow-sm">
+            <div data-tour="sa-arch-dashboard-header" className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
               <p className="text-[10px] font-pmedium uppercase tracking-widest text-blue-600">Floor Dashboard</p>
               <h2 className="text-[15px] font-pmedium text-primary">{selectedBuilding} Floor {selectedFloor}</h2>
               <p className="text-[12px] font-pmedium text-slate-500 mt-1">Utilization: <span className="font-pmedium text-blue-600">{usagePct}%</span> ({floorStats.assigned}/{floorStats.total} seats assigned)</p>
             </div>
-            <div data-tour="sa-arch-dashboard-stats" className="grid grid-cols-3 md:grid-cols-6 gap-2">
-              {[
-                { icon: LayoutGrid, label: "Total Floors", value: deskOverviewStats.totalFloors, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-slate-500', iconClass: 'bg-slate-50 text-slate-600' },
-                { icon: MapIcon, label: "Total Wings", value: deskOverviewStats.totalWings, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-slate-500', iconClass: 'bg-slate-100 text-slate-600' },
-                { icon: Monitor, label: "Total Desks", value: deskOverviewStats.totalDesks, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-blue-500', iconClass: 'bg-blue-50 text-blue-600' },
-                { icon: DoorOpen, label: "Vacant Seats", value: deskOverviewStats.vacantDesks, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-emerald-500', iconClass: 'bg-emerald-50 text-emerald-600' },
-                { icon: Building2, label: "Tenant Assigned", value: deskOverviewStats.tenantAssignedDesks, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-indigo-500', iconClass: 'bg-indigo-50 text-indigo-600' },
-                { icon: Briefcase, label: "Dept Assigned", value: deskOverviewStats.deptAssignedDesks, cardClass: 'bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-1.5 transition-all hover:shadow-md border-l-4 border-l-amber-500', iconClass: 'bg-amber-50 text-amber-600' },
-              ].map(({ icon: Icon, label, value, cardClass, iconClass }) => (
-                <div key={label} className={cardClass}>
-                  <div className="min-w-0">
-                    <p className={`text-[8px] leading-tight font-pmedium ${statTextClassFor(iconClass)} uppercase tracking-wide mb-1`}>{label}</p>
-                    <p className={`text-[13px] font-pmedium ${statTextClassFor(iconClass)}`}>{value}</p>
-                  </div>
-                  <div className={`p-1.5 rounded-xl ${iconClass} shrink-0`}><Icon size={14} /></div>
-                </div>
-              ))}
-            </div>
+            <MetricCardGrid
+              tourId="sa-arch-dashboard-stats"
+              columns={3}
+              cards={[
+                { icon: LayoutGrid, label: "Total Floors", value: deskOverviewStats.totalFloors, note: "Floors in this building", badge: "In view", progress: 100, tone: "slate" },
+                { icon: MapIcon, label: "Total Wings", value: deskOverviewStats.totalWings, note: "Wings in this building", badge: "In view", progress: 100, tone: "slate" },
+                { icon: Monitor, label: "Total Desks", value: deskOverviewStats.totalDesks, note: "Open + cabin desks", badge: "All", progress: 100, tone: "blue" },
+                { icon: DoorOpen, label: "Vacant Seats", value: deskOverviewStats.vacantDesks, note: "Seats free to assign", badge: "Free", progress: shareOf(deskOverviewStats.vacantDesks, deskOverviewStats.totalDesks), tone: "emerald" },
+                { icon: Building2, label: "Tenant Assigned", value: deskOverviewStats.tenantAssignedDesks, note: "Seats held by tenants", badge: "Tenant", progress: shareOf(deskOverviewStats.tenantAssignedDesks, deskOverviewStats.totalDesks), tone: "violet" },
+                { icon: Briefcase, label: "Dept Assigned", value: deskOverviewStats.deptAssignedDesks, note: "Seats held by departments", badge: "Dept", progress: shareOf(deskOverviewStats.deptAssignedDesks, deskOverviewStats.totalDesks), tone: "amber" },
+              ]}
+            />
             <div data-tour="sa-arch-dashboard-floors" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {floorCards.map((f) => (
                 <button key={f.floor} type="button" onClick={() => { selectFloor(f.floor); setViewMode("map"); }}
-                  className="bg-white p-4 rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all text-left"
+                  className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all text-left"
                 >
                   <div className="flex items-center justify-between mb-3">
                     <div>
@@ -1522,7 +1549,7 @@ export default function SalesArchitecturePage({
             </div>
 
             {wingSeatStats.length > 0 && (
-              <div data-tour="sa-arch-dashboard-occupancy" className="rounded-[2rem] border border-slate-100 bg-white p-4 shadow-sm">
+              <div data-tour="sa-arch-dashboard-occupancy" className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
                 <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 mb-3">Seat Occupancy by Floor & Wing</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   {wingSeatStats.map((w) => {
@@ -1585,159 +1612,135 @@ export default function SalesArchitecturePage({
 
     const fmt = (n = 0) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(n || 0));
     const fmtDate = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "--";
-    
+    const activeTenants = tenants.filter((t) => String(t.status || "").toLowerCase() === "active").length;
+    const assignedTenantSpaces = new Set(tenantAssignmentMap.flatMap((t) => t.resources.map((r) => String(r.recordId || r.id)))).size;
+    const assignedTenantSeats: number = tenantAssignmentMap.reduce((s: number, a: any) => s + (a.seatCount || 0), 0);
+    const tenantSummaryCards: MetricCard[] = [
+      { icon: Building2, label: "Total Tenants", value: tenants.length, note: "Tenant companies in view", badge: "All", progress: 100, tone: "slate" },
+      { icon: CheckCircle2, label: "Active", value: activeTenants, note: "Tenants currently active", badge: "Active", progress: shareOf(activeTenants, tenants.length), tone: "emerald" },
+      { icon: LayoutGrid, label: "Assigned Spaces", value: assignedTenantSpaces, note: "Spaces assigned to a tenant", badge: assignedTenantSpaces ? "Assigned" : "None", progress: shareOf(assignedTenantSpaces, tenants.length), tone: "violet" },
+      { icon: Users, label: "Total Assigned Seats", value: assignedTenantSeats, note: "Seats held by tenants", badge: assignedTenantSeats ? "Occupied" : "None", progress: shareOf(assignedTenantSeats, tenants.length), tone: "blue" },
+    ];
 
     return (
       <>
-        {renderFilterBar(false)}
-        {/* Summary stat cards */}
-        <div data-tour="sa-tenants-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-          {[
-            { icon: Building2, label: "Total Tenants", value: tenants.length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md', iconClass: 'bg-slate-50 text-slate-600' },
-            { icon: CheckCircle2, label: "Active", value: tenants.filter((t) => String(t.status || "").toLowerCase() === "active").length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500', iconClass: 'bg-emerald-50 text-emerald-600' },
-            { icon: LayoutGrid, label: "Assigned Spaces", value: new Set(tenantAssignmentMap.flatMap((t) => t.resources.map((r) => String(r.recordId || r.id)))).size, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-indigo-500', iconClass: 'bg-indigo-50 text-indigo-600' },
-            { icon: Users, label: "Total Assigned Seats", value: tenantAssignmentMap.reduce((s, a) => s + a.seatCount, 0), cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500', iconClass: 'bg-blue-50 text-blue-600' },
-          ].map(({ icon: Icon, label, value, cardClass, iconClass }) => (
-            <div key={label} className={cardClass}>
-              <div className="min-w-0">
-                <p className={`text-[10px] font-pmedium ${statTextClassFor(iconClass)} uppercase tracking-widest mb-1`}>{label}</p>
-                <p className={`text-[15px] font-pmedium ${statTextClassFor(iconClass)}`}>{value}</p>
+        <MetricCardGrid
+          tourId="sa-tenants-summary"
+          columns={4}
+          cards={tenantSummaryCards}
+        />
+
+        <DataTable
+          tableTourId="sa-tenants-table"
+          searchTourId="sa-tenants-search"
+          rows={tenantsWithPackages.filter((t) => {
+            const status = simplifiedTenantStatus(t.status);
+            const matchesStatus = tenantListFilter === "All" || status === tenantListFilter;
+            const q = tenantListSearch.trim().toLowerCase();
+            const matchesSearch = !q || [t.companyName, t.name, t.contactName, t.businessType]
+              .filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+            return matchesStatus && matchesSearch;
+          })}
+          rowKey={(t) => String(t.recordId || t.id)}
+          searchValue={tenantListSearch}
+          onSearchChange={setTenantListSearch}
+          searchPlaceholder="Search by company, contact..."
+          emptyText="No tenant companies found."
+          filters={
+            <>
+              {renderLocationFilters()}
+              <div data-tour="sa-tenants-status-filters">
+                <select value={tenantListFilter} onChange={(e) => setTenantListFilter(e.target.value)} aria-label="Filter tenants by status" className={selectClass}>
+                  {["All", "Active", "Expired", "Inactive"].map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
               </div>
-              <div className={`p-2 rounded-2xl ${iconClass} shrink-0`}><Icon size={16} /></div>
-            </div>
-          ))}
-        </div>
-
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-          <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-            {/* LEFT: status sub-tab pills */}
-            <div data-tour="sa-tenants-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-              {["All", "Active", "Expired", "Inactive"].map((status) => (
-                <button key={status} type="button" onClick={() => setTenantListFilter(status)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                    tenantListFilter === status
-                      ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                      : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                  }`}
-                >{status}</button>
-              ))}
-            </div>
-
-            {/* RIGHT: search + assign */}
-            <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-              <div data-tour="sa-tenants-search" className="relative flex-1 min-w-[180px]">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input type="text" placeholder="Search by company, contact..."
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                  value={tenantListSearch} onChange={(e) => setTenantListSearch(e.target.value)} />
-              </div>
-              <button data-tour="sa-tenants-assign-btn" onClick={() => { setSelectedCompanyId(""); clearSelection(); setIsAssignModalOpen(true); }}
-                className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
-              ><ArrowRight size={13} strokeWidth={3} /> ASSIGN SPACE</button>
-            </div>
-          </div>
-
-          <div data-tour="sa-tenants-table" className="overflow-x-auto flex-1">
-            <table className="w-full">
-              <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                <tr>
-                  <th className="px-5 py-4 text-left">Company</th>
-                  <th className="px-5 py-4 text-left">Status</th>
-                  <th className="px-5 py-4 text-left">Location</th>
-                  <th className="px-5 py-4 text-center">Open Desks</th>
-                  <th className="px-5 py-4 text-center">Cabin Desks</th>
-                  <th className="px-5 py-4 text-center">Assigned Seats</th>
-                  <th className="px-5 py-4 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100/60">
-                {tenantsWithPackages.filter((t) => {
-                  const status = simplifiedTenantStatus(t.status);
-                  const matchesStatus = tenantListFilter === "All" || status === tenantListFilter;
-                  const q = tenantListSearch.trim().toLowerCase();
-                  const matchesSearch = !q || [t.companyName, t.name, t.contactName, t.businessType]
-                    .filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
-                  return matchesStatus && matchesSearch;
-                }).map((t) => {
-                  const tid = String(t.recordId || t.id);
-                  // t.assignment (from tenantAssignmentMap) already merges legacy
-                  // whole-block assignment with per-seat ResourceSeat assignment —
-                  // using it here (instead of re-deriving from `resources` alone)
-                  // is what makes seat-onboarded tenants actually show up.
-                  const assignedResources = t.assignment?.resources || [];
-                  const assignedSeatCount = t.assignment?.seatCount || 0;
-                  const openSeatCount = t.assignment?.openSeatCount || 0;
-                  const cabinSeatCount = t.assignment?.cabinSeatCount || 0;
-                  // Location: use companyDetails building/unit, or fall back to actual assigned resource floors/wings
-                  const building = t.companyDetails?.buildingName || "";
-                  const unit = t.companyDetails?.unitNo || "";
-                  const assignedFloors = Array.from(new Set(assignedResources.map((r) => r.floor).filter(Boolean))).sort();
-                  const assignedWings = Array.from(new Set(assignedResources.map((r) => r.wing).filter(Boolean))).sort();
-                  const locationStr = [building, unit].filter(Boolean).join(" • ") ||
-                    (assignedFloors.length ? `Floor ${assignedFloors.join(", ")}${assignedWings.length ? ` Wing ${assignedWings.join("/")}` : ""}` : "");
-                  return (
-                    <tr key={tid} className={`hover:bg-slate-50/50 transition-colors group ${viewTenantId === tid ? "bg-indigo-50/40" : ""}`}>
-                      <td className="px-5 py-4">
-                        <p className="text-[13px] font-pmedium text-slate-900">{t.companyName || t.name}</p>
-                        <p className="text-[10px] font-pmedium text-slate-500">{t.businessType || t.contactName || "--"}</p>
-                      </td>
-                      <td className="px-5 py-4">
-                        {(() => {
-                          const simpleStatus = simplifiedTenantStatus(t.status);
-                          const badgeClass = simpleStatus === "Active" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
-                            simpleStatus === "Expired" ? "bg-rose-50 text-rose-700 border border-rose-200" :
-                            "bg-slate-100 text-slate-600 border border-slate-200";
-                          return <span className={`px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-wider ${badgeClass}`}>{simpleStatus}</span>;
-                        })()}
-                      </td>
-                      <td className="px-5 py-4">
-                        {locationStr ? (
-                          <span className="text-[12px] font-pmedium text-slate-700">{locationStr}</span>
-                        ) : (
-                          <span className="text-[12px] text-slate-400">Not assigned</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span className={`text-[13px] font-pmedium ${openSeatCount > 0 ? "text-blue-700" : "text-slate-400"}`}>{openSeatCount}</span>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span className={`text-[13px] font-pmedium ${cabinSeatCount > 0 ? "text-violet-700" : "text-slate-400"}`}>{cabinSeatCount}</span>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span className={`text-[15px] font-pmedium ${assignedSeatCount > 0 ? "text-indigo-700" : "text-slate-400"}`}>
-                          {assignedSeatCount}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button onClick={() => setViewTenantId(viewTenantId === tid ? "" : tid)}
-                            className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-[#2563EB] hover:border-blue-200 hover:bg-blue-50 transition-all active:scale-95 shadow-sm"
-                            title="View Details"
-                          ><Eye size={15} /></button>
-                          {assignedResources.length > 0 && (
-                            <button
-                              onClick={() => {
-                                const releasable = assignedResources.filter((r) => !packageLockedIds.has(String(r.recordId || r.id)));
-                                setReleaseTarget({ type: "tenant", name: t.companyName || t.name, resources: releasable });
-                                setReleaseSelectedIds(releasable.map((r) => String(r.recordId || r.id)));
-                              }}
-                              disabled={saving}
-                              className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all active:scale-95 shadow-sm disabled:opacity-60"
-                              title="Release spaces assigned to this tenant"
-                            ><RotateCcw size={15} /></button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {tenants.length === 0 && (
-                  <tr><td colSpan={7} className="text-center py-20 text-slate-400 font-pmedium">No tenant companies found.</td></tr>
+            </>
+          }
+          toolbarActions={
+            <button data-tour="sa-tenants-assign-btn" onClick={() => { setSelectedCompanyId(""); clearSelection(); setIsAssignModalOpen(true); }}
+              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
+            ><ArrowRight size={13} strokeWidth={3} /> ASSIGN SPACE</button>
+          }
+          columns={[
+            {
+              key: "company", header: "Company", render: (t) => (
+                <>
+                  <p className="text-[13px] font-pmedium text-slate-900">{t.companyName || t.name}</p>
+                  <p className="text-[10px] font-pmedium text-slate-500">{t.businessType || t.contactName || "--"}</p>
+                </>
+              ),
+            },
+            {
+              key: "status", header: "Status", render: (t) => {
+                const simpleStatus = simplifiedTenantStatus(t.status);
+                const badgeClass = simpleStatus === "Active" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
+                  simpleStatus === "Expired" ? "bg-rose-50 text-rose-700 border border-rose-200" :
+                  "bg-slate-100 text-slate-600 border border-slate-200";
+                return <span className={`px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-wider ${badgeClass}`}>{simpleStatus}</span>;
+              },
+            },
+            {
+              key: "location", header: "Location", render: (t) => {
+                const assignedResources = t.assignment?.resources || [];
+                const building = t.companyDetails?.buildingName || "";
+                const unit = t.companyDetails?.unitNo || "";
+                const assignedFloors = Array.from(new Set(assignedResources.map((r) => r.floor).filter(Boolean))).sort();
+                const assignedWings = Array.from(new Set(assignedResources.map((r) => r.wing).filter(Boolean))).sort();
+                const locationStr = [building, unit].filter(Boolean).join(" • ") ||
+                  (assignedFloors.length ? `Floor ${assignedFloors.join(", ")}${assignedWings.length ? ` Wing ${assignedWings.join("/")}` : ""}` : "");
+                return locationStr ? (
+                  <span className="text-[12px] font-pmedium text-slate-700">{locationStr}</span>
+                ) : (
+                  <span className="text-[12px] text-slate-400">Not assigned</span>
+                );
+              },
+            },
+            {
+              key: "openDesks", header: "Open Desks", className: "text-center", render: (t) => {
+                const openSeatCount = t.assignment?.openSeatCount || 0;
+                return <span className={`text-[13px] font-pmedium ${openSeatCount > 0 ? "text-blue-700" : "text-slate-400"}`}>{openSeatCount}</span>;
+              },
+            },
+            {
+              key: "cabinDesks", header: "Cabin Desks", className: "text-center", render: (t) => {
+                const cabinSeatCount = t.assignment?.cabinSeatCount || 0;
+                return <span className={`text-[13px] font-pmedium ${cabinSeatCount > 0 ? "text-violet-700" : "text-slate-400"}`}>{cabinSeatCount}</span>;
+              },
+            },
+            {
+              key: "assignedSeats", header: "Assigned Seats", className: "text-center", render: (t) => {
+                const assignedSeatCount = t.assignment?.seatCount || 0;
+                return <span className={`text-[15px] font-pmedium ${assignedSeatCount > 0 ? "text-indigo-700" : "text-slate-400"}`}>{assignedSeatCount}</span>;
+              },
+            },
+          ]}
+          actions={(t) => {
+            const tid = String(t.recordId || t.id);
+            const assignedResources = t.assignment?.resources || [];
+            return (
+              <>
+                <button onClick={() => setViewTenantId(viewTenantId === tid ? "" : tid)}
+                  className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-[#2563EB] hover:border-blue-200 hover:bg-blue-50 transition-all active:scale-95 shadow-sm"
+                  title="View Details"
+                ><Eye size={15} /></button>
+                {assignedResources.length > 0 && (
+                  <button
+                    onClick={() => {
+                      const releasable = assignedResources.filter((r) => !packageLockedIds.has(String(r.recordId || r.id)));
+                      setReleaseTarget({ type: "tenant", name: t.companyName || t.name, resources: releasable });
+                      setReleaseSelectedIds(releasable.map((r) => String(r.recordId || r.id)));
+                    }}
+                    disabled={saving}
+                    className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all active:scale-95 shadow-sm disabled:opacity-60"
+                    title="Release spaces assigned to this tenant"
+                  ><RotateCcw size={15} /></button>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </>
+            );
+          }}
+        />
 
         {/* Tenant detail modal */}
         {viewTenant && (() => {
@@ -1883,26 +1886,23 @@ export default function SalesArchitecturePage({
       return ids.includes(viewVOId);
     }) : [];
     const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "--");
+    const activeVOs = virtualOffices.filter((v) => String(v.status || "").toLowerCase() === "active").length;
+    const assignedVOSpaces = voResources.filter((r) => r.assignmentType === "virtualOffice").length;
+    const assignedVOSeats: number = voAssignmentMap.reduce((s: number, a: any) => s + (a.seatCount || 0), 0);
+    const voSummaryCards: MetricCard[] = [
+      { icon: DoorOpen, label: "Total Virtual Offices", value: virtualOffices.length, note: "Virtual office companies in view", badge: "All", progress: 100, tone: "slate" },
+      { icon: CheckCircle2, label: "Active", value: activeVOs, note: "Companies currently active", badge: "Active", progress: shareOf(activeVOs, virtualOffices.length), tone: "emerald" },
+      { icon: LayoutGrid, label: "Assigned Spaces", value: assignedVOSpaces, note: "Spaces assigned to a virtual office", badge: assignedVOSpaces ? "Assigned" : "None", progress: shareOf(assignedVOSpaces, virtualOffices.length), tone: "violet" },
+      { icon: Users, label: "Total Assigned Seats", value: assignedVOSeats, note: "Seats held by virtual offices", badge: assignedVOSeats ? "Occupied" : "None", progress: shareOf(assignedVOSeats, virtualOffices.length), tone: "blue" },
+    ];
 
     return (
       <>
-        {renderFilterBar(false)}
-        <div data-tour="sa-vo-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-          {[
-            { icon: DoorOpen, label: "Total Virtual Offices", value: virtualOffices.length, cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md", iconClass: "bg-slate-50 text-slate-600" },
-            { icon: CheckCircle2, label: "Active", value: virtualOffices.filter((v) => String(v.status || "").toLowerCase() === "active").length, cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500", iconClass: "bg-emerald-50 text-emerald-600" },
-            { icon: LayoutGrid, label: "Assigned Spaces", value: voResources.filter((r) => r.assignmentType === "virtualOffice").length, cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-indigo-500", iconClass: "bg-indigo-50 text-indigo-600" },
-            { icon: Users, label: "Total Assigned Seats", value: voAssignmentMap.reduce((s, a) => s + a.seatCount, 0), cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500", iconClass: "bg-blue-50 text-blue-600" },
-          ].map(({ icon: Icon, label, value, cardClass, iconClass }) => (
-            <div key={label} className={cardClass}>
-              <div className="min-w-0">
-                <p className={`text-[10px] font-pmedium ${statTextClassFor(iconClass)} uppercase tracking-widest mb-1`}>{label}</p>
-                <p className={`text-[15px] font-pmedium ${statTextClassFor(iconClass)}`}>{value}</p>
-              </div>
-              <div className={`p-2 rounded-2xl ${iconClass} shrink-0`}><Icon size={16} /></div>
-            </div>
-          ))}
-        </div>
+        <MetricCardGrid
+          tourId="sa-vo-summary"
+          columns={4}
+          cards={voSummaryCards}
+        />
 
         {orphanedVOResources.length > 0 && (
           <div data-tour="sa-vo-orphaned-banner" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 shadow-sm">
@@ -1926,130 +1926,138 @@ export default function SalesArchitecturePage({
           </div>
         )}
 
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-          <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-            <div data-tour="sa-vo-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-              {["All", "Active", "Expiring Soon", "Expired"].map((status) => (
-                <button key={status} type="button" onClick={() => setVoListFilter(status)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                    voListFilter === status
-                      ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                      : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                  }`}
-                >{status}</button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-              <div data-tour="sa-vo-search" className="relative flex-1 min-w-[180px]">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input type="text" placeholder="Search by company..."
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                  value={voListSearch} onChange={(e) => setVoListSearch(e.target.value)} />
+        <DataTable
+          tableTourId="sa-vo-table"
+          searchTourId="sa-vo-search"
+          rows={virtualOffices.filter((v) => {
+            const status = String(v.status || "Active");
+            const matchesStatus = voListFilter === "All" || status === voListFilter;
+            const q = voListSearch.trim().toLowerCase();
+            const matchesSearch = !q || [v.clientName, v.brandName, v.recordCode].filter(Boolean).some((val) => String(val).toLowerCase().includes(q));
+            return matchesStatus && matchesSearch;
+          })}
+          rowKey={(v) => String(v._id || v.recordId)}
+          searchValue={voListSearch}
+          onSearchChange={setVoListSearch}
+          searchPlaceholder="Search by company..."
+          emptyText="No virtual office companies found."
+          filters={
+            <>
+              {renderLocationFilters()}
+              <div data-tour="sa-vo-status-filters">
+                <select value={voListFilter} onChange={(e) => setVoListFilter(e.target.value)} aria-label="Filter virtual offices by status" className={selectClass}>
+                  {["All", "Active", "Expiring Soon", "Expired"].map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
               </div>
-              <button data-tour="sa-vo-assign-btn" onClick={() => { setSelectedVOCompanyId(""); clearVOSelection(); setIsVOAssignModalOpen(true); }}
-                className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
-              ><ArrowRight size={13} strokeWidth={3} /> ASSIGN SPACE</button>
-            </div>
-          </div>
-
-          <div data-tour="sa-vo-table" className="overflow-x-auto flex-1">
-            <table className="w-full">
-              <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                <tr>
-                  <th className="px-5 py-4 text-left">Company</th>
-                  <th className="px-5 py-4 text-left">Status</th>
-                  <th className="px-5 py-4 text-left">Location</th>
-                  <th className="px-5 py-4 text-center">Assigned Seats</th>
-                  <th className="px-5 py-4 text-left">Space Blocks</th>
-                  <th className="px-5 py-4 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100/60">
-                {virtualOffices.filter((v) => {
-                  const status = String(v.status || "Active");
-                  const matchesStatus = voListFilter === "All" || status === voListFilter;
-                  const q = voListSearch.trim().toLowerCase();
-                  const matchesSearch = !q || [v.clientName, v.brandName, v.recordCode].filter(Boolean).some((val) => String(val).toLowerCase().includes(q));
-                  return matchesStatus && matchesSearch;
-                }).map((v) => {
-                  const vid = String(v._id || v.recordId);
-                  const assignedResources = voResources.filter((r) => {
-                    const ids = (Array.isArray(r.assignedVirtualOfficeIds) && r.assignedVirtualOfficeIds.length)
-                      ? r.assignedVirtualOfficeIds.map((id) => String(id))
-                      : (r.assignedVirtualOfficeId ? [String(r.assignedVirtualOfficeId)] : []);
-                    return ids.includes(vid);
-                  });
-                  const assignedSeatCount = assignedResources.reduce((s, r) => s + Math.max(1, Number(r.capacity || 1)), 0);
-                  const assignedFloors = Array.from(new Set(assignedResources.map((r) => r.floor).filter(Boolean))).sort();
-                  const assignedWings = Array.from(new Set(assignedResources.map((r) => r.wing).filter(Boolean))).sort();
-                  const locationStr = [v.spaceLocation, v.spaceFloor ? `Floor ${v.spaceFloor}` : ""].filter(Boolean).join(" • ") ||
-                    (assignedFloors.length ? `Floor ${assignedFloors.join(", ")}${assignedWings.length ? ` Wing ${assignedWings.join("/")}` : ""}` : "");
-                  return (
-                    <tr key={vid} className={`hover:bg-slate-50/50 transition-colors group ${viewVOId === vid ? "bg-indigo-50/40" : ""}`}>
-                      <td className="px-5 py-4">
-                        <p className="text-[13px] font-pmedium text-slate-900">{v.clientName || v.brandName}</p>
-                        <p className="text-[10px] font-pmedium text-slate-500">{v.recordCode || "--"}</p>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className={`px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-wider ${
-                          String(v.status || "").toLowerCase() === "active" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
-                          String(v.status || "").includes("Expir") ? "bg-amber-50 text-amber-700 border border-amber-200" :
-                          "bg-slate-100 text-slate-600 border border-slate-200"
-                        }`}>{v.status || "Active"}</span>
-                      </td>
-                      <td className="px-5 py-4">
-                        {locationStr ? (
-                          <span className="text-[12px] font-pmedium text-slate-700">{locationStr}</span>
-                        ) : (
-                          <span className="text-[12px] text-slate-400">Not assigned</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span className={`text-[15px] font-pmedium ${assignedSeatCount > 0 ? "text-indigo-700" : "text-slate-400"}`}>
-                          {assignedSeatCount}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap gap-1">
-                          {assignedResources.slice(0, 4).map((r) => (
-                            <span key={r.recordId} className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded text-[9px] font-pmedium">
-                              {r.name || r.resourceCode}
-                            </span>
-                          ))}
-                          {assignedResources.length > 4 && <span className="text-[9px] text-slate-500">+{assignedResources.length - 4} more</span>}
-                          {assignedResources.length === 0 && <span className="text-[11px] text-slate-400">No spaces assigned</span>}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button onClick={() => setViewVOId(viewVOId === vid ? "" : vid)}
-                            className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-[#2563EB] hover:border-blue-200 hover:bg-blue-50 transition-all active:scale-95 shadow-sm"
-                            title="View Details"
-                          ><Eye size={15} /></button>
-                          {assignedResources.length > 0 && (
-                            <button
-                              onClick={() => {
-                                setReleaseTarget({ type: "virtualOffice", name: v.clientName || v.brandName, virtualOfficeId: vid, resources: assignedResources });
-                                setReleaseSelectedIds(assignedResources.map((r) => String(r.recordId || r.id)));
-                              }}
-                              disabled={saving}
-                              className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all active:scale-95 shadow-sm disabled:opacity-60"
-                              title="Release spaces assigned to this virtual office"
-                            ><RotateCcw size={15} /></button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {virtualOffices.length === 0 && (
-                  <tr><td colSpan={6} className="text-center py-20 text-slate-400 font-pmedium">No virtual office companies found.</td></tr>
+            </>
+          }
+          toolbarActions={
+            <button data-tour="sa-vo-assign-btn" onClick={() => { setSelectedVOCompanyId(""); clearVOSelection(); setIsVOAssignModalOpen(true); }}
+              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
+            ><ArrowRight size={13} strokeWidth={3} /> ASSIGN SPACE</button>
+          }
+          columns={[
+            {
+              key: "company", header: "Company", render: (v) => (
+                <>
+                  <p className="text-[13px] font-pmedium text-slate-900">{v.clientName || v.brandName}</p>
+                  <p className="text-[10px] font-pmedium text-slate-500">{v.recordCode || "--"}</p>
+                </>
+              ),
+            },
+            {
+              key: "status", header: "Status", render: (v) => (
+                <span className={`px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-wider ${
+                  String(v.status || "").toLowerCase() === "active" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
+                  String(v.status || "").includes("Expir") ? "bg-amber-50 text-amber-700 border border-amber-200" :
+                  "bg-slate-100 text-slate-600 border border-slate-200"
+                }`}>{v.status || "Active"}</span>
+              ),
+            },
+            {
+              key: "location", header: "Location", render: (v) => {
+                const assignedResources = voResources.filter((r) => {
+                  const ids = (Array.isArray(r.assignedVirtualOfficeIds) && r.assignedVirtualOfficeIds.length)
+                    ? r.assignedVirtualOfficeIds.map((id) => String(id))
+                    : (r.assignedVirtualOfficeId ? [String(r.assignedVirtualOfficeId)] : []);
+                  return ids.includes(String(v._id || v.recordId));
+                });
+                const assignedFloors = Array.from(new Set(assignedResources.map((r) => r.floor).filter(Boolean))).sort();
+                const assignedWings = Array.from(new Set(assignedResources.map((r) => r.wing).filter(Boolean))).sort();
+                const locationStr = [v.spaceLocation, v.spaceFloor ? `Floor ${v.spaceFloor}` : ""].filter(Boolean).join(" • ") ||
+                  (assignedFloors.length ? `Floor ${assignedFloors.join(", ")}${assignedWings.length ? ` Wing ${assignedWings.join("/")}` : ""}` : "");
+                return locationStr ? (
+                  <span className="text-[12px] font-pmedium text-slate-700">{locationStr}</span>
+                ) : (
+                  <span className="text-[12px] text-slate-400">Not assigned</span>
+                );
+              },
+            },
+            {
+              key: "assignedSeats", header: "Assigned Seats", className: "text-center", render: (v) => {
+                const assignedResources = voResources.filter((r) => {
+                  const ids = (Array.isArray(r.assignedVirtualOfficeIds) && r.assignedVirtualOfficeIds.length)
+                    ? r.assignedVirtualOfficeIds.map((id) => String(id))
+                    : (r.assignedVirtualOfficeId ? [String(r.assignedVirtualOfficeId)] : []);
+                  return ids.includes(String(v._id || v.recordId));
+                });
+                const assignedSeatCount = assignedResources.reduce((s, r) => s + Math.max(1, Number(r.capacity || 1)), 0);
+                return <span className={`text-[15px] font-pmedium ${assignedSeatCount > 0 ? "text-indigo-700" : "text-slate-400"}`}>{assignedSeatCount}</span>;
+              },
+            },
+            {
+              key: "spaceBlocks", header: "Space Blocks", render: (v) => {
+                const assignedResources = voResources.filter((r) => {
+                  const ids = (Array.isArray(r.assignedVirtualOfficeIds) && r.assignedVirtualOfficeIds.length)
+                    ? r.assignedVirtualOfficeIds.map((id) => String(id))
+                    : (r.assignedVirtualOfficeId ? [String(r.assignedVirtualOfficeId)] : []);
+                  return ids.includes(String(v._id || v.recordId));
+                });
+                return (
+                  <div className="flex flex-wrap gap-1">
+                    {assignedResources.slice(0, 4).map((r) => (
+                      <span key={r.recordId} className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded text-[9px] font-pmedium">
+                        {r.name || r.resourceCode}
+                      </span>
+                    ))}
+                    {assignedResources.length > 4 && <span className="text-[9px] text-slate-500">+{assignedResources.length - 4} more</span>}
+                    {assignedResources.length === 0 && <span className="text-[11px] text-slate-400">No spaces assigned</span>}
+                  </div>
+                );
+              },
+            },
+          ]}
+          actions={(v) => {
+            const vid = String(v._id || v.recordId);
+            const assignedResources = voResources.filter((r) => {
+              const ids = (Array.isArray(r.assignedVirtualOfficeIds) && r.assignedVirtualOfficeIds.length)
+                ? r.assignedVirtualOfficeIds.map((id) => String(id))
+                : (r.assignedVirtualOfficeId ? [String(r.assignedVirtualOfficeId)] : []);
+              return ids.includes(vid);
+            });
+            return (
+              <>
+                <button onClick={() => setViewVOId(viewVOId === vid ? "" : vid)}
+                  className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-[#2563EB] hover:border-blue-200 hover:bg-blue-50 transition-all active:scale-95 shadow-sm"
+                  title="View Details"
+                ><Eye size={15} /></button>
+                {assignedResources.length > 0 && (
+                  <button
+                    onClick={() => {
+                      setReleaseTarget({ type: "virtualOffice", name: v.clientName || v.brandName, virtualOfficeId: vid, resources: assignedResources });
+                      setReleaseSelectedIds(assignedResources.map((r) => String(r.recordId || r.id)));
+                    }}
+                    disabled={saving}
+                    className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all active:scale-95 shadow-sm disabled:opacity-60"
+                    title="Release spaces assigned to this virtual office"
+                  ><RotateCcw size={15} /></button>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </>
+            );
+          }}
+        />
 
         {/* Virtual office detail modal */}
         {viewVO && (
@@ -2132,136 +2140,124 @@ export default function SalesArchitecturePage({
   };
 
   const renderDepartmentsTab = () => {
+    const deptSpaces = new Set(deptAssignmentMap.flatMap((d) => d.resources.map((r) => String(r.recordId || r.id)))).size;
+    const deptSeats: number = deptAssignmentMap.reduce((s: number, d: any) => s + (d.seatCount || 0), 0);
+    const deptSummaryCards: MetricCard[] = [
+      { icon: Briefcase, label: "Departments", value: availableDepartments.length, note: "Departments in view", badge: "All", progress: 100, tone: "slate" },
+      { icon: LayoutGrid, label: "Dept Spaces", value: deptSpaces, note: "Spaces assigned to a department", badge: deptSpaces ? "Assigned" : "None", progress: shareOf(deptSpaces, availableDepartments.length), tone: "violet" },
+      { icon: DoorOpen, label: "Available Desks", value: unassignedDesks.length, note: "Desks free to assign", badge: "Free", progress: shareOf(unassignedDesks.length, availableDepartments.length), tone: "emerald" },
+      { icon: Users, label: "Dept Seats", value: deptSeats, note: "Seats held by departments", badge: deptSeats ? "Occupied" : "None", progress: shareOf(deptSeats, availableDepartments.length), tone: "blue" },
+    ];
+
     return (
       <>
-        {renderFilterBar(false)}
+        <MetricCardGrid
+          tourId="sa-dept-summary"
+          columns={4}
+          cards={deptSummaryCards}
+        />
 
-        <div data-tour="sa-dept-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-          {[
-            { icon: Briefcase, label: "Departments", value: availableDepartments.length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md', iconClass: 'bg-slate-50 text-slate-600' },
-            { icon: LayoutGrid, label: "Dept Spaces", value: new Set(deptAssignmentMap.flatMap((d) => d.resources.map((r) => String(r.recordId || r.id)))).size, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-indigo-500', iconClass: 'bg-indigo-50 text-indigo-600' },
-            { icon: DoorOpen, label: "Available Desks", value: unassignedDesks.length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500', iconClass: 'bg-emerald-50 text-emerald-600' },
-            { icon: Users, label: "Dept Seats", value: deptAssignmentMap.reduce((s, d) => s + d.seatCount, 0), cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500', iconClass: 'bg-blue-50 text-blue-600' },
-          ].map(({ icon: Icon, label, value, cardClass, iconClass }) => (
-            <div key={label} className={cardClass}>
-              <div className="min-w-0">
-                <p className={`text-[10px] font-pmedium ${statTextClassFor(iconClass)} uppercase tracking-widest mb-1`}>{label}</p>
-                <p className={`text-[15px] font-pmedium ${statTextClassFor(iconClass)}`}>{value}</p>
+        <DataTable
+          tableTourId="sa-dept-table"
+          searchTourId="sa-dept-search"
+          rows={availableDepartments.filter((d) => {
+            const assignment = deptAssignmentMap.find((a) => a.name === d.name);
+            const hasSpaces = (assignment?.resources?.length || 0) > 0;
+            const matchesFilter = deptListFilter === "All" || (deptListFilter === "Assigned" ? hasSpaces : !hasSpaces);
+            const q = deptListSearch.trim().toLowerCase();
+            const matchesSearch = !q || [d.name, d.managerName].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+            return matchesFilter && matchesSearch;
+          })}
+          rowKey={(d) => String(d.id || d.name)}
+          searchValue={deptListSearch}
+          onSearchChange={setDeptListSearch}
+          searchPlaceholder="Search by department, manager..."
+          emptyText="No departments configured."
+          filters={
+            <>
+              {renderLocationFilters()}
+              <div data-tour="sa-dept-status-filters">
+                <select value={deptListFilter} onChange={(e) => setDeptListFilter(e.target.value)} aria-label="Filter departments by assignment" className={selectClass}>
+                  {["All", "Assigned", "Unassigned"].map((key) => (
+                    <option key={key} value={key}>{key}</option>
+                  ))}
+                </select>
               </div>
-              <div className={`p-2 rounded-2xl ${iconClass} shrink-0`}><Icon size={16} /></div>
-            </div>
-          ))}
-        </div>
-
-        <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col mt-4 min-h-[400px]">
-          <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-            {/* LEFT: sub-tab pills */}
-            <div data-tour="sa-dept-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-              {["All", "Assigned", "Unassigned"].map((key) => (
-                <button key={key} type="button" onClick={() => setDeptListFilter(key)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                    deptListFilter === key
-                      ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                      : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                  }`}
-                >{key}</button>
-              ))}
-            </div>
-
-            {/* RIGHT: search + assign */}
-            <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-              <div data-tour="sa-dept-search" className="relative flex-1 min-w-[180px]">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input type="text" placeholder="Search by department, manager..."
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                  value={deptListSearch} onChange={(e) => setDeptListSearch(e.target.value)} />
-              </div>
-              <button data-tour="sa-dept-assign-btn" onClick={() => { setDeptAssignSelectedId(""); clearSelection(); setIsDeptAssignModalOpen(true); }}
-                className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
-              ><ArrowRight size={13} strokeWidth={3} /> ASSIGN SPACE</button>
-            </div>
-          </div>
-
-          <div data-tour="sa-dept-table" className="overflow-x-auto flex-1">
-            <table className="w-full">
-              <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                <tr>
-                  <th className="px-5 py-4 text-left">Department</th>
-                  <th className="px-5 py-4 text-center">Seats</th>
-                  <th className="px-5 py-4 text-left">Locations</th>
-                  <th className="px-5 py-4 text-center">Spaces</th>
-                  <th className="px-5 py-4 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100/60">
-                {availableDepartments.filter((d) => {
-                  const assignment = deptAssignmentMap.find((a) => a.name === d.name);
-                  const hasSpaces = (assignment?.resources?.length || 0) > 0;
-                  const matchesFilter = deptListFilter === "All" || (deptListFilter === "Assigned" ? hasSpaces : !hasSpaces);
-                  const q = deptListSearch.trim().toLowerCase();
-                  const matchesSearch = !q || [d.name, d.managerName].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
-                  return matchesFilter && matchesSearch;
-                }).map((d) => {
-                  const assignment = deptAssignmentMap.find((a) => a.name === d.name);
-                  const locs = Array.from(assignment?.locationLabels || []);
-                  return (
-                    <tr key={d.id || d.name} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4">
-                        <p className="text-[13px] font-pmedium text-slate-900">{d.name}</p>
-                        {d.managerName && <p className="text-[10px] font-pmedium text-slate-500">Manager: {d.managerName}</p>}
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span className="text-[15px] font-pmedium text-primary">{assignment?.seatCount || 0}</span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap gap-1">
-                          {locs.slice(0, 3).map((l) => (
-                            <span key={l} className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded text-[9px] font-pmedium">{l}</span>
-                          ))}
-                          {locs.length > 3 && <span className="text-[9px] text-slate-500">+{locs.length - 3}</span>}
-                          {locs.length === 0 && <span className="text-[11px] text-slate-400">No spaces</span>}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span className="text-[12px] font-pmedium text-slate-700">{assignment?.resources.length || 0}</span>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button onClick={() => setViewDeptId(viewDeptId === String(d.id || d.name) ? "" : String(d.id || d.name))}
-                            className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-[#2563EB] hover:border-blue-200 hover:bg-blue-50 transition-all active:scale-95 shadow-sm"
-                            title="View Details"
-                          ><Eye size={15} /></button>
-                          <button onClick={() => {
-                            setDeptAssignSelectedId(d.id || d.name);
-                            clearSelection();
-                            setIsDeptAssignModalOpen(true);
-                          }}
-                            className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-emerald-600 hover:border-emerald-200 hover:bg-emerald-50 transition-all active:scale-95 shadow-sm"
-                            title="Assign available spaces to this department"
-                          ><ArrowRight size={15} /></button>
-                          {(assignment?.resources?.length || 0) > 0 && (
-                            <button
-                              onClick={() => {
-                                setReleaseTarget({ type: "department", name: d.name, resources: assignment.resources });
-                                setReleaseSelectedIds(assignment.resources.map((r) => String(r.recordId || r.id)));
-                              }}
-                              disabled={saving}
-                              className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all active:scale-95 shadow-sm disabled:opacity-60"
-                              title="Release spaces assigned to this department"
-                            ><RotateCcw size={15} /></button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {availableDepartments.length === 0 && (
-                  <tr><td colSpan={5} className="text-center py-20 text-slate-400 font-pmedium">No departments configured.</td></tr>
+            </>
+          }
+          toolbarActions={
+            <button data-tour="sa-dept-assign-btn" onClick={() => { setDeptAssignSelectedId(""); clearSelection(); setIsDeptAssignModalOpen(true); }}
+              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
+            ><ArrowRight size={13} strokeWidth={3} /> ASSIGN SPACE</button>
+          }
+          columns={[
+            {
+              key: "department", header: "Department", render: (d) => (
+                <>
+                  <p className="text-[13px] font-pmedium text-slate-900">{d.name}</p>
+                  {d.managerName && <p className="text-[10px] font-pmedium text-slate-500">Manager: {d.managerName}</p>}
+                </>
+              ),
+            },
+            {
+              key: "seats", header: "Seats", className: "text-center", render: (d) => {
+                const assignment = deptAssignmentMap.find((a) => a.name === d.name);
+                return <span className="text-[15px] font-pmedium text-primary">{assignment?.seatCount || 0}</span>;
+              },
+            },
+            {
+              key: "locations", header: "Locations", render: (d) => {
+                const assignment = deptAssignmentMap.find((a) => a.name === d.name);
+                const locs = Array.from(assignment?.locationLabels || []);
+                return (
+                  <div className="flex flex-wrap gap-1">
+                    {locs.slice(0, 3).map((l) => (
+                      <span key={l} className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded text-[9px] font-pmedium">{l}</span>
+                    ))}
+                    {locs.length > 3 && <span className="text-[9px] text-slate-500">+{locs.length - 3}</span>}
+                    {locs.length === 0 && <span className="text-[11px] text-slate-400">No spaces</span>}
+                  </div>
+                );
+              },
+            },
+            {
+              key: "spaces", header: "Spaces", className: "text-center", render: (d) => {
+                const assignment = deptAssignmentMap.find((a) => a.name === d.name);
+                return <span className="text-[12px] font-pmedium text-slate-700">{assignment?.resources.length || 0}</span>;
+              },
+            },
+          ]}
+          actions={(d) => {
+            const assignment = deptAssignmentMap.find((a) => a.name === d.name);
+            return (
+              <>
+                <button onClick={() => setViewDeptId(viewDeptId === String(d.id || d.name) ? "" : String(d.id || d.name))}
+                  className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-[#2563EB] hover:border-blue-200 hover:bg-blue-50 transition-all active:scale-95 shadow-sm"
+                  title="View Details"
+                ><Eye size={15} /></button>
+                <button onClick={() => {
+                  setDeptAssignSelectedId(d.id || d.name);
+                  clearSelection();
+                  setIsDeptAssignModalOpen(true);
+                }}
+                  className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-emerald-600 hover:border-emerald-200 hover:bg-emerald-50 transition-all active:scale-95 shadow-sm"
+                  title="Assign available spaces to this department"
+                ><ArrowRight size={15} /></button>
+                {(assignment?.resources?.length || 0) > 0 && (
+                  <button
+                    onClick={() => {
+                      setReleaseTarget({ type: "department", name: d.name, resources: assignment.resources });
+                      setReleaseSelectedIds(assignment.resources.map((r) => String(r.recordId || r.id)));
+                    }}
+                    disabled={saving}
+                    className="p-2 rounded-xl bg-white border border-slate-200/60 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all active:scale-95 shadow-sm disabled:opacity-60"
+                    title="Release spaces assigned to this department"
+                  ><RotateCcw size={15} /></button>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </>
+            );
+          }}
+        />
 
         {/* Department detail modal */}
         {(() => {
@@ -2370,27 +2366,25 @@ export default function SalesArchitecturePage({
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
-        <div className="flex flex-col gap-4">
-          {/* HEADER — same title block on the dashboard and curated module routes */}
-          <div
-            data-tour="sa-header"
-            data-active-tab={activeTab}
-            className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5"
-          >
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {architectureContext.title}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {architectureContext.description}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-               {showReportExports && (
+        <PageShell>
+          <ModuleHeader
+            tourId="sa-header"
+            icon={LayoutGrid}
+            title={architectureContext.title}
+            subtitle={architectureContext.description}
+            actions={
+              <div className="flex items-center gap-2">
+                {isFounder ? (
+                  <div data-tour="sales-architecture-page-unit-scope">
+                    <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                  </div>
+                ) : null}
+                {showReportExports ? (
                   <ReportExportButton data-tour="sa-export-btn" onClick={() => setShowExportModal(true)} />
-               )}
-            </div>
-          </div>
+                ) : null}
+              </div>
+            }
+          />
 
           {/* MAIN TABS — hidden when opened from a module card */}
           {!modulePage && (
@@ -2403,13 +2397,13 @@ export default function SalesArchitecturePage({
             </div>
           )}
 
-          <div className="flex-1 mt-2">
+          <div className="flex flex-1 flex-col gap-4 mt-4">
             {activeTab === "architecture" && renderArchitecture()}
             {activeTab === "tenants" && renderTenants()}
             {activeTab === "virtualOffices" && renderVirtualOffices()}
             {activeTab === "departments" && renderDepartmentsTab()}
           </div>
-        </div>
+        </PageShell>
 
         {/* Tenant Assign Space Modal — rendered at page level so it's visible on any tab */}
         {isAssignModalOpen && (

@@ -57,7 +57,7 @@ export default function DashboardModuleCard({
         }
         navigate(route, state ? { state } : undefined);
       }}
-      className={`group relative flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white text-center shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition duration-200 ${
+      className={`group relative flex w-full min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white text-center shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition duration-200 ${
         locked
           ? "cursor-not-allowed opacity-90"
           : "hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_10px_24px_rgba(37,99,235,0.12)]"
