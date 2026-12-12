@@ -2694,6 +2694,20 @@ export const updateLeads = async (req, res, next) => {
           .json({ message: "Lead does not belong to this HostPanel workspace" });
       }
 
+      // A paid lead already has a confirmed booking and a captured payment —
+      // re-accepting would create a duplicate booking/payment link, and
+      // rejecting here only flips a label (no refund, no booking cleanup),
+      // leaving a paid customer wrongly told their request was rejected.
+      if (
+        localLead.paymentStatus === "Paid" &&
+        normalizedHostStatus !== localLead.hostPanelStatus
+      ) {
+        return res.status(409).json({
+          message:
+            "This lead is already accepted and paid — its status can no longer be changed here.",
+        });
+      }
+
       if (typeof comment === "string") localLead.comment = comment;
 
       if (normalizedHostStatus === "Accepted") {
