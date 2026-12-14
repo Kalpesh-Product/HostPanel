@@ -187,7 +187,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-website-builder-editor",
-    version: 11,
+    version: 12,
     title: "Website editor",
     description: "Build and update your website. Each tab controls a different page. Your work is autosaved as a draft while you build.",
     steps: [
@@ -480,7 +480,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-organization",
-    version: 11,
+    version: 13,
     title: "Organization management",
     description: "Manage the two people available on the Basic plan: the workspace Founder and one additional Super Admin.",
     formDescription: "Invite the one permitted Super Admin using a valid name and email address. Department management and other member roles are not included in Basic.",
@@ -491,7 +491,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="organization-unit-scope"]', title: "Unit selector", description: "Appears for a founder or super admin who belongs to more than one unit. Pick one unit to review and manage its users and departments, or All Units to read every unit together with a Unit column. In All Units the access switches and row actions stay off, and Add User is disabled, because a change must land on one unit — pick a unit again to make changes. Basic workspaces normally have only one unit, so this control stays hidden." },
       { selector: '[data-tour="organization-tabs"]', title: "Platform users and departments", description: "Platform Users holds the member list, invitations, roles, and access controls. Departments holds the organization structure; on Basic it stays locked because department management belongs to higher plans." },
       { selector: '[data-tour="organization-stats"]', title: "Member totals", description: "On Platform Users these cards count Total Platform Users, Enabled users, Disabled users, and Total Depts. On Departments the same row switches to Total Departments, Managers Assigned, Need Manager, and Total Members." },
-      { selector: '[data-tour="organization-status-filters"]', title: "Follow invitation and account status", description: "Switch between all, invited, registered, pending, joined, and disabled users to see where the additional user is in the onboarding process." },
+      { selector: '[data-tour="organization-status-filters"]', title: "Follow invitation and account status", description: "Filter between all, invited, registered, pending, joined, and disabled users to see where each user is in the onboarding process." },
       { selector: '[data-tour="organization-search"]', title: "Find a platform user", description: "Search the visible member list by name or email." },
       { selector: '[data-tour="organization-department-filter"]', title: "Filter by department or role", description: "Narrow the member list to one workspace role. Department choices apply to higher plans." },
       { selector: '[data-tour="organization-basic-user-limit"]', title: "Your two-user limit", description: "The Founder is the first user. Basic permits one additional Super Admin, so the workspace can contain two users in total. This counter shows whether that additional place has been used." },
@@ -519,7 +519,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-access-grants",
-    version: 11,
+    version: 13,
     title: "Access grants",
     description: "Review the Basic modules available to the Founder and the one additional Super Admin, then control the Super Admin’s sidebar access.",
     recordsDescription: "The list shows the Basic workspace users, their role and account state, plus the access actions available for each account.",
@@ -571,7 +571,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings",
-    version: 4,
+    version: 6,
     title: "Unit & Profile",
     description: "Create another unit branch under this founder account and manage every linked unit from one place.",
     introSelector: '[data-tour="unit-settings-header"]',
@@ -581,6 +581,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="unit-settings-create"]', title: "Start another branch unit", description: "The Create New Unit card is the only place a new branch starts. Only the Founder or Owner can open this protected flow, and the line under the button shows how many units your plan keeps and how many can be active at once." },
       { selector: '[data-tour="unit-settings-create-button"]', title: "Select Create Unit", description: "Create Unit opens password verification. Enter the current Founder account password to continue, then complete onboarding with the new branch's own unit name, brand name, country, state, city, address, and business vertical. Finishing onboarding links the unit to this account, adds it to the workspace switcher, and unlocks Unit Management. The line under the button shows how many units your plan keeps and how many can be active at once." },
       { selector: '[data-tour="unit-settings-linked-units"]', title: "Your linked units", description: "This table lists every unit linked to the account. Switch, enable, disable, or delete them from here; the main unit stays protected." },
+      { selector: '[data-tour="unit-settings-search"]', title: "Find a linked unit", description: "Search the shared unit table by unit name, business name, location, or plan. Use the status filter beside it to focus on current, active, disabled, or deleted units." },
       { selector: '[data-tour="unit-settings-table"]', title: "Unit columns", description: "One row per unit with its name and business name, state, plan, location, employee count, and creation date. The state reads Current for the unit you are in, Active for other usable units, Disabled for units turned off, and Deleted for removed units, and the Main badge marks the protected primary unit." },
       { selector: '[data-tour="unit-settings-row-actions"]', title: "What each row action does", description: "The icons at the end of a row follow that unit's state: eye opens Unit Details, pencil renames, the two arrows switch your session to that unit, the power icons enable or disable it, and the trash icon deletes it after confirmation. A deleted unit offers Request Recovery so the WONO team can restore it. Disabling the unit you are currently in returns you to the main unit, and the main unit itself shows Protected with no switch or delete action.", side: "left" },
     ],
@@ -604,7 +605,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management",
-    version: 2,
+    version: 4,
     title: "Unit Management",
     description: "Compare and manage every unit linked to the founder account after a second unit has been created.",
     introSelector: '[data-tour="unit-management-header"]',
@@ -623,7 +624,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-business-hours",
-    version: 2,
+    version: 3,
     title: "Business Hours",
     description: "Set the active unit's operating hours and timezone, and see the currency those preferences apply to.",
     introSelector: '[data-tour="unit-business-hours-header"]',
@@ -638,7 +639,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-fiscal-year",
-    version: 2,
+    version: 3,
     title: "Financial Year",
     description: "Choose the month the unit's financial year starts in, used by Finance, Accounting, budgets, and reports.",
     introSelector: '[data-tour="unit-fiscal-year-header"]',
@@ -652,7 +653,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-billing",
-    version: 2,
+    version: 3,
     title: "Billing & Payments",
     description: "Configure the active unit's tax rules and accepted payment methods, which drive booking totals, payment evidence, and confirmation emails.",
     introSelector: '[data-tour="unit-billing-header"]',
@@ -667,7 +668,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management-employees",
-    version: 1,
+    version: 2,
     title: "Employees",
     description: "See how people are allocated across every linked unit and open the full employee directory.",
     introSelector: '[data-tour="unit-employees-header"]',
@@ -681,7 +682,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management-roles",
-    version: 1,
+    version: 3,
     title: "Roles & Access",
     description: "Compare role coverage and responsibility across every linked unit.",
     introSelector: '[data-tour="unit-roles-header"]',
@@ -694,7 +695,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management-work-items",
-    version: 3,
+    version: 4,
     title: "Work Items",
     description: "Review tickets, tasks, assets, inventory, and meeting-room bookings across every linked unit.",
     introSelector: '[data-tour="unit-work-items-header"]',
@@ -713,7 +714,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management-departments",
-    version: 1,
+    version: 2,
     title: "Departments",
     description: "Compare department structure, staffing, and workload across every linked unit.",
     introSelector: '[data-tour="unit-departments-header"]',

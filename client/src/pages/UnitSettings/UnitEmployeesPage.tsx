@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Briefcase, Building2, Users } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
+import DataTable, { type DataColumn } from "../../components/page/DataTable";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import PageShell from "../../components/page/PageShell";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceManagementOverview } from "../../services/unit-management";
@@ -29,25 +33,7 @@ type Overview = {
   summary?: { totalEmployees?: number };
 };
 
-function StatTile({ icon: Icon, label, value, sub, tone = "blue" }) {
-  const toneClassName = {
-    blue: "border-l-blue-500 bg-blue-50 text-blue-700",
-    emerald: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-  }[tone];
-
-  return (
-    <div className="flex min-h-[96px] items-center gap-4 rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-sm">
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-l-2 ${toneClassName}`}>
-        <Icon size={18} />
-      </div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">{label}</p>
-        <p className="mt-1 truncate text-[20px] font-pmedium leading-none text-slate-900">{value}</p>
-        <p className="mt-1.5 truncate text-[10px] text-slate-500">{sub}</p>
-      </div>
-    </div>
-  );
-}
+type EmployeeRow = Employee & { workspaceName: string; workspaceId: string };
 
 export default function UnitEmployeesPage() {
   const axiosPrivate = useAxiosPrivate();
@@ -113,29 +99,30 @@ export default function UnitEmployeesPage() {
     })),
   );
 
+  const employeeColumns: DataColumn<EmployeeRow>[] = [
+    { key: "employee", header: "Employee", render: (employee) => (
+      <div><p className="text-slate-950">{employee.fullName || "Unnamed employee"}</p><p className="mt-0.5 text-[10px] text-slate-400">{employee.email || "—"}</p></div>
+    ) },
+    { key: "role", header: "Role", render: (employee) => employee.roleLabel || "—" },
+    { key: "unit", header: "Unit", render: (employee) => employee.workspaceName },
+    { key: "employeeId", header: "Employee ID", render: (employee) => employee.employeeId || "—" },
+    { key: "departments", header: "Departments", render: (employee) => (employee.departments || []).join(", ") || "—" },
+  ];
+
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         {isLoading ? (
           <div className="bg-white/80 rounded-2xl border border-slate-100 shadow-sm min-h-[400px] animate-pulse" />
         ) : (
-          <div className="flex flex-col gap-4 text-slate-700 font-sans">
-            <div data-tour="unit-employees-header" className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  Employees
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  Employee allocation and people across every linked unit.
-                </p>
-              </div>
-            </div>
+          <PageShell>
+            <ModuleHeader icon={Users} title="Employees" subtitle="Employee allocation and people across every linked unit." tourId="unit-employees-header" />
 
-            <div data-tour="unit-employees-stats" className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              <StatTile icon={Users} label="Total employees" value={totalEmployees} sub="Across linked units" />
-              <StatTile icon={Building2} label="Units with employees" value={unitsWithEmployees} sub={`of ${workspaceList.length} linked units`} tone="emerald" />
-              <StatTile icon={Briefcase} label="Average per unit" value={workspaceList.length ? Math.round(totalEmployees / workspaceList.length) : 0} sub="Mean employee count" />
-            </div>
+            <MetricCardGrid tourId="unit-employees-stats" columns={3} cards={[
+              { icon: Users, label: "Total employees", value: totalEmployees, note: "Across linked units", tone: "blue" },
+              { icon: Building2, label: "Units with employees", value: unitsWithEmployees, note: `of ${workspaceList.length} linked units`, tone: "emerald" },
+              { icon: Briefcase, label: "Average per unit", value: workspaceList.length ? Math.round(totalEmployees / workspaceList.length) : 0, note: "Mean employee count", tone: "violet" },
+            ]} />
 
             <section data-tour="unit-employees-chart" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
               <div className="border-b border-slate-100 px-5 py-4">
@@ -156,50 +143,10 @@ export default function UnitEmployeesPage() {
               </div>
             </section>
 
-            <section data-tour="unit-employees-list" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-              <div className="border-b border-slate-100 px-5 py-4">
-                <h3 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">All employees</h3>
-                <p className="mt-1 text-[11px] text-slate-500">Everyone across every linked unit.</p>
-              </div>
-              <div className="max-h-[480px] overflow-y-auto p-5">
-                {allEmployees.length ? (
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {allEmployees.map((employee) => (
-                      <article
-                        key={employee.id || `${employee.workspaceId}-${employee.email}`}
-                        className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-pmedium text-slate-950">{employee.fullName}</p>
-                            <p className="mt-1 truncate text-xs font-pmedium text-slate-500">{employee.email}</p>
-                          </div>
-                          <span className="rounded-full bg-white px-3 py-1 text-[10px] font-pmedium uppercase tracking-[0.16em] text-slate-600 shadow-sm">
-                            {employee.roleLabel}
-                          </span>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-2 text-xs font-pmedium text-slate-500">
-                          <span className="rounded-full bg-blue-50 px-3 py-1 text-[#2563EB]">{employee.workspaceName}</span>
-                          {employee.employeeId ? (
-                            <span className="rounded-full bg-white px-3 py-1">{employee.employeeId}</span>
-                          ) : null}
-                          {(employee.departments || []).map((departmentName) => (
-                            <span key={`${employee.id}-${departmentName}`} className="rounded-full bg-white px-3 py-1">
-                              {departmentName}
-                            </span>
-                          ))}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-12 text-center text-slate-400 font-pmedium">
-                    No workspace members found yet.
-                  </div>
-                )}
-              </div>
-            </section>
-          </div>
+            <div data-tour="unit-employees-list">
+              <DataTable columns={employeeColumns} rows={allEmployees as EmployeeRow[]} rowKey={(employee) => employee.id || `${employee.workspaceId}-${employee.email}`} emptyText="No workspace members found yet." stickyFirstColumn />
+            </div>
+          </PageShell>
         )}
       </PageFrame>
     </div>

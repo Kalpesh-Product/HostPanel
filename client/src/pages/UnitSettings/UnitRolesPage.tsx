@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ShieldCheck } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import PageShell from "../../components/page/PageShell";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceManagementOverview } from "../../services/unit-management";
 
@@ -77,17 +80,8 @@ export default function UnitRolesPage() {
         {isLoading ? (
           <div className="bg-white/80 rounded-2xl border border-slate-100 shadow-sm min-h-[400px] animate-pulse" />
         ) : (
-          <div className="flex flex-col gap-4 text-slate-700 font-sans">
-            <div data-tour="unit-roles-header" className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  Roles &amp; Access
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  Role coverage and responsibility across every linked unit.
-                </p>
-              </div>
-            </div>
+          <PageShell>
+            <ModuleHeader icon={ShieldCheck} title="Roles & Access" subtitle="Role coverage and responsibility across every linked unit." tourId="unit-roles-header" />
 
             <section data-tour="unit-roles-coverage" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
               <div className="border-b border-slate-100 px-5 py-4 flex items-center gap-2">
@@ -101,11 +95,7 @@ export default function UnitRolesPage() {
               </div>
               <div className="p-5">
                 {combinedRoles.length ? (
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                    {combinedRoles.map((item) => (
-                      <StatusPill key={item.label} label={item.label} value={item.count} tone="blue" />
-                    ))}
-                  </div>
+                  <MetricCardGrid columns={4} cards={combinedRoles.map((item, index) => ({ icon: ShieldCheck, label: item.label, value: item.count, note: "Across linked units", tone: (["blue", "emerald", "violet", "amber"] as const)[index % 4] }))} />
                 ) : (
                   <div className="flex h-[200px] items-center justify-center text-[11px] text-slate-500">
                     No role data is available yet.
@@ -150,7 +140,7 @@ export default function UnitRolesPage() {
                 )}
               </div>
             </section>
-          </div>
+          </PageShell>
         )}
       </PageFrame>
     </div>
