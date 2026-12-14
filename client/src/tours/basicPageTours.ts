@@ -334,7 +334,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-nomad-reviews",
-    version: 3,
+    version: 4,
     title: "Nomads reviews",
     description: "Moderate visitor feedback submitted through your Nomads listings and control which approved reviews are displayed publicly.",
     introSelector: '[data-tour="nomad-reviews-header"]',
@@ -365,14 +365,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-profile-hub",
-    version: 2,
+    version: 3,
     title: "Profile",
     description: "Your account area — identity readiness, unit profile, security, and plan details in one view, with a card into each profile page.",
     introSelector: '[data-tour="profile-hub-banner"]',
     steps: [
-      { selector: '[data-tour="profile-hub-stats"]', title: "Your profile at a glance", description: "My Profile shows how many essential details are complete as a percentage. Unit Profile names the active unit, Password Security confirms your credential controls are available, and Plan & Billing shows the plan this workspace runs on." },
+      { selector: '[data-tour="profile-hub-stats"]', title: "Your profile at a glance", description: "The shared KPI cards show profile completeness, the active unit, password controls, and the workspace plan with a supporting badge and progress rail on every card." },
       { selector: '[data-tour="profile-hub-self-service"]', title: "Employee self-service totals", description: "Appears on Custom-plan workspaces: units of assets assigned to you, payslips available in your profile, and resignation requests still under review." },
-      { selector: '[data-tour="profile-hub-modules"]', title: "Profile modules", description: "Each card opens one profile page. Company Profile holds the unit's identity and branding and is shown to the Founder, Super Admin, or an HR manager. My Profile holds your personal and employment record, and Change Password manages your sign-in credentials. Higher plans add the self-service modules below." },
+      { selector: '[data-tour="profile-hub-modules"]', title: "Profile modules", description: "The shared module cards open Company Profile, My Profile, Change Password, and Plan & Billing according to your role and plan. Higher plans add the self-service modules below." },
       { selector: '[data-tour="profile-hub-custom-modules"]', title: "Custom plan modules", description: "Assigned Assets, Payslips, and Resignation Request appear here only on the Custom plan and are kept separate from the standard profile pages." },
       { selector: '[data-tour="profile-hub-snapshot"]', title: "Account snapshot", description: "Full name, email address, phone number, and unit read straight from your account, so you can confirm what the workspace holds for you." },
       { selector: '[data-tour="profile-hub-access"]', title: "Access and security", description: "Your unit role, department access, unit location, and password security state. These values are managed elsewhere, so this panel is read-only.", side: "top" },
@@ -381,7 +381,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-company-profile",
-    version: 3,
+    version: 4,
     title: "Company profile",
     description: "Review the company identity, workspace plan, contact information, and branding used throughout HostPanel.",
     introSelector: '[data-tour="company-profile-header"]',
@@ -389,15 +389,15 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
     steps: [
       { selector: '[data-tour="profile-tabs"]', title: "Move between profile areas", description: "These tabs switch between the profile pages you can open: Company Profile, My Profile, and Change Password, plus any self-service pages included with your plan." },
       { selector: '[data-tour="company-profile-logo"]', title: "Company logo", description: "Select the logo frame to preview the current logo or upload a new one; the camera button opens the uploader directly. After saving, the new logo is used in the HostPanel header and other company-facing surfaces." },
-      { text: "Upgrade Plan?", title: "Request a plan upgrade", description: "Opens the upgrade options available from your current plan. Choose a plan and send the request to the master panel for approval; the request status appears under the company information.", side: "left" },
+      { selector: '[data-tour="company-profile-upgrade"]', title: "Request a plan upgrade", description: "Opens the upgrade options available from your current plan. Choose a plan and send the request to the master panel for approval; the request status appears under the company information.", side: "left" },
       { selector: '[data-tour="company-profile-info"]', title: "Synced company information", description: "These company, unit, timezone, currency, and plan values are read-only here because they are synchronized from the active workspace setup." },
-      { text: "Danger Zone", title: "Danger Zone", description: "Delete your own account. Your record is kept for company history but you can no longer log in. Founders deleting their account also removes every team member's access, so it requires typing DELETE to confirm.", side: "top", align: "center" },
+      { selector: '[data-tour="company-profile-danger-zone"]', title: "Danger Zone", description: "Delete your own account. Your record is kept for company history but you can no longer log in. Founders deleting their account also removes every team member's access, so it requires typing DELETE to confirm.", side: "top", align: "center" },
     ],
     matches: exact("/profile/company-profile"),
   },
   {
     id: "basic-my-profile",
-    version: 3,
+    version: 4,
     title: "My profile",
     description: "Review and maintain your own workspace identity — profile photo, personal contact details, and the employment record HR keeps for you.",
     introSelector: '[data-tour="my-profile-header"]',
@@ -406,28 +406,28 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="profile-tabs"]', title: "Move between profile areas", description: "Switch between the profile pages you can open. My Profile holds your personal and employment record; the other tabs cover the company profile, credentials, and any self-service pages on your plan." },
       { selector: '[data-tour="my-profile-avatar"]', title: "Your profile photo", description: "Select the photo or the camera button to upload a new image (up to 2MB). You can crop it before saving, and selecting the current photo previews it in full size with a remove option." },
       { selector: '[data-tour="my-profile-personal"]', title: "Personal & contact details", description: "Your name, email, phone, addresses, location, and emergency contacts. Select Edit on this card when something needs updating." },
-      { text: "Edit", exactText: true, title: "Edit your details", description: "Opens the edit dialog for personal and contact fields. Name and email are locked here because they are managed with your login account." },
+      { selector: '[data-tour="my-profile-edit"]', title: "Edit your details", description: "Opens the edit dialog for personal and contact fields. Name and email are locked here because they are managed with your login account." },
       { textOnly: true, title: "Inside the edit dialog", description: "Pick the country dial code before entering your phone number so it is validated correctly. Choosing Country reloads State, then City, and a switch copies your current address to permanent. Save applies the changes after validation." },
       { selector: '[data-tour="my-profile-work"]', title: "Work details", description: "Employee ID, role, department, job title, joining date, manager, shift, notice period, and probation are maintained by HR and read-only here. Tenant-company members see their company and designation instead." },
-      { text: "Company SOPs", title: "Company documents", description: "On plans that include departments, active company-wide SOPs and policies published by HR appear here for viewing and download.", side: "top" },
+      { selector: '[data-tour="my-profile-company-sops"]', title: "Company documents", description: "On plans that include departments, active company-wide SOPs and policies published by HR appear here for viewing and download.", side: "top" },
       { selector: '[data-tour="my-profile-department-sops"]', title: "Department documents", description: "SOPs and policies scoped to your departments. Founders, Super Admins, and HR managers see every department grouped; other members see only what belongs to or is shared with their own department.", side: "top" },
     ],
     matches: exact("/profile/my-profile"),
   },
   {
     id: "basic-change-password",
-    version: 3,
+    version: 4,
     title: "Change password",
     description: "Securely verify your current password and replace it with a stronger one.",
     formDescription: "Verify your current password first — the new-password fields stay locked until verification succeeds.",
     steps: [
       { selector: '[data-tour="profile-tabs"]', title: "Move between profile areas", description: "Switch between the profile pages you can open; Change Password is one of the standard pages every plan includes." },
       { selector: '[data-tour="change-password-panel"]', title: "Update password", description: "The change happens in two stages: verify the current password, then set and confirm the new one. Fields unlock progressively as each stage completes." },
-      { text: "Verify", exactText: true, title: "Verify current password", description: "Checks your current password against the account. When it matches, a green Verified badge appears and the remaining fields unlock.", side: "left" },
-      { text: "Verified", exactText: true, title: "Verification confirmed", description: "This badge confirms your current password was accepted. The current-password field locks to prevent accidental edits." },
+      { selector: '[data-tour="change-password-verify"]', title: "Verify current password", description: "Checks your current password against the account. When it matches, a green Verified badge appears and the remaining fields unlock.", side: "left" },
+      { selector: '[data-tour="change-password-verified"]', title: "Verification confirmed", description: "This badge confirms your current password was accepted. The current-password field locks to prevent accidental edits." },
       { selector: 'button[title="Show password"], button[title="Hide password"]', title: "Show or hide password", description: "Each field has its own eye toggle so you can check what you typed without leaving it visible." },
       { selector: '[data-tour="change-password-requirements"]', title: "Password requirements", description: "The new password needs at least 8 characters with upper and lower case letters, plus at least one number or special character. The Submit button stays disabled until verification is done." },
-      { text: "Submit", exactText: true, title: "Change the password", description: "Validates the strength rules and confirmation match, then replaces the account password and signs the requirement checklist off." },
+      { selector: '[data-tour="change-password-submit"]', title: "Change the password", description: "Validates the strength rules and confirmation match, then replaces the account password and signs the requirement checklist off." },
     ],
     matches: exact("/profile/change-password"),
   },
@@ -790,7 +790,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-customer-support",
-    version: 7,
+    version: 8,
     title: "Customer support",
     description: "Raise a support request to the WoNo team, track each ticket's status, and review how previous issues were resolved.",
     formDescription: "Describe the issue clearly and attach useful evidence before submitting a support request.",
@@ -964,14 +964,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-visitors-dashboard",
-    version: 4,
+    version: 7,
     title: "Visitor Management dashboard",
     description: "One dashboard for today's arrivals, approvals, walk-in bookings, and client activity at the front desk.",
     introSelector: '[data-tour="visitors-dashboard-banner"]',
     steps: [
       { selector: '[data-tour="visitors-dashboard-unit-scope"]', title: "Choose the unit", description: "Visitor records are stored per unit, so this picker on the banner decides which unit the whole dashboard reads — visitors, approvals, history, clients, and bookings. It appears only when your account has more than one unit. All Units totals every unit together." },
       { selector: '[data-tour="visitors-dashboard-stats"]', title: "Front desk summary", description: "Eight colour-coded tiles summarize the module: live visitors currently checked in, pending approvals, approved upcoming visits, completed visitor history, external clients, mapped tenant companies, meeting bookings, and the hosts available for visits. Each tile carries a one-line note, a short status badge, and a slim bar sized against the largest of the eight figures." },
-      { selector: '[data-tour="visitors-dashboard-modules"]', title: "Manage visitor operations", description: "These cards open the sections enabled for your plan and access: Daily Visitors for today's arrivals and check-ins, Visitor History for completed visits, Bookings for walk-in meeting-room reservations, and Clients for company records. Each card carries its current record count. Any section your plan or role does not include keeps the same card with a Lock pill and a one-line reason why." },
+      { selector: '[data-tour="visitors-dashboard-modules"]', title: "Manage visitor operations", description: "These shared cards are arranged three per row and open the sections enabled for your plan and access: Daily Visitors for today's arrivals and check-ins, Visitor History for completed visits, Day Pass Walk-in for daily flexi desk passes and badges, Bookings for walk-in meeting-room reservations, and Clients for company records. Each card carries its current record count. Sections your plan or role does not include move to the end of the list and keep their card with a Lock pill and a one-line reason why." },
       { selector: '[data-tour="visitors-dashboard-trend"]', title: "Monthly visitor trend", description: "Counts every visitor log created in each of the last 12 months so you can compare footfall across the year." },
       { selector: '[data-tour="visitors-dashboard-purposes"]', title: "Visit purposes", description: "Splits tracked visitors by their recorded purpose of visit — for example meeting, interview, or delivery — so you can see what is driving traffic." },
       { selector: '[data-tour="visitors-dashboard-hosts"]', title: "Visitors by host", description: "Shows which team members are hosting the most visits, so you can spot heavy hosts or an unassigned-host pattern." },
@@ -1122,24 +1122,6 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
 
     ],
     matches: (path) => /^\/common-modules\/tasks\/(company-tasks|my-tasks|my-assigned-tasks|assigned-department-tasks|department-tasks)$/.test(path),
-  },
-  {
-    id: "basic-leaves",
-    version: 1,
-    autoStart: false,
-    title: "Leave Requests",
-    description: "Apply for leave with live balance checks, follow your request through approval, and review company-wide or department absence when your role permits.",
-    steps: [
-      { selector: '[data-tour="leaves-tabs"]', title: "Leave areas", description: "My Leaves holds your own applications. Company Leaves, Assigned Dept Leaves, and the Leave Requests approval queue appear based on your role and department responsibilities." },
-      { selector: '[data-tour="leaves-summary"]', title: "Counts for the active tab", description: "These cards reflect the selected tab — available balance, days taken this month, pending items, and approvals." },
-      { selector: '[data-tour="leaves-department-cards"]', title: "Department absences", description: "One card per department shows how many approved employees are on leave today, giving an instant staffing picture." },
-      { selector: '[data-tour="leaves-status-filters"]', title: "Filter by status", description: "Switch between All, Pending, Approved, and Rejected requests in the current view." },
-      { selector: '[data-tour="leaves-search"]', title: "Search employees", description: "Find requests by employee name, ID, or department. Results update as you type." },
-      { selector: '[data-tour="leaves-department-filter"]', title: "Filter by department and status", description: "On shared views, narrow the list to one department or a specific request status." },
-      { selector: '[data-tour="leaves-apply-btn"]', title: "Apply for leave", description: "Choose the leave category and dates, then full day, half day, or partial hours. Sundays and holidays are excluded, balances are checked, and overlapping approved leave is blocked before submitting." },
-      { selector: '[data-tour="leaves-table"]', title: "Requests and actions", description: "Each row shows the leave type, dates, duration, mode, status, and approver. Open a request to review its details; approvers can approve or reject pending ones, and certificates can be attached where required.", side: "top" },
-    ],
-    matches: exact("/common-modules/leave-requests"),
   },
   {
     id: "basic-assets",
@@ -1582,7 +1564,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-administration-dashboard",
-    version: 1,
+    version: 2,
     title: "Administration Dashboard",
     description: "Tenant, front-desk, booking, visitor, resource, housekeeping, printout, and departmental budget visibility in one view.",
     introSelector: '[data-tour="administration-dashboard-banner"]',
@@ -1591,7 +1573,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="administration-dept-stats"]', title: "Administration at a glance", description: "Eight tiles summarize the department: tenant companies and how many are active, today's bookings, active and available resources, today's visitors, pending housekeeping, and open printout requests." },
       { selector: '[data-tour="administration-dept-activity"]', title: "Live team and visitor status", description: "Team Live Status shows who on the Administration team is checked in, on break, or absent right now. Administration Visitors lists today's front-desk visitor activity." },
       { selector: '[data-tour="administration-dept-overview"]', title: "Operations overview", description: "Tenant operations totals active and pending-or-expiring companies with available resources; Front desk & facilities covers today's visitors, check-ins, bookings, and pending housekeeping; Administration budget shows projected budget, actual spend, remaining balance, and open printout requests." },
-      { selector: '[data-tour="administration-dept-modules"]', title: "Manage administration operations", description: "Tenant Companies, Bookings, Visitors Management, Resource Management, House Keeping, and Printout Management each open their own dedicated workspace." },
+      { selector: '[data-tour="administration-dept-modules"]', title: "Manage administration operations", description: "Tenant Companies, Bookings, Resource Management, House Keeping, and Printout Management open their dedicated workspaces. Visitors Management opens its dashboard first, where you choose the visitor workspace you need." },
       { selector: '[data-tour="administration-dept-budget-chart"]', title: "Administration budget", description: "Projected budget against actual spend for the fiscal year, pulled from the Finance Management plan for Administration." },
       { selector: '[data-tour="administration-dept-booking-trend"]', title: "Monthly booking activity", description: "Meeting-room bookings recorded during the last 12 calendar months." },
       { selector: '[data-tour="administration-dept-status-breakdown"]', title: "Status breakdowns", description: "Six donuts split bookings, tenant companies, today's visitors, resources, housekeeping tasks, and printout requests by their current status." },
@@ -2048,13 +2030,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-plan-billing-dashboard",
-    version: 2,
+    version: 3,
     title: "Plan & Billing dashboard",
     description: "Review the current plan, the modules it includes, total payments, and recent invoices for this workspace.",
     introSelector: '[data-tour="plan-billing-banner"]',
     steps: [
-      { selector: '[data-tour="plan-billing-stats"]', title: "Plan and payment totals", description: "Current Plan names the active plan and notes a free trial in progress, while Plan Status reads normal, action needed before expiry, downgraded, or no paid plan. Included Modules splits plan modules from add-ons, Payments Made counts paid invoices against invoices on record, Total Paid sums every paid invoice, Plan Started and Plan Expires show the billing period, and Billing Portal reports whether card management is linked." },
-      { selector: '[data-tour="plan-billing-modules"]', title: "Open a billing workspace", description: "These two cards open the billing workspaces behind this summary. Included Modules lists every module grouped by section with its own filter and search. Payment History opens the invoice table with status filters, invoice files, and payment details." },
+      { selector: '[data-tour="plan-billing-stats"]', title: "Plan and payment totals", description: "Eight shared KPI cards summarize the plan, subscription status, included modules, paid invoices, total paid, billing dates, and portal availability with badges and progress rails." },
+      { selector: '[data-tour="plan-billing-modules"]', title: "Open a billing workspace", description: "The shared module cards open Included Modules or Payment History and show the current module, add-on, invoice, and paid counts." },
       { selector: '[data-tour="plan-billing-section-mix"]', title: "Modules by section", description: "The donut groups every included module by its section, so the departments this plan covers most are visible at a glance. A plan with no modules yet shows a short message in its place." },
       { selector: '[data-tour="plan-billing-payment-mix"]', title: "Payment status mix", description: "Splits the recorded invoices into Paid, Pending, and Failed. On a workspace with no invoices the card says no payment history is recorded instead of drawing the donut." },
       { selector: '[data-tour="plan-billing-trend"]', title: "Six-month payment trend", description: "The total amount paid in each of the last six months across all invoices. The card is only on the page once at least one invoice exists, so a new workspace never sees an empty chart." },
@@ -2064,29 +2046,31 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-plan-billing-modules",
-    version: 2,
+    version: 3,
     title: "Included Modules",
     description: "See every module and add-on the current plan includes, grouped by the section it belongs to.",
     introSelector: '[data-tour="plan-billing-header"]',
     steps: [
       { selector: '[data-tour="plan-billing-actions"]', title: "Renew or manage the subscription", description: "Manage Subscription opens the card billing portal to update payment details or cancel auto-renewal. Renew Now opens the renewal form for this plan. Each button appears only when the plan supports it, so a workspace without card billing may show neither." },
-      { selector: '[data-tour="plan-billing-summary"]', title: "Plan snapshot", description: "Current Plan, the Status pill, Started On, and Expires On for this workspace. The pill reads Active, Expiring soon, Expired downgraded, or None. Started On and Expires On stay blank until the workspace has a paid billing period, and any trial or cancellation notice appears directly under this row." },
-      { selector: '[data-tour="plan-billing-filters"]', title: "Filter and search the modules", description: "All shows every module included in the workspace. Plan Modules keeps only what the plan itself provides, and Custom Add-ons (Custom plan only) keeps purchased extras. The search box matches module names and section names." },
+      { selector: '[data-tour="plan-billing-summary"]', title: "Plan snapshot", description: "Four shared KPI cards show the current plan, billing status, start date, and renewal or expiry date with badges and progress rails." },
+      { selector: '[data-tour="plan-billing-search"]', title: "Search included modules", description: "Search module names or section names. Results update as you type." },
+      { selector: '[data-tour="plan-billing-filters"]', title: "Filter included modules", description: "Show all included modules, only plan modules, or Custom add-ons when the workspace uses a Custom plan." },
       { selector: '[data-tour="plan-billing-module-group"]', title: "Modules grouped by section", description: "Each card is one section with its module count in the badge, and every module listed inside is available to this workspace. The list combines plan modules and add-ons, so removing an add-on removes it from here as well. The filters above switch between everything and plan modules only.", side: "top" },
     ],
     matches: exact("/plan-billing/modules"),
   },
   {
     id: "basic-plan-billing-payments",
-    version: 2,
+    version: 3,
     title: "Payment History",
     description: "Review every plan charge recorded for this workspace and open the invoice or payment record for any entry.",
     introSelector: '[data-tour="plan-billing-header"]',
     steps: [
       { selector: '[data-tour="plan-billing-actions"]', title: "Renew or manage the subscription", description: "Manage Subscription opens the billing portal to change the card or cancel auto-renewal. Renew Now opens the renewal form for this plan. Each button appears only when the plan supports it, so a workspace without card billing may show neither." },
-      { selector: '[data-tour="plan-billing-summary"]', title: "Plan snapshot", description: "Current Plan, the Status pill, Started On, and Expires On for this workspace. Started On and Expires On stay blank until the workspace has a paid billing period, and any trial or cancellation notice appears directly under this row." },
-      { selector: '[data-tour="plan-billing-filters"]', title: "Filter and search the payments", description: "Switch between All, Paid, Pending, and Failed invoices. The search box matches the plan, amount, status, and invoice number as you type." },
-      { selector: '[data-tour="plan-billing-payments-table"]', title: "Payment records", description: "Each row shows the plan, amount with its currency, paid date, and status. The invoice icon opens the hosted invoice or PDF in a new tab, and the eye action opens a payment record with the plan, amount, date, status, and an Open Invoice button. On a workspace with no paid invoices the table shows a single message instead of rows.", side: "top" },
+      { selector: '[data-tour="plan-billing-summary"]', title: "Plan snapshot", description: "Four shared KPI cards show the current plan, billing status, start date, and renewal or expiry date with badges and progress rails." },
+      { selector: '[data-tour="plan-billing-search"]', title: "Search payment history", description: "Search by plan, amount, status, invoice number, or invoice link. Results update as you type." },
+      { selector: '[data-tour="plan-billing-filters"]', title: "Filter payment status", description: "Show all invoices or focus on Paid, Pending, or Failed records." },
+      { selector: '[data-tour="plan-billing-payments-table"]', title: "Payment records", description: "The shared table shows plan, amount, paid date, status, and invoice link. Only the Actions column stays pinned; the eye action opens the full payment record.", side: "top" },
     ],
     matches: exact("/plan-billing/payments"),
   },
@@ -2105,7 +2089,11 @@ export const getBasicPageTour = (pathname: string): BasicPageTour | null => {
   const match = BASIC_PAGE_TOURS.find((tour) => tour.matches(normalizedPath));
   if (match) {
     const { matches: _matches, ...tour } = match;
-    return { ...tour, version: Math.max(BASIC_TOUR_VERSION, tour.version) };
+    // Global generation × 100 + the tour's own version. Math.max(9, version)
+    // used to pin every tour below 9 at 9, so bumping a tour never replayed it.
+    // Bump a tour's `version` to replay that tour; bump BASIC_TOUR_VERSION to
+    // replay every tour once.
+    return { ...tour, version: BASIC_TOUR_VERSION * 100 + tour.version };
   }
 
   // Basic-plan workspace members can still reach shared pages such as Profile,

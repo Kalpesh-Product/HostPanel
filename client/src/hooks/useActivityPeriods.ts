@@ -55,7 +55,8 @@ export function useActivityPeriods<T>({
       end = new Date(fiscalStartYear + 1, fyStartMonthIndex, 0, 23, 59, 59, 999);
       categories = Array.from({ length: 12 }, (_, index) => {
         const month = new Date(fiscalStartYear, fyStartMonthIndex + index, 1);
-        return month.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
+        // en-US: en-IN prints "Sept" while every other chart shows "Sep".
+        return month.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
       });
     } else if (period === "Monthly") {
       start = new Date(anchor.getFullYear(), anchor.getMonth(), 1, 0, 0, 0, 0);

@@ -185,9 +185,11 @@ export default function VisitorsWorkspaceDashboard() {
     (module) => visitorGrantIds.has(module.permission),
   );
   const isVisitorTabEnabled = (module: VisitorDashboardModule) => {
+    // Day Pass needs an Open Desk resource, which only Resource Management
+    // (not on Basic) can create, so it is locked on Basic like Bookings/Clients.
     if (
       access.plan === "basic" &&
-      !["visitor-daily", "visitor-history", "visitor-day-pass"].includes(module.id)
+      !["visitor-daily", "visitor-history"].includes(module.id)
     ) {
       return false;
     }
@@ -473,8 +475,12 @@ export default function VisitorsWorkspaceDashboard() {
           tourId="visitors-dashboard-modules"
           title="Manage visitor operations"
           description="Open the Visitor Management sections enabled for your plan and access."
-          columns={4}
-          items={VISITOR_DASHBOARD_MODULES.map((module) => {
+          columns={3}
+          // Open modules first, locked ones after (stable sort keeps the catalog
+          // order within each group) — on Basic: Daily, History, then Day Pass.
+          items={[...VISITOR_DASHBOARD_MODULES]
+            .sort((a, b) => Number(!isVisitorTabEnabled(a)) - Number(!isVisitorTabEnabled(b)))
+            .map((module) => {
             const Icon = module.icon;
             const moduleMeta: Record<string, string> = {
               "visitor-daily": `${lists.liveVisitors.length + lists.pendingVisitors.length + lists.approvedVisitors.length} today`,

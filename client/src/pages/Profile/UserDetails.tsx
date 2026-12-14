@@ -49,6 +49,12 @@ const openDocument = (fileUrl: string) => {
   window.open(fileUrl, "_blank", "noopener,noreferrer");
 };
 
+// Display only: stored titles like "founder" read "Founder"; the rest is left as typed.
+const firstUpper = (value: unknown) => {
+  const text = String(value || "").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+};
+
 const MAX_AVATAR_SIZE_MB = 2;
 const MAX_AVATAR_SIZE_BYTES = MAX_AVATAR_SIZE_MB * 1024 * 1024;
 
@@ -296,7 +302,7 @@ function DocumentRow({
 
 // Read-only company-wide documents uploaded from HR Company Management.
 // These live above department documents so My Profile is the single document hub.
-function CompanyDocumentsSection({ kind, title }: { kind: DepartmentDocumentType; title: string }) {
+function CompanyDocumentsSection({ kind, title, dataTour }: { kind: DepartmentDocumentType; title: string; dataTour?: string }) {
   const axios = useAxiosPrivate();
 
   const { data, isLoading } = useQuery({
@@ -319,7 +325,7 @@ function CompanyDocumentsSection({ kind, title }: { kind: DepartmentDocumentType
   };
 
   return (
-    <SectionShell eyebrow="Company" title={title} icon={FileText}>
+    <SectionShell eyebrow="Company" title={title} icon={FileText} dataTour={dataTour}>
       {isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 2 }).map((_, i) => (
@@ -593,7 +599,7 @@ export default function UserDetails() {
     { label: "Employee ID", value: employee?.employeeNumber || "-", icon: Hash },
     { label: "Role", value: profileRole, icon: BadgeCheck },
     { label: "Department", value: profileDepartment, icon: Building },
-    { label: "Job Title", value: employee?.jobTitle || "-", icon: BadgeAlert },
+    { label: "Job Title", value: firstUpper(employee?.jobTitle) || "-", icon: BadgeAlert },
     { label: "Job Code", value: employee?.jobCode || "-", icon: FileKey },
     { label: "Work Location", value: employee?.workLocation || "-", icon: MapPin },
     { label: "Work Mode", value: formatTitleCase(employee?.workMode || ""), icon: Building2 },
@@ -608,7 +614,7 @@ export default function UserDetails() {
     ? [
         { label: "Tenant Company", value: employee?.tenantCompanyName || authUser?.tenantCompanyName || "-", icon: Building2 },
         { label: "Role", value: profileRole, icon: BadgeCheck },
-        { label: "Designation", value: employee?.jobTitle || "-", icon: BadgeAlert },
+        { label: "Designation", value: firstUpper(employee?.jobTitle) || "-", icon: BadgeAlert },
         { label: "Status", value: formatTitleCase(profileStatus), icon: BadgeCheck },
       ]
     : standardWorkFields;
@@ -1132,6 +1138,7 @@ export default function UserDetails() {
             action={
               <button
                 type="button"
+                data-tour="my-profile-edit"
                 onClick={handleOpenEditModal}
                 className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3.5 py-1.5 text-[11px] font-semibold text-blue-700 transition-colors hover:bg-blue-100"
               >
@@ -1162,7 +1169,7 @@ export default function UserDetails() {
 
       {isCustomPlan ? (
         <>
-          <CompanyDocumentsSection kind="sop" title="Company SOPs" />
+          <CompanyDocumentsSection kind="sop" title="Company SOPs" dataTour="my-profile-company-sops" />
           <CompanyDocumentsSection kind="policy" title="Company Policies" />
           <DepartmentDocumentsSection kind="sop" title="Department SOPs" dataTour="my-profile-department-sops" />
           <DepartmentDocumentsSection kind="policy" title="Department Policies" />

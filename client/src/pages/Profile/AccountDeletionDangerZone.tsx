@@ -72,7 +72,7 @@ const AccountDeletionDangerZone = () => {
     "inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-8 py-2 text-sm leading-5 font-pmedium text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-slate-300";
 
   return (
-    <section className="rounded-[2rem] bg-white p-5 shadow-[0_18px_55px_rgba(15,23,42,0.07)] sm:p-6">
+    <section data-tour="company-profile-danger-zone" className="rounded-[2rem] bg-white p-5 shadow-[0_18px_55px_rgba(15,23,42,0.07)] sm:p-6">
       <div className="flex flex-col items-start gap-5 lg:flex-row lg:justify-between">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">

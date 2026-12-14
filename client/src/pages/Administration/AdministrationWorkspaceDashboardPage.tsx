@@ -93,7 +93,7 @@ const ADMINISTRATION_MODULES = [
     accessId: "visitor-management",
     label: "Visitors Management",
     icon: ContactRound,
-    route: "/visitors/visitor-management",
+    route: "/visitors/dashboard",
     description: "Register visitors and manage front-desk activity",
     color: "#0D9488",
   },

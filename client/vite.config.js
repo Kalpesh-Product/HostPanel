@@ -30,7 +30,10 @@ export default defineConfig(({ command }) => ({
           if (id.includes("xlsx")) return "vendor-xlsx";
           if (id.includes("jspdf") || id.includes("html2pdf") || id.includes("html2canvas") || id.includes("docx-preview")) return "vendor-pdf";
           if (id.includes("apexcharts") || id.includes("x-charts")) return "vendor-charts";
-          if (id.includes("react-router") || id.includes("react-dom") || id.includes("/react/") || id.includes("scheduler")) return "vendor-react";
+          // React itself is not split into its own chunk: other vendor code
+          // (e.g. react-transition-group) calls React APIs at module-init
+          // time, and splitting React out created a circular chunk
+          // dependency that threw "Cannot access ... before initialization".
           if (id.includes("redux") || id.includes("@tanstack") || id.includes("zustand")) return "vendor-state";
           if (id.includes("country-state-city") || id.includes("libphonenumber-js") || id.includes("date-fns") || id.includes("dayjs")) return "vendor-utils";
           return "vendor";

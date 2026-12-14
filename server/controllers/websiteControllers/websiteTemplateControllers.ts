@@ -80,7 +80,15 @@ const sectionTitleByVertical = {
   cafe: "Our Menu",
 };
 
-const normalizeMapUrl = (rawValue) => {
+const GOOGLE_MAPS_EMBED_HOSTS = new Set([
+  "google.com",
+  "www.google.com",
+  "maps.google.com",
+  "google.co.in",
+  "www.google.co.in",
+]);
+
+export const normalizeMapUrl = (rawValue) => {
   const raw = String(rawValue || "").trim();
   if (!raw) return "";
   const lowered = raw.toLowerCase();
@@ -90,16 +98,24 @@ const normalizeMapUrl = (rawValue) => {
 
   const iframeSrc = raw.match(/src=["']([^"']+)["']/i)?.[1];
   const normalized = (iframeSrc || raw).trim().replace(/&amp;/g, "&");
-  const safeCandidate = normalized.toLowerCase();
+  // Parse instead of substring-matching: "https://other.site/?q=google.com/maps/embed"
+  // used to pass and get embedded as an iframe on the public site.
+  let parsed: URL;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    return "";
+  }
   const isGoogleMapsEmbed =
-    safeCandidate.includes("google.com/maps/embed") ||
-    safeCandidate.includes("google.co.in/maps/embed") ||
-    safeCandidate.includes("www.google.com/maps/embed") ||
-    safeCandidate.includes("maps.google.com/maps/embed");
+    (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+    GOOGLE_MAPS_EMBED_HOSTS.has(parsed.hostname.toLowerCase()) &&
+    parsed.pathname.toLowerCase().startsWith("/maps/embed");
 
   if (!isGoogleMapsEmbed) return "";
 
-  return normalized;
+  // Older saved links may be http://; an http iframe is blocked on an https site.
+  parsed.protocol = "https:";
+  return parsed.toString();
 };
 
 // A direct video URL for templates (Camelia) that can play a video in the hero instead of a

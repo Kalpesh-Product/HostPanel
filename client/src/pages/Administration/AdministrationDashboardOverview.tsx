@@ -494,7 +494,7 @@ export function AdministrationDashboardWidgets() {
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricTile icon={Eye} label="Visitors Today" value={dailyVisitors.length} sub={`${liveVisitors.length} checked in`} route="/visitors/visitor-management" color="#80bf01" />
+            <MetricTile icon={Eye} label="Visitors Today" value={dailyVisitors.length} sub={`${liveVisitors.length} checked in`} route="/visitors/dashboard" color="#80bf01" />
             <MetricTile icon={Building2} label="Total Tenants" value={tenantStats.total} sub={`${tenantStats.active} active`} route="/department-accesses/administration-department/tenant-companies" color="#1E3D73" />
             <MetricTile icon={CalendarCheck} label="Meeting Room Bookings" value={bookingStats.total} sub={`${bookingStats.confirmedToday} confirmed today`} route="/department-accesses/administration-department/bookings" color="#2563EB" />
             <MetricTile icon={HandCoins} label="Resources" value={resourceStats.total} sub={`${resourceStats.inUse} in use · ${resourceStats.active} active`} route="/department-accesses/administration-department/resource-management" color="#7c3aed" />
@@ -540,7 +540,7 @@ export function AdministrationDashboardWidgets() {
         <ActivityPanel
           eyebrow="Front desk"
           title="Recent Visitors"
-          action={<ViewAllButton route="/visitors/visitor-management" />}
+          action={<ViewAllButton route="/visitors/dashboard" />}
         >
           {recentVisitors.length > 0 ? recentVisitors.map((v, index) => (
             <RecentItem
@@ -552,7 +552,7 @@ export function AdministrationDashboardWidgets() {
               time={humanRelTime(v.checkInAt || v.dateOfVisit || v.createdAt || "")}
             />
           )) : (
-            <EmptyState icon={Eye} title="No visitors logged today" description="Today's visitor check-ins will show up here." actionLabel="Open Visitors" route="/visitors/visitor-management" />
+            <EmptyState icon={Eye} title="No visitors logged today" description="Today's visitor check-ins will show up here." actionLabel="Open Visitors" route="/visitors/dashboard" />
           )}
         </ActivityPanel>
 
@@ -587,7 +587,7 @@ export function AdministrationDashboardWidgets() {
             <QuickActionTile icon={CalendarCheck} label="Bookings" description="Meeting room bookings" route="/department-accesses/administration-department/bookings" color="#2563EB" />
             <QuickActionTile icon={HandCoins} label="Resource Management" description="Desks, rooms & assets" route="/department-accesses/administration-department/resource-management" color="#7c3aed" />
             <QuickActionTile icon={Wrench} label="Housekeeping" description="Tasks & staff attendance" route="/department-accesses/administration-department/house-keeping" color="#f59e0b" />
-            <QuickActionTile icon={ContactRound} label="Visitor Management" description="Check-in / check-out" route="/visitors/visitor-management" color="#80bf01" />
+            <QuickActionTile icon={ContactRound} label="Visitor Management" description="Check-in / check-out" route="/visitors/dashboard" color="#80bf01" />
           </div>
         </section>
       </div>

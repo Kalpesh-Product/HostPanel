@@ -533,7 +533,7 @@ export default function NomadListingsOverview() {
                     <Building2 size={13} /> Verify Existing
                   </button>
                 ) : null}
-                <button data-tour="nomad-verify-business" type="button" data-readonly-write onClick={handleVerifyBusinessClick} disabled={!canVerifyBusiness} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">
+                <button data-tour="nomad-verify-business" type="button" data-readonly-write onClick={handleVerifyBusinessClick} disabled={!canVerifyBusiness} title={!canVerifyBusiness ? "Add and activate a listing — or get your existing wono.co listings approved — to enable verification" : verifiedListing ? "Manage your verification badge on Nomads" : "Verify your business on Nomads — free for the first 3 months"} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">
                   <MdVerified size={15} /> {verifiedListing ? "Manage Verification" : "Verify Business"}
                 </button>
               </div>

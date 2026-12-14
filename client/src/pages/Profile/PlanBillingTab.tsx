@@ -5,16 +5,21 @@ import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import PlanRenewModal from "../../components/PlanRenewModal";
 import {
   CalendarClock,
+  ChevronDown,
   CreditCard,
   Eye,
   FileText,
   Layers,
   Receipt,
   RefreshCw,
-  Search,
   ShieldCheck,
   X,
 } from "lucide-react";
+import PageShell from "../../components/page/PageShell";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard, type MetricTone } from "../../components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "../../components/page/DataTable";
+import { uniqueDisplayableModules, type IncludedModule } from "./planBillingModules";
 
 const MASTER_PANEL_BASE_URL =
   String(import.meta.env.VITE_MASTER_PANEL_BE_URL || "").trim() || "https://masterpanel.wono.co";
@@ -66,12 +71,15 @@ const sectionOrderIndex = (section: string) => {
   return index === -1 ? SECTION_ORDER.length : index;
 };
 
-const STATUS_TONE: Record<string, string> = {
-  active: "bg-emerald-50 text-emerald-700",
-  expiring_soon: "bg-amber-50 text-amber-700",
-  expired_downgraded: "bg-red-50 text-red-600",
-  none: "bg-slate-100 text-slate-500",
+const statusMetricTone = (status: string): MetricTone => {
+  if (status === "active") return "emerald";
+  if (status === "expiring_soon") return "amber";
+  if (status === "expired_downgraded") return "rose";
+  return "slate";
 };
+
+const FILTER_SELECT_CLASS =
+  "h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
 
 const TABS = [
   { key: "modules", label: "Included Modules" },
@@ -82,33 +90,10 @@ export type PlanBillingModulePage = (typeof TABS)[number]["key"];
 
 type TabKey = (typeof TABS)[number]["key"];
 
-type IncludedModule = {
-  id?: string;
-  label?: string;
-  section?: string;
-  source?: string;
-};
-
 type ModuleGroup = {
   section: string;
   modules: IncludedModule[];
 };
-
-const INTERNAL_MODULE_PREFIXES = ["org_", "org-", "visitors_", "visitors-"];
-
-const isDisplayableModule = (module: IncludedModule) => {
-  const id = String(module?.id || "").trim().toLowerCase();
-  const label = String(module?.label || "").trim();
-  if (!id || !label) return false;
-  if (INTERNAL_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix))) return false;
-  if (label === module.id && /[_]/.test(label)) return false;
-  return true;
-};
-
-const getModuleKey = (module: IncludedModule) =>
-  `${String(module?.section || "Other").trim().toLowerCase()}::${String(module?.label || module?.id || "")
-    .trim()
-    .toLowerCase()}`;
 
 const getInvoiceUrl = (invoice: any) => invoice?.hostedInvoiceUrl || invoice?.invoicePdfUrl || "";
 
@@ -178,12 +163,7 @@ const PlanBillingTab = ({
   const invoices = useMemo(() => invoicesData || [], [invoicesData]);
 
   const visibleModules = useMemo(() => {
-    const unique = new Map<string, IncludedModule>();
-    includedModules.filter(isDisplayableModule).forEach((module) => {
-      const key = getModuleKey(module);
-      if (!unique.has(key)) unique.set(key, module);
-    });
-    return Array.from(unique.values()).sort((a, b) =>
+    return uniqueDisplayableModules(includedModules).sort((a, b) =>
       sectionOrderIndex(String(a.section || "Other")) - sectionOrderIndex(String(b.section || "Other")) ||
       String(a.label || "").localeCompare(String(b.label || "")),
     );
@@ -239,29 +219,129 @@ const PlanBillingTab = ({
     return <div className="p-6 text-sm text-slate-500">Loading plan details...</div>;
   }
 
+  const planMetricCards: MetricCard[] = [
+    {
+      icon: ShieldCheck,
+      label: "Current Plan",
+      value: planLabel,
+      note: isTrialing ? "Free trial in progress" : "Workspace subscription",
+      badge: isTrialing ? "Trial" : "Current",
+      progress: 100,
+      tone: "blue",
+    },
+    {
+      icon: CreditCard,
+      label: "Status",
+      // Readable label: "none" -> "None", "expiring_soon" -> "Expiring Soon".
+      value: planStatus.replace(/_/g, " ").replace(/\b\w/g, (letter: string) => letter.toUpperCase()),
+      note: isSubscriptionCancelled ? "Auto renewal is off" : "Current billing state",
+      badge: planStatus === "active" ? "Active" : "Review",
+      progress: planStatus === "active" ? 100 : planStatus === "none" ? 0 : 50,
+      tone: statusMetricTone(planStatus),
+    },
+    {
+      icon: CalendarClock,
+      label: "Started On",
+      value: planId === "basic" ? "--" : formatDate(summary?.planStartDate),
+      note: "Current billing period start",
+      badge: planId === "basic" ? "Not set" : "Started",
+      progress: planId === "basic" ? 0 : 100,
+      tone: "slate",
+    },
+    {
+      icon: Layers,
+      label: planStatus === "expired_downgraded" ? "Expired" : "Expires On",
+      value: planId === "basic" ? "--" : formatDate(summary?.planExpiryDate),
+      note: "Renewal or plan expiry date",
+      badge: planStatus === "expiring_soon" ? "Soon" : "Renewal",
+      progress: planId === "basic" ? 0 : 100,
+      tone: planStatus === "expiring_soon" ? "amber" : "violet",
+    },
+  ];
+
+  const paymentColumns: DataColumn<any>[] = [
+    {
+      key: "plan",
+      header: "Plan",
+      render: (invoice) => PLAN_LABELS[invoice.plan] || invoice.plan || "Plan Payment",
+    },
+    {
+      key: "amount",
+      header: "Amount",
+      render: (invoice) => formatAmount(invoice.amount, invoice.currency || "USD"),
+    },
+    {
+      key: "paidOn",
+      header: "Paid On",
+      render: (invoice) => formatDate(invoice.paidAt || invoice.createdAt),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (invoice) => {
+        const status = String(invoice.status || "Paid");
+        const normalized = status.toLowerCase();
+        const classes =
+          normalized === "paid"
+            ? "bg-emerald-50 text-emerald-700"
+            : normalized === "pending"
+              ? "bg-amber-50 text-amber-700"
+              : normalized === "failed"
+                ? "bg-rose-50 text-rose-700"
+                : "bg-slate-100 text-slate-600";
+        return (
+          <span className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wide ${classes}`}>
+            {status}
+          </span>
+        );
+      },
+    },
+    {
+      key: "invoice",
+      header: "Invoice",
+      className: "text-center",
+      render: (invoice) =>
+        getInvoiceUrl(invoice) ? (
+          <a
+            href={getInvoiceUrl(invoice)}
+            target="_blank"
+            rel="noreferrer"
+            title="Open invoice"
+            aria-label="Open invoice"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-blue-600 transition-colors hover:border-blue-200 hover:bg-blue-100"
+          >
+            <FileText size={14} />
+          </a>
+        ) : (
+          <span className="text-[11px] text-slate-300">--</span>
+        ),
+    },
+  ];
+
   return (
-    <div className="border-default border-borderGray rounded-xl bg-white p-4 flex flex-col gap-4 font-pmedium">
-      <div data-tour="plan-billing-header" className="mb-1 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-title font-pmedium text-primary uppercase">
-            {modulePage
-              ? TABS.find((tab) => tab.key === modulePage)?.label
-              : "Plan & Billing"}
-          </h2>
-          <p className="text-xs font-pmedium text-slate-500 mt-1">
-            {modulePage
-              ? `Plan & Billing • ${TABS.find((tab) => tab.key === modulePage)?.label}`
-              : "Your current plan, included modules, and payment history."}
-          </p>
-        </div>
-        <div data-tour="plan-billing-actions" className="flex items-center gap-2">
+    <PageShell>
+      <ModuleHeader
+        tourId="plan-billing-header"
+        icon={activeTab === "modules" ? Layers : Receipt}
+        title={
+          modulePage
+            ? TABS.find((tab) => tab.key === modulePage)?.label || "Plan & Billing"
+            : "Plan & Billing"
+        }
+        subtitle={
+          modulePage
+            ? `Plan & Billing • ${TABS.find((tab) => tab.key === modulePage)?.label}`
+            : "Your current plan, included modules, and payment history."
+        }
+        actions={
+          <div data-tour="plan-billing-actions" className="flex flex-wrap items-center gap-2">
           {summary?.hasBillingPortal ? (
             <button
               type="button"
               onClick={handleManageSubscription}
               data-readonly-write
               disabled={isOpeningBillingPortal}
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-[11px] font-pmedium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[11px] font-pmedium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             >
               <CreditCard size={13} />
               {isOpeningBillingPortal ? "Opening..." : "Manage Subscription"}
@@ -272,70 +352,17 @@ const PlanBillingTab = ({
               type="button"
               onClick={() => setIsRenewModalOpen(true)}
               data-readonly-write
-              className="inline-flex items-center gap-2 rounded-full bg-[#2563EB] px-4 py-2 text-[11px] font-pmedium text-white transition hover:bg-blue-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-[11px] font-pmedium text-white transition hover:bg-blue-700"
             >
               <RefreshCw size={13} />
               Renew Now
             </button>
           ) : null}
-        </div>
-      </div>
+          </div>
+        }
+      />
 
-      <div data-tour="plan-billing-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-1 shrink-0">
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 border-l-4 border-l-blue-500 shadow-sm flex justify-between items-center transition-all hover:shadow-md">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Current Plan</p>
-            <p className="text-[15px] font-pmedium text-slate-900 truncate">{planLabel}</p>
-          </div>
-          <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0">
-            <ShieldCheck size={16} />
-          </div>
-        </div>
-        <div
-          className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 ${
-            planStatus === "active"
-              ? "border-l-emerald-500"
-              : planStatus === "expiring_soon"
-                ? "border-l-amber-500"
-                : planStatus === "expired_downgraded"
-                  ? "border-l-red-500"
-                  : "border-l-slate-400"
-          }`}
-        >
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Status</p>
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-pmedium uppercase tracking-wide ${STATUS_TONE[planStatus] || STATUS_TONE.none}`}
-            >
-              {planStatus.replace(/_/g, " ")}
-            </span>
-          </div>
-        </div>
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-slate-400">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Started On</p>
-            <p className="text-[15px] font-pmedium text-slate-900">
-              {planId === "basic" ? "--" : formatDate(summary?.planStartDate)}
-            </p>
-          </div>
-          <div className="p-2 rounded-2xl bg-slate-50 text-slate-500 shrink-0">
-            <CalendarClock size={16} />
-          </div>
-        </div>
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-purple-500">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-purple-600 uppercase tracking-widest mb-1">
-              {planStatus === "expired_downgraded" ? "Expired" : "Expires On"}
-            </p>
-            <p className="text-[15px] font-pmedium text-slate-900">
-              {planId === "basic" ? "--" : formatDate(summary?.planExpiryDate)}
-            </p>
-          </div>
-          <div className="p-2 rounded-2xl bg-purple-50 text-purple-600 shrink-0">
-            <Layers size={16} />
-          </div>
-        </div>
-      </div>
+      <MetricCardGrid tourId="plan-billing-summary" columns={4} cards={planMetricCards} />
 
       {/* {planStatus === "expiring_soon" && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-[12px] text-amber-800">
@@ -419,44 +446,41 @@ const PlanBillingTab = ({
         </div>
       ) : null}
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[380px]">
-        <div data-tour="plan-billing-filters" className="p-3 sm:p-4 lg:p-5 border-b border-slate-200 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-          <div className="flex flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {(activeTab === "modules"
-              ? ["All", "Plan Modules", ...(planId === "custom" ? ["Custom Add-ons"] : [])]
-              : ["All", "Paid", "Pending", "Failed"]
-            ).map((filter) => {
-              const isActive = activeTab === "modules" ? moduleFilter === filter : paymentFilter === filter;
-              return (
-                <button
-                  key={filter}
-                  type="button"
-                  onClick={() => activeTab === "modules" ? setModuleFilter(filter) : setPaymentFilter(filter)}
-                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
-                    isActive
-                      ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                      : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                  }`}
-                >
-                  {filter}
-                </button>
-              );
-            })}
+      {activeTab === "modules" ? (
+        <div className="min-h-[380px] overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+          <div
+            data-tour="plan-billing-filters"
+            className="flex flex-col gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:p-4 lg:p-5"
+          >
+            <div className="relative min-w-[220px] flex-1">
+              <input
+                data-tour="plan-billing-search"
+                type="search"
+                placeholder="Search modules or categories..."
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-4 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none placeholder:text-slate-400 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+              />
+            </div>
+            <div className="relative flex items-center">
+              <select
+                aria-label="Filter included modules"
+                value={moduleFilter}
+                onChange={(event) => setModuleFilter(event.target.value)}
+                className={FILTER_SELECT_CLASS}
+              >
+                <option value="All">All modules</option>
+                <option value="Plan Modules">Plan modules</option>
+                {planId === "custom" ? <option value="Custom Add-ons">Custom add-ons</option> : null}
+              </select>
+              <ChevronDown
+                size={13}
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 text-slate-400"
+              />
+            </div>
           </div>
-          <div className="relative w-full xl:w-72 shrink-0">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-            <input
-              type="text"
-              placeholder={activeTab === "modules" ? "Search modules or categories..." : "Search payment history..."}
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-xl text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-400"
-            />
-          </div>
-        </div>
-
-        {activeTab === "modules" ? (
-          <div className="flex-1 p-4 sm:p-5">
+          <div className="p-4 sm:p-5">
             {filteredModuleGroups.length === 0 ? (
               <div className="flex min-h-[220px] items-center justify-center text-sm font-pmedium text-slate-400">
                 No modules found.
@@ -492,85 +516,52 @@ const PlanBillingTab = ({
               </div>
             )}
           </div>
-        ) : (
-          <div className="overflow-x-auto flex-1">
-            <table data-tour="plan-billing-payments-table" className="w-full min-w-[680px] text-left border-collapse">
-              <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                <tr>
-                  <th className="px-5 py-3.5">Plan</th>
-                  <th className="px-5 py-3.5">Amount</th>
-                  <th className="px-5 py-3.5">Paid On</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-center">Invoice</th>
-                  <th className="px-5 py-3.5 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoicesLoading ? (
-                  <tr>
-                    <td colSpan={6} className="text-center py-16 text-slate-400 font-pmedium">
-                      Loading payment history...
-                    </td>
-                  </tr>
-                ) : filteredInvoices.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="text-center py-16 text-slate-400 font-pmedium">
-                      {planId === "basic" ? "Basic plan has no payment history." : "No payment history yet."}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredInvoices.map((invoice: any) => (
-                    <tr
-                      key={invoice._id || invoice.id || `${invoice.plan}-${invoice.paidAt}`}
-                      className="hover:bg-slate-50/50 transition-colors border-b border-slate-50"
-                    >
-                      <td className="px-5 py-3.5 text-[12px] font-pmedium text-slate-800">
-                        {PLAN_LABELS[invoice.plan] || invoice.plan || "Plan Payment"}
-                      </td>
-                      <td className="px-5 py-3.5 text-[12px] font-pmedium text-slate-700">
-                        {formatAmount(invoice.amount, invoice.currency || "USD")}
-                      </td>
-                      <td className="px-5 py-3.5 text-[12px] font-pmedium text-slate-500">{formatDate(invoice.paidAt || invoice.createdAt)}</td>
-                      <td className="px-5 py-3.5">
-                        <span className="inline-flex rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-pmedium uppercase tracking-wider text-emerald-700">
-                          {invoice.status || "Paid"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-center">
-                        {getInvoiceUrl(invoice) ? (
-                          <a
-                            href={getInvoiceUrl(invoice)}
-                            target="_blank"
-                            rel="noreferrer"
-                            title="Open invoice"
-                            aria-label="Open invoice"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-blue-600 transition-colors hover:border-blue-200 hover:bg-blue-100"
-                          >
-                            <FileText size={14} />
-                          </a>
-                        ) : (
-                          <span className="text-slate-300 text-[11px]">--</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedInvoice(invoice)}
-                          title="View payment details"
-                          aria-label="View payment details"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
-                        >
-                          <Eye size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <DataTable
+          tableTourId="plan-billing-payments-table"
+          searchTourId="plan-billing-search"
+          rows={filteredInvoices}
+          rowKey={(invoice) => String(invoice._id || invoice.id || `${invoice.plan}-${invoice.paidAt}`)}
+          loading={invoicesLoading}
+          emptyText={planId === "basic" ? "Basic plan has no payment history." : "No payment history yet."}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search payment history..."
+          columns={paymentColumns}
+          filters={
+            <div data-tour="plan-billing-filters" className="relative flex items-center">
+              <select
+                aria-label="Filter payment history by status"
+                value={paymentFilter}
+                onChange={(event) => setPaymentFilter(event.target.value)}
+                className={FILTER_SELECT_CLASS}
+              >
+                <option value="All">All statuses</option>
+                <option value="Paid">Paid</option>
+                <option value="Pending">Pending</option>
+                <option value="Failed">Failed</option>
+              </select>
+              <ChevronDown
+                size={13}
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 text-slate-400"
+              />
+            </div>
+          }
+          actions={(invoice) => (
+            <button
+              type="button"
+              onClick={() => setSelectedInvoice(invoice)}
+              title="View payment details"
+              aria-label="View payment details"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
+            >
+              <Eye size={14} />
+            </button>
+          )}
+        />
+      )}
 
       {isRenewModalOpen && (
         <PlanRenewModal
@@ -631,7 +622,7 @@ const PlanBillingTab = ({
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 };
 

@@ -734,6 +734,8 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
   const normalizedTeamMemberRole = String(teamMemberFormData.role || '').trim().toLowerCase();
   const isSingleDepartmentTeamMemberRole = SINGLE_DEPARTMENT_TEAM_MEMBER_ROLES.has(normalizedTeamMemberRole);
   const inviteDepartmentOptions = departments.filter((dept) => isDepartmentAllowedForPlan(workspacePlan, dept.name));
+  // Departments tab is locked on Basic, so the list filter offers none there.
+  const filterDepartmentOptions = isBasicPlanWorkspace ? [] : inviteDepartmentOptions;
   const enabledDepartmentCount = inviteDepartmentOptions.length;
   const departmentManagerCount = inviteDepartmentOptions.filter((dept) => Boolean(dept.managerName)).length;
   const departmentsNeedingManager = inviteDepartmentOptions.filter((dept) => !dept.managerName).length;
@@ -1774,18 +1776,28 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                     className="pl-1 pr-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[9px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none"
                   >
                     <option value="all">All</option>
-                    <option disabled className="text-slate-300">-- DEPARTMENTS --</option>
-                    {departments.filter((department) => isDepartmentAllowedForPlan(workspacePlan, department.name)).map((department) => (
-                      <option key={department.id} value={`dept:${department.id}`}>
-                        {normalizeDepartmentLabel(department.name)}
-                      </option>
-                    ))}
+                    {/* Only show groups/roles the plan can actually have: Basic has
+                        no departments and only Founder + one Super Admin. */}
+                    {filterDepartmentOptions.length ? (
+                      <>
+                        <option disabled className="text-slate-300">-- DEPARTMENTS --</option>
+                        {filterDepartmentOptions.map((department) => (
+                          <option key={department.id} value={`dept:${department.id}`}>
+                            {normalizeDepartmentLabel(department.name)}
+                          </option>
+                        ))}
+                      </>
+                    ) : null}
                     <option disabled className="text-slate-300">--- ROLES ---</option>
                     <option value="role:owner">Founder</option>
                     <option value="role:super-admin">Super Admin</option>
-                    <option value="role:admin">Admin</option>
-                    <option value="role:manager">Manager</option>
-                    <option value="role:employee">Employee</option>
+                    {!isBasicPlanWorkspace ? (
+                      <>
+                        <option value="role:admin">Admin</option>
+                        <option value="role:manager">Manager</option>
+                        <option value="role:employee">Employee</option>
+                      </>
+                    ) : null}
                   </select>
                   <ChevronDown size={10} className="absolute right-1 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none" />
                 </div>

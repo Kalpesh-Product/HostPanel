@@ -250,6 +250,7 @@ import ChangePassword from "../pages/Profile/ChangePassword";
 import { AssignedAssetsTab } from "../pages/Profile/AssignedAssetsTab";
 import { PayslipsTab } from "../pages/Profile/PayslipsTab";
 import { ResignationRequestWorkflowTab as ResignationRequestTab } from "../pages/Profile/ResignationRequestWorkflowTab";
+import ProfileTabGuard from "../pages/Profile/ProfileTabGuard";
 import PerformanceLayout from "../pages/Performance/PerformanceLayout";
 import PerformanceHome from "../pages/Performance/PerformanceHome";
 import DepartmentPerformanceLayout from "../pages/Performance/DepartmentPerformanceLayout";
@@ -1532,15 +1533,15 @@ export const routes = createBrowserRouter([
                   },
                   {
                     path: "assigned-assets",
-                    element: <AssignedAssetsTab />,
+                    element: <ProfileTabGuard tabId="assigned-assets"><AssignedAssetsTab /></ProfileTabGuard>,
                   },
                   {
                     path: "payslips",
-                    element: <PayslipsTab />,
+                    element: <ProfileTabGuard tabId="payslips"><PayslipsTab /></ProfileTabGuard>,
                   },
                   {
                     path: "resignation-request",
-                    element: <ResignationRequestTab />,
+                    element: <ProfileTabGuard tabId="exit-request"><ResignationRequestTab /></ProfileTabGuard>,
                   },
                   {
                     path: "exit-request",
