@@ -1,9 +1,7 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  ArrowRight,
   BadgeCheck,
   CalendarClock,
   CreditCard,
@@ -13,14 +11,15 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DonutChart from "@/components/graphs/DonutChart";
-import PageFrame from "@/components/Pages/PageFrame";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import PageShell from "@/components/page/PageShell";
+import HeroBanner from "@/components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import ModuleGridSection, { type ModuleGridItem } from "@/components/page/ModuleGridSection";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
 import financeDashboardBannerImage from "@/assets/finance-dashboard-banner.webp";
 import {
-  DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 
 type IncludedModule = {
@@ -116,58 +115,6 @@ const statusClass = (value?: string) => {
 const currencyOf = (invoice: Invoice) => invoice.currency || "USD";
 
 const amountOf = (invoice: Invoice) => Number(invoice.amount || 0) || 0;
-
-function PlanBillingModuleCard({
-  icon,
-  title,
-  description,
-  footer,
-  route,
-  color,
-}: {
-  icon: ReactNode;
-  title: string;
-  description: string;
-  footer: string;
-  route: string;
-  color: string;
-}) {
-  const navigate = useNavigate();
-
-  return (
-    <button
-      type="button"
-      onClick={() => navigate(route)}
-      className="group relative flex min-h-[168px] w-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-5 text-left shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_10px_24px_rgba(37,99,235,0.12)]"
-    >
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-1 opacity-80"
-        style={{ backgroundColor: color }}
-      />
-      <div className="flex items-start justify-between gap-3">
-        <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-          style={{ backgroundColor: `${color}12`, color }}
-        >
-          {icon}
-        </span>
-        <ArrowRight
-          size={16}
-          className="mt-1 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-blue-600"
-        />
-      </div>
-      <p className="mt-4 text-[13px] font-pmedium text-slate-900">{title}</p>
-      <p className="mt-1 text-[10px] leading-4 text-slate-500">{description}</p>
-      <p
-        className="mt-auto pt-4 text-[10px] font-pmedium uppercase tracking-[0.08em]"
-        style={{ color }}
-      >
-        {footer}
-      </p>
-    </button>
-  );
-}
 
 export default function PlanBillingWorkspaceDashboard() {
   const axios = useAxiosPrivate();
@@ -299,7 +246,7 @@ export default function PlanBillingWorkspaceDashboard() {
       chart: {
         toolbar: { show: false },
         zoom: { enabled: false },
-        fontFamily: "Poppins, sans-serif",
+        fontFamily: "Poppins-SemiBold, sans-serif",
       },
       colors: ["#2563EB"],
       dataLabels: { enabled: false },
@@ -332,115 +279,145 @@ export default function PlanBillingWorkspaceDashboard() {
 
   const isLoading = summaryLoading || (planId !== "basic" && invoicesLoading);
 
+  const shareOf = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      icon: ShieldCheck,
+      label: "Current Plan",
+      value: stats.plan,
+      note: stats.isTrialing ? "Free trial in progress" : "Active subscription",
+      badge: stats.isTrialing ? "Trial" : "Current",
+      progress: 100,
+      tone: "blue",
+    },
+    {
+      icon: BadgeCheck,
+      label: "Plan Status",
+      value: titleCase(stats.status),
+      note: isSubscriptionCancelled
+        ? "Payment cancelled — renewal off"
+        : stats.status === "active"
+          ? "Subscription running normally"
+          : stats.status === "expiring_soon"
+            ? "Action needed before expiry"
+            : stats.status === "expired_downgraded"
+              ? "Workspace on Basic plan"
+              : "No paid subscription",
+      badge: stats.status === "active" ? "Active" : "Review",
+      progress: stats.status === "active" ? 100 : stats.status === "none" ? 0 : 50,
+      tone:
+        stats.status === "active"
+          ? "emerald"
+          : stats.status === "expiring_soon"
+            ? "amber"
+            : stats.status === "expired_downgraded"
+              ? "rose"
+              : "slate",
+    },
+    {
+      icon: Layers,
+      label: "Included Modules",
+      value: stats.totalModules,
+      note: `${stats.planModules} plan modules, ${stats.addOns} add-ons`,
+      badge: `${stats.addOns} add-ons`,
+      progress: stats.totalModules ? 100 : 0,
+      tone: "violet",
+    },
+    {
+      icon: CreditCard,
+      label: "Payments Made",
+      value: stats.paidCount,
+      note: `${stats.invoiceCount} invoices on record`,
+      badge: `${shareOf(stats.paidCount, stats.invoiceCount)}% paid`,
+      progress: shareOf(stats.paidCount, stats.invoiceCount),
+      tone: "cyan",
+    },
+    {
+      icon: Receipt,
+      label: "Total Paid",
+      value: `${currencyOf(invoices[0] || {})} ${stats.paidAmount.toLocaleString("en-IN")}`,
+      note: "Across all paid invoices",
+      badge: "Collected",
+      progress: shareOf(stats.paidCount, stats.invoiceCount),
+      tone: "emerald",
+    },
+    {
+      icon: CalendarClock,
+      label: "Plan Started",
+      value: planId === "basic" ? "--" : formatDate(stats.startDate),
+      note: "When the current plan began",
+      badge: planId === "basic" ? "Not set" : "Started",
+      progress: planId === "basic" ? 0 : 100,
+      tone: "slate",
+    },
+    {
+      icon: AlertCircle,
+      label: "Plan Expires",
+      value: planId === "basic" ? "--" : formatDate(stats.expiryDate),
+      note: isSubscriptionCancelled
+        ? "Will not renew after this date"
+        : stats.lostOnDowngrade
+          ? `${stats.lostOnDowngrade} modules affected on downgrade`
+          : "Next renewal or expiry date",
+      badge: stats.status === "expiring_soon" ? "Soon" : "Renewal",
+      progress: planId === "basic" ? 0 : 100,
+      tone: stats.status === "expiring_soon" ? "amber" : "blue",
+    },
+    {
+      icon: FileText,
+      label: "Billing Portal",
+      value: billingPortalLinked ? "Available" : "Not linked",
+      note: isSubscriptionCancelled
+        ? "Auto pay cancelled — portal unlinked"
+        : billingPortalLinked
+          ? "Manage card and subscription online"
+          : "Renew from within the workspace",
+      badge: billingPortalLinked ? "Connected" : "Manual",
+      progress: billingPortalLinked ? 100 : 0,
+      tone: billingPortalLinked ? "emerald" : "slate",
+    },
+  ];
+
+  const moduleItems: ModuleGridItem[] = MODULES.map((module) => {
+    const Icon = module.icon;
+    return {
+      icon: <Icon size={19} />,
+      title: module.title,
+      route: `/plan-billing/${module.section}`,
+      description: module.description,
+      color: module.color,
+      meta:
+        module.section === "modules"
+          ? `${stats.totalModules} modules · ${stats.addOns} add-ons`
+          : `${stats.invoiceCount} invoices · ${stats.paidCount} paid`,
+      state: { fromSection: "plan-billing-dashboard", moduleTitle: module.title },
+    };
+  });
+
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
-      <PageFrame>
-        <DashboardBanner
-          title="Plan & Billing"
+    <PageShell>
+        <HeroBanner
+          tourId="plan-billing-banner"
+          image={financeDashboardBannerImage}
+          titlePrimary="Plan & Billing"
+          titleAccent="Dashboard"
           description="Review your current plan, the modules it includes, and every payment made for this workspace."
           tags={["Current Plan", "Included Modules", "Add-ons", "Payment History"]}
-          image={financeDashboardBannerImage}
-          dataTour="plan-billing-banner"
         />
 
         {isLoading ? (
-          <div data-tour="plan-billing-stats" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div data-tour="plan-billing-stats" className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <div
                 key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div data-tour="plan-billing-stats" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile
-              icon={<ShieldCheck size={20} />}
-              label="Current Plan"
-              value={stats.plan}
-              sub={stats.isTrialing ? "Free trial in progress" : "Active subscription"}
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<BadgeCheck size={20} />}
-              label="Plan Status"
-              value={titleCase(stats.status)}
-              sub={
-                isSubscriptionCancelled
-                  ? "Payment cancelled — renewal off"
-                  : stats.status === "active"
-                    ? "Subscription running normally"
-                    : stats.status === "expiring_soon"
-                      ? "Action needed before expiry"
-                      : stats.status === "expired_downgraded"
-                        ? "Workspace on Basic plan"
-                        : "No paid subscription"
-              }
-              tone={
-                stats.status === "active"
-                  ? "green"
-                  : stats.status === "expiring_soon"
-                    ? "amber"
-                    : stats.status === "expired_downgraded"
-                      ? "rose"
-                      : "slate"
-              }
-            />
-            <DashboardStatTile
-              icon={<Layers size={20} />}
-              label="Included Modules"
-              value={stats.totalModules}
-              sub={`${stats.planModules} plan modules, ${stats.addOns} add-ons`}
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<CreditCard size={20} />}
-              label="Payments Made"
-              value={stats.paidCount}
-              sub={`${stats.invoiceCount} invoices on record`}
-              tone="cyan"
-            />
-            <DashboardStatTile
-              icon={<Receipt size={20} />}
-              label="Total Paid"
-              value={`${currencyOf(invoices[0] || {})} ${stats.paidAmount.toLocaleString("en-IN")}`}
-              sub="Across all paid invoices"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<CalendarClock size={20} />}
-              label="Plan Started"
-              value={planId === "basic" ? "--" : formatDate(stats.startDate)}
-              sub="When the current plan began"
-              tone="slate"
-            />
-            <DashboardStatTile
-              icon={<AlertCircle size={20} />}
-              label="Plan Expires"
-              value={planId === "basic" ? "--" : formatDate(stats.expiryDate)}
-              sub={
-                isSubscriptionCancelled
-                  ? "Will not renew after this date"
-                  : stats.lostOnDowngrade
-                    ? `${stats.lostOnDowngrade} modules affected on downgrade`
-                    : "Next renewal or expiry date"
-              }
-              tone={stats.status === "expiring_soon" ? "amber" : "blue"}
-            />
-            <DashboardStatTile
-              icon={<FileText size={20} />}
-              label="Billing Portal"
-              value={billingPortalLinked ? "Available" : "Not linked"}
-              sub={
-                isSubscriptionCancelled
-                  ? "Auto pay cancelled — portal unlinked"
-                  : billingPortalLinked
-                    ? "Manage card and subscription online"
-                    : "Renew from within the workspace"
-              }
-              tone={billingPortalLinked ? "green" : "slate"}
-            />
-          </div>
+          <MetricCardGrid tourId="plan-billing-stats" columns={4} cards={metricCards} />
         )}
 
         {!isLoading && isSubscriptionCancelled ? (
@@ -465,34 +442,12 @@ export default function PlanBillingWorkspaceDashboard() {
           </div>
         ) : null}
 
-        <div data-tour="plan-billing-modules" className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Plan &amp; billing modules
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the exact billing workspace required for the current task.
-          </p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-2">
-            {MODULES.map((module) => {
-              const Icon = module.icon;
-              const footer =
-                module.section === "modules"
-                  ? `${stats.totalModules} modules · ${stats.addOns} add-ons`
-                  : `${stats.invoiceCount} invoices · ${stats.paidCount} paid`;
-              return (
-                <PlanBillingModuleCard
-                  key={module.section}
-                  icon={<Icon size={20} />}
-                  title={module.title}
-                  route={`/plan-billing/${module.section}`}
-                  description={module.description}
-                  color={module.color}
-                  footer={footer}
-                />
-              );
-            })}
-          </div>
-        </div>
+        <ModuleGridSection
+          tourId="plan-billing-modules"
+          title="Plan & billing modules"
+          description="Open the exact billing workspace required for the current task."
+          items={moduleItems}
+        />
 
         {!isLoading ? (
           <>
@@ -624,7 +579,6 @@ export default function PlanBillingWorkspaceDashboard() {
             </DashboardSection>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }

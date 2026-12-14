@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Banknote,
   Briefcase,
@@ -13,15 +13,19 @@ import {
   Users,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { type UnitScope } from "@/components/UnitScopeSelector";
+import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import billingBannerImage from "@/assets/tenant-companies-dashboard-banner.png";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import {
   FinanceDashboardEmpty,
@@ -29,6 +33,7 @@ import {
   FinanceDashboardLoading,
   financeAmount,
   financeDate,
+  financeShare,
   financeStatus,
   formatDashboardDate,
   isSettled,
@@ -37,11 +42,13 @@ import {
   recentRows,
   useFinanceModuleDashboardData,
 } from "./FinanceModuleDashboardShared";
+import { bookingRevenueSections } from "./BookingPayoutRevenue";
 
 const MODULES = [
   {
     title: "Tenant Security Deposits",
     tab: "tenant",
+    meta: "Deposits",
     icon: Building2,
     color: "#2563EB",
     description: "Issue invoices and verify company security deposits",
@@ -49,6 +56,7 @@ const MODULES = [
   {
     title: "Tenant Rent",
     tab: "rent",
+    meta: "Rent",
     icon: ReceiptIndianRupee,
     color: "#0D9488",
     description: "Review due cycles, proofs, and rent collections",
@@ -56,6 +64,7 @@ const MODULES = [
   {
     title: "Virtual Office",
     tab: "virtualOffice",
+    meta: "Virtual",
     icon: Building2,
     color: "#7C3AED",
     description: "Track virtual-office rent and payment history",
@@ -63,6 +72,7 @@ const MODULES = [
   {
     title: "Workation Revenue",
     tab: "workation",
+    meta: "Workation",
     icon: Briefcase,
     color: "#0891B2",
     description: "Record workation packages and received revenue",
@@ -70,6 +80,7 @@ const MODULES = [
   {
     title: "Alternate Revenue",
     tab: "alternateRevenue",
+    meta: "Other income",
     icon: Coins,
     color: "#F59E0B",
     description: "Manage café, printing, parking, and other income",
@@ -77,13 +88,23 @@ const MODULES = [
   {
     title: "Meeting Room Bookings",
     tab: "bookings",
+    meta: "Bookings",
     icon: Calendar,
     color: "#2563EB",
-    description: "Generate booking invoices and track payment state",
+    description: "Review meeting room invoices and WoNo payouts",
   },
+  ...bookingRevenueSections.filter(({ slug }) => slug).map(({ slug, label }) => ({
+    title: `${label} Revenue`,
+    tab: `bookings/${slug}`,
+    meta: "Bookings",
+    icon: Calendar,
+    color: "#2563EB",
+    description: "Track received and pending WoNo payouts",
+  })),
   {
     title: "Payroll",
     tab: "payroll",
+    meta: "Payroll",
     icon: Users,
     color: "#DC2626",
     description: "Review salary payable and process employee payments",
@@ -91,6 +112,7 @@ const MODULES = [
   {
     title: "Extra Credit Requests",
     tab: "extraCredits",
+    meta: "Credits",
     icon: CreditCard,
     color: "#7C3AED",
     description: "Invoice and verify tenant credit top-ups",
@@ -98,6 +120,7 @@ const MODULES = [
   {
     title: "Transaction History",
     tab: "history",
+    meta: "History",
     icon: Clock,
     color: "#475569",
     description: "Review consolidated billing and payment activity",
@@ -105,8 +128,13 @@ const MODULES = [
 ] as const;
 
 export default function BillingPaymentsWorkspaceDashboard() {
-  const { data, isLoading, loadError, refresh } =
-    useFinanceModuleDashboardData();
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isFounder = isFounderFinanceRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
+  const { data, isLoading, loadError, refresh } = useFinanceModuleDashboardData(
+    isFounder ? unitScope : "current",
+  );
   const preferences = useWorkspacePreferences();
   const money = (value: number) =>
     formatWorkspaceCurrency(value, preferences.currency, {
@@ -164,6 +192,20 @@ export default function BillingPaymentsWorkspaceDashboard() {
       !/completed|rejected|credits added/i.test(String(request.status || "")),
   ).length;
 
+  const isAllUnitsView = isFounder && unitScope === "all";
+  const byUnit = useMemo(() => {
+    if (!isAllUnitsView) return [];
+    const totals = new Map<string, { unitName: string; collected: number; outstanding: number }>();
+    for (const record of [...data.billing, ...rentRows, ...revenueRows]) {
+      const unitName = String((record as any).unitName || "Unknown unit");
+      const entry = totals.get(unitName) || { unitName, collected: 0, outstanding: 0 };
+      if (isSettled(financeStatus(record))) entry.collected += financeAmount(record);
+      else entry.outstanding += financeAmount(record);
+      totals.set(unitName, entry);
+    }
+    return Array.from(totals.values()).sort((a, b) => b.collected - a.collected);
+  }, [isAllUnitsView, data.billing, rentRows, revenueRows]);
+
   const paymentStates = useMemo(() => {
     const all = [
       ...rentRows,
@@ -219,7 +261,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
     chart: {
       toolbar: { show: false },
       zoom: { enabled: false },
-      fontFamily: "Poppins, sans-serif",
+      fontFamily: "Poppins-SemiBold, sans-serif",
     },
     colors: ["#10B981", "#F59E0B"],
     dataLabels: { enabled: false },
@@ -257,102 +299,132 @@ export default function BillingPaymentsWorkspaceDashboard() {
   return (
     <FinanceDashboardFrame loadError={loadError} onRefresh={refresh}>
       <DashboardBanner
+        dataTour="finance-billing-banner"
         title="Billing & Payments"
         description="Collections, invoices, rent, deposits, payroll, booking payments, and tenant credit workflows from one live control surface."
         tags={["Collections", "Invoices", "Payroll", "Transaction History"]}
         image={billingBannerImage}
+        rightSlot={
+          isFounder ? (
+            <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} variant="banner" />
+          ) : undefined
+        }
       />
       {isLoading ? (
         <FinanceDashboardLoading />
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <DashboardStatTile
-            icon={<Building2 size={20} />}
-            label="Deposits Paid"
-            value={`${depositPaid.length}/${data.billing.length}`}
-            sub="Tenant security deposits verified"
-            tone="green"
-          />
-          <DashboardStatTile
-            icon={<ReceiptIndianRupee size={20} />}
-            label="Rent Outstanding"
-            value={money(outstandingRent)}
-            sub={`${rentRows.filter((row) => !isSettled(financeStatus(row))).length} unpaid rent cycles`}
-            tone={outstandingRent ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Coins size={20} />}
-            label="Revenue Received"
-            value={money(collectedRevenue)}
-            sub="Posted finance income entries"
-            tone="cyan"
-          />
-          <DashboardStatTile
-            icon={<Banknote size={20} />}
-            label="Payroll Payable"
-            value={money(payrollTotal)}
-            sub="Current payroll cycle"
-            tone="violet"
-          />
-          <DashboardStatTile
-            icon={<CheckCircle2 size={20} />}
-            label="Payroll Processed"
-            value={`${payrollPaid}/${data.payroll.length}`}
-            sub="Employees marked paid"
-            tone={payrollPaid === data.payroll.length ? "green" : "amber"}
-          />
-          <DashboardStatTile
-            icon={<FileText size={20} />}
-            label="Booking Invoices"
-            value={pendingBookingInvoices}
-            sub="Bookings awaiting invoice action"
-            tone={pendingBookingInvoices ? "amber" : "green"}
-          />
-          <DashboardStatTile
-            icon={<CreditCard size={20} />}
-            label="Credit Requests"
-            value={pendingCredits}
-            sub="Tenant top-ups awaiting completion"
-            tone={pendingCredits ? "rose" : "green"}
-          />
-          <DashboardStatTile
-            icon={<Clock size={20} />}
-            label="Transactions"
-            value={recentActivity.length}
-            sub="Recent records available below"
-            tone="slate"
+        <div className="mb-6">
+          <MetricCardGrid
+            tourId="finance-billing-stats"
+            columns={4}
+            cards={[
+              {
+                label: "Deposits Paid",
+                value: `${depositPaid.length}/${data.billing.length}`,
+                note: "Tenant security deposits verified",
+                badge: `${financeShare(depositPaid.length, data.billing.length)}% paid`,
+                icon: Building2,
+                tone: "emerald",
+                progress: financeShare(depositPaid.length, data.billing.length),
+              },
+              {
+                label: "Rent Outstanding",
+                value: money(outstandingRent),
+                note: `${rentRows.filter((row) => !isSettled(financeStatus(row))).length} unpaid rent cycles`,
+                badge: outstandingRent ? "Open" : "Clear",
+                icon: ReceiptIndianRupee,
+                tone: outstandingRent ? "amber" : "emerald",
+                progress: financeShare(
+                  outstandingRent,
+                  collectedRevenue + outstandingRent,
+                ),
+              },
+              {
+                label: "Revenue Received",
+                value: money(collectedRevenue),
+                note: "Posted finance income entries",
+                badge: "Income",
+                icon: Coins,
+                tone: "cyan",
+                progress: financeShare(
+                  collectedRevenue,
+                  collectedRevenue + outstandingRent,
+                ),
+              },
+              {
+                label: "Payroll Payable",
+                value: money(payrollTotal),
+                note: "Current payroll cycle",
+                badge: "Payroll",
+                icon: Banknote,
+                tone: "violet",
+                progress: financeShare(payrollPaid, data.payroll.length),
+              },
+              {
+                label: "Payroll Processed",
+                value: `${payrollPaid}/${data.payroll.length}`,
+                note: "Employees marked paid",
+                badge: `${financeShare(payrollPaid, data.payroll.length)}% paid`,
+                icon: CheckCircle2,
+                tone: payrollPaid === data.payroll.length ? "emerald" : "amber",
+                progress: financeShare(payrollPaid, data.payroll.length),
+              },
+              {
+                label: "Booking Invoices",
+                value: pendingBookingInvoices,
+                note: "Bookings awaiting invoice action",
+                badge: pendingBookingInvoices ? "Pending" : "Clear",
+                icon: FileText,
+                tone: pendingBookingInvoices ? "amber" : "emerald",
+                progress: pendingBookingInvoices ? 100 : 0,
+              },
+              {
+                label: "Credit Requests",
+                value: pendingCredits,
+                note: "Tenant top-ups awaiting completion",
+                badge: pendingCredits ? "Pending" : "Clear",
+                icon: CreditCard,
+                tone: pendingCredits ? "rose" : "emerald",
+                progress: pendingCredits ? 100 : 0,
+              },
+              {
+                label: "Transactions",
+                value: recentActivity.length,
+                note: "Recent records available below",
+                badge: "Recent",
+                icon: Clock,
+                tone: "slate",
+                progress: recentActivity.length ? 100 : 0,
+              },
+            ]}
           />
         </div>
       )}
 
       <div className="mb-6">
-        <p className="text-sm font-pmedium text-slate-900">
-          Billing & Payments modules
-        </p>
-        <p className="mt-1 text-[10px] text-slate-500">
-          Every working tab is available as a direct module entry.
-        </p>
-        <div className="mt-3 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {MODULES.map((module) => {
+        <ModuleGridSection
+          tourId="finance-billing-modules"
+          title="Billing & Payments modules"
+          description="Every working tab is available as a direct module entry."
+          items={MODULES.map((module) => {
             const Icon = module.icon;
-            return (
-              <DashboardModuleCard
-                key={module.tab}
-                icon={<Icon size={19} />}
-                title={module.title}
-                route={`/department-accesses/finance-department/billing-payments/${module.tab}`}
-                description={module.description}
-                color={module.color}
-              />
-            );
+            return {
+              icon: <Icon size={19} />,
+              title: module.title,
+              route: `/department-accesses/finance-department/billing-payments/${module.tab}`,
+              description: module.description,
+              color: module.color,
+              meta: module.meta,
+            };
           })}
-        </div>
+        />
       </div>
 
       {!isLoading ? (
         <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-billing-collection"
               title="Six-month collection activity"
               subtitle="Received and pending values across revenue and rent records."
             >
@@ -373,6 +445,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
               />
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-billing-payment-status"
               title="Payment workflow status"
               subtitle="Billing records grouped by settled, attention, and failed states."
             >
@@ -402,6 +475,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
           </div>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <DashboardSection
+              dataTour="finance-billing-rent-status"
               title="Rent collection status"
               subtitle="Tenant and virtual-office rent cycles by settlement state."
             >
@@ -429,6 +503,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-billing-payroll-status"
               title="Payroll payment status"
               subtitle="Current-cycle employees grouped by processed state."
             >
@@ -451,7 +526,50 @@ export default function BillingPaymentsWorkspaceDashboard() {
               )}
             </DashboardSection>
           </div>
+
+          {isAllUnitsView && byUnit.length > 0 ? (
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+              <DashboardSection
+                title="Collected vs outstanding by unit"
+                subtitle="Billing, rent, and revenue records settled versus still outstanding, per unit."
+              >
+                <GroupedBarGraph
+                  options={{
+                    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
+                    colors: ["#10B981", "#F59E0B"],
+                    dataLabels: { enabled: false },
+                    grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
+                    plotOptions: { bar: { borderRadius: 5, columnWidth: "46%" } },
+                    xaxis: {
+                      categories: byUnit.map((unit) => unit.unitName),
+                      labels: { rotate: -30, style: { colors: "#64748B", fontSize: "10px" } },
+                    },
+                    yaxis: { labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: number) => money(value) } },
+                    tooltip: { shared: true, intersect: false, y: { formatter: (value: number) => money(value) } },
+                  }}
+                  series={[
+                    { name: "Collected", data: byUnit.map((unit) => unit.collected) },
+                    { name: "Outstanding", data: byUnit.map((unit) => unit.outstanding) },
+                  ]}
+                />
+              </DashboardSection>
+              <DashboardSection
+                title="Collections share by unit"
+                subtitle="Which units account for the most collected revenue."
+              >
+                <DonutChart
+                  centerLabel="Collected"
+                  labels={byUnit.map((unit) => unit.unitName)}
+                  series={byUnit.map((unit) => unit.collected)}
+                  tooltipValue={byUnit.map((unit) => money(unit.collected))}
+                  wrapLabels
+                />
+              </DashboardSection>
+            </div>
+          ) : null}
+
           <DashboardSection
+            dataTour="finance-billing-recent"
             title="Recent billing activity"
             subtitle="Latest collection, invoice, booking, and rent records."
             bodyClassName="max-h-[430px] overflow-y-auto p-0"

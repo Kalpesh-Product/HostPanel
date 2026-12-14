@@ -197,7 +197,7 @@ export default function SeatAssignmentModal({ resource, tenants = [], department
                   {departments.map((d) => <option key={d.id || d.name} value={d.id || d.name}>{d.name}</option>)}
                 </select>
               )}
-              <button type="button" disabled={saving} onClick={handleAssignSelected}
+              <button type="button" disabled={saving} onClick={handleAssignSelected} data-readonly-write
                 className="w-full py-2.5 bg-blue-600 text-white rounded-xl font-pmedium text-[12px] shadow-sm hover:bg-blue-700 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50">
                 <CheckCircle2 size={14} /> {saving ? "Assigning..." : `Assign ${selectedVacantSeats.length} Seat${selectedVacantSeats.length === 1 ? "" : "s"}`}
               </button>
@@ -207,7 +207,7 @@ export default function SeatAssignmentModal({ resource, tenants = [], department
           {selectedAssignedSeats.length > 0 && (
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
               <p className="text-[11px] font-pmedium text-slate-700">{selectedAssignedSeats.length} assigned seat{selectedAssignedSeats.length === 1 ? "" : "s"} selected</p>
-              <button type="button" disabled={saving} onClick={handleReleaseSelected}
+              <button type="button" disabled={saving} onClick={handleReleaseSelected} data-readonly-write
                 className="w-full py-2.5 bg-rose-600 text-white rounded-xl font-pmedium text-[12px] shadow-sm hover:bg-rose-700 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50">
                 <RotateCcw size={14} /> {saving ? "Releasing..." : `Release ${selectedAssignedSeats.length} Seat${selectedAssignedSeats.length === 1 ? "" : "s"}`}
               </button>

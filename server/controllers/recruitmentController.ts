@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import RecruitmentJobOpening from "../models/RecruitmentJobOpening.js";
 import RecruitmentCandidate from "../models/RecruitmentCandidate.js";
 import { uploadFileToS3 } from "../config/s3config.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 import {
   createRecruitmentCandidateForCurrentUser,
   createRecruitmentJobOpeningForCurrentUser,
@@ -148,9 +149,18 @@ export async function applyRecruitmentJob(request, response, next) {
   }
 }
 
+/** Only a founder of more than one unit may read another unit; everyone else
+ * keeps their own workspace. */
+async function readWorkspaceId(request) {
+  const requested = request.query?.workspaceId;
+  if (!requested) return undefined;
+  const scoped = await resolveRequestedWorkspaceId(request);
+  return scoped && String(scoped) === String(requested) ? String(scoped) : undefined;
+}
+
 export async function getRecruitmentOverview(request, response, next) {
   try {
-    const result = await getRecruitmentOverviewForCurrentUser(request.user);
+    const result = await getRecruitmentOverviewForCurrentUser(request.user, await readWorkspaceId(request));
     response.status(200).json({
       success: true,
       message: "Recruitment pipeline loaded successfully.",
@@ -163,7 +173,7 @@ export async function getRecruitmentOverview(request, response, next) {
 
 export async function getRecruitmentJobOpenings(request, response, next) {
   try {
-    const result = await getRecruitmentJobOpeningsForCurrentUser(request.user);
+    const result = await getRecruitmentJobOpeningsForCurrentUser(request.user, await readWorkspaceId(request));
     response.status(200).json({
       success: true,
       message: "Recruitment job openings loaded successfully.",

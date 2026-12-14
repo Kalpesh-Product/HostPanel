@@ -16,15 +16,21 @@ import {
   PackageCheck,
   Users,
   ShieldCheck,
+  Ticket,
 } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
+import MetricCardGrid, {
+  type MetricCard,
+} from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
 import coworkingBannerImage from "../../assets/coworking-banner.jpg";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import { getResources } from "../../services/resources";
 import { getAllTenantCompanies } from "../../services/tenant-companies";
 import { getPricingPackages } from "../../services/pricing-packages";
+import { getDayPassAvailability, type DayPassAvailability } from "../../services/day-passes";
+import useAuth from "../../hooks/useAuth";
 
 type SeatSummary = { total: number; assigned: number; vacant: number } | null;
 
@@ -116,6 +122,15 @@ const readableLabel = (value?: string) =>
     .replace(/_/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
+// Today's date as YYYY-MM-DD, for the dashboard's day-pass availability tile.
+const dayPassDateKey = () => {
+  const date = new Date();
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
 function Empty({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-[320px] items-center justify-center px-6 text-center text-[11px] text-[#7B89A6]">
@@ -132,6 +147,7 @@ function ChartCard({
   action,
   footer,
   bodyClassName = "p-5",
+  id,
   children,
 }: {
   title: string;
@@ -139,10 +155,17 @@ function ChartCard({
   action?: ReactNode;
   footer?: ReactNode;
   bodyClassName?: string;
+  // Optional anchor for in-page navigation (e.g. a module card that scrolls
+  // down to this register).
+  id?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <div
+      id={id}
+      data-tour={`coworking-management-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`}
+      className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
@@ -168,52 +191,8 @@ function RecordCountChip({ count }: { count: number }) {
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 export default function CoworkingManagementPage() {
+  const { auth } = useAuth();
   const [resources, setResources] = useState<ResourceRecord[]>([]);
   const [tenants, setTenants] = useState<TenantRecord[]>([]);
   const [packages, setPackages] = useState<PackageRecord[]>([]);
@@ -222,6 +201,23 @@ export default function CoworkingManagementPage() {
   const [selectedFloor, setSelectedFloor] = useState("All floors");
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  // Single day-pass availability tile — the full register now lives on its
+  // own subpage; this just needs today's stock snapshot.
+  const workspaceId = String(
+    auth?.user?.workspaceMembership?.workspaceId ||
+      auth?.user?.workspaceMembership?.workspace ||
+      auth?.user?.primaryWorkspace ||
+      auth?.user?.workspaceId ||
+      "",
+  ).trim();
+  const [dayPassAvailability, setDayPassAvailability] = useState<DayPassAvailability | null>(null);
+
+  useEffect(() => {
+    getDayPassAvailability({ workspaceId: workspaceId || undefined, date: dayPassDateKey() })
+      .then((result) => setDayPassAvailability(result || null))
+      .catch(() => setDayPassAvailability(null));
+  }, [workspaceId, refreshKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -597,10 +593,96 @@ export default function CoworkingManagementPage() {
     [packages],
   );
 
+  const share = (value: number, total: number) =>
+    total ? Math.round((value / total) * 100) : 0;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: "Total desks",
+      value: stats.totalDesks,
+      note: `${stats.openDesks} open desks \u00b7 ${stats.cabinDesks} cabin desks`,
+      badge: `${stats.occupiedDesks} assigned`,
+      progress: share(stats.occupiedDesks, stats.totalDesks),
+      icon: LayoutGrid,
+      tone: "blue",
+    },
+    {
+      label: "Desk occupancy",
+      value: `${Math.round(stats.occupancyPercent)}%`,
+      note: `${stats.occupiedDesks} of ${stats.totalDesks} desks assigned`,
+      badge: stats.occupancyPercent ? "Occupied" : "Empty",
+      progress: stats.occupancyPercent,
+      icon: CircleGauge,
+      tone: "emerald",
+    },
+    {
+      label: "Active tenants",
+      value: commercial.activeTenants.length,
+      note: "Tenant records currently marked active",
+      badge: "Tenants",
+      icon: Users,
+      tone: "violet",
+    },
+    {
+      label: "Renewals due",
+      value: commercial.renewals.length,
+      note: "Agreements ending within 120 days",
+      badge: commercial.renewals.length ? "Action" : "Clear",
+      progress: share(commercial.renewals.length, commercial.activeTenants.length),
+      icon: CalendarClock,
+      tone: "amber",
+    },
+    {
+      label: "Saved monthly rent",
+      value: currency(commercial.monthlyRecurringRevenue),
+      note: `${commercial.tenantsWithSavedRent.length} of ${commercial.activeTenants.length} active tenants have billing values`,
+      badge: "Monthly",
+      icon: IndianRupee,
+      tone: "emerald",
+    },
+    {
+      label: "Active pricing packages",
+      value: commercial.activePackages,
+      note: "Published package records currently marked active",
+      badge: "Pricing",
+      icon: PackageCheck,
+      tone: "cyan",
+    },
+    {
+      label: "Virtual offices assigned",
+      value: `${stats.assignedVirtualOffices} / ${stats.totalVirtualOffices}`,
+      note: "Assigned records / total virtual office records",
+      badge: "Virtual",
+      progress: share(stats.assignedVirtualOffices, stats.totalVirtualOffices),
+      icon: Building2,
+      tone: "blue",
+    },
+    {
+      label: "Security deposits collected",
+      value: `${commercial.securityDepositPaid.length} / ${commercial.activeTenants.length}`,
+      note:
+        commercial.securityDepositPendingAmount > 0
+          ? `${currency(commercial.securityDepositPendingAmount)} pending`
+          : "Active tenants with deposit marked paid",
+      badge: commercial.securityDepositPaid.length === commercial.activeTenants.length ? "Paid" : "Pending",
+      progress: share(commercial.securityDepositPaid.length, commercial.activeTenants.length),
+      icon: ShieldCheck,
+      tone: "rose",
+    },
+    {
+      label: "Day passes available today",
+      value: dayPassAvailability?.availableCount ?? "—",
+      note: `${dayPassAvailability?.bookedPassesCount ?? 0} booked of ${dayPassAvailability?.totalCapacity ?? 0} open desks`,
+      badge: dayPassAvailability?.isSoldOut || dayPassAvailability?.isLimited ? "Limited" : "Available",
+      icon: Ticket,
+      tone: "slate",
+    },
+  ];
+
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <div data-tour="coworking-management-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
             {/* Photo area — a real coworking-space photo (Unsplash License,
                 Adolfo Félix), faded into the white panel on the left via mask,
@@ -685,125 +767,77 @@ export default function CoworkingManagementPage() {
           </div>
         ) : null}
 
-        {/* Banner above is header-only; every number lives here instead, once. */}
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, key) => (
               <div
                 key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile
-              icon={<LayoutGrid size={20} />}
-              label="Total desks"
-              value={stats.totalDesks}
-              sub={`${stats.openDesks} open desks · ${stats.cabinDesks} cabin desks`}
-            />
-            <StatTile
-              icon={<CircleGauge size={20} />}
-              label="Desk occupancy"
-              value={`${Math.round(stats.occupancyPercent)}%`}
-              sub={`${stats.occupiedDesks} of ${stats.totalDesks} desks assigned`}
-              status="success"
-            />
-            <StatTile
-              icon={<Users size={20} />}
-              label="Active tenants"
-              value={commercial.activeTenants.length}
-              sub="Tenant records currently marked active"
-            />
-            <StatTile
-              icon={<CalendarClock size={20} />}
-              label="Renewals due"
-              value={commercial.renewals.length}
-              sub="Agreements ending within 120 days"
-              status={commercial.renewals.length ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<IndianRupee size={20} />}
-              label="Saved monthly rent"
-              value={currency(commercial.monthlyRecurringRevenue)}
-              sub={`${commercial.tenantsWithSavedRent.length} of ${commercial.activeTenants.length} active tenants have billing values`}
-            />
-            <StatTile
-              icon={<PackageCheck size={20} />}
-              label="Active pricing packages"
-              value={commercial.activePackages}
-              sub="Published package records currently marked active"
-            />
-            <StatTile
-              icon={<Building2 size={20} />}
-              label="Virtual offices assigned"
-              value={`${stats.assignedVirtualOffices} / ${stats.totalVirtualOffices}`}
-              sub="Assigned records / total virtual office records"
-            />
-            <StatTile
-              icon={<ShieldCheck size={20} />}
-              label="Security deposits collected"
-              value={`${commercial.securityDepositPaid.length} / ${commercial.activeTenants.length}`}
-              sub={
-                commercial.securityDepositPendingAmount > 0
-                  ? `${currency(commercial.securityDepositPendingAmount)} pending`
-                  : "Active tenants with deposit marked paid"
-              }
-              status={
-                commercial.securityDepositPaid.length ===
-                commercial.activeTenants.length
-                  ? "success"
-                  : "attention"
-              }
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="coworking-management-stats"
+              columns={4}
+              cards={metricCards}
             />
           </div>
         )}
 
         <div className="mb-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-sm font-pmedium text-slate-900">
-                Manage coworking operations
-              </p>
-              <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-                Open the underlying records used by this dashboard.
-              </p>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-            <DashboardModuleCard
-              icon={<Tag />}
-              title="Resource & Pricing"
-              route="/key-apps/co-working-management/resource-pricing"
-              description="Desk inventory, packages, and rates"
-              color="#7C3AED"
-            />
-            <DashboardModuleCard
-              icon={<Store />}
-              title="Tenant Companies"
-              route="/department-accesses/sales-department/tenant-companies"
-              state={{ fromSection: "co-working-management" }}
-              description="Tenant accounts, agreements, and billing"
-              color="#0891B2"
-            />
-            <DashboardModuleCard
-              icon={<Building2 />}
-              title="Virtual Offices"
-              route="/department-accesses/sales-department/virtual-offices"
-              state={{ fromSection: "co-working-management" }}
-              description="Virtual-office clients and assignments"
-              color="#0F766E"
-            />
-            <DashboardModuleCard
-              icon={<ShoppingCart />}
-              title="Coworking Architecture"
-              route="/department-accesses/sales-department/sales-architecture?vertical=coworking"
-              state={{ fromSection: "co-working-management" }}
-              description="Coworking resource and space structure"
-              color="#F59E0B"
-            />
-          </div>
+          <ModuleGridSection
+            tourId="coworking-management-modules"
+            title="Manage coworking operations"
+            description="Open the underlying records used by this dashboard."
+            items={[
+              {
+                icon: <Tag size={19} />,
+                title: "Resource & Pricing",
+                route: "/key-apps/co-working-management/resource-pricing",
+                description: "Desk inventory, packages, and rates",
+                color: "#7C3AED",
+                meta: `${commercial.activePackages} packages`,
+              },
+              {
+                icon: <Store size={19} />,
+                title: "Tenant Companies",
+                route: "/department-accesses/sales-department/tenant-companies",
+                state: { fromSection: "co-working-management" },
+                description: "Tenant accounts, agreements, and billing",
+                color: "#0891B2",
+                meta: `${commercial.activeTenants.length} tenants`,
+              },
+              {
+                icon: <Building2 size={19} />,
+                title: "Virtual Offices",
+                route: "/department-accesses/sales-department/virtual-offices",
+                state: { fromSection: "co-working-management" },
+                description: "Virtual-office clients and assignments",
+                color: "#0F766E",
+                meta: `${stats.assignedVirtualOffices} assigned`,
+              },
+              {
+                icon: <ShoppingCart size={19} />,
+                title: "Coworking Architecture",
+                route: "/department-accesses/sales-department/sales-architecture?vertical=coworking",
+                state: { fromSection: "co-working-management" },
+                description: "Coworking resource and space structure",
+                color: "#F59E0B",
+                meta: `${stats.totalDesks} desks`,
+              },
+              {
+                icon: <Ticket size={19} />,
+                title: "Day Pass & Daily Flexi",
+                route: "/key-apps/co-working-management/day-passes",
+                state: { fromSection: "co-working-management" },
+                description: "Daily open desk passes, walk-ins, and bookings",
+                color: "#0D9488",
+                meta: `${dayPassAvailability?.availableCount ?? "—"} available today`,
+              },
+            ]}
+          />
         </div>
 
         {/* ───────────────────────── Charts — everything visual lives here ───────────────────────── */}
@@ -837,7 +871,7 @@ export default function CoworkingManagementPage() {
                   options={{
                     chart: {
                       toolbar: { show: false },
-                      fontFamily: "Poppins",
+                      fontFamily: "Poppins-SemiBold",
                       zoom: { enabled: false },
                     },
                     colors: ["#2563EB"],
@@ -961,7 +995,7 @@ export default function CoworkingManagementPage() {
                   },
                 ]}
                 options={{
-                  chart: { toolbar: { show: false }, fontFamily: "Poppins" },
+                  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
                   colors: ["#2563EB", "#93c5fd"],
                   plotOptions: {
                     bar: { horizontal: false, columnWidth: "48%", borderRadius: 5 },
@@ -1557,6 +1591,7 @@ export default function CoworkingManagementPage() {
                 </div>
               )}
             </ChartCard>
+
           </div>
         )}
       </PageFrame>

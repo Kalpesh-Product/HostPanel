@@ -10,20 +10,35 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
+import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "@/lib/workspaceLocalization";
 import { getAllTenantCompanies } from "@/services/tenant-companies";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 import tenantBannerImage from "@/assets/tenant-companies-dashboard-banner.png";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../AdministrationModuleDashboardShared";
 import { normalizeDashboardLabel } from "../AdministrationDashboardUtils";
+import { useActivityPeriods, type ActivityBand } from "@/hooks/useActivityPeriods";
+
+const getTenantActivityDate = (tenant: any) => tenant.createdAt || tenant.contractStart;
+
+const TENANT_ACTIVITY_BANDS: ActivityBand<any>[] = [
+  { key: "onboarded", label: "Companies onboarded" },
+];
+
+const isFounderRole = (rawRole: unknown) => {
+  const role = String(rawRole || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return role === "owner" || role === "founder" || role === "super_admin" || role === "superadmin";
+};
 
 type TenantRecord = Record<string, any>;
 
@@ -89,10 +104,14 @@ export default function TenantCompaniesWorkspaceDashboard() {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const isFounder = isFounderRole(
+    (getStoredUser() as any)?.workspaceMembership?.role || (getStoredUser() as any)?.role,
+  );
 
   useEffect(() => {
     let cancelled = false;
-    getAllTenantCompanies()
+    getAllTenantCompanies(isFounder ? unitScopeQueryParam(unitScope) : undefined)
       .then((response: any) => {
         if (cancelled) return;
         const payload = response?.data || {};
@@ -127,7 +146,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isFounder, unitScope]);
 
   const money = (value: number) =>
     formatWorkspaceCurrency(value, workspacePreferences.currency, {
@@ -197,14 +216,36 @@ export default function TenantCompaniesWorkspaceDashboard() {
     [tenants],
   );
 
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    categories: activityCategories,
+    series: activitySeriesMap,
+    total: activityTotal,
+    periodLabel: activityPeriodLabel,
+  } = useActivityPeriods({
+    records: tenants,
+    getDate: getTenantActivityDate,
+    bands: TENANT_ACTIVITY_BANDS,
+  });
+
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
           title="Tenant Companies"
           description="Company occupancy, contract health, tenant workforce, allocated seats, credits, and monthly receivables."
           tags={["Companies", "Contracts", "Occupancy", "Billing"]}
           image={tenantBannerImage}
+          dataTour="admin-tenant-companies-dashboard-banner"
+          rightSlot={
+            isFounder ? (
+              <div data-tour="admin-tenant-companies-unit-scope">
+                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              </div>
+            ) : undefined
+          }
         />
 
         {loadError && !isLoading ? (
@@ -214,105 +255,126 @@ export default function TenantCompaniesWorkspaceDashboard() {
         ) : null}
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <div
                 key={index}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+                className="h-[112px] animate-pulse rounded-2xl bg-slate-100"
               />
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile
-              icon={<Building2 size={20} />}
-              label="Tenant Companies"
-              value={summary.totalTenants}
-              sub="Companies registered in the workspace"
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Active Contracts"
-              value={summary.activeContracts}
-              sub="Contracts currently in force"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<AlertTriangle size={20} />}
-              label="Expiring Soon"
-              value={summary.expiringSoon}
-              sub="Contracts ending within 30 days"
-              tone="amber"
-            />
-            <DashboardStatTile
-              icon={<XCircle size={20} />}
-              label="Expired"
-              value={summary.expired}
-              sub="Contracts requiring action"
-              tone="rose"
-            />
-            <DashboardStatTile
-              icon={<Users size={20} />}
-              label="Tenant Employees"
-              value={stats.employees}
-              sub="People attached to tenant companies"
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<Store size={20} />}
-              label="Allocated Seats"
-              value={stats.seats}
-              sub="Seats committed across tenants"
-              tone="cyan"
-            />
-            <DashboardStatTile
-              icon={<CircleDollarSign size={20} />}
-              label="Monthly Rent"
-              value={money(stats.monthlyRent)}
-              sub="Current monthly tenant receivables"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<CreditCard size={20} />}
-              label="Credits Remaining"
-              value={stats.creditsRemaining}
-              sub="Available meeting credits"
-              tone="slate"
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="admin-tenant-companies-stats"
+              columns={4}
+              cards={[
+                {
+                  label: "Tenant companies",
+                  value: summary.totalTenants,
+                  note: "Companies registered in the workspace",
+                  badge: "Tenants",
+                  icon: Building2,
+                  tone: "blue",
+                },
+                {
+                  label: "Active contracts",
+                  value: summary.activeContracts,
+                  note: "Contracts currently in force",
+                  badge: "Active",
+                  progress: summary.totalTenants
+                    ? Math.round(
+                        (summary.activeContracts / summary.totalTenants) * 100,
+                      )
+                    : 0,
+                  icon: CheckCircle2,
+                  tone: "emerald",
+                },
+                {
+                  label: "Expiring soon",
+                  value: summary.expiringSoon,
+                  note: "Contracts ending within 30 days",
+                  badge: summary.expiringSoon ? "Action" : "Clear",
+                  icon: AlertTriangle,
+                  tone: "amber",
+                },
+                {
+                  label: "Expired",
+                  value: summary.expired,
+                  note: "Contracts requiring action",
+                  badge: summary.expired ? "Review" : "Clear",
+                  icon: XCircle,
+                  tone: "rose",
+                },
+                {
+                  label: "Tenant employees",
+                  value: stats.employees,
+                  note: "People attached to tenant companies",
+                  badge: "People",
+                  icon: Users,
+                  tone: "violet",
+                },
+                {
+                  label: "Allocated seats",
+                  value: stats.seats,
+                  note: "Seats committed across tenants",
+                  badge: "Seats",
+                  icon: Store,
+                  tone: "cyan",
+                },
+                {
+                  label: "Monthly rent",
+                  value: money(stats.monthlyRent),
+                  note: "Current monthly tenant receivables",
+                  badge: "Monthly",
+                  icon: CircleDollarSign,
+                  tone: "emerald",
+                },
+                {
+                  label: "Credits remaining",
+                  value: stats.creditsRemaining,
+                  note: "Available meeting credits",
+                  badge: "Credits",
+                  icon: CreditCard,
+                  tone: "slate",
+                },
+              ]}
             />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Manage tenant companies
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the tenant register to review contracts, employees, spaces,
-            billing, and credits.
-          </p>
-          <div className="mt-3 grid w-full grid-cols-1 gap-4">
-            <DashboardModuleCard
-              icon={<LayoutList size={19} />}
-              title="Tenant Companies"
-              route="/department-accesses/administration-department/tenant-companies/manage"
-              description="Manage tenant profiles, contracts, workspace allocation, employees, and renewals"
-              color="#2563EB"
-            />
-          </div>
+          <ModuleGridSection
+            tourId="admin-tenant-companies-modules"
+            title="Manage tenant companies"
+            description="Open the tenant register to review contracts, employees, spaces, billing, and credits."
+            items={[
+              {
+                icon: <LayoutList size={19} />,
+                title: "Tenant Companies",
+                route:
+                  "/department-accesses/administration-department/tenant-companies/manage",
+                description:
+                  "Manage tenant profiles, contracts, workspace allocation, employees, and renewals",
+                color: "#2563EB",
+                meta: `${summary.totalTenants} companies`,
+              },
+            ]}
+          />
         </div>
 
         {!isLoading ? (
           <>
             <div className="mb-4">
               <DashboardSection
+                dataTour="admin-tenant-companies-rent-chart"
                 title="Monthly rent by tenant"
                 subtitle="Highest current monthly rent commitments across tenant companies."
               >
                 {topRentTenants.length ? (
                   <GroupedBarGraph
                     options={{
-                      chart: { toolbar: { show: false } },
+                      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
                       xaxis: { categories: topRentTenants.map(tenantName) },
                       colors: ["#2563EB"],
                       dataLabels: { enabled: false },
@@ -336,8 +398,35 @@ export default function TenantCompaniesWorkspaceDashboard() {
               </DashboardSection>
             </div>
 
+            <div className="mb-4">
+              <DashboardSection
+                dataTour="admin-tenant-companies-onboarding-chart"
+                title="Tenant onboarding activity"
+                subtitle="Switch between fiscal-year, month, and week views to see new tenant companies onboarded."
+              >
+                {tenants.length ? (
+                  <ActivityPeriodChart
+                    period={activityPeriod}
+                    onPeriodChange={setActivityPeriod}
+                    onMove={moveActivityPeriod}
+                    periodLabel={activityPeriodLabel}
+                    categories={activityCategories}
+                    total={activityTotal}
+                    totalLabel="companies onboarded"
+                    height={320}
+                    series={[{ name: "Companies onboarded", data: activitySeriesMap.onboarded, color: "#2563EB" }]}
+                  />
+                ) : (
+                  <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">
+                    No tenant onboarding activity recorded yet.
+                  </div>
+                )}
+              </DashboardSection>
+            </div>
+
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="admin-tenant-companies-sector-chart"
                 title="Sector distribution"
                 subtitle="Tenant companies grouped by their business sector."
               >
@@ -366,6 +455,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="admin-tenant-companies-status-chart"
                 title="Contract status"
                 subtitle="Current tenant-company status across the workspace."
               >
@@ -395,6 +485,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
             </div>
 
             <DashboardSection
+              dataTour="admin-tenant-companies-recent"
               title="Recent tenant companies"
               subtitle="Latest tenant companies and their current operational position."
               bodyClassName="max-h-[420px] overflow-auto p-0"

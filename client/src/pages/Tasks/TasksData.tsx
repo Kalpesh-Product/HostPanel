@@ -215,7 +215,7 @@ const pieGenderData = genderData.map((item) => ({
 const pieGenderOptions = {
   labels: genderData.map((item) => item.gender),
   chart: {
-    fontFamily: "Poppins-Regular",
+    fontFamily: "Poppins-SemiBold",
   },
   stroke: {
     show: true,

@@ -6,6 +6,7 @@ import { createVirtualOffice, updateVirtualOffice } from "../../../services/virt
 import { getResources } from "../../../services/resources";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
+import DatePickerField from "../../../components/ui/DatePickerField";
 import {
   EMPTY_FORM,
   buildFormFromRecord,
@@ -352,7 +353,7 @@ export default function VirtualOfficeFormModal({ open, mode = "create", initialR
                   <input type="number" min="0" className={inputClass} value={form.advanceMonths} onChange={(e) => setField("advanceMonths", e.target.value)} />
                 </Field>
                 <Field label="Term Start Date" required error={fieldErrors.termStart}>
-                  <input type="date" className={inputClass} value={parseDateForInput(form.termStart)} onChange={(e) => setField("termStart", e.target.value)} />
+                  <DatePickerField value={parseDateForInput(form.termStart)} onChange={(nextDate) => setField("termStart", nextDate)} ariaLabel="Term start date" placeholder="Select date" size="field" />
                 </Field>
                 <Field label="Term End Date (auto-calculated)">
                   <input
@@ -363,7 +364,7 @@ export default function VirtualOfficeFormModal({ open, mode = "create", initialR
                   />
                 </Field>
                 <Field label="Rent Due Date" required error={fieldErrors.rentDate}>
-                  <input type="date" className={inputClass} value={parseDateForInput(form.rentDate)} onChange={(e) => setField("rentDate", e.target.value)} />
+                  <DatePickerField value={parseDateForInput(form.rentDate)} onChange={(nextDate) => setField("rentDate", nextDate)} ariaLabel="Rent due date" placeholder="Select date" size="field" />
                 </Field>
                 <Field label="Lock-in Period (months)">
                   <input type="number" min="0" className={inputClass} value={form.lockInMonths} onChange={(e) => setField("lockInMonths", e.target.value)} placeholder="0 = no lock-in" />

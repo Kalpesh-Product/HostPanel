@@ -1,8 +1,14 @@
 import React, { useEffect, useState } from 'react';
+import { Wallet } from 'lucide-react';
 import {
     getPendingPaymentVerifications,
     confirmTenantCreditRequestPayment,
 } from '../../services/tenant-companies';
+import PageShell from '../../components/page/PageShell';
+import ModuleHeader from '../../components/page/ModuleHeader';
+import DataTable, { type DataColumn } from '../../components/page/DataTable';
+import UnitScopeSelector from '../../components/UnitScopeSelector';
+import useUnitReadScope from '../../hooks/useUnitReadScope';
 
 interface CreditRequest {
     id: string;
@@ -16,13 +22,14 @@ interface CreditRequest {
 }
 
 const PendingPaymentVerifications: React.FC = () => {
+    const { unitScope, setUnitScope, isFounder, unitParams } = useUnitReadScope();
     const [requests, setRequests] = useState<CreditRequest[]>([]);
     const [loading, setLoading] = useState(true);
     const [confirming, setConfirming] = useState<string | null>(null);
 
     const fetchPendingPayments = async () => {
         try {
-            const res = await getPendingPaymentVerifications();
+            const res = await getPendingPaymentVerifications(unitParams);
             setRequests(res.data?.data || []);
         } catch (error) {
             console.error('Error fetching pending payments:', error);
@@ -51,72 +58,69 @@ const PendingPaymentVerifications: React.FC = () => {
 
     useEffect(() => {
         fetchPendingPayments();
-    }, []);
+    }, [unitScope, isFounder]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    if (loading) return <div className="p-6">Loading...</div>;
+    const columns: DataColumn<CreditRequest>[] = [
+        { key: 'tenantCompanyId', header: 'Tenant Company', render: (req) => req.tenantCompanyId },
+        { key: 'requestedCredits', header: 'Requested', render: (req) => req.requestedCredits },
+        { key: 'approvedCredits', header: 'Approved', render: (req) => req.approvedCredits },
+        { key: 'totalAmount', header: 'Amount', render: (req) => `₹${req.totalAmount}` },
+        { key: 'paymentTransactionId', header: 'Transaction ID', render: (req) => req.paymentTransactionId },
+        {
+            key: 'paymentProofFileUrl',
+            header: 'Proof',
+            render: (req) =>
+                req.paymentProofFileUrl ? (
+                    <a
+                        href={req.paymentProofFileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:underline"
+                    >
+                        View Proof
+                    </a>
+                ) : (
+                    'N/A'
+                ),
+        },
+        {
+            key: 'paymentSubmittedAt',
+            header: 'Submitted',
+            render: (req) => new Date(req.paymentSubmittedAt).toLocaleDateString(),
+        },
+    ];
 
     return (
-        <div className="p-6">
-            <h2 className="text-2xl font-pmedium mb-6">Pending Payment Verifications</h2>
-
-            {requests.length === 0 ? (
-                <p className="text-gray-500">No pending payments to verify.</p>
-            ) : (
-                <div className="overflow-x-auto">
-                    <table className="min-w-full border border-gray-200">
-                        <thead className="bg-gray-100">
-                            <tr>
-                                <th className="px-4 py-3 text-left">Tenant Company</th>
-                                <th className="px-4 py-3 text-left">Requested</th>
-                                <th className="px-4 py-3 text-left">Approved</th>
-                                <th className="px-4 py-3 text-left">Amount</th>
-                                <th className="px-4 py-3 text-left">Transaction ID</th>
-                                <th className="px-4 py-3 text-left">Proof</th>
-                                <th className="px-4 py-3 text-left">Submitted</th>
-                                <th className="px-4 py-3 text-center">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {requests.map((req) => (
-                                <tr key={req.id} className="border-t hover:bg-gray-50">
-                                    <td className="px-4 py-3">{req.tenantCompanyId}</td>
-                                    <td className="px-4 py-3">{req.requestedCredits}</td>
-                                    <td className="px-4 py-3">{req.approvedCredits}</td>
-                                    <td className="px-4 py-3">₹{req.totalAmount}</td>
-                                    <td className="px-4 py-3">{req.paymentTransactionId}</td>
-                                    <td className="px-4 py-3">
-                                        {req.paymentProofFileUrl ? (
-                                            <a
-                                                href={req.paymentProofFileUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="text-blue-600 hover:underline"
-                                            >
-                                                View Proof
-                                            </a>
-                                        ) : (
-                                            'N/A'
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        {new Date(req.paymentSubmittedAt).toLocaleDateString()}
-                                    </td>
-                                    <td className="px-4 py-3 text-center">
-                                        <button
-                                            onClick={() => confirmPayment(req.tenantCompanyId, req.id)}
-                                            disabled={confirming === req.id}
-                                            className="bg-green-600 text-white px-4 py-1.5 rounded hover:bg-green-700 disabled:opacity-50"
-                                        >
-                                            {confirming === req.id ? 'Confirming...' : 'Confirm Payment'}
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            )}
-        </div>
+        <PageShell>
+            <ModuleHeader
+                icon={Wallet}
+                title="Pending Payment Verifications"
+                subtitle="Confirm tenant credit-request payments awaiting finance verification."
+                actions={
+                    isFounder ? (
+                        <div data-tour="sales-pending-payments-unit-scope">
+                            <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                        </div>
+                    ) : null
+                }
+            />
+            <DataTable
+                columns={columns}
+                rows={requests}
+                rowKey={(req) => req.id}
+                loading={loading}
+                emptyText="No pending payments to verify."
+                actions={(req) => (
+                    <button
+                        onClick={() => confirmPayment(req.tenantCompanyId, req.id)}
+                        disabled={confirming === req.id}
+                        className="bg-green-600 text-white px-4 py-1.5 rounded hover:bg-green-700 disabled:opacity-50"
+                    >
+                        {confirming === req.id ? 'Confirming...' : 'Confirm Payment'}
+                    </button>
+                )}
+            />
+        </PageShell>
     );
 };
 

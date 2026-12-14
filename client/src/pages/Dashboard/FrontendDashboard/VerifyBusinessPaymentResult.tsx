@@ -97,7 +97,7 @@ const VerifyBusinessPaymentResult = () => {
   };
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="mx-auto flex max-w-lg flex-col items-center py-10 text-center">
           {confirmed ? (

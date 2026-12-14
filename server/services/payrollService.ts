@@ -210,6 +210,21 @@ export async function lockWorkspacePayslipTemplate(input: {
   };
 }
 
+export async function setWorkspacePayrollStatutoryEnabled(input: {
+  workspaceId: mongoose.Types.ObjectId;
+  enabled: boolean;
+}) {
+  const workspace = await Workspace.findById(input.workspaceId).select("country countryCode").lean();
+  if (!workspace) throw payrollError("Workspace not found.", 404);
+  if (!isIndiaWorkspace(workspace)) {
+    throw payrollError("Statutory deductions only apply to workspaces whose country is India.", 409);
+  }
+  await Workspace.findByIdAndUpdate(input.workspaceId, {
+    $set: { "payrollSettings.statutoryEnabled": Boolean(input.enabled) },
+  });
+  return { statutoryEnabled: Boolean(input.enabled) };
+}
+
 export async function buildWorkspacePayslipTemplatePreview(input: {
   workspace: any;
   templateId: string;
@@ -335,6 +350,65 @@ function isPayrollLeaderRole(value: any) {
   return normalized === "founder" || normalized === "super admin" || normalized === "owner";
 }
 
+// Statutory payroll (PF/ESI/TDS) only applies where Indian labour law
+// requires it. Everywhere else these are simply zero.
+function isIndiaWorkspace(workspace: any) {
+  const country = safeString(workspace?.country).toLowerCase();
+  const code = safeString(workspace?.countryCode).toUpperCase();
+  return country === "india" || code === "IN";
+}
+
+// Interns/consultants/contractors are paid against a flat TDS instead of
+// PF/ESI, mirroring how Indian payroll treats non-permanent workers.
+function isTdsWorker(employmentType: any) {
+  const type = safeString(employmentType).toLowerCase();
+  return type.includes("intern") || type.includes("consultant") || type.includes("contract");
+}
+
+// India alone doesn't mean a company is actually EPFO/ESIC-registered (that
+// depends on headcount), so HR can opt out via payrollSettings.statutoryEnabled
+// until they are.
+function statutoryDeductionsEnabled(workspace: any) {
+  return isIndiaWorkspace(workspace) && workspace?.payrollSettings?.statutoryEnabled !== false;
+}
+
+// India's statutory PF/ESI/TDS rates — change these in one place when the
+// government revises a wage ceiling or contribution rate.
+export const STATUTORY_RATES = {
+  pfWageCeiling: 15000,
+  pfFlatAboveCeiling: 1800,
+  pfRate: 0.12,
+  esiWageCeiling: 21000,
+  esiEmployeeRate: 0.0075,
+  esiEmployerRate: 0.0325,
+  tdsFlatRate: 0.10,
+};
+
+// Pure PF/ESI/TDS calculation — no workspace/profile lookups, so it's unit
+// testable on its own (see payrollService.test.ts).
+export function computeStatutoryDeductions(input: {
+  statutoryApplicable: boolean;
+  isTdsWorker: boolean;
+  pfOptedIn: boolean;
+  esiOptedIn: boolean;
+  monthlyCtc: number;
+  attendanceGrossPay: number;
+  basicPercent: number;
+}) {
+  const proratedBasic = normalizeMoney(input.attendanceGrossPay * (input.basicPercent / 100));
+  const pfEnabled = input.statutoryApplicable && !input.isTdsWorker && input.pfOptedIn;
+  const esiEnabled = input.statutoryApplicable && !input.isTdsWorker && input.esiOptedIn
+    && input.monthlyCtc > 0 && input.monthlyCtc < STATUTORY_RATES.esiWageCeiling;
+  const employeePf = pfEnabled
+    ? normalizeMoney(proratedBasic >= STATUTORY_RATES.pfWageCeiling ? STATUTORY_RATES.pfFlatAboveCeiling : proratedBasic * STATUTORY_RATES.pfRate)
+    : 0;
+  const employerPf = employeePf;
+  const employeeEsi = esiEnabled ? normalizeMoney(input.attendanceGrossPay * STATUTORY_RATES.esiEmployeeRate) : 0;
+  const employerEsi = esiEnabled ? normalizeMoney(input.attendanceGrossPay * STATUTORY_RATES.esiEmployerRate) : 0;
+  const tds = input.statutoryApplicable && input.isTdsWorker ? normalizeMoney(proratedBasic * STATUTORY_RATES.tdsFlatRate) : 0;
+  return { employeePf, employerPf, employeeEsi, employerEsi, tds };
+}
+
 function isUnpaidLeave(leave: any) {
   const leaveType = safeString(leave?.leaveType).toLowerCase();
   return leaveType.includes("unpaid") || leaveType.includes("loss of pay") || leaveType === "lop";
@@ -348,6 +422,9 @@ function applyPayrollAdjustments(entry: any, adjustments: any[] = []) {
   const gross = normalizeMoney(entry.financials?.attendanceGrossPay ?? entry.financials?.baseSalary);
   const benefits = normalizeMoney(entry.financials?.benefits);
   const standard = normalizeMoney(entry.financials?.standardDeductions);
+  const statutory = normalizeMoney(entry.financials?.employeePf)
+    + normalizeMoney(entry.financials?.employeeEsi)
+    + normalizeMoney(entry.financials?.tds);
   return {
     ...entry,
     financials: {
@@ -356,7 +433,7 @@ function applyPayrollAdjustments(entry: any, adjustments: any[] = []) {
       hrDeductions: deductions,
       bonusReason: bonusAdjustments.map((item) => safeString(item.reason)).filter(Boolean).join(" | "),
       deductionReason: deductionAdjustments.map((item) => safeString(item.reason)).filter(Boolean).join(" | "),
-      netSalary: normalizeMoney(Math.max(0, gross + benefits + bonuses - standard - deductions)),
+      netSalary: normalizeMoney(Math.max(0, gross + benefits + bonuses - standard - deductions - statutory)),
     },
     manualAdjustments: adjustments,
     adjustmentReason: adjustments.map((item) => safeString(item.reason)).filter(Boolean).join(" | "),
@@ -364,7 +441,7 @@ function applyPayrollAdjustments(entry: any, adjustments: any[] = []) {
 }
 
 function summarizePayrollEntries(entries: any[] = []) {
-  return entries.reduce((summary, employee) => {
+  return entries.filter((employee) => !employee.isExcluded).reduce((summary, employee) => {
     summary.totalEmployees += 1;
     summary.totalWorkingDays += safeNumber(employee.attendance?.workingDays);
     summary.totalGross += safeNumber(employee.financials?.attendanceGrossPay) + safeNumber(employee.financials?.benefits) + safeNumber(employee.financials?.hrBonus);
@@ -373,12 +450,19 @@ function summarizePayrollEntries(entries: any[] = []) {
     summary.totalAttendanceDeductions += safeNumber(employee.financials?.attendanceDeductions);
     summary.totalManualBonuses += safeNumber(employee.financials?.hrBonus);
     summary.totalManualDeductions += safeNumber(employee.financials?.hrDeductions);
+    summary.totalEmployeePf += safeNumber(employee.financials?.employeePf);
+    summary.totalEmployerPf += safeNumber(employee.financials?.employerPf);
+    summary.totalEmployeeEsi += safeNumber(employee.financials?.employeeEsi);
+    summary.totalEmployerEsi += safeNumber(employee.financials?.employerEsi);
+    summary.totalTds += safeNumber(employee.financials?.tds);
     summary.totalNetPayable += safeNumber(employee.financials?.netSalary);
     return summary;
   }, {
     totalEmployees: 0, totalWorkingDays: 0, totalGross: 0, totalBenefits: 0,
     totalStandardDeductions: 0, totalAttendanceDeductions: 0,
-    totalManualBonuses: 0, totalManualDeductions: 0, totalNetPayable: 0,
+    totalManualBonuses: 0, totalManualDeductions: 0,
+    totalEmployeePf: 0, totalEmployerPf: 0, totalEmployeeEsi: 0, totalEmployerEsi: 0, totalTds: 0,
+    totalNetPayable: 0,
   });
 }
 
@@ -413,7 +497,7 @@ async function buildPayrollCycleView(cycle: any, financeOnly = false) {
   if (!cycle) return null;
   const allEntries = await PayrollEntry.find({ cycleId: cycle._id }).sort({ employeeName: 1 }).lean();
   const entries = financeOnly
-    ? allEntries.filter((entry) => safeNumber(entry.financials?.netSalary) > 0)
+    ? allEntries.filter((entry) => safeNumber(entry.financials?.netSalary) > 0 && !entry.isExcluded)
     : allEntries;
   const summary = summarizePayrollEntries(entries);
   return {
@@ -558,6 +642,23 @@ async function calculateWorkspacePayrollEntries(workspace: any, period: any, exi
     const fixedDeductions = normalizeMoney(profile.salaryPackage?.deductions);
     const prorationFactor = stats.workingDays ? payableDays / stats.workingDays : 0;
     const existing = existingByProfile.get(safeString(profile._id));
+
+    // Statutory deductions only apply in India (PF/ESI/TDS are Indian labour
+    // law constructs); every other workspace gets zero here.
+    // shortcut: "basic" is a configurable percent of CTC (default 50%, the
+    // common industry rule of thumb), not a real basic/HRA/allowances split —
+    // upgrade to a real salary structure if a workspace needs exact slabs.
+    const basicPercent = normalizeMoney(profile.salaryPackage?.basicPercent, 50) || 50;
+    const { employeePf, employerPf, employeeEsi, employerEsi, tds } = computeStatutoryDeductions({
+      statutoryApplicable: statutoryDeductionsEnabled(workspace),
+      isTdsWorker: isTdsWorker(profile.employmentType),
+      pfOptedIn: profile.statutory?.includePf !== false,
+      esiOptedIn: profile.statutory?.includeEsi !== false,
+      monthlyCtc,
+      attendanceGrossPay,
+      basicPercent,
+    });
+
     const entry = {
       profileId: profile._id,
       linkedUserId: profile.linkedUserId || null,
@@ -591,6 +692,7 @@ async function calculateWorkspacePayrollEntries(workspace: any, period: any, exi
         monthlyGrossSalary: monthlyCtc,
         hrBonus: 0,
         hrDeductions: 0,
+        employeePf, employerPf, employeeEsi, employerEsi, tds,
         netSalary: 0,
         currency: workspaceCurrency,
         prorationFactor: normalizeMoney(prorationFactor),
@@ -610,6 +712,7 @@ async function calculateWorkspacePayrollEntries(workspace: any, period: any, exi
       },
       manualAdjustments: existing?.manualAdjustments || [],
       hasSalaryPackage: annualCtc > 0,
+      isExcluded: existing?.isExcluded || false,
     };
     return applyPayrollAdjustments(entry, entry.manualAdjustments);
   });
@@ -680,6 +783,8 @@ async function buildPayrollSnapshot(workspace: any, query: any = {}, financeOnly
       payslipTemplateId: safeString(workspace?.payrollSettings?.payslipTemplateId),
       payslipTemplateLocked: isPayslipTemplateId(workspace?.payrollSettings?.payslipTemplateId),
       payslipTemplateLockedAt: workspace?.payrollSettings?.payslipTemplateLockedAt || null,
+      isIndiaWorkspace: isIndiaWorkspace(workspace),
+      statutoryEnabled: workspace?.payrollSettings?.statutoryEnabled !== false,
     },
   };
 }
@@ -741,6 +846,43 @@ export async function addHrPayrollAdjustment(input: { workspace: any; userId: an
   await entry.save();
   const entries = await PayrollEntry.find({ cycleId: cycle._id }).lean();
   cycle.employeeEntries = entries;
+  cycle.summary = summarizePayrollEntries(entries);
+  await cycle.save();
+  return { currentCycle: await buildPayrollCycleView(cycle) };
+}
+
+export async function undoLastHrPayrollAdjustment(input: { workspace: any; cycleId: string; profileId: string }) {
+  const cycle = await PayrollCycle.findOne({ _id: input.cycleId, workspaceId: input.workspace._id });
+  if (!cycle) throw payrollError("Payroll cycle not found.", 404);
+  if (cycle.status !== "Pending") {
+    throw payrollError("Payroll adjustments are only allowed while the cycle is pending.", 409);
+  }
+  const entry = await PayrollEntry.findOne({ cycleId: cycle._id, profileId: input.profileId });
+  if (!entry) throw payrollError("Employee payroll record not found.", 404);
+  const adjustments = (entry.manualAdjustments || []).map((item) => item.toObject ? item.toObject() : item);
+  if (!adjustments.length) throw payrollError("There are no adjustments to undo for this employee.", 409);
+  adjustments.pop();
+  Object.assign(entry, applyPayrollAdjustments(entry.toObject(), adjustments));
+  await entry.save();
+  const entries = await PayrollEntry.find({ cycleId: cycle._id }).lean();
+  cycle.summary = summarizePayrollEntries(entries);
+  await cycle.save();
+  return { currentCycle: await buildPayrollCycleView(cycle) };
+}
+
+export async function toggleHrPayrollEmployeeExclusion(input: { workspace: any; cycleId: string; profileId: string; excluded: boolean }) {
+  const cycle = await PayrollCycle.findOne({ _id: input.cycleId, workspaceId: input.workspace._id });
+  if (!cycle) throw payrollError("Payroll cycle not found.", 404);
+  if (cycle.status !== "Pending") {
+    throw payrollError("Employees can only be excluded while the cycle is pending.", 409);
+  }
+  const entry = await PayrollEntry.findOneAndUpdate(
+    { cycleId: cycle._id, profileId: input.profileId },
+    { $set: { isExcluded: Boolean(input.excluded) } },
+    { new: true },
+  );
+  if (!entry) throw payrollError("Employee payroll record not found.", 404);
+  const entries = await PayrollEntry.find({ cycleId: cycle._id }).lean();
   cycle.summary = summarizePayrollEntries(entries);
   await cycle.save();
   return { currentCycle: await buildPayrollCycleView(cycle) };
@@ -921,6 +1063,11 @@ export async function generatePayslipForCurrentUser(input: {
     attendanceDeductions: safeNumber(entry.financials.attendanceDeductions),
     hrBonus: safeNumber(entry.financials.hrBonus),
     hrDeductions: safeNumber(entry.financials.hrDeductions),
+    employeePf: safeNumber(entry.financials.employeePf),
+    employerPf: safeNumber(entry.financials.employerPf),
+    employeeEsi: safeNumber(entry.financials.employeeEsi),
+    employerEsi: safeNumber(entry.financials.employerEsi),
+    tds: safeNumber(entry.financials.tds),
     netPayable: safeNumber(entry.financials.netSalary),
     currency: normalizeCurrency(entry.financials.currency),
   };
@@ -946,6 +1093,11 @@ export async function generatePayslipForCurrentUser(input: {
         designation: safeString(entry.role),
         department: safeString(entry.department),
         joiningDate: profile?.joiningDate || null,
+        bankName: safeString(profile?.bankName),
+        accountNumber: safeString(profile?.accountNumber),
+        ifscCode: safeString(profile?.ifscCode),
+        pfNumber: safeString(profile?.providentFundNumber),
+        esiNumber: safeString(profile?.statutory?.esiNumber),
       },
       payPeriod: {
         monthLabel: safeString(cycle?.monthLabel),
@@ -1119,6 +1271,34 @@ export async function sendPayslipToEmployeeForCurrentUser(input: {
   }
 
   return payslip;
+}
+
+// Re-sends every payslip in a cycle that hasn't been delivered yet (no email
+// on file, or a prior send failed) — reuses sendPayslipToEmployeeForCurrentUser
+// per payslip instead of duplicating the delivery logic.
+export async function retryHrPayslipEmailsForCycle(input: {
+  workspaceId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  cycleId: string;
+}) {
+  const { workspaceId, userId, cycleId } = input;
+  const cycleObjectId = asObjectId(cycleId);
+  if (!cycleObjectId) throw payrollError("Invalid cycleId.", 400);
+
+  const pending = await PayrollPayslip.find({
+    workspaceId,
+    payrollCycleId: cycleObjectId,
+    emailDeliveryStatus: { $ne: "Sent" },
+  }).select("_id").lean();
+
+  let sent = 0;
+  let failed = 0;
+  for (const { _id } of pending) {
+    const result = await sendPayslipToEmployeeForCurrentUser({ workspaceId, userId, payslipId: String(_id) });
+    if (result.emailDeliveryStatus === "Sent") sent += 1; else failed += 1;
+  }
+
+  return { attempted: pending.length, sent, failed };
 }
 
 async function resolveEmployeeEmail(workspaceId: mongoose.Types.ObjectId, profile: any) {

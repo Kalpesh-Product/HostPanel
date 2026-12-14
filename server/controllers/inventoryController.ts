@@ -8,19 +8,9 @@ import {
   transferInventoryForCurrentUser,
   deleteInventoryForCurrentUser,
 } from "../services/inventoryService.js";
+import { resolveRequestedWorkspaceId, resolveWorkspaceScopeIds, resolveAllowedWorkspaceIds } from "../utils/workspaceScope.js";
 
-const getCurrentWorkspaceId = (req: Request) => {
-  const user = (req as any).user || {};
-  return (
-    (req as any).workspaceMembership?.workspace ||
-    user.activeWorkspaceId ||
-    user.activeWorkspace ||
-    user.primaryWorkspace ||
-    user.workspaceId ||
-    req.body?.workspaceId ||
-    req.query?.workspaceId
-  );
-};
+const getCurrentWorkspaceId = resolveRequestedWorkspaceId;
 
 function getRoleBand(role) {
   const r = String(role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
@@ -50,7 +40,7 @@ export async function listInventory(request: Request, response: Response, next: 
     const assignedDepartmentNames = await resolveAssignedDepartmentNames(request);
     const query = {
       ...request.query,
-      workspaceId: getCurrentWorkspaceId(request),
+      workspaceId: await resolveWorkspaceScopeIds(request),
       roleBand,
       assignedDepartmentNames,
     };
@@ -68,7 +58,7 @@ export async function createInventory(request: Request, response: Response, next
     const assignedDepartmentNames = await resolveAssignedDepartmentNames(request);
     const body = {
       ...request.body,
-      workspaceId: getCurrentWorkspaceId(request),
+      workspaceId: await getCurrentWorkspaceId(request),
       roleBand,
       assignedDepartmentNames,
     };
@@ -87,7 +77,8 @@ export async function updateInventory(request: Request, response: Response, next
     const assignedDepartmentNames = await resolveAssignedDepartmentNames(request);
     const body = {
       ...request.body,
-      workspaceId: getCurrentWorkspaceId(request),
+      workspaceId: await getCurrentWorkspaceId(request),
+      allowedWorkspaceIds: await resolveAllowedWorkspaceIds(request),
       roleBand,
       assignedDepartmentNames,
     };
@@ -106,6 +97,7 @@ export async function allocateInventory(request: Request, response: Response, ne
     const assignedDepartmentNames = await resolveAssignedDepartmentNames(request);
     const result = await allocateInventoryForCurrentUser(userId, inventoryId, {
       ...request.body,
+      allowedWorkspaceIds: await resolveAllowedWorkspaceIds(request),
       roleBand,
       assignedDepartmentNames,
     });
@@ -123,6 +115,7 @@ export async function transferInventory(request: Request, response: Response, ne
     const assignedDepartmentNames = await resolveAssignedDepartmentNames(request);
     const result = await transferInventoryForCurrentUser(userId, inventoryId, {
       ...request.body,
+      allowedWorkspaceIds: await resolveAllowedWorkspaceIds(request),
       roleBand,
       assignedDepartmentNames,
     });
@@ -139,6 +132,7 @@ export async function deleteInventory(request: Request, response: Response, next
     const roleBand = getRoleBand((request as any).workspaceMembership?.role);
     const assignedDepartmentNames = await resolveAssignedDepartmentNames(request);
     const result = await deleteInventoryForCurrentUser(userId, inventoryId, {
+      allowedWorkspaceIds: await resolveAllowedWorkspaceIds(request),
       roleBand,
       assignedDepartmentNames,
     });

@@ -18,7 +18,7 @@ export default function RoomManagementLandingPage({
   const ManagementIcon = noun === "Dorm" ? Bed : House;
 
   return (
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>

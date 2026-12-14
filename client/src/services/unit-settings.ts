@@ -1,7 +1,9 @@
 import type { AxiosInstance } from "axios";
 
-export const getWorkspaceSettings = (axiosPrivate: AxiosInstance) =>
-  axiosPrivate.get("/api/workspaces/settings");
+export const getWorkspaceSettings = (axiosPrivate: AxiosInstance, workspaceId?: string) =>
+  axiosPrivate.get("/api/workspaces/settings", {
+    params: workspaceId ? { workspaceId } : undefined,
+  });
 
 export const updateWorkspaceSettings = (
   axiosPrivate: AxiosInstance,
@@ -29,7 +31,12 @@ export const updateWorkspaceSettings = (
     };
     branding?: { primaryColor: string };
   },
-) => axiosPrivate.patch("/api/workspaces/settings", payload);
+  workspaceId?: string,
+) =>
+  axiosPrivate.patch(
+    "/api/workspaces/settings",
+    workspaceId ? { ...payload, workspaceId } : payload,
+  );
 
 type WorkspaceBillingConfig = {
   tax: {

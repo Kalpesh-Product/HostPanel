@@ -11,6 +11,7 @@ import { getBasicPageTour } from "./basicPageTours";
 import type { BasicPageTourStep } from "./basicPageTours";
 import { getProfessionalPageTour } from "./professionalPageTours";
 import { getCustomPageTour } from "./customPageTours";
+import { getFinancePageTour } from "./financePageTours";
 import { getTenantPageTour } from "./tenantPageTours";
 import { getRoleDashboardTour } from "./roleDashboardTours";
 import { resolveSyncDashboardVariant, hasDepartmentManagerRole } from "../pages/Dashboard/dashboardVariant";
@@ -233,6 +234,11 @@ export default function usePageTour() {
         }
         // Falls through to the plan-tier tours below for owners/super_admins
         // and managers with no matched department (CompanySettingsDashboard).
+      }
+
+      if (access.plan) {
+        const financeTour = getFinancePageTour(location.pathname);
+        if (financeTour) return financeTour;
       }
 
       if (access.plan === "basic") return getBasicPageTour(location.pathname);

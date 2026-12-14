@@ -9,6 +9,7 @@ import HostUser from "../models/HostUser.js";
 import { getZonedDateTimeParts, normalizeTimeZone } from "../utils/workspaceLocalization.js";
 import { resolveInvites } from "./meetingRoomBookingController.js";
 import { createNotification } from "../utils/notify.js";
+import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
 const EMAIL_FONT = "'Poppins','Segoe UI',Arial,sans-serif";
 const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,6 +40,7 @@ export const getMyCalendar = async (
 ) => {
     try {
         const workspaceId = req.workspaceMembership?.workspace;
+        const workspaceIds = await resolveWorkspaceScopeIds(req);
         if (!req.user || !workspaceId) {
             return res.status(401).json({ message: "An active workspace is required" });
         }
@@ -46,7 +48,7 @@ export const getMyCalendar = async (
         const workspaceTimeZone = await getWorkspaceTimeZone(workspaceId);
 
         const bookings = await MeetingRoomBooking.find({
-            workspaceId,
+            workspaceId: { $in: workspaceIds },
             bookingType: "Internal",
             $or: [
                 { ownerId: req.user },
@@ -97,7 +99,7 @@ export const getMyCalendar = async (
             };
         });
 
-        const holidays = await Holiday.find({ workspaceId, isActive: true })
+        const holidays = await Holiday.find({ workspaceId: { $in: workspaceIds }, isActive: true })
             .sort({ date: 1 })
             .lean()
             .exec();
@@ -122,7 +124,7 @@ export const getMyCalendar = async (
         }));
 
         const approvedLeaves = await LeaveRequest.find({
-            workspaceId,
+            workspaceId: { $in: workspaceIds },
             requesterUserId: req.user,
             status: "approved",
             startDate: { $gte: new Date(`${new Date().getFullYear()}-01-01T00:00:00.000Z`) },
@@ -152,7 +154,7 @@ export const getMyCalendar = async (
         });
 
         const calendarEventDocs = await CalendarEvent.find({
-            workspaceId,
+            workspaceId: { $in: workspaceIds },
             status: "active",
             $or: [{ ownerId: req.user }, { "invites.invitedUserId": req.user }],
         }).sort({ date: 1 }).lean().exec();

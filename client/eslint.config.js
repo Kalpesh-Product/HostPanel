@@ -31,10 +31,8 @@ export default [
       ...reactHooks.configs.recommended.rules,
       'react/jsx-no-target-blank': 'off',
       'no-unused-vars' : 'off',
-      'react-refresh/only-export-components': [
-        'warn',
-        { allowConstantExport: true },
-      ],
+      // Dev-only HMR hint; not useful during a production build.
+      'react-refresh/only-export-components': 'off',
       'react/prop-types': 'off', // Disabled PropTypes rule
       'react/jsx-key' : 'off',
       'react/no-unescaped-entities' : 'off',
@@ -66,10 +64,8 @@ export default [
       ...reactHooks.configs.recommended.rules,
       'react/jsx-no-target-blank': 'off',
       'no-unused-vars' : 'off',
-      'react-refresh/only-export-components': [
-        'warn',
-        { allowConstantExport: true },
-      ],
+      // Dev-only HMR hint; not useful during a production build.
+      'react-refresh/only-export-components': 'off',
       'react/prop-types': 'off', // Disabled PropTypes rule
       'react/jsx-key' : 'off',
       'react/no-unescaped-entities' : 'off',

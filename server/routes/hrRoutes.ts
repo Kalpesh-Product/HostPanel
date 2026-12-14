@@ -19,6 +19,9 @@ import {
   preparePayroll,
   updatePayrollStatus,
   createPayrollAdjustment,
+  undoPayrollAdjustment,
+  togglePayrollEmployeeExclusion,
+  updatePayrollStatutorySettings,
 } from "../controllers/hrControllers.js";
 import recruitmentRoutes from "./recruitmentRoutes.js";
 import resignationManagementRoutes from "./resignationManagementRoutes.js";
@@ -53,6 +56,9 @@ router.post("/payroll/payslip-template", selectPayrollPayslipTemplate);
 router.post("/payroll/prepare", preparePayroll);
 router.patch("/payroll/cycles/:cycleId/status", updatePayrollStatus);
 router.post("/payroll/cycles/:cycleId/employees/:profileId/adjustments", createPayrollAdjustment);
+router.post("/payroll/cycles/:cycleId/employees/:profileId/adjustments/undo", undoPayrollAdjustment);
+router.patch("/payroll/cycles/:cycleId/employees/:profileId/exclude", togglePayrollEmployeeExclusion);
+router.patch("/payroll/statutory-settings", updatePayrollStatutorySettings);
 router.use("/resignation-management", resignationManagementRoutes);
 router.use("/exit-management", resignationManagementRoutes); // Legacy API compatibility.
 router.use("/recruitment", recruitmentRoutes);

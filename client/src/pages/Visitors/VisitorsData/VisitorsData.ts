@@ -86,7 +86,7 @@ const assetUtilizationSeries = [
 ];
 
 const assetUtilizationOptions = {
-  chart: { type: "bar", fontFamily: "Poppins-Regular" },
+  chart: { type: "bar", fontFamily: "Poppins-SemiBold" },
   xaxis: { categories: financialYearMonths },
   yaxis: {
     max: 100,
@@ -165,7 +165,7 @@ const assetAvailabilityDataV = [
 // ApexCharts Options
 const assetAvailabilityOptionsV = {
   chart: {
-    fontFamily: "Poppins-Regular",
+    fontFamily: "Poppins-SemiBold",
   },
   labels: assetAvailabilityDataV.map((item) => item.label), // Labels: Assigned & UnAssigned
   legend: { show: true }, // Hide default ApexCharts legend
@@ -206,7 +206,7 @@ const physicalDigitalPieData = [
 // 🔹 ApexCharts Options for Physical vs. Digital Assets
 const physicalDigitalOptions = {
   chart: {
-    fontFamily: "Poppins-Regular",
+    fontFamily: "Poppins-SemiBold",
   },
   labels: physicalDigitalPieData.map((item) => item.label),
   legend: { show: true },

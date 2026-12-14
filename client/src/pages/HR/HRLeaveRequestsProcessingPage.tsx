@@ -18,8 +18,11 @@ import { createReport } from "@/services/reports";
 import { downloadReportFile } from "@/utils/report-download";
 import ExportReportModal, { type ExportParams } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
+import DatePickerField from "@/components/ui/DatePickerField";
 import { isDateInExportPeriod } from '@/utils/export-period';
 import { statusPillClass } from '../../lib/status-pill';
+import UnitScopeSelector from "@/components/UnitScopeSelector";
+import useHrUnitScope from "@/hooks/useHrUnitScope";
 import useReadOnlySession from '../../hooks/useReadOnlySession';
 
 /* ───────────────────────────── Types ───────────────────────────── */
@@ -359,6 +362,8 @@ export default function HRLeaveRequestsProcessingPage({
 }: {
   modulePage?: LeaveProcessingModulePage;
 }) {
+  const { unitScope, setUnitScope, isFounder, unitParams, scopeParams } =
+    useHrUnitScope();
   const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<LeaveProcessingModulePage>(modulePage || "requests");
@@ -426,12 +431,12 @@ export default function HRLeaveRequestsProcessingPage({
       try {
         if (isInitial) setIsLoading(true);
         const [leaveResult, attendanceResult, quotaResult, holidayResult, leaveTypeResult, employeeResult] = await Promise.allSettled([
-          getLeaveRequests(),
-          getTeamAttendance(),
+          getLeaveRequests(scopeParams),
+          getTeamAttendance(scopeParams),
           getLeaveQuotas(),
           getHolidays(),
           getLeaveTypes({ includeInactive: true }),
-          getEmployeeManagementOverview(),
+          getEmployeeManagementOverview(unitParams),
         ]);
         if (!mounted) return;
         if (leaveResult.status === "fulfilled") {
@@ -473,14 +478,14 @@ export default function HRLeaveRequestsProcessingPage({
     loadData(true);
     const intervalId = window.setInterval(async () => {
       try {
-        const fresh = await getLeaveRequests();
+        const fresh = await getLeaveRequests(scopeParams);
         if (!mounted) return;
         const entries = fresh?.data?.leaveRequests || fresh?.leaveRequests || [];
         setAllEntries((Array.isArray(entries) ? entries : []).map(normalizeLeaveRequest));
       } catch { /* keep the last successful queue while the connection recovers */ }
     }, 3000);
     return () => { mounted = false; window.clearInterval(intervalId); };
-  }, []);
+  }, [unitScope, isFounder]);
 
   useEffect(() => {
     let mounted = true;
@@ -1110,7 +1115,7 @@ export default function HRLeaveRequestsProcessingPage({
 
   return (
     <>
-    <div className="p-2 lg:p-2.5 min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <div className="flex flex-col gap-4">
 
@@ -1129,6 +1134,15 @@ export default function HRLeaveRequestsProcessingPage({
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              {isFounder ? (
+                <div data-tour="hr-leave-processing-page-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    allowAllUnits={false}
+                  />
+                </div>
+              ) : null}
               <ReportExportButton onClick={() => setShowExportModal(true)} />
             </div>
           </div>
@@ -1703,7 +1717,7 @@ export default function HRLeaveRequestsProcessingPage({
               <form onSubmit={handleHolidaySubmit} className="space-y-4 p-5 font-pmedium">
                 <div><label className="mb-1.5 block text-[10px] uppercase tracking-widest text-slate-500">Name *</label><input value={holidayForm.name} onChange={(e) => setHolidayForm((prev) => ({ ...prev, name: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[12px] outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100" /></div>
                 <div className={`grid grid-cols-1 gap-3 ${holidayForm.entryKind === "event" ? "sm:grid-cols-2" : ""}`}>
-                  <div><label className="mb-1.5 block text-[10px] uppercase tracking-widest text-slate-500">Date *</label><input type="date" value={holidayForm.date} onChange={(e) => setHolidayForm((prev) => ({ ...prev, date: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[12px] outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100" /></div>
+                  <div><label className="mb-1.5 block text-[10px] uppercase tracking-widest text-slate-500">Date *</label><DatePickerField value={holidayForm.date} onChange={(nextDate) => setHolidayForm((prev) => ({ ...prev, date: nextDate }))} ariaLabel="Holiday or event date" placeholder="Select date" size="field" required /></div>
                   {holidayForm.entryKind === "event" && <div><label className="mb-1.5 block text-[10px] uppercase tracking-widest text-slate-500">Time *</label><input type="time" value={holidayForm.time} onChange={(e) => setHolidayForm((prev) => ({ ...prev, time: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[12px] outline-none transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100" /></div>}
                 </div>
                 {holidayForm.entryKind === "event" && <div><label className="mb-1.5 block text-[10px] uppercase tracking-widest text-slate-500">Location</label><div className="relative"><MapPin className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} /><input value={holidayForm.location} onChange={(e) => setHolidayForm((prev) => ({ ...prev, location: e.target.value }))} placeholder="Event venue or meeting point" className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-[12px] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100" /></div></div>}

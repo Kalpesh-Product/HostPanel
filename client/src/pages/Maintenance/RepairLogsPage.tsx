@@ -29,6 +29,11 @@ import { createReport } from "../../services/reports";
 import { downloadReportFile } from "../../utils/report-download";
 import ExportReportModal, { type ExportParams } from "../../components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
+import { isFounderScopeRole } from "../../utils/unitScopeReads";
 import { isDateInExportPeriod } from '@/utils/export-period';
 
 type RepairLog = {
@@ -170,6 +175,13 @@ export default function RepairLogsPage({
   const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState("");
   const [logs, setLogs] = useState<RepairLog[]>([]);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const canScopeUnits = isFounderScopeRole();
+  const scopeParams =
+    canScopeUnits && unitScope !== "current"
+      ? { workspaceId: unitScope }
+      : {};
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [activeTab, setActiveTab] = useState<RepairLogModulePage>(
@@ -190,7 +202,7 @@ export default function RepairLogsPage({
     setInitialLoading(true);
     setError("");
     try {
-      const res = await getRepairLogs({ limit: 200 });
+      const res = await getRepairLogs({ limit: 200, ...scopeParams });
       const list = Array.isArray(res?.repairLogs) ? res.repairLogs : Array.isArray(res?.items) ? res.items : [];
       setLogs(list);
     } catch (e: any) {
@@ -203,7 +215,7 @@ export default function RepairLogsPage({
 
   useEffect(() => {
     loadLogs();
-  }, []);
+  }, [unitScope, canScopeUnits, accessibleUnits.length, activeUnitId]);
 
   useEffect(() => {
     if (!modulePage) {
@@ -456,14 +468,25 @@ export default function RepairLogsPage({
           ) : null}
 
           {/* Header */}
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between gap-3">
             <div>
               <h1 className="text-title font-pmedium text-primary uppercase">
                 {modulePage ? activeTabLabel : "Repair Logs"}
               </h1>
               <p className="text-xs font-pmedium text-slate-500 mt-1">Maintenance Department &bull; Repair work orders</p>
             </div>
-            <ReportExportButton onClick={() => setShowExportModal(true)} />
+            <div className="flex items-center gap-2">
+              {canScopeUnits ? (
+                <div data-tour="maintenance-repair-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    allowAllUnits={false}
+                  />
+                </div>
+              ) : null}
+              <ReportExportButton onClick={() => setShowExportModal(true)} />
+            </div>
           </div>
 
           {/* Pill Tabs */}

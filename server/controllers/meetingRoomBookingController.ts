@@ -14,6 +14,7 @@ import WorkspaceMember from "../models/WorkspaceMember.js";
 import { uploadFileToS3 } from "../config/s3config.js";
 import { createNotification } from "../utils/notify.js";
 import { parseFiscalYearRange } from "../utils/fiscalYear.js";
+import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 import {
     DEFAULT_WORKSPACE_CURRENCY,
     DEFAULT_WORKSPACE_TIMEZONE,
@@ -624,7 +625,7 @@ const findOverlap = (roomId: any, start: Date, end: Date, excludeId?: string, se
 const isDuplicateBookingCodeError = (error: any) =>
     Number(error?.code) === 11000 && Boolean(error?.keyPattern?.bookingCode || error?.keyValue?.bookingCode);
 
-async function createBookingWithUniqueCode(payload: Record<string, any>) {
+export async function createBookingWithUniqueCode(payload: Record<string, any>) {
     const maxAttempts = 5;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -1145,8 +1146,9 @@ export const getBookings = async (req: AuthenticatedRequest, res: Response, next
     try {
         const workspaceId = workspaceIdFor(req);
         if (!workspaceId || (req.params.workspaceId && workspaceId !== req.params.workspaceId)) return res.status(403).json({ message: "Workspace access denied" });
+        const workspaceIds = req.params.workspaceId ? [workspaceId] : await resolveWorkspaceScopeIds(req);
         const workspaceLocalization = await getWorkspaceLocalization(workspaceId);
-        const bookingFilter = { workspaceId };
+        const bookingFilter = { workspaceId: { $in: workspaceIds } };
         const fiscalYearRange = parseFiscalYearRange(req.query.fiscalYear);
         if (fiscalYearRange) {
             // A booking belongs to a fiscal year if its slot overlaps that FY's date range.
@@ -1156,7 +1158,7 @@ export const getBookings = async (req: AuthenticatedRequest, res: Response, next
         const [bookings, rooms] = await Promise.all([
             MeetingRoomBooking.find(bookingFilter).populate("roomId", "name type capacity floor wing").populate("ownerId", "name email").populate("externalClientId", "name email phone company clientCode").sort({ start: -1 }).lean().exec(),
             Resource.find({
-                workspaceId,
+                workspaceId: { $in: workspaceIds },
                 isActive: true,
                 status: "Active",
                 // ...MEETING_ROOM_RESOURCE_FILTER,
@@ -1167,7 +1169,7 @@ export const getBookings = async (req: AuthenticatedRequest, res: Response, next
             .filter(Boolean))];
         const bookingOwners = bookingOwnerIds.length > 0
             ? await WorkspaceMember.find({
-                workspace: workspaceId,
+                workspace: { $in: workspaceIds },
                 user: { $in: bookingOwnerIds },
                 isActive: true,
             }).select("user role").populate("role", "name").lean().exec()
@@ -1717,7 +1719,7 @@ export const createExternalClient = async (req: Request, res: Response) => {
 // their booking is rescheduled or cancelled by the front desk. Never throws:
 // email delivery failures must not block the underlying reschedule/cancel.
 // ─────────────────────────────────────────────────────────────────────────────
-const sendExternalLifecycleEmail = async (
+export const sendExternalLifecycleEmail = async (
     booking: any,
     kind: "rescheduled" | "cancelled",
     extra: { previousStart?: Date | null; previousEnd?: Date | null; previousTotal?: number; cancelReason?: string; refundType?: string } = {},
@@ -1759,9 +1761,9 @@ const sendExternalLifecycleEmail = async (
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:32px 16px;">
     <tr><td align="center">
       <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(15,23,42,0.08);font-family:${EMAIL_FONT};">
-        <tr><td style="background:#d97706;padding:32px 40px;">
+        <tr><td style="background:#2563eb;padding:32px 40px;">
           <p style="margin:0;font-size:22px;font-weight:600;color:#ffffff;font-family:${EMAIL_FONT};">Booking Rescheduled</p>
-          <p style="margin:8px 0 0;font-size:13px;font-weight:500;color:#fde68a;font-family:${EMAIL_FONT};">Your meeting room slot has changed</p>
+          <p style="margin:8px 0 0;font-size:13px;font-weight:500;color:#bfdbfe;font-family:${EMAIL_FONT};">Your meeting room slot has changed</p>
         </td></tr>
         <tr><td style="padding:32px 40px;">
           <p style="margin:0 0 24px;font-size:15px;font-weight:500;color:#334155;font-family:${EMAIL_FONT};">Hi <strong>${clientName}</strong>, your booking (ID <strong>${bookingCode}</strong>) has been rescheduled. Here are the updated details:</p>

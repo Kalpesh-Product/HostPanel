@@ -343,6 +343,24 @@ export async function createResourceForOwner(workspaceId: string, ownerId: strin
     const capacity = validateResourceCapacity(resourceCategory, inventoryMode, input.capacity);
     const floor = normalizeResourceFloor(input.floor);
     const wing = normalizeResourceWing(input.wing);
+    // Desk inventory is meant to be one Resource block per floor+wing+category
+    // — tenant onboarding assigns seats out of that single block. Block a
+    // second block for the same location instead of splitting the inventory.
+    if (isSeatTrackedCategory(resourceCategory)) {
+        const duplicateBlock = await Resource.findOne({
+            workspaceId: new mongoose.Types.ObjectId(workspaceId),
+            floor,
+            wing,
+            resourceCategory,
+        }).lean().exec();
+        if (duplicateBlock) {
+            const label = resourceCategory === "cabin_desk" ? "cabin desk" : "open desk";
+            const location = `Floor ${floor}${wing ? ` Wing ${wing}` : ""}`;
+            const error: any = new Error(`An ${label} block already exists on ${location} — edit its capacity instead of creating a new one.`);
+            error.statusCode = 409;
+            throw error;
+        }
+    }
     const isNightlyCategory = nightlyPricedCategories.has(resourceCategory);
     const pricePerHour = isNightlyCategory ? 0 : (typeof input.pricePerHour === "number" ? input.pricePerHour : 0);
     const bookingSpanHours = await getWorkspaceBookingSpanHours(workspaceId);
@@ -395,6 +413,13 @@ export async function createResourceForOwner(workspaceId: string, ownerId: strin
         history: [],
         sortOrder,
     });
+
+    // Area is optional and never derived from capacity: a 6-seat cabin is not
+    // 6 x one desk. Finance reports per-sq-ft metrics only for measured spaces.
+    if (Number(input.sqft) > 0) {
+        resource.sqft = Math.min(Math.max(0, Number(input.sqft)), 1000000);
+        await resource.save();
+    }
 
     let seatSummary;
     if (isSeatTrackedCategory(resourceCategory)) {
@@ -466,6 +491,9 @@ export async function updateResourceForOwner(workspaceId: string, ownerId: strin
     }
     if (typeof input.securityDepositAmount === "number" && resource!.chargesSecurityDeposit) {
         resource!.securityDepositAmount = Math.max(0, input.securityDepositAmount);
+    }
+    if (typeof input.sqft === "number" && Number.isFinite(input.sqft)) {
+        resource!.sqft = Math.min(Math.max(0, input.sqft), 1000000);
     }
     if (typeof input.status === "string") {
         resource!.status = input.status as any;

@@ -1,15 +1,36 @@
 // @ts-nocheck
-import { Controller, useFieldArray } from "react-hook-form";
+import { Controller, useFieldArray, useWatch } from "react-hook-form";
 import UploadMultipleFilesInput from "../../../../components/UploadMultipleFilesInput";
 import EnabledSwitch from "../../../../components/ui/EnabledSwitch";
 import WebsiteFormField from "../../../../components/WebsiteFormField";
 import ItemExtraFields, { OfferingDescription } from "./ItemExtraFields";
+import BookableResourceSelect from "./BookableResourceSelect";
 
-const DormsSection = ({ control, register }) => {
+// Website-lead bookings get finalized against a real Resource record by
+// matching its name — a free-typed Title here that doesn't match any
+// Resource silently fails finalization later. Letting the host pick an
+// existing Dorm resource keeps the two in sync (same pattern as
+// RoomsSection's meeting-room/co-living picker).
+const DormsSection = ({ control, register, setValue }) => {
   const { fields, append, remove } = useFieldArray({
     control,
     name: "dorms",
   });
+
+  // Titles drive both the picker's current selection and the duplicate block:
+  // a dorm another card already uses is disabled in this card's list.
+  const dormItems = useWatch({ control, name: "dorms" }) || [];
+
+  const applyResource = (index, resource) => {
+    if (!resource) return;
+    setValue?.(`dorms.${index}.title`, resource.name, { shouldDirty: true });
+    if (resource.pricePerNight) {
+      setValue?.(`dorms.${index}.price`, String(resource.pricePerNight), { shouldDirty: true });
+    }
+    if (resource.capacity) {
+      setValue?.(`dorms.${index}.capacity`, resource.capacity, { shouldDirty: true });
+    }
+  };
 
   return (
     <div className="col-span-2">
@@ -32,6 +53,16 @@ const DormsSection = ({ control, register }) => {
                 </button>
               </div>
             </div>
+            <BookableResourceSelect
+              resourceTypes={["Dorm"]}
+              queryKeySuffix="dorms"
+              ownTitle={dormItems?.[index]?.title || ""}
+              otherTitles={dormItems
+                .filter((_, itemIndex) => itemIndex !== index)
+                .map((item) => item?.title)}
+              onSelect={(resource) => applyResource(index, resource)}
+              placeholder="Select a resource to autofill name, capacity & price…"
+            />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <WebsiteFormField
                 label="Title"
@@ -92,4 +123,3 @@ const DormsSection = ({ control, register }) => {
 };
 
 export default DormsSection;
-

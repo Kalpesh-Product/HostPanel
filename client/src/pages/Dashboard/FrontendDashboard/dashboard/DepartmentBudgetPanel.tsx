@@ -105,7 +105,7 @@ export default function DepartmentBudgetPanel({
 
   const options = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
       plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
       dataLabels: { enabled: false },
       grid: { borderColor: "#EEF2F7" },

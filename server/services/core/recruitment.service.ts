@@ -2,6 +2,7 @@
 import mongoose from "mongoose";
 import RecruitmentCandidate from "../../models/RecruitmentCandidate.js";
 import Department from "../../models/Department.js";
+import Workspace from "../../models/Workspace.js";
 import { getCurrentWorkspace } from "./hr.service.js";
 import { uploadFileToS3 } from "../../config/s3config.js";
 import { sendMail } from "../../config/mailer.js";
@@ -421,6 +422,17 @@ async function ensureWorkspaceOrThrow(userId: string) {
   return workspace;
 }
 
+/** Read the unit the caller asked for (validated by the route/controller),
+ * falling back to their own active workspace. */
+async function resolveReadWorkspace(userId: string, workspaceId?: string) {
+  const requested = String(workspaceId || "");
+  if (requested && mongoose.isValidObjectId(requested)) {
+    const workspace = await Workspace.findById(requested).lean().exec();
+    if (workspace) return workspace;
+  }
+  return ensureWorkspaceOrThrow(userId);
+}
+
 async function getCandidateDocument(workspaceId: any, candidateId: string) {
   const candidate = await RecruitmentCandidate.findOne({ workspaceId, _id: candidateId }).exec();
   if (!candidate) {
@@ -550,8 +562,8 @@ async function upsertCandidateFromPayload({
   return buildCandidateView(savedCandidate);
 }
 
-export async function getRecruitmentOverviewForCurrentUser(userId: string) {
-  const workspace = await ensureWorkspaceOrThrow(userId);
+export async function getRecruitmentOverviewForCurrentUser(userId: string, workspaceId?: string) {
+  const workspace = await resolveReadWorkspace(userId, workspaceId);
   const [candidates, jobOpenings] = await Promise.all([
     loadRecruitmentCandidates(workspace._id),
     ensureRecruitmentJobOpenings(workspace),
@@ -571,8 +583,8 @@ export async function getRecruitmentOverviewForCurrentUser(userId: string) {
   };
 }
 
-export async function getRecruitmentJobOpeningsForCurrentUser(userId: string) {
-  const workspace = await ensureWorkspaceOrThrow(userId);
+export async function getRecruitmentJobOpeningsForCurrentUser(userId: string, workspaceId?: string) {
+  const workspace = await resolveReadWorkspace(userId, workspaceId);
   const jobOpenings = await getRecruitmentJobOpeningsForWorkspace(workspace);
   return {
     jobOpenings,

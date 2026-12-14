@@ -423,7 +423,7 @@ export function EmployeeDashboardOverview() {
   }
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 lg:p-2.5">
+    <div className="min-h-full">
       <div className="flex flex-col gap-5 rounded-xl border-default p-4">
 
         {/* Greeting card — same blue plan-card style used across the plan dashboards */}

@@ -26,6 +26,11 @@ import PageFrame from "../../components/Pages/PageFrame";
 import { createReport } from "../../services/reports";
 import { downloadReportFile } from "../../utils/report-download";
 import ExportReportModal, { type ExportParams } from "../../components/ExportReportModal";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
+import { isFounderScopeRole } from "../../utils/unitScopeReads";
 import ReportExportButton from "@/components/ReportExportButton";
 import { isDateInExportPeriod } from '@/utils/export-period';
 
@@ -106,6 +111,13 @@ export default function ITRepairLogsPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [logs, setLogs] = useState<RepairLog[]>([]);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const canScopeUnits = isFounderScopeRole();
+  const scopeParams =
+    canScopeUnits && unitScope !== "current"
+      ? { workspaceId: unitScope }
+      : {};
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [activeTab, setActiveTab] = useState<ITRepairLogModulePage>(
@@ -129,7 +141,7 @@ export default function ITRepairLogsPage({
       setLoading(true);
       setError("");
       try {
-        const data = await getRepairLogs({ limit: 200 });
+        const data = await getRepairLogs({ limit: 200, ...scopeParams });
         if (!active) return;
         setLogs(Array.isArray(data?.repairLogs ?? data) ? (data?.repairLogs ?? data) : []);
       } catch (e: any) {
@@ -141,7 +153,7 @@ export default function ITRepairLogsPage({
     };
     void load();
     return () => { active = false; };
-  }, []);
+  }, [unitScope, canScopeUnits, accessibleUnits.length, activeUnitId]);
 
   useEffect(() => {
     if (modulePage) setActiveTab(modulePage);
@@ -284,7 +296,7 @@ export default function ITRepairLogsPage({
 
   const refreshLogs = async () => {
     try {
-      const data = await getRepairLogs({ limit: 200 });
+      const data = await getRepairLogs({ limit: 200, ...scopeParams });
       setLogs(Array.isArray(data?.repairLogs ?? data) ? (data?.repairLogs ?? data) : []);
     } catch { /* ignore */ }
   };
@@ -396,7 +408,18 @@ export default function ITRepairLogsPage({
                   : "Track network, device, and system repairs for IT"}
               </p>
             </div>
-            <ReportExportButton onClick={() => setShowExportModal(true)} />
+            <div className="flex items-center gap-2">
+              {canScopeUnits ? (
+                <div data-tour="it-repair-unit-scope">
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    allowAllUnits={false}
+                  />
+                </div>
+              ) : null}
+              <ReportExportButton onClick={() => setShowExportModal(true)} />
+            </div>
           </div>
 
           {error ? (

@@ -9,13 +9,20 @@ import {
   TriangleAlert,
   XCircle,
 } from "lucide-react";
-import PageFrame from "../../../components/Pages/PageFrame";
-import DashboardModuleCard from "../../../components/DashboardModuleCard";
-import DonutChart from "../../../components/graphs/DonutChart";
+import PageShell from "../../../components/page/PageShell";
+import HeroBanner from "../../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../../components/page/ModuleGridSection";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import administrationBannerImage from "../../../assets/module-banners/printout-management-banner.webp";
 import { getPrintoutRequests } from "../../../services/printouts";
 import { statusPillClass } from "../../../lib/status-pill";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../../components/UnitScopeSelector";
+import { isFounderScopeRole } from "../../../utils/unitScopeReads";
 
 // Mirrors the console record shape (PrintoutManagementPage) — the front desk
 // needs requester and source context on top of the self-service fields.
@@ -112,85 +119,22 @@ function ChartCard({
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  tone = "blue",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  tone?: "blue" | "amber" | "violet" | "emerald" | "rose" | "orange";
-}) {
-  // Follows the Sales-module KPI convention (CafeOrders/CafeManagement):
-  // the tile stays neutral at rest, and on hover the card lifts while the
-  // KPI's own colour shows on the left border — blue = volume, amber/violet
-  // = work in flight, emerald = done, rose = declined, orange = urgent.
-  const tones = {
-    blue: {
-      card: "hover:border-l-blue-600",
-      icon: "border-l-blue-600 bg-blue-50 text-blue-700",
-    },
-    amber: {
-      card: "hover:border-l-amber-500",
-      icon: "border-l-amber-500 bg-amber-50 text-amber-700",
-    },
-    violet: {
-      card: "hover:border-l-violet-500",
-      icon: "border-l-violet-500 bg-violet-50 text-violet-700",
-    },
-    emerald: {
-      card: "hover:border-l-emerald-500",
-      icon: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    rose: {
-      card: "hover:border-l-rose-500",
-      icon: "border-l-rose-500 bg-rose-50 text-rose-700",
-    },
-    orange: {
-      card: "hover:border-l-orange-500",
-      icon: "border-l-orange-500 bg-orange-50 text-orange-700",
-    },
-  };
-
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-blue-200 hover:shadow-md ${tones[tone].card}`}>
-      <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${tones[tone].icon}`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">
-          {label}
-        </p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">
-          {value}
-        </p>
-        {sub ? (
-          <p className="mt-2 truncate text-[10px] font-pmedium text-slate-500">
-            {sub}
-          </p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 export default function PrintoutManagementDashboard() {
   const [requests, setRequests] = useState<PrintoutRequestRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const isFounder = isFounderScopeRole();
+  const scopeParam = isFounder && unitScope !== "current" ? unitScope : undefined;
+  const scoped = scopeParam ? { unitScope: scopeParam } : {};
 
   useEffect(() => {
     let cancelled = false;
 
     const load = (silent = false) => {
       if (!silent) setIsLoading(true);
-      getPrintoutRequests({ includeCancelled: "true" })
+      getPrintoutRequests({ includeCancelled: "true", ...scoped })
         .then((payload) => {
           if (cancelled) return;
           setRequests(Array.isArray(payload) ? payload : []);
@@ -215,7 +159,7 @@ export default function PrintoutManagementDashboard() {
       cancelled = true;
       clearInterval(interval);
     };
-  }, []);
+  }, [unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const stats = useMemo(() => {
     const count = (predicate: (request: PrintoutRequestRecord) => boolean) =>
@@ -252,6 +196,17 @@ export default function PrintoutManagementDashboard() {
       ),
     };
   }, [requests]);
+
+  const share = (value: number) => (stats.total ? Math.round((value / stats.total) * 100) : 0);
+
+  const metricCards: MetricCard[] = [
+    { label: "Total requests", value: stats.total, note: `${stats.today} submitted today`, badge: stats.pending ? `${stats.pending} pending` : "Up to date", progress: stats.total ? 100 : 0, icon: ListChecks, tone: "blue" },
+    { label: "Pending", value: stats.pending, note: "Awaiting front-desk action", badge: stats.pending ? "Waiting" : "Clear", progress: share(stats.pending), icon: Hourglass, tone: "amber" },
+    { label: "In progress", value: stats.inProgress, note: "Currently being printed", badge: stats.inProgress ? "In progress" : "None", progress: share(stats.inProgress), icon: Clock3, tone: "violet" },
+    { label: "Completed", value: stats.completed, note: "Ready for pickup or delivered", badge: `${share(stats.completed)}% done`, progress: share(stats.completed), icon: CheckCircle2, tone: "emerald" },
+    { label: "Rejected", value: stats.rejected, note: "Requests declined by the desk", badge: stats.rejected ? "Declined" : "None", progress: share(stats.rejected), icon: XCircle, tone: "rose" },
+    { label: "High priority open", value: stats.highPriorityOpen, note: "Urgent requests still in the queue", badge: stats.highPriorityOpen ? "Needs focus" : "None", progress: share(stats.highPriorityOpen), icon: TriangleAlert, tone: "cyan" },
+  ];
 
   const statusBreakdown = useMemo(() => {
     const buckets = new Map<string, number>();
@@ -338,7 +293,7 @@ export default function PrintoutManagementDashboard() {
   );
 
   const trendOptions = {
-    chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+    chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#EEF2F7" },
@@ -349,154 +304,68 @@ export default function PrintoutManagementDashboard() {
   };
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
-      <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={administrationBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[70%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Printout</span>
-                <span className="text-accent">Management</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                The front-desk view of every printout request from internal
-                staff, tenant companies, and walk-in guests.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Pending", "In Progress", "Completed", "Rejected"].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                    >
-                      {tag}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {loadError ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
-            <AlertTriangle size={16} />
-            {loadError}
-          </div>
-        ) : null}
-
-        {isLoading ? (
-          <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3">
-            {Array.from({ length: 6 }, (_, key) => (
-              <div
-                key={key}
-                className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+    <PageShell>
+      <HeroBanner
+        tourId="printout-management-dashboard-banner"
+        image={administrationBannerImage}
+        titlePrimary="Printout"
+        titleAccent="Management"
+        description="The front-desk view of every printout request from internal staff, tenant companies, and walk-in guests."
+        tags={["Pending", "In Progress", "Completed", "Rejected"]}
+        rightSlot={
+          isFounder ? (
+            <div data-tour="printout-management-unit-scope">
+              <UnitScopeSelector
+                value={unitScope}
+                onChange={setUnitScope}
+                variant="banner"
               />
-            ))}
-          </div>
-        ) : (
-          <div
-            data-tour="printout-management-dashboard-summary"
-            className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3"
-          >
-            <StatTile
-              icon={<ListChecks size={20} />}
-              label="Total requests"
-              value={stats.total}
-              sub={`${stats.today} submitted today`}
-              tone="blue"
-            />
-            <StatTile
-              icon={<Hourglass size={20} />}
-              label="Pending"
-              value={stats.pending}
-              sub="Awaiting front-desk action"
-              tone="amber"
-            />
-            <StatTile
-              icon={<Clock3 size={20} />}
-              label="In progress"
-              value={stats.inProgress}
-              sub="Currently being printed"
-              tone="violet"
-            />
-            <StatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Completed"
-              value={stats.completed}
-              sub="Ready for pickup or delivered"
-              tone="emerald"
-            />
-            <StatTile
-              icon={<XCircle size={20} />}
-              label="Rejected"
-              value={stats.rejected}
-              sub="Requests declined by the desk"
-              tone="rose"
-            />
-            <StatTile
-              icon={<TriangleAlert size={20} />}
-              label="High priority open"
-              value={stats.highPriorityOpen}
-              sub="Urgent requests still in the queue"
-              tone="orange"
-            />
-          </div>
-        )}
+            </div>
+          ) : undefined
+        }
+      />
 
-        <div className="mb-6" data-tour="printout-management-dashboard-modules">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">
-              Work the printout queue
-            </p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-              Open the front-desk console to accept, reject, print, and complete
-              requests.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-4">
-            <DashboardModuleCard
-              icon={<Monitor size={19} />}
-              title="Management Console"
-              route="/department-accesses/administration-department/printouts/dashboard"
-              description="Accept, reject, print, and complete requests from the front desk"
-              color="#2563EB"
-            />
-          </div>
+      {loadError ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+          <AlertTriangle size={16} />
+          {loadError}
         </div>
+      ) : null}
 
-        {!isLoading ? (
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          {Array.from({ length: 6 }, (_, key) => (
+            <div
+              key={key}
+              className="h-[112px] animate-pulse rounded-xl bg-slate-100"
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="mb-6">
+          <MetricCardGrid tourId="printout-management-dashboard-summary" columns={3} cards={metricCards} />
+        </div>
+      )}
+
+      <ModuleGridSection
+        tourId="printout-management-dashboard-modules"
+        title="Work the printout queue"
+        description="Open the front-desk console to accept, reject, print, and complete requests."
+        items={[
+          {
+            icon: <Monitor size={19} />,
+            title: "Management Console",
+            route: "/department-accesses/administration-department/printouts/dashboard",
+            description: "Accept, reject, print, and complete requests from the front desk",
+            color: "#2563EB",
+          },
+        ]}
+      />
+
+      {!isLoading ? (
           <>
             <div
-              className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+              className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
               data-tour="printout-management-dashboard-activity"
             >
               <ChartCard
@@ -527,7 +396,7 @@ export default function PrintoutManagementDashboard() {
                 )}
               </ChartCard>
             </div>
-            <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div data-tour="printout-management-dashboard-priority">
                 <ChartCard
                   title="Priority Mix"
@@ -573,7 +442,7 @@ export default function PrintoutManagementDashboard() {
               </div>
             </div>
 
-            <div className="mb-4" data-tour="printout-management-dashboard-table">
+            <div data-tour="printout-management-dashboard-table">
               <ChartCard
                 title="Recent Printout Requests"
                 subtitle="The latest requests submitted across the workspace."
@@ -642,7 +511,6 @@ export default function PrintoutManagementDashboard() {
             </div>
           </>
         ) : null}
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }

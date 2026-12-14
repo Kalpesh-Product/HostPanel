@@ -72,7 +72,7 @@ const DonutChart = ({
       animations : {
         enabled : false
       },
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
       events: {
         dataPointSelection: (event, chartContext, config) => {
           handleClick?.(); // trigger the click handler

@@ -66,6 +66,15 @@ function safeText(value, fallback = "") {
   return text || fallback;
 }
 
+// Masks everything but the last 4 characters, for bank accounts / PF / ESI
+// numbers printed on the payslip.
+function maskId(value, visible = 4) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  if (text.length <= visible) return text;
+  return `${"*".repeat(text.length - visible)}${text.slice(-visible)}`;
+}
+
 function normalizeCurrency(value, fallback = "INR") {
   const resolved = String(value ?? fallback).trim().toUpperCase() || fallback;
   try {
@@ -202,9 +211,17 @@ export async function buildPayslipPdfBuffer(payload) {
   const standardDeductions = Number(summary.standardDeductions) || 0;
   const attendanceDeductions = Number(summary.attendanceDeductions) || 0;
   const hrDeductions = Number(summary.hrDeductions) || 0;
+  const employeePf = Number(summary.employeePf) || 0;
+  const employeeEsi = Number(summary.employeeEsi) || 0;
+  const tds = Number(summary.tds) || 0;
   const totalEarnings = baseSalary + benefits + hrBonus;
-  const totalDeductions = standardDeductions + attendanceDeductions + hrDeductions;
+  const totalDeductions = standardDeductions + attendanceDeductions + hrDeductions + employeePf + employeeEsi + tds;
   const netPayable = Number(summary.netPayable) || Math.max(0, totalEarnings - totalDeductions);
+  const statutoryDeductionRows = [
+    ...(employeePf > 0 ? [{ label: "Provident Fund (PF)", amount: employeePf }] : []),
+    ...(employeeEsi > 0 ? [{ label: "ESI", amount: employeeEsi }] : []),
+    ...(tds > 0 ? [{ label: "TDS", amount: tds }] : []),
+  ];
 
   const doc = new PDFDocument({
     size: "A4",
@@ -257,6 +274,7 @@ export async function buildPayslipPdfBuffer(payload) {
         deductionRows: [
           ...(standardDeductions > 0 ? [{ label: "Standard Deductions", amount: standardDeductions }] : []),
           ...(attendanceDeductions > 0 ? [{ label: "Attendance Deductions", amount: attendanceDeductions }] : []),
+          ...statutoryDeductionRows,
           ...(hrDeductions > 0 ? [{ label: "Other Deductions", amount: hrDeductions }] : []),
         ],
         totalEarnings,
@@ -339,6 +357,12 @@ export async function buildPayslipPdfBuffer(payload) {
         { label: "JOINING DATE", value: formatDateLabel(employee?.joiningDate) || "—" },
         { label: "PAY STATUS", value: "Paid" },
       ],
+      ...((employee?.bankName || employee?.accountNumber || employee?.pfNumber || employee?.esiNumber) ? [[
+        { label: "BANK A/C", value: employee?.accountNumber ? `${safeText(employee.bankName, "Bank")} • ${maskId(employee.accountNumber)}` : "—" },
+        { label: "IFSC", value: safeText(employee?.ifscCode, "—") },
+        { label: "PF NUMBER", value: maskId(employee?.pfNumber) || "—" },
+        { label: "ESI NUMBER", value: maskId(employee?.esiNumber) || "—" },
+      ]] : []),
     ];
     const colWidth = (contentWidth - 20) / 4;
     const rowHeight = 44;
@@ -382,6 +406,7 @@ export async function buildPayslipPdfBuffer(payload) {
     const deductionRows = [];
     if (standardDeductions > 0) deductionRows.push({ label: "Standard Deductions", amount: standardDeductions });
     if (attendanceDeductions > 0) deductionRows.push({ label: "Attendance Deductions", amount: attendanceDeductions });
+    deductionRows.push(...statutoryDeductionRows);
     if (hrDeductions > 0) deductionRows.push({ label: "Other Deductions", amount: hrDeductions });
     if (deductionRows.length === 0) {
       deductionRows.push({ label: "Tax & Other Deductions", amount: 0 });
@@ -799,10 +824,18 @@ function drawEmployeeGrid(doc, { x, y, width, employee, monthLabel, payPeriod, f
     ["PAY PERIOD", monthLabel],
     ["JOINING DATE", formatDateLabel(employee?.joiningDate) || "-"],
   ];
+  const hasKyc = employee?.bankName || employee?.accountNumber || employee?.pfNumber || employee?.esiNumber;
+  if (hasKyc) {
+    fields.push(
+      ["BANK A/C", employee?.accountNumber ? `${safeText(employee.bankName, "Bank")} • ${maskId(employee.accountNumber)}` : "-"],
+      ["PF NUMBER", maskId(employee?.pfNumber) || "-"],
+      ["ESI NUMBER", maskId(employee?.esiNumber) || "-"],
+    );
+  }
   const cols = 3;
   const rowHeight = 48;
   const colWidth = width / cols;
-  const totalHeight = rowHeight * 2;
+  const totalHeight = rowHeight * Math.ceil(fields.length / cols);
   doc.rect(x, y, width, totalHeight).fillAndStroke(fill, border);
   fields.forEach(([label, value], index) => {
     const col = index % cols;

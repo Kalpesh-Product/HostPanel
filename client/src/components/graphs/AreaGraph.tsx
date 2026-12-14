@@ -191,7 +191,7 @@ const AreaGraph = ({
     chart: {
       type: "area",
       height: 350,
-      fontFamily: "Poppins-Regular",
+      fontFamily: "Poppins-SemiBold",
       zoom: {
         enabled: false,
       },

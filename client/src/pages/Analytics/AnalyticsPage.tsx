@@ -18,8 +18,9 @@ import {
 } from "lucide-react";
 import analyticsBannerImage from "../../assets/finance-dashboard-banner.webp";
 import PageFrame from "../../components/Pages/PageFrame";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
 import WidgetSection from "../../components/WidgetSection";
-import DonutChart from "../../components/graphs/DonutChart";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import LineGraph from "../../components/graphs/LineGraph";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
@@ -186,47 +187,6 @@ const BREAKDOWN_TITLES: Record<string, [string, string]> = {
   "workspace-management": ["Transfer Flow", "Members"],
 };
 
-// Matches the StatTile pattern every other dashboard (Customer Support,
-// Nomad Listings, Website Builder, Access Grants, All Leads) uses — icon
-// chip, big number, and a plain-language sub-caption instead of a bare label.
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}>
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">{label}</p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">{value}</p>
-        {sub ? <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p> : null}
-      </div>
-    </div>
-  );
-}
-
 const ANALYTICS_ID_ALIASES: Record<string, string[]> = {
   "visitor-management": ["visitors-management"],
   "visitors-management": ["visitor-management"],
@@ -298,7 +258,7 @@ function ChartCard({ title, subtitle, children, dataTour }: { title: string; sub
 }
 
 const barChartOptions = (categories: string[], colors: string[] = ["#2563EB"]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { borderRadius: 4, columnWidth: "50%" } },
   dataLabels: { enabled: false },
   grid: { borderColor: "#EEF2F7" },
@@ -309,7 +269,7 @@ const barChartOptions = (categories: string[], colors: string[] = ["#2563EB"]) =
 });
 
 const horizontalBarChartOptions = (categories: string[]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "55%" } },
   dataLabels: { enabled: true, style: { fontSize: "10px" } },
   grid: { borderColor: "#EEF2F7" },
@@ -319,7 +279,7 @@ const horizontalBarChartOptions = (categories: string[]) => ({
 });
 
 const horizontalCountBarChartOptions = (categories: string[], colors: string[] = ["#EF4444"]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "55%" } },
   dataLabels: { enabled: true, style: { fontSize: "10px" } },
   grid: { borderColor: "#EEF2F7" },
@@ -329,7 +289,7 @@ const horizontalCountBarChartOptions = (categories: string[], colors: string[] =
 });
 
 const horizontalGroupedBarChartOptions = (categories: string[]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: "65%" } },
   dataLabels: { enabled: false },
   grid: { borderColor: "#EEF2F7" },
@@ -340,7 +300,7 @@ const horizontalGroupedBarChartOptions = (categories: string[]) => ({
 });
 
 const lineChartOptions = (categories: string[]) => ({
-  chart: { toolbar: { show: false }, fontFamily: "Poppins-Regular" },
+  chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   dataLabels: { enabled: false },
   stroke: { curve: "smooth", width: 2.5 },
   grid: { borderColor: "#EEF2F7" },
@@ -840,7 +800,7 @@ const AnalyticsPage = () => {
   const canSwitchUnits = String(data?.plan || plan || "").trim().toLowerCase() !== "basic" && units.length > 1;
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         {/* 1. Banner — same hero treatment as the other module dashboards. */}
         <div data-tour="analytics-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
@@ -936,39 +896,65 @@ const AnalyticsPage = () => {
         ) : null}
 
         {/* 2. Stat tiles */}
-        <div data-tour="analytics-stats" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          <StatTile
-            icon={<Layers3 size={20} />}
-            label="Modules tracked"
-            value={data?.totals?.trackedModules ?? 0}
-            sub="Modules with real operational data"
-          />
-          <StatTile
-            icon={<Activity size={20} />}
-            label="Avg activity score"
-            value={`${data?.totals?.avgActivityScore ?? 0}/100`}
-            sub="How actively your team uses enabled modules"
-            status={(data?.totals?.avgActivityScore ?? 0) >= 40 ? "success" : "attention"}
-          />
-          <StatTile
-            icon={<Database size={20} />}
-            label="Total records"
-            value={formatNumber(data?.totals?.totalRecords ?? 0)}
-            sub="Every tracked record across all modules"
-          />
-          <StatTile
-            icon={<ListTodo size={20} />}
-            label="Open items"
-            value={formatNumber(data?.totals?.openItems ?? 0)}
-            sub="Still pending action somewhere in the workspace"
-            status={(data?.totals?.openItems ?? 0) > 0 ? "attention" : "success"}
-          />
-          <StatTile
-            icon={<Clock10 size={20} />}
-            label="Active in last 30 days"
-            value={formatNumber(data?.totals?.activeLast30Days ?? 0)}
-            sub="New records created workspace-wide this month"
-            status={(data?.totals?.activeLast30Days ?? 0) > 0 ? "success" : "attention"}
+        <div className="mb-6">
+          <MetricCardGrid
+            tourId="analytics-stats"
+            columns={5}
+            cards={[
+              {
+                label: "Modules tracked",
+                value: data?.totals?.trackedModules ?? 0,
+                note: "Modules with real operational data",
+                badge: "Tracked",
+                progress: 100,
+                icon: Layers3,
+                tone: "blue",
+              },
+              {
+                label: "Avg activity score",
+                value: `${data?.totals?.avgActivityScore ?? 0}/100`,
+                note: "How actively your team uses enabled modules",
+                badge: (data?.totals?.avgActivityScore ?? 0) >= 40 ? "On track" : "Watch",
+                progress: data?.totals?.avgActivityScore ?? 0,
+                icon: Activity,
+                tone: (data?.totals?.avgActivityScore ?? 0) >= 40 ? "emerald" : "amber",
+              },
+              {
+                label: "Total records",
+                value: formatNumber(data?.totals?.totalRecords ?? 0),
+                note: "Every tracked record across all modules",
+                badge: "Records",
+                progress: 100,
+                icon: Database,
+                tone: "violet",
+              },
+              {
+                label: "Open items",
+                value: formatNumber(data?.totals?.openItems ?? 0),
+                note: "Still pending action somewhere in the workspace",
+                badge: (data?.totals?.openItems ?? 0) > 0 ? "Action" : "Clear",
+                progress: data?.totals?.totalRecords
+                  ? Math.round(
+                      ((data?.totals?.openItems ?? 0) / data.totals.totalRecords) * 100,
+                    )
+                  : 0,
+                icon: ListTodo,
+                tone: (data?.totals?.openItems ?? 0) > 0 ? "amber" : "emerald",
+              },
+              {
+                label: "Active in last 30 days",
+                value: formatNumber(data?.totals?.activeLast30Days ?? 0),
+                note: "New records created workspace-wide this month",
+                badge: (data?.totals?.activeLast30Days ?? 0) > 0 ? "Active" : "Quiet",
+                progress: data?.totals?.totalRecords
+                  ? Math.round(
+                      ((data?.totals?.activeLast30Days ?? 0) / data.totals.totalRecords) * 100,
+                    )
+                  : 0,
+                icon: Clock10,
+                tone: "cyan",
+              },
+            ]}
           />
         </div>
 

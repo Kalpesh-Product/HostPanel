@@ -203,7 +203,7 @@ const AnnualExpense = () => {
   const roundedMax = Math.ceil((maxExpenseValue + 100000) / 100000) * 100000;
 
   const expenseOptions = {
-    chart: { type: "bar", toolbar: { show: false }, stacked: false, fontFamily: "Poppins-Regular, Arial, sans-serif" },
+    chart: { type: "bar", toolbar: { show: false }, stacked: false, fontFamily: "Poppins-SemiBold, Arial, sans-serif" },
     colors: ["#54C4A7", "#EB5C45"],
     plotOptions: {
       bar: { horizontal: false, columnWidth: "40%", borderRadius: 5, borderRadiusApplication: "none", dataLabels: { position: "top" } },

@@ -43,6 +43,16 @@ const templateSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    // ISO currency the site's prices are quoted in (e.g. "INR"). Sealed into
+    // publishedData at publish time from the workspace's Unit Settings so a
+    // published site carries its currency; the public endpoint still resolves it
+    // live, so a later change never needs a republish.
+    currency: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: "",
+    },
     title: { type: String },
     subTitle: { type: String },
     CTAButtonText: { type: String },
@@ -326,6 +336,15 @@ const templateSchema = new mongoose.Schema(
       slotIntervalMinutes: { type: Number, default: 30 },
       seatingOptions: { type: [String], default: [] },
       confirmationNote: { type: String, default: "" },
+      // Mirrored from CafeSettings.reservationPolicy so the public website can
+      // explain/show the online deposit before a guest submits the form.
+      reservationPolicy: {
+        allowOnlineReservations: { type: Boolean, default: true },
+        type: { type: String, enum: ["free", "cover_charge"], default: "free" },
+        chargeBasis: { type: String, enum: ["per_table", "per_person"], default: "per_table" },
+        coverChargeAmount: { type: Number, min: 0, default: 0 },
+        minimumSpend: { type: Boolean, default: true },
+      },
     },
     // Hostel / co-living stay policy.
     stayPolicy: {
@@ -398,6 +417,7 @@ const templateSchema = new mongoose.Schema(
           deposit: { type: String, default: "" },
           availableFrom: { type: String, default: "" }, // YYYY-MM-DD
           minStayMonths: { type: Number },
+          stayType: { type: String, enum: ["short_stay", "monthly"], default: "short_stay" },
           title: { type: String },
           description: { type: String },
           enabled: { type: Boolean, default: true },

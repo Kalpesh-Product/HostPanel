@@ -8,6 +8,8 @@ interface GetReportsParams {
   dataWindow?: string;
   month?: string;
   status?: string;
+  /** One unit id, or "all" for every unit the caller belongs to. */
+  unitScope?: string;
 }
 
 // The backend always wraps payloads as { success, message, data: <payload> },

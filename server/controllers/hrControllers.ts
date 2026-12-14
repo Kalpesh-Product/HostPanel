@@ -23,9 +23,13 @@ import {
   getHrPayrollSnapshot,
   lockWorkspacePayslipTemplate,
   prepareHrPayrollCycle,
+  setWorkspacePayrollStatutoryEnabled,
+  toggleHrPayrollEmployeeExclusion,
+  undoLastHrPayrollAdjustment,
   updateHrPayrollCycleStatus,
 } from "../services/payrollService.js";
 import { listBanksByCountry, verifyBankDetails } from "../services/bankVerificationService.js";
+import { getAccessibleWorkspaceIds } from "../utils/resolveMembership.js";
 
 const normalizeFileName = (value = "") =>
   String(value || "")
@@ -33,12 +37,35 @@ const normalizeFileName = (value = "") =>
     .replace(/\s+/g, "-")
     .replace(/[^a-zA-Z0-9._-]/g, "");
 
+const isFounderRole = (rawRole) => {
+  const role = String(rawRole || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return ["owner", "founder", "super_admin", "superadmin"].includes(role);
+};
+
+// A founder/super-admin who manages more than one workspace ("unit") can
+// view a unit other than their active one by passing its id as
+// `workspaceId` (body or query) — validated against the units they actually
+// belong to, same rule as assetController/inventoryController/financeController.
 const resolveWorkspaceOrThrow = async (req, res) => {
   const { workspace } = await getCurrentWorkspace(req.user);
   if (!workspace) {
     res.status(404).json({ success: false, message: "Workspace not found for this user." });
     return null;
   }
+
+  const requestedWorkspaceId = req.body?.workspaceId || req.query?.workspaceId;
+  if (
+    requestedWorkspaceId &&
+    String(requestedWorkspaceId) !== String(workspace._id) &&
+    isFounderRole(req.workspaceMembership?.role)
+  ) {
+    const accessibleWorkspaceIds = await getAccessibleWorkspaceIds(req.user);
+    if (accessibleWorkspaceIds.includes(String(requestedWorkspaceId))) {
+      const overrideWorkspace = await Workspace.findById(requestedWorkspaceId).lean().exec();
+      if (overrideWorkspace) return overrideWorkspace;
+    }
+  }
+
   return workspace;
 };
 
@@ -385,5 +412,37 @@ export const createPayrollAdjustment = async (req, res, next) => {
     if (!workspace) return;
     const data = await addHrPayrollAdjustment({ workspace, userId: req.user, cycleId: req.params.cycleId, profileId: req.params.profileId, body: req.body });
     return res.status(200).json({ success: true, message: "Payroll adjustment applied successfully.", data });
+  } catch (error) { next(error); }
+};
+
+export const undoPayrollAdjustment = async (req, res, next) => {
+  try {
+    const workspace = await resolveWorkspaceOrThrow(req, res);
+    if (!workspace) return;
+    const data = await undoLastHrPayrollAdjustment({ workspace, cycleId: req.params.cycleId, profileId: req.params.profileId });
+    return res.status(200).json({ success: true, message: "Last payroll adjustment undone.", data });
+  } catch (error) { next(error); }
+};
+
+export const updatePayrollStatutorySettings = async (req, res, next) => {
+  try {
+    const workspace = await resolveWorkspaceOrThrow(req, res);
+    if (!workspace || !(await assertPayrollTemplateAccess(req, res, workspace))) return;
+    const data = await setWorkspacePayrollStatutoryEnabled({ workspaceId: workspace._id, enabled: Boolean(req.body?.enabled) });
+    return res.status(200).json({ success: true, message: "Statutory deductions setting updated.", data });
+  } catch (error) { next(error); }
+};
+
+export const togglePayrollEmployeeExclusion = async (req, res, next) => {
+  try {
+    const workspace = await resolveWorkspaceOrThrow(req, res);
+    if (!workspace) return;
+    const data = await toggleHrPayrollEmployeeExclusion({
+      workspace,
+      cycleId: req.params.cycleId,
+      profileId: req.params.profileId,
+      excluded: Boolean(req.body?.excluded),
+    });
+    return res.status(200).json({ success: true, message: "Payroll employee exclusion updated.", data });
   } catch (error) { next(error); }
 };

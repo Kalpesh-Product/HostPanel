@@ -2,8 +2,8 @@ import { axiosPrivate } from "../utils/axios";
 
 const unwrap = <T = any>(response: any): T => response?.data?.data ?? response?.data ?? response;
 
-export const getInventory = async () => {
-  const response = await axiosPrivate.get("/api/inventory");
+export const getInventory = async (params?: Record<string, any>) => {
+  const response = await axiosPrivate.get("/api/inventory", { params });
   return unwrap(response);
 };
 

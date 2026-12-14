@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, X, ChevronDown } from 'lucide-react';
+import DatePickerField from './ui/DatePickerField';
 
 export type ExportFormat = 'PDF' | 'Excel';
 export type ExportDataWindow = 'Monthly' | 'Quarterly' | 'Annual' | 'Custom';
@@ -324,22 +325,24 @@ export default function ExportReportModal({
             {dataWindow === 'Custom' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <PickerField label="From Date">
-                  <input
-                    type="date"
+                  <DatePickerField
                     value={dateFrom}
                     max={dateTo || undefined}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                    className="w-full pl-4 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg font-pmedium text-[12px] text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
+                    onChange={setDateFrom}
+                    ariaLabel="Export from date"
+                    placeholder="From date"
+                    size="field"
                   />
                 </PickerField>
                 <PickerField label="To Date">
-                  <input
-                    type="date"
+                  <DatePickerField
                     value={dateTo}
                     min={dateFrom || undefined}
                     max={`${currentYear}-12-31`}
-                    onChange={(e) => setDateTo(e.target.value)}
-                    className="w-full pl-4 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg font-pmedium text-[12px] text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none"
+                    onChange={setDateTo}
+                    ariaLabel="Export to date"
+                    placeholder="To date"
+                    size="field"
                   />
                 </PickerField>
               </div>

@@ -7,6 +7,11 @@ export interface IPayslipSummary {
     attendanceDeductions: number;
     hrBonus: number;
     hrDeductions: number;
+    employeePf: number;
+    employerPf: number;
+    employeeEsi: number;
+    employerEsi: number;
+    tds: number;
     netPayable: number;
     currency: string;
 }
@@ -50,6 +55,11 @@ const payslipSummarySchema = new Schema<IPayslipSummary>(
         attendanceDeductions: { type: Number, default: 0, min: 0 },
         hrBonus: { type: Number, default: 0, min: 0 },
         hrDeductions: { type: Number, default: 0, min: 0 },
+        employeePf: { type: Number, default: 0, min: 0 },
+        employerPf: { type: Number, default: 0, min: 0 },
+        employeeEsi: { type: Number, default: 0, min: 0 },
+        employerEsi: { type: Number, default: 0, min: 0 },
+        tds: { type: Number, default: 0, min: 0 },
         netPayable: { type: Number, default: 0, min: 0 },
         currency: { type: String, trim: true, default: "INR" },
     },

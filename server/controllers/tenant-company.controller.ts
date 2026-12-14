@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { Request, Response, NextFunction } from "express";
 import HostUser from "../models/HostUser.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 import {
   listTenantCompaniesForCurrentUser,
   getTenantCompanySectorsForCurrentUser,
@@ -314,7 +315,10 @@ export const confirmTenantCreditRequestPayment = async (req: Request, res: Respo
 export const getPendingPaymentVerifications = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = req.user?.id || req.user?._id || req.user;
-    const result = await getPendingPaymentVerificationsForCurrentUser(userId);
+    const requestedWorkspaceId = req.query?.workspaceId
+      ? await resolveRequestedWorkspaceId(req)
+      : "";
+    const result = await getPendingPaymentVerificationsForCurrentUser(userId, String(requestedWorkspaceId || ""));
     return res.status(200).json(result);
   } catch (error: any) {
     next(error);

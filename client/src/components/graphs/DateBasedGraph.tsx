@@ -61,7 +61,7 @@ const DateBasedGraph = ({
       chart: {
         type: "bar",
         toolbar: { show: false },
-        fontFamily: "Poppins-Regular",
+        fontFamily: "Poppins-SemiBold",
         events: {
           dataPointSelection: (event, chartCtx, config) => {
             const fy = series[config.seriesIndex]?.group;

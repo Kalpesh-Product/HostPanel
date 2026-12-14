@@ -225,14 +225,14 @@ const CompanySettingsDashboard = () => {
     <div
       className={
         isPlanDashboardHome
-          ? "min-h-full bg-slate-50/40 p-2 lg:p-2.5"
-          : "flex flex-col gap-5 p-4"
+          ? "min-h-full flex flex-col gap-5"
+          : "flex flex-col gap-5"
       }
     >
       <div
         className={
           isPlanDashboardHome
-            ? "flex flex-col gap-5 rounded-xl border-default p-4"
+            ? "flex flex-col gap-5"
             : "contents"
         }
       >

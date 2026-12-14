@@ -1,15 +1,32 @@
 // @ts-nocheck
-import { Controller, useFieldArray } from "react-hook-form";
+import { Controller, useFieldArray, useWatch } from "react-hook-form";
 import UploadMultipleFilesInput from "../../../../components/UploadMultipleFilesInput";
 import EnabledSwitch from "../../../../components/ui/EnabledSwitch";
 import WebsiteFormField from "../../../../components/WebsiteFormField";
 import ItemExtraFields, { OfferingDescription } from "./ItemExtraFields";
+import BookableResourceSelect from "./BookableResourceSelect";
 
 const KIND_BY_FIELD = { meetingRooms: "meeting", coLivingRooms: "coLiving" };
+
+// Website-lead bookings get finalized against a real Resource record by
+// matching its name — a free-typed Title here that doesn't match any
+// Resource silently fails finalization later. Letting the host pick an
+// existing resource keeps the two in sync. Meeting rooms book hourly
+// (pricePerHour); co-living books nightly (pricePerNight).
+//
+// `rooms` is the co-living/meeting-rooms section array rendered by the
+// vertical editor (see VERTICAL_CONFIG) — without it the co-living page had no
+// picker at all, because that editor renders this component with no fieldName.
+const BOOKABLE_RESOURCE_TYPES_BY_FIELD = {
+  rooms: { types: ["Room"], priceField: "pricePerNight" },
+  meetingRooms: { types: ["Meeting Room", "Conference Room"], priceField: "pricePerHour" },
+  coLivingRooms: { types: ["Room"], priceField: "pricePerNight" },
+};
 
 const RoomsSection = ({
   control,
   register,
+  setValue,
   priceLabel = "Price",
   fieldName = "rooms",
   sectionTitle = "Rooms",
@@ -20,6 +37,20 @@ const RoomsSection = ({
     control,
     name: fieldName,
   });
+
+  const bookableConfig = BOOKABLE_RESOURCE_TYPES_BY_FIELD[fieldName];
+  // Titles drive both the picker's current selection and the duplicate block:
+  // a resource another card already uses is disabled in this card's list.
+  const sectionItems = useWatch({ control, name: fieldName }) || [];
+
+  const applyResource = (index, resource) => {
+    if (!resource) return;
+    setValue?.(`${fieldName}.${index}.title`, resource.name, { shouldDirty: true });
+    const price = resource[bookableConfig.priceField];
+    if (price) {
+      setValue?.(`${fieldName}.${index}.price`, String(price), { shouldDirty: true });
+    }
+  };
 
   return (
     <div className="col-span-2">
@@ -42,6 +73,18 @@ const RoomsSection = ({
                 </button>
               </div>
             </div>
+            {bookableConfig && (
+              <BookableResourceSelect
+                resourceTypes={bookableConfig.types}
+                queryKeySuffix={fieldName}
+                ownTitle={sectionItems?.[index]?.title || ""}
+                otherTitles={sectionItems
+                  .filter((_, itemIndex) => itemIndex !== index)
+                  .map((item) => item?.title)}
+                onSelect={(resource) => applyResource(index, resource)}
+                placeholder="Select a resource to autofill name & price…"
+              />
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <WebsiteFormField
                 label="Title"
@@ -91,4 +134,3 @@ const RoomsSection = ({
 };
 
 export default RoomsSection;
-

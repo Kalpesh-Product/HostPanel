@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -10,12 +10,14 @@ import {
   Users,
 } from "lucide-react";
 import organizationBannerImage from "../../assets/WONO_images/img/website-builder/emerald-studio-professional-team.png";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
-import DonutChart from "../../components/graphs/DonutChart";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleGridSection from "../../components/page/ModuleGridSection";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "../../components/Pages/PageFrame";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { statusPillClass } from "../../lib/status-pill";
 import { getOrganizationOverview } from "../../services/organization";
+import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 
 type AccessMember = {
   id?: string;
@@ -96,53 +98,19 @@ function ChartCard({
   );
 }
 
-function StatTile({
-  icon,
-  label,
-  value,
-  sub,
-  status = "default",
-}: {
-  icon: ReactNode;
-  label: string;
-  value: number | string;
-  sub?: string;
-  status?: "default" | "success" | "attention";
-}) {
-  const statuses = {
-    default: "border-l-blue-600 bg-blue-50 text-blue-700",
-    success: "border-l-emerald-500 bg-emerald-50 text-emerald-700",
-    attention: "border-l-amber-500 bg-amber-50 text-amber-700",
-  };
-  const hoverBorders = {
-    default: "hover:border-blue-200 hover:border-l-blue-600",
-    success: "hover:border-emerald-200 hover:border-l-emerald-500",
-    attention: "hover:border-amber-200 hover:border-l-amber-500",
-  };
-
-  return (
-    <div className={`flex min-h-[112px] items-center gap-4 rounded-xl border border-slate-200 border-l-4 border-l-transparent bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:shadow-md ${hoverBorders[status]}`}>
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-l-2 ${statuses[status]}`}>
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-slate-500">{label}</p>
-        <p className="mt-1 text-[22px] font-pmedium leading-none text-slate-900">{value}</p>
-        {sub ? <p className="mt-2 truncate text-[10px] text-slate-500">{sub}</p> : null}
-      </div>
-    </div>
-  );
-}
-
 const AccessGrantsDashboard = () => {
   const axiosPrivate = useAxiosPrivate();
+  // Founders who belong to more than one unit can view one unit's grant
+  // picture, or every unit merged, from the banner selector.
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const unitScopeParam = unitScope === "current" ? undefined : unitScope;
 
   // Same source and payload shape AccessGrantsPage/Organization Management use,
   // so grant counts here always agree with the underlying tables.
   const { data: overview, isPending, isError } = useQuery<OrganizationOverview>({
-    queryKey: ["organization-workspace-dashboard"],
+    queryKey: ["organization-workspace-dashboard", unitScope],
     queryFn: async () => {
-      const response = await getOrganizationOverview(axiosPrivate);
+      const response = await getOrganizationOverview(axiosPrivate, unitScopeParam);
       return response?.data?.data || response?.data || {};
     },
     retry: false,
@@ -230,7 +198,7 @@ const AccessGrantsDashboard = () => {
   const isLoading = isPending;
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <div data-tour="access-grants-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
@@ -276,6 +244,13 @@ const AccessGrantsDashboard = () => {
                 ))}
               </div>
             </div>
+            <div data-tour="access-grants-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
+              <UnitScopeSelector
+                value={unitScope}
+                onChange={setUnitScope}
+                variant="banner"
+              />
+            </div>
           </div>
         </div>
 
@@ -293,75 +268,118 @@ const AccessGrantsDashboard = () => {
             ))}
           </div>
         ) : (
-          <div data-tour="access-grants-dashboard-stats" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile icon={<Users size={20} />} label="Total members" value={stats.total} sub="All workspace member records" />
-            <StatTile
-              icon={<UserCog size={20} />}
-              label="Full access"
-              value={stats.fullAccess}
-              sub="Founders / super-admins with full access"
-            />
-            <StatTile
-              icon={<ShieldCheck size={20} />}
-              label="Custom module grants"
-              value={stats.customModuleGrants}
-              sub="Members with specific module access"
-              status={stats.customModuleGrants ? "success" : "default"}
-            />
-            <StatTile
-              icon={<Layers3 size={20} />}
-              label="Add-on grants"
-              value={stats.addOnGrants}
-              sub="Members with add-on module access"
-              status={stats.addOnGrants ? "success" : "default"}
-            />
-            <StatTile
-              icon={<Building2 size={20} />}
-              label="Cross-unit access"
-              value={stats.crossUnitAccess}
-              sub={`${stats.linkedWorkspaces} linked workspace${stats.linkedWorkspaces === 1 ? "" : "s"}`}
-            />
-            <StatTile
-              icon={<Mail size={20} />}
-              label="Pending invites"
-              value={stats.pendingInvites}
-              sub="Invitations awaiting access setup"
-              status={stats.pendingInvites > 0 ? "attention" : "success"}
-            />
-            <StatTile
-              icon={<Users size={20} />}
-              label="Active members"
-              value={stats.active}
-              sub="Members currently able to sign in"
-              status={stats.active ? "success" : "default"}
-            />
-            <StatTile
-              icon={<ShieldCheck size={20} />}
-              label="Role types"
-              value={roleMix.length}
-              sub="Distinct roles in this workspace"
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="access-grants-dashboard-stats"
+              columns={4}
+              cards={[
+                {
+                  label: "Total members",
+                  value: stats.total,
+                  note: "All workspace member records",
+                  badge: "Members",
+                  progress: 100,
+                  icon: Users,
+                  tone: "blue",
+                },
+                {
+                  label: "Full access",
+                  value: stats.fullAccess,
+                  note: "Founders / super-admins with full access",
+                  badge: "Owner",
+                  progress: stats.total
+                    ? Math.round((stats.fullAccess / stats.total) * 100)
+                    : 0,
+                  icon: UserCog,
+                  tone: "violet",
+                },
+                {
+                  label: "Custom module grants",
+                  value: stats.customModuleGrants,
+                  note: "Members with specific module access",
+                  badge: "Modules",
+                  progress: stats.total
+                    ? Math.round((stats.customModuleGrants / stats.total) * 100)
+                    : 0,
+                  icon: ShieldCheck,
+                  tone: "emerald",
+                },
+                {
+                  label: "Add-on grants",
+                  value: stats.addOnGrants,
+                  note: "Members with add-on module access",
+                  badge: "Add-ons",
+                  progress: stats.total
+                    ? Math.round((stats.addOnGrants / stats.total) * 100)
+                    : 0,
+                  icon: Layers3,
+                  tone: "cyan",
+                },
+                {
+                  label: "Cross-unit access",
+                  value: stats.crossUnitAccess,
+                  note: `${stats.linkedWorkspaces} linked workspace${stats.linkedWorkspaces === 1 ? "" : "s"}`,
+                  badge: "Units",
+                  progress: stats.total
+                    ? Math.round((stats.crossUnitAccess / stats.total) * 100)
+                    : 0,
+                  icon: Building2,
+                  tone: "amber",
+                },
+                {
+                  label: "Pending invites",
+                  value: stats.pendingInvites,
+                  note: "Invitations awaiting access setup",
+                  badge: stats.pendingInvites ? "Action" : "Clear",
+                  progress: stats.total
+                    ? Math.round((stats.pendingInvites / stats.total) * 100)
+                    : 0,
+                  icon: Mail,
+                  tone: "rose",
+                },
+                {
+                  label: "Active members",
+                  value: stats.active,
+                  note: "Members currently able to sign in",
+                  badge: "Active",
+                  progress: stats.total
+                    ? Math.round((stats.active / stats.total) * 100)
+                    : 0,
+                  icon: Users,
+                  tone: "emerald",
+                },
+                {
+                  label: "Role types",
+                  value: roleMix.length,
+                  note: "Distinct roles in this workspace",
+                  badge: "Roles",
+                  progress: roleMix.length ? 100 : 0,
+                  icon: ShieldCheck,
+                  tone: "slate",
+                },
+              ]}
             />
           </div>
         )}
 
-        <div data-tour="access-grants-dashboard-modules" className="mb-6">
-          <div className="mb-3">
-            <p className="text-sm font-pmedium text-slate-900">Manage access grants</p>
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
-              Open the access grants table to review, grant, or revoke module and
-              workspace access for members.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-1">
-            <DashboardModuleCard
-              icon={<UserCog size={19} />}
-              title="Access Grants"
-              route="/core-modules/access-grants/list"
-              description="Grant or revoke module, add-on, and workspace access per member"
-              color="#2563EB"
-              state={{ fromSection: "access-grants" }}
-            />
-          </div>
+        <div className="mb-6">
+          <ModuleGridSection
+            tourId="access-grants-dashboard-modules"
+            title="Manage access grants"
+            description="Open the access grants table to review, grant, or revoke module and workspace access for members."
+            columns={1}
+            items={[
+              {
+                icon: <UserCog size={19} />,
+                title: "Access Grants",
+                route: "/core-modules/access-grants/list",
+                description: "Grant or revoke module, add-on, and workspace access per member",
+                color: "#2563EB",
+                meta: `${stats.total} members`,
+                state: { fromSection: "access-grants" },
+              },
+            ]}
+          />
         </div>
 
         {!isLoading ? (

@@ -231,12 +231,12 @@ const MainLayoutContent = () => {
 
         <div className="w-full min-w-0">
           <main className="w-full bg-[#F7F8FA] p-3 flex flex-col gap-2">
-            <div className="p-4 rounded-t-md bg-white" data-tour="breadcrumb">
+            <div className="p-4 rounded-xl bg-white" data-tour="breadcrumb">
               <BreadCrumbComponent />
             </div>
             <div
               id="scrollable-content"
-              className="bg-white h-[80vh] overflow-y-auto flex flex-col justify-between min-w-0"
+              className="bg-white h-[80vh] overflow-y-auto flex flex-col justify-between min-w-0 rounded-xl border-2 border-slate-200 p-4"
             >
               <ScrollToTop />
               <div className="w-full min-w-0" data-tour="page-content">

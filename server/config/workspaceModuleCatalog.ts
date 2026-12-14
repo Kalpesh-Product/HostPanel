@@ -81,6 +81,18 @@ const MODULE_GROUPS = [
       { id: "finance-budget", label: "Expenses & Budget", implemented: false },
       { id: "billing-payments", label: "Billing & Payments", implemented: false },
       { id: "accounting", label: "Accounting", implemented: false },
+      // Custom-plan-only finance add-ons — each rides on an existing finance
+      // grant once enabled (see FINANCE_CHILD_MODULE_IDS in
+      // client/src/components/Sidebar.tsx and dashboardUtils.ts) but is
+      // listed here as its own add-on so it is selectable on its own in the
+      // Custom plan / Upgrade-to-Customize picker and Master Panel's
+      // per-host module toggle.
+      { id: "landlord-payables", label: "Landlord Payables", route: "/department-accesses/finance-department/landlord-payables", implemented: true },
+      { id: "statutory-payments", label: "Statutory Payments", route: "/department-accesses/finance-department/statutory-payments", implemented: true },
+      { id: "cashflow", label: "Cashflow & Calendar", route: "/department-accesses/finance-department/cashflow", implemented: true },
+      { id: "vendors", label: "Vendors & Payables", route: "/department-accesses/finance-department/vendors", implemented: true },
+      { id: "client-invoices", label: "Client Invoices", route: "/department-accesses/finance-department/client-invoices", implemented: true },
+      { id: "insights", label: "Finance Insights", route: "/department-accesses/finance-department/insights", implemented: true },
       { id: "maintenance-repair-logs", label: "Maintenance Repair Logs", implemented: false },
       { id: "amc-maintenance-scheduler", label: "AMC Maintenance Scheduler", implemented: false },
       { id: "tech-website-builder", label: "Website Builder", route: "/company-settings/website-builder", implemented: true },
@@ -176,6 +188,45 @@ const MODULE_GROUPS = [
           { id: "finance-budget", label: "Expenses & Budget", implemented: false },
           { id: "billing-payments", label: "Billing & Payments", implemented: false },
           { id: "accounting", label: "Accounting", implemented: false },
+          // Rent payable to property owners. It rides on the Billing & Payments
+          // grant instead of being a separate module (see FINANCE_CHILD_MODULE_IDS
+          // in client/src/components/Sidebar.tsx), so enabling finance once does
+          // not require a second toggle from master panel.
+          { id: "landlord-payables", label: "Landlord Payables", route: "/department-accesses/finance-department/landlord-payables", implemented: true },
+          // Statutory filings, cashflow/calendar and the vendor master.
+          // Each rides on an existing finance grant (see resolveIsUnlocked and
+          // FINANCE_CHILD_MODULE_IDS in client/src/components/Sidebar.tsx) so no
+          // workspace needs a second module toggle from Master Panel.
+          {
+            id: "statutory-payments",
+            label: "Statutory Payments",
+            route: "/department-accesses/finance-department/statutory-payments",
+            implemented: true,
+          },
+          {
+            id: "cashflow",
+            label: "Cashflow & Calendar",
+            route: "/department-accesses/finance-department/cashflow",
+            implemented: true,
+          },
+          {
+            id: "vendors",
+            label: "Vendors & Payables",
+            route: "/department-accesses/finance-department/vendors",
+            implemented: true,
+          },
+          {
+            id: "client-invoices",
+            label: "Client Invoices",
+            route: "/department-accesses/finance-department/client-invoices",
+            implemented: true,
+          },
+          {
+            id: "insights",
+            label: "Finance Insights",
+            route: "/department-accesses/finance-department/insights",
+            implemented: true,
+          },
         ],
       },
       {
@@ -470,6 +521,12 @@ const resolveIsUnlocked = ({
   moduleId,
 }) => {
   if (workspaceEnabledIds.has(moduleId)) return true;
+  if (moduleId === "landlord-payables" && workspaceEnabledIds.has("billing-payments")) return true;
+  if (moduleId === "statutory-payments" && workspaceEnabledIds.has("billing-payments")) return true;
+  if (moduleId === "cashflow" && workspaceEnabledIds.has("accounting")) return true;
+  if (moduleId === "vendors" && workspaceEnabledIds.has("finance-budget")) return true;
+  if (moduleId === "client-invoices" && workspaceEnabledIds.has("billing-payments")) return true;
+  if (moduleId === "insights" && workspaceEnabledIds.has("accounting")) return true;
   return canPlanAccess(selectedPlan, moduleId);
 };
 
@@ -487,6 +544,12 @@ export const buildWorkspaceModuleCatalog = ({
   );
   const effectiveWorkspaceEnabledIds = new Set([
     ...workspaceEnabledIds,
+    ...(workspaceEnabledIds.has("billing-payments") ? ["landlord-payables"] : []),
+    ...(workspaceEnabledIds.has("billing-payments") ? ["statutory-payments"] : []),
+    ...(workspaceEnabledIds.has("accounting") ? ["cashflow"] : []),
+    ...(workspaceEnabledIds.has("finance-budget") ? ["vendors"] : []),
+    ...(workspaceEnabledIds.has("billing-payments") ? ["client-invoices"] : []),
+    ...(workspaceEnabledIds.has("accounting") ? ["insights"] : []),
     ...(normalizedPlan === "basic" ? [] : getVerticalModuleIds(verticalKeys)),
   ]);
 

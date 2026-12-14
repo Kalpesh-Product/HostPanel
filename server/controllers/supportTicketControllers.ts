@@ -4,6 +4,10 @@ import { uploadFileToS3 } from "../config/s3config.js";
 import HostUser from "../models/HostUser.js";
 import Workspace from "../models/Workspace.js";
 import { createNotification } from "../utils/notify.js";
+import {
+  resolveRequestedWorkspaceId,
+  resolveWorkspaceScopeIds,
+} from "../utils/workspaceScope.js";
 
 const buildTicketId = () => `ST-${Date.now().toString().slice(-8)}`;
 
@@ -62,11 +66,11 @@ const mapTicket = (ticket: any, sr: number) => ({
 
 export const getSupportTickets = async (req, res, next) => {
   try {
-    const workspaceId = req.workspaceMembership?.workspace || null;
+    const workspaceIds = await resolveWorkspaceScopeIds(req);
     const userId = req.user;
     const query: any = {};
-    if (workspaceId) {
-      query.workspace = workspaceId;
+    if (workspaceIds.length) {
+      query.workspace = { $in: workspaceIds };
     } else if (userId) {
       query.requestedBy = userId;
     }
@@ -100,6 +104,7 @@ export const createSupportTicket = async (req, res, next) => {
       return res.status(400).json({ message: "Title and description are required." });
     }
 
+    const workspaceId = await resolveRequestedWorkspaceId(req);
     let image = { id: "", url: "" };
     let images: { id: string; url: string; name: string }[] = [];
     const uploadedFiles = req.files && req.files.length ? req.files : req.file ? [req.file] : [];
@@ -107,7 +112,7 @@ export const createSupportTicket = async (req, res, next) => {
       try {
         for (const file of uploadedFiles) {
           const cleanName = String(file.originalname || "file").replace(/[/\\?%*:|"<>]/g, "_");
-          const route = `support-tickets/${req.workspaceMembership?.workspace || "default"}/${Date.now()}-${cleanName}`;
+          const route = `support-tickets/${workspaceId || "default"}/${Date.now()}-${cleanName}`;
           const uploaded = await uploadFileToS3(route, file);
           images.push({ id: uploaded.id, url: uploaded.url, name: cleanName });
         }
@@ -127,8 +132,8 @@ export const createSupportTicket = async (req, res, next) => {
             .lean()
             .exec()
         : Promise.resolve(null),
-      req.workspaceMembership?.workspace
-        ? Workspace.findById(req.workspaceMembership.workspace)
+      workspaceId
+        ? Workspace.findById(workspaceId)
             .select("workspaceName brandName businessName company")
             .lean()
             .exec()
@@ -156,7 +161,7 @@ export const createSupportTicket = async (req, res, next) => {
       status: "Open",
       requestedBy: req.user || null,
       user: req.user || null,
-      workspace: req.workspaceMembership?.workspace || null,
+      workspace: workspaceId || null,
       company,
       role: req.workspaceMembership?.role || "",
       requestedAt: new Date(),
@@ -169,11 +174,11 @@ export const createSupportTicket = async (req, res, next) => {
     });
 
     // Notify workspace admins/founders about new support ticket
-    if (req.workspaceMembership?.workspace) {
+    if (workspaceId) {
       try {
         const mongoose = await import("mongoose");
         const workspaceMembers = await mongoose.default.model("WorkspaceMember").find({
-          workspace: req.workspaceMembership.workspace,
+          workspace: workspaceId,
           isActive: true,
         }).select("user role").populate("role", "name").lean();
 
@@ -185,7 +190,7 @@ export const createSupportTicket = async (req, res, next) => {
           const adminId = String(member.user);
           if (adminId !== String(req.user)) {
             createNotification({
-              workspaceId: req.workspaceMembership.workspace,
+              workspaceId,
               recipientUserId: adminId,
               actorUserId: req.user,
               type: "support_ticket_created",

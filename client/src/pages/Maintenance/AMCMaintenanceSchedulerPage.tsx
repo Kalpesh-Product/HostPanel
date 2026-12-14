@@ -20,6 +20,11 @@ import {
   getMaintenanceOptions,
 } from "../../services/maintenance";
 import PageFrame from "../../components/Pages/PageFrame";
+import UnitScopeSelector, {
+  useUnitScopeOptions,
+  type UnitScope,
+} from "../../components/UnitScopeSelector";
+import { isFounderScopeRole } from "../../utils/unitScopeReads";
 
 type MaintenanceSchedule = {
   _id?: string;
@@ -157,6 +162,13 @@ export default function AMCMaintenanceSchedulerPage({
   const [statusFilter, setStatusFilter] = useState("All Statuses");
 
   const [schedules, setSchedules] = useState<MaintenanceSchedule[]>([]);
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();
+  const canScopeUnits = isFounderScopeRole();
+  const scopeParams =
+    canScopeUnits && unitScope !== "current"
+      ? { workspaceId: unitScope }
+      : {};
 
   const [selectedSchedule, setSelectedSchedule] = useState<MaintenanceSchedule | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -177,7 +189,7 @@ export default function AMCMaintenanceSchedulerPage({
       setLoading(true);
       setError("");
       try {
-        const data = await getMaintenanceSchedules({ limit: 200 });
+        const data = await getMaintenanceSchedules({ limit: 200, ...scopeParams });
         const list = data?.schedules ?? data ?? [];
         if (!active) return;
         setSchedules(Array.isArray(list) ? list : []);
@@ -191,7 +203,7 @@ export default function AMCMaintenanceSchedulerPage({
     };
     void load();
     return () => { active = false; };
-  }, []);
+  }, [unitScope, canScopeUnits, accessibleUnits.length, activeUnitId]);
 
   const availableDepartments = useMemo(() => {
     const set = new Set<string>();
@@ -284,7 +296,7 @@ export default function AMCMaintenanceSchedulerPage({
       await createMaintenanceSchedule(formData);
       toast.success("AMC schedule created successfully");
       setShowCreateModal(false);
-      const data = await getMaintenanceSchedules({ limit: 200 });
+      const data = await getMaintenanceSchedules({ limit: 200, ...scopeParams });
       setSchedules(Array.isArray(data?.schedules ?? data ?? []) ? (data?.schedules ?? data ?? []) : []);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "Failed to create schedule");
@@ -300,7 +312,7 @@ export default function AMCMaintenanceSchedulerPage({
     try {
       await completeMaintenanceSchedule(id, { note: `Service completed by ${formData.technician || "System"}.` });
       toast.success("Service marked as completed");
-      const data = await getMaintenanceSchedules({ limit: 200 });
+      const data = await getMaintenanceSchedules({ limit: 200, ...scopeParams });
       setSchedules(Array.isArray(data?.schedules ?? data ?? []) ? (data?.schedules ?? data ?? []) : []);
       setSelectedSchedule(null);
     } catch (err: any) {
@@ -341,13 +353,22 @@ export default function AMCMaintenanceSchedulerPage({
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* Header */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div>
               <h1 className="text-title font-pmedium text-primary uppercase">
                 {modulePage ? MODULE_PAGE_LABELS[modulePage] : "AMC Maintenance Scheduler"}
               </h1>
               <p className="text-xs font-pmedium text-slate-500 mt-1">Preventive Servicing & Alerts</p>
             </div>
+            {canScopeUnits ? (
+              <div data-tour="amc-scheduler-unit-scope" className="shrink-0">
+                <UnitScopeSelector
+                  value={unitScope}
+                  onChange={setUnitScope}
+                  allowAllUnits={false}
+                />
+              </div>
+            ) : null}
           </div>
 
           {error ? (

@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { CalendarCheck, CalendarClock, Loader2, LogIn, Plus, Users, X, XCircle } from "lucide-react";
+import { CalendarCheck, CalendarClock, ChevronDown, Loader2, LogIn, Plus, Receipt, Users, X, XCircle } from "lucide-react";
 import { useAppConfirm } from "../../../components/app/AppConfirmProvider";
+import DatePickerField from "../../../components/ui/DatePickerField";
+import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
 import {
   createCafeReservation,
   getCafeReservations,
@@ -12,8 +14,6 @@ import {
   type CafeTable,
 } from "../../../services/cafe";
 
-const baseCardClass =
-  "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md";
 const FIELD =
   "w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all";
 const LABEL = "mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400";
@@ -26,15 +26,17 @@ const TOOLBAR =
 const TH = "px-3.5 py-2";
 const TD = "px-3.5 py-2 text-[12px] font-pmedium text-slate-900";
 
-const STATUS_TONE: Record<CafeReservationStatus, "blue" | "emerald" | "amber" | "red"> = {
+const STATUS_TONE: Record<CafeReservationStatus, "blue" | "emerald" | "slate" | "amber" | "red"> = {
   Confirmed: "blue",
   Seated: "emerald",
+  Completed: "slate",
   "No-show": "amber",
   Cancelled: "red",
 };
 const TONE_CLASS: Record<string, string> = {
   blue: "border-blue-200 bg-blue-50 text-blue-700",
   emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  slate: "border-slate-200 bg-slate-50 text-slate-600",
   amber: "border-amber-200 bg-amber-50 text-amber-700",
   red: "border-red-200 bg-red-50 text-red-700",
 };
@@ -49,6 +51,16 @@ const todayInput = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
+const dateKeyOf = (value: string | Date) => {
+  const date = new Date(value);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+// Broadest scope first and selected by default: a host opening Reservations
+// wants to see everything that exists before narrowing to today's service.
+const DATE_PILLS = ["All", "Today", "Upcoming"] as const;
+type DatePill = (typeof DATE_PILLS)[number];
+
 const emptyRow = (colSpan: number, message: string) => (
   <tr>
     <td colSpan={colSpan} className="bg-slate-50/50 py-20 text-center text-slate-400">
@@ -61,6 +73,7 @@ export default function ReservationsPanel({
   tables,
   allowCreate,
   onChanged,
+  requestParams,
   onTakeOrder,
 }: {
   tables: CafeTable[];
@@ -69,6 +82,7 @@ export default function ReservationsPanel({
   // page holding its own copy of today's reservations (e.g. Cafe Orders' Live
   // Tables lock map) can refresh in step instead of going stale until reload.
   onChanged?: () => void;
+  requestParams?: Record<string, any>;
   // When provided (Cafe Orders only — Cafe Management has no order-taking UI),
   // the row action becomes "Take Order": this panel marks the reservation
   // Seated and assigns the table itself, then hands off to the parent to open
@@ -77,9 +91,15 @@ export default function ReservationsPanel({
   onTakeOrder?: (reservation: CafeReservation, tableId: string) => void;
 }) {
   const { prompt } = useAppConfirm();
-  const [date, setDate] = useState(todayInput());
+  // Never date-scoped on the server — a reservation booked for a future date
+  // (e.g. accepted from a website lead) stays visible instead of hiding
+  // until that date arrives. Today/Upcoming/All below is a client-side
+  // filter over this same list.
   const [reservations, setReservations] = useState<CafeReservation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"All" | CafeReservationStatus>("All");
+  const [datePill, setDatePill] = useState<DatePill>("All");
   const [showCreate, setShowCreate] = useState(false);
   const [seatPicker, setSeatPicker] = useState<CafeReservation | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -87,7 +107,7 @@ export default function ReservationsPanel({
   const load = async () => {
     setIsLoading(true);
     try {
-      const res = await getCafeReservations(date);
+      const res = await getCafeReservations(undefined, requestParams);
       setReservations(Array.isArray(res?.data?.data) ? res.data.data : []);
     } catch (error) {
       toast.error(getErrorMessage(error, "Unable to load reservations."));
@@ -99,13 +119,34 @@ export default function ReservationsPanel({
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date]);
+  }, [requestParams?.unitScope]);
 
   const tableName = (id: string | null) => tables.find((table) => table._id === id)?.name || "Any table";
 
-  const confirmedCount = reservations.filter((r) => r.status === "Confirmed").length;
-  const seatedCount = reservations.filter((r) => r.status === "Seated").length;
-  const closedCount = reservations.filter((r) => r.status === "No-show" || r.status === "Cancelled").length;
+  const visibleReservations = reservations.filter((reservation) => {
+    if (datePill === "All") return true;
+    const key = dateKeyOf(reservation.reservationAt);
+    const today = todayInput();
+    return datePill === "Today" ? key === today : key >= today;
+  });
+
+  const confirmedCount = visibleReservations.filter((r) => r.status === "Confirmed").length;
+  const seatedCount = visibleReservations.filter((r) => r.status === "Seated").length;
+  const closedCount = visibleReservations.filter((r) => r.status === "Completed" || r.status === "No-show" || r.status === "Cancelled").length;
+  const share = (value: number) => visibleReservations.length ? Math.round((value / visibleReservations.length) * 100) : 0;
+  const filteredReservations = visibleReservations.filter((reservation) => {
+    if (statusFilter !== "All" && reservation.status !== statusFilter) return false;
+    const needle = query.trim().toLowerCase();
+    if (!needle) return true;
+    return [reservation.guestName, reservation.guestPhone, tableName(reservation.tableId), reservation.status]
+      .some((value) => String(value || "").toLowerCase().includes(needle));
+  });
+  const reservationCards: MetricCard[] = [
+    { label: "Reservations", value: visibleReservations.length, note: "Bookings on the selected date", badge: `${confirmedCount} upcoming`, progress: visibleReservations.length ? 100 : 0, icon: CalendarClock, tone: "blue" },
+    { label: "Upcoming", value: confirmedCount, note: "Confirmed guests yet to arrive", badge: confirmedCount ? "Waiting" : "Clear", progress: share(confirmedCount), icon: CalendarCheck, tone: "violet" },
+    { label: "Seated", value: seatedCount, note: "Guests already assigned a table", badge: `${share(seatedCount)}% seated`, progress: share(seatedCount), icon: LogIn, tone: "emerald" },
+    { label: "Closed", value: closedCount, note: "Completed, no-shows and cancellations", badge: closedCount ? "Closed" : "None", progress: share(closedCount), icon: XCircle, tone: "rose" },
+  ];
 
   const seat = async (reservation: CafeReservation, tableId?: string) => {
     const finalTableId = reservation.tableId || tableId;
@@ -168,32 +209,47 @@ export default function ReservationsPanel({
   };
 
   return (
-    <>
-      <div data-tour="cafe-orders-reservations-summary" className="mb-3 mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          { key: "total", label: "Reservations", value: String(reservations.length), icon: CalendarClock, cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
-          { key: "confirmed", label: "Upcoming", value: String(confirmedCount), icon: CalendarCheck, cardClass: `${baseCardClass} border-l-4 border-l-blue-500`, iconClass: "bg-blue-50 text-blue-600" },
-          { key: "seated", label: "Seated", value: String(seatedCount), icon: LogIn, cardClass: `${baseCardClass} border-l-4 border-l-emerald-500`, iconClass: "bg-emerald-50 text-emerald-600" },
-          { key: "closed", label: "No-show / Cancelled", value: String(closedCount), icon: XCircle, cardClass: `${baseCardClass} border-l-4 border-l-red-500`, iconClass: "bg-red-50 text-red-600" },
-        ].map((card) => {
-          const Icon = card.icon;
-          const labelToneClass =
-            card.iconClass.split(" ").find((className) => className.startsWith("text-")) ||
-            "text-slate-400";
-          return (
-            <div key={card.key} className={card.cardClass}>
-              <div><p className={`mb-1 text-[10px] font-pmedium uppercase tracking-widest ${labelToneClass}`}>{card.label}</p><p className="text-[15px] font-pmedium text-slate-900">{card.value}</p></div>
-              <div className={`rounded-2xl p-2 shrink-0 ${card.iconClass}`}><Icon size={16} /></div>
-            </div>
-          );
-        })}
-      </div>
+    <div className="flex flex-col gap-4">
+      <MetricCardGrid tourId="cafe-orders-reservations-summary" columns={4} cards={reservationCards} />
 
       <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
         <div data-tour="cafe-orders-reservations-toolbar" className={TOOLBAR}>
-          <input type="date" className={`${FIELD} w-auto`} value={date} onChange={(event) => setDate(event.target.value)} aria-label="Reservation date" />
+          <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+            <div className="flex gap-1">
+              {DATE_PILLS.map((datePillOption) => (
+                <button
+                  key={datePillOption}
+                  type="button"
+                  onClick={() => setDatePill(datePillOption)}
+                  className={`rounded-2xl px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                    datePill === datePillOption ? "bg-[#2563EB] text-white shadow-sm" : "bg-white text-slate-500 hover:bg-slate-100"
+                  }`}
+                >
+                  {datePillOption}
+                </button>
+              ))}
+            </div>
+            <div className="relative flex-1 min-w-[180px] xl:min-w-[220px]">
+              <input data-tour="cafe-orders-reservations-search" className={FIELD} placeholder="Search guest, phone, table, or status..." value={query} onChange={(event) => setQuery(event.target.value)} />
+            </div>
+            <div className="relative flex items-center">
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as "All" | CafeReservationStatus)}
+                aria-label="Filter reservations by status"
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+              >
+                <option value="All">All statuses</option>
+                <option value="Confirmed">Confirmed</option>
+                <option value="Seated">Seated</option>
+                <option value="No-show">No-show</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+              <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-3 text-slate-400" />
+            </div>
+          </div>
           {allowCreate && (
-            <button type="button" onClick={() => setShowCreate(true)} className={PRIMARY_BUTTON}>
+            <button data-tour="cafe-orders-reservations-create" type="button" onClick={() => setShowCreate(true)} className={PRIMARY_BUTTON}>
               <Plus size={14} /> New Reservation
             </button>
           )}
@@ -202,7 +258,7 @@ export default function ReservationsPanel({
           <table className="min-w-[900px] w-full text-left">
             <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
               <tr>
-                <th className={TH}>Time</th>
+                <th className={TH}>Date &amp; Time</th>
                 <th className={TH}>Guest</th>
                 <th className={`${TH} text-center`}>Party</th>
                 <th className={TH}>Table</th>
@@ -213,12 +269,16 @@ export default function ReservationsPanel({
             <tbody className="divide-y divide-slate-50">
               {isLoading ? (
                 emptyRow(6, "Loading...")
-              ) : reservations.length === 0 ? (
-                emptyRow(6, "No reservations for this date.")
+              ) : filteredReservations.length === 0 ? (
+                emptyRow(6, reservations.length === 0 ? "No reservations yet." : "No reservations match these filters.")
               ) : (
-                reservations.map((reservation) => (
+                filteredReservations.map((reservation) => (
                   <tr key={reservation._id} className="transition-all hover:bg-blue-50/30">
-                    <td className={TD}>{new Date(reservation.reservationAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td>
+                    <td className={TD}>
+                      {new Date(reservation.reservationAt).toLocaleDateString([], { day: "2-digit", month: "short" })}{" "}
+                      ·{" "}
+                      {new Date(reservation.reservationAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </td>
                     <td className={TD}>
                       {reservation.guestName}
                       {reservation.guestPhone && <span className="block text-[10px] font-pmedium text-slate-400">{reservation.guestPhone}</span>}
@@ -231,10 +291,21 @@ export default function ReservationsPanel({
                       </span>
                     </td>
                     <td className="px-3.5 py-2 text-center">
+                      {reservation.status === "Seated" && onTakeOrder && (
+                        <button
+                          type="button"
+                          onClick={() => reservation.tableId && onTakeOrder(reservation, reservation.tableId)}
+                          disabled={busyId === reservation._id || !reservation.tableId}
+                          className={PRIMARY_BUTTON}
+                          title={reservation.tableId ? "Open this guest's order" : "Assign a table before taking an order"}
+                        >
+                          <Receipt size={13} /> Order
+                        </button>
+                      )}
                       {reservation.status === "Confirmed" && (
                         <div className="flex items-center justify-center gap-2">
                           <button type="button" data-tour="cafe-orders-reservations-action" onClick={() => handleSeatClick(reservation)} disabled={busyId === reservation._id} className={onTakeOrder ? PRIMARY_BUTTON : SECONDARY_BUTTON} title={onTakeOrder ? "Seat and take their order" : "Seat guest"}>
-                            <LogIn size={13} /> {onTakeOrder ? "Take Order" : ""}
+                            <LogIn size={13} /> {onTakeOrder ? "Take Order" : "Seat"}
                           </button>
                           <button type="button" onClick={() => markNoShow(reservation)} disabled={busyId === reservation._id} className="rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-amber-600 hover:bg-amber-50">
                             No-show
@@ -256,7 +327,7 @@ export default function ReservationsPanel({
       {showCreate && (
         <CreateReservationDialog
           tables={tables}
-          defaultDate={date}
+          defaultDate={todayInput()}
           onClose={() => setShowCreate(false)}
           onCreated={async () => {
             setShowCreate(false);
@@ -275,7 +346,7 @@ export default function ReservationsPanel({
           onConfirm={(tableId) => seat(seatPicker, tableId)}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -359,7 +430,7 @@ function CreateReservationDialog({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={LABEL}>Date</label>
-              <input type="date" className={FIELD} value={date} onChange={(event) => setDate(event.target.value)} />
+              <DatePickerField value={date} onChange={setDate} ariaLabel="Reservation date" placeholder="Select date" size="field" surface="muted" />
             </div>
             <div>
               <label className={LABEL}>Time</label>

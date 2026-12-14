@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Banknote,
   CalendarClock,
@@ -13,17 +13,24 @@ import {
   WalletCards,
 } from "lucide-react";
 import ReactApexChart from "react-apexcharts";
-import DashboardModuleCard from "@/components/DashboardModuleCard";
-import DonutChart from "@/components/graphs/DonutChart";
+import MetricCardGrid from "@/components/page/MetricCardGrid";
+import ModuleGridSection from "@/components/page/ModuleGridSection";
+import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import hrBannerImage from "@/assets/hr-dashboard-banner.webp";
 import { getPayrollSnapshot } from "@/services/hr";
 import { DEFAULT_WORKSPACE_CURRENCY } from "@/lib/workspaceLocalization";
+import { getStoredUser } from "@/lib/auth-session";
+import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from "@/components/UnitScopeSelector";
 import {
   DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
+
+const isFounderRole = (rawRole: unknown) => {
+  const role = String(rawRole || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return role === "owner" || role === "founder" || role === "super_admin" || role === "superadmin";
+};
 
 type PayrollRow = Record<string, any>;
 
@@ -90,22 +97,74 @@ export default function HRPayrollWorkspaceDashboard() {
   const [data, setData] = useState<PayrollDashboardData>(EMPTY);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [unitScope, setUnitScope] = useState<UnitScope>("current");
+  const storedUser = useMemo(() => getStoredUser(), []);
+  const isFounder = isFounderRole(
+    (storedUser as any)?.workspaceMembership?.role || (storedUser as any)?.role,
+  );
+  const { units: accessibleUnits } = useUnitScopeOptions();
 
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
 
-    getPayrollSnapshot()
+    const toPayrollData = (payload: any): PayrollDashboardData => ({
+      cycle: payload.currentCycle || null,
+      history: rows(payload.history),
+      currency: payload.settings?.currency || DEFAULT_WORKSPACE_CURRENCY,
+    });
+    const unwrap = (response: any) => {
+      const envelope = response?.data || {};
+      return envelope?.data || envelope || {};
+    };
+
+    if (isFounder && unitScope === "all" && accessibleUnits.length > 1) {
+      Promise.allSettled(
+        accessibleUnits.map((unit) => getPayrollSnapshot({ workspaceId: unit.id })),
+      )
+        .then((results) => {
+          if (cancelled) return;
+          const perUnit = results.flatMap((result, index) =>
+            result.status === "fulfilled"
+              ? [{ unitName: accessibleUnits[index].workspaceName, data: toPayrollData(unwrap(result.value)) }]
+              : [],
+          );
+          const currency = perUnit.find((unit) => unit.data.currency)?.data.currency || DEFAULT_WORKSPACE_CURRENCY;
+          setData({
+            cycle: {
+              employees: perUnit.flatMap(({ unitName, data: unitData }) =>
+                rows(unitData.cycle?.employees).map((employee) => ({ ...employee, unitName })),
+              ),
+            },
+            history: perUnit.flatMap(({ unitName, data: unitData }) =>
+              unitData.history.map((entry) => ({ ...entry, unitName })),
+            ),
+            currency,
+          });
+          if (results.some((result) => result.status === "rejected")) {
+            setLoadError("Some units' payroll data could not be refreshed. Available values are shown below.");
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setData(EMPTY);
+          setLoadError("Payroll data could not be refreshed just now.");
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    getPayrollSnapshot(
+      isFounder && unitScope !== "current" ? { workspaceId: unitScope } : undefined,
+    )
       .then((response: any) => {
         if (cancelled) return;
-        const envelope = response?.data || {};
-        const payload = envelope?.data || envelope || {};
-        setData({
-          cycle: payload.currentCycle || null,
-          history: rows(payload.history),
-          currency: payload.settings?.currency || DEFAULT_WORKSPACE_CURRENCY,
-        });
+        setData(toPayrollData(unwrap(response)));
         setLoadError("");
       })
       .catch((error: any) => {
@@ -122,7 +181,7 @@ export default function HRPayrollWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isFounder, unitScope, accessibleUnits.length]);
 
   const currency = useMemo(
     () =>
@@ -140,6 +199,20 @@ export default function HRPayrollWorkspaceDashboard() {
     () => rows(data.cycle?.employees),
     [data.cycle],
   );
+
+  const isAllUnitsView = isFounder && unitScope === "all";
+  const byUnit = useMemo(() => {
+    if (!isAllUnitsView) return [];
+    const totals = new Map<string, { unitName: string; payout: number; headcount: number }>();
+    for (const employee of employees) {
+      const unitName = String((employee as any).unitName || "Unknown unit");
+      const entry = totals.get(unitName) || { unitName, payout: 0, headcount: 0 };
+      entry.payout += numeric(employee.financials?.netSalary);
+      entry.headcount += 1;
+      totals.set(unitName, entry);
+    }
+    return Array.from(totals.values()).sort((a, b) => b.payout - a.payout);
+  }, [isAllUnitsView, employees]);
 
   const stats = useMemo(() => {
     const payableEmployees = employees.filter(
@@ -241,7 +314,7 @@ export default function HRPayrollWorkspaceDashboard() {
 
   const payoutOptions = useMemo(
     () => ({
-      chart: { toolbar: { show: false }, fontFamily: "Poppins, sans-serif" },
+      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
       colors: ["#2563EB"],
       dataLabels: { enabled: false },
       plotOptions: { bar: { borderRadius: 5, columnWidth: "48%" } },
@@ -294,13 +367,19 @@ export default function HRPayrollWorkspaceDashboard() {
   );
 
   return (
-    <div className="min-h-full bg-slate-50/40 p-2 font-pmedium text-[12px] text-slate-900 lg:p-2.5">
+    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
+          dataTour="hr-payroll-dashboard-header"
           title="Payroll Management"
           description="Track the live salary cycle, monthly disbursement, payment progress, and every cycle handed over to Finance."
           tags={["Salary Cycle", "Payouts", "Adjustments", "History"]}
           image={hrBannerImage}
+          rightSlot={
+            isFounder ? (
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+            ) : undefined
+          }
         />
 
         {loadError && !isLoading ? (
@@ -319,98 +398,113 @@ export default function HRPayrollWorkspaceDashboard() {
             ))}
           </div>
         ) : (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile
-              icon={<Users size={20} />}
-              label="Employees In Cycle"
-              value={stats.totalEmployees}
-              sub={`${stats.payableEmployees} with payable CTC`}
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<WalletCards size={20} />}
-              label="Total Payout"
-              value={currency(stats.totalPayout)}
-              sub={`${data.cycle?.monthLabel || "Current"} ${data.cycle?.year || ""} net salary`.trim()}
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<CheckCircle2 size={20} />}
-              label="Employees Paid"
-              value={stats.paid}
-              sub={`${stats.completionRate}% of the current cycle`}
-              tone={stats.paid ? "green" : "amber"}
-            />
-            <DashboardStatTile
-              icon={<Banknote size={20} />}
-              label="Total Disbursed"
-              value={currency(stats.totalDisbursed)}
-              sub={`Across ${stats.cyclesProcessed} processed cycles`}
-              tone="slate"
-            />
-            <DashboardStatTile
-              icon={<PlusCircle size={20} />}
-              label="Bonus Added"
-              value={currency(stats.totalBonus)}
-              sub="HR bonuses in the current cycle"
-              tone="amber"
-            />
-            <DashboardStatTile
-              icon={<MinusCircle size={20} />}
-              label="HR Deductions"
-              value={currency(stats.totalDeductions)}
-              sub="Additional cycle deductions"
-              tone="rose"
-            />
-            <DashboardStatTile
-              icon={<ShieldCheck size={20} />}
-              label="Cycle Status"
-              value={stats.cycleStatus}
-              sub={`${stats.processing} processing, ${stats.pending} pending`}
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<Send size={20} />}
-              label="Cycles Processed"
-              value={stats.cyclesProcessed}
-              sub="Cycles handed to Finance so far"
-              tone="cyan"
+          <div className="mb-6">
+            <MetricCardGrid
+              tourId="hr-payroll-stats"
+              columns={4}
+              cards={[
+                {
+                  label: "Employees In Cycle",
+                  value: stats.totalEmployees,
+                  note: `${stats.payableEmployees} with payable CTC`,
+                  badge: "Cycle",
+                  progress: stats.totalEmployees ? 100 : 0,
+                  icon: Users,
+                  tone: "blue",
+                },
+                {
+                  label: "Total Payout",
+                  value: currency(stats.totalPayout),
+                  note: `${data.cycle?.monthLabel || "Current"} ${data.cycle?.year || ""} net salary`.trim(),
+                  badge: "Payout",
+                  progress: stats.completionRate,
+                  icon: WalletCards,
+                  tone: "emerald",
+                },
+                {
+                  label: "Employees Paid",
+                  value: stats.paid,
+                  note: `${stats.completionRate}% of the current cycle`,
+                  badge: stats.paid ? "Paid" : "Due",
+                  progress: stats.completionRate,
+                  icon: CheckCircle2,
+                  tone: stats.paid ? "emerald" : "amber",
+                },
+                {
+                  label: "Total Disbursed",
+                  value: currency(stats.totalDisbursed),
+                  note: `Across ${stats.cyclesProcessed} processed cycles`,
+                  badge: "History",
+                  progress: 100,
+                  icon: Banknote,
+                  tone: "slate",
+                },
+                {
+                  label: "Bonus Added",
+                  value: currency(stats.totalBonus),
+                  note: "HR bonuses in the current cycle",
+                  badge: "Bonus",
+                  progress: stats.totalPayout ? Math.round((stats.totalBonus / stats.totalPayout) * 100) : 0,
+                  icon: PlusCircle,
+                  tone: "amber",
+                },
+                {
+                  label: "HR Deductions",
+                  value: currency(stats.totalDeductions),
+                  note: "Additional cycle deductions",
+                  badge: "Deductions",
+                  progress: stats.totalPayout ? Math.round((stats.totalDeductions / stats.totalPayout) * 100) : 0,
+                  icon: MinusCircle,
+                  tone: "rose",
+                },
+                {
+                  label: "Cycle Status",
+                  value: stats.cycleStatus,
+                  note: `${stats.processing} processing, ${stats.pending} pending`,
+                  badge: "Status",
+                  progress: stats.completionRate,
+                  icon: ShieldCheck,
+                  tone: "violet",
+                },
+                {
+                  label: "Cycles Processed",
+                  value: stats.cyclesProcessed,
+                  note: "Cycles handed to Finance so far",
+                  badge: "Sent",
+                  progress: stats.cyclesProcessed ? 100 : 0,
+                  icon: Send,
+                  tone: "cyan",
+                },
+              ]}
             />
           </div>
         )}
 
         <div className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">
-            Payroll modules
-          </p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the payroll area you need — the live salary sheet or the
-            archived cycle history.
-          </p>
-          <div
-            className="mt-3 grid w-full grid-cols-1 gap-4 md:grid-cols-[repeat(var(--module-cols),minmax(0,1fr))]"
-            style={{ "--module-cols": MODULES.length } as CSSProperties}
-          >
-            {MODULES.map((module) => {
+          <ModuleGridSection
+            tourId="hr-payroll-modules"
+            title="Payroll modules"
+            description="Open the payroll area you need — the live salary sheet or the archived cycle history."
+            columns={2}
+            items={MODULES.map((module) => {
               const Icon = module.icon;
-              return (
-                <DashboardModuleCard
-                  key={module.section}
-                  icon={<Icon size={19} />}
-                  title={module.title}
-                  route={`/department-accesses/hr-department/payroll-management/${module.section}`}
-                  description={module.description}
-                  color={module.color}
-                />
-              );
+              return {
+                icon: <Icon size={19} />,
+                title: module.title,
+                route: `/department-accesses/hr-department/payroll-management/${module.section}`,
+                description: module.description,
+                color: module.color,
+                meta: module.section === "history" ? `${stats.cyclesProcessed} cycles` : `${stats.totalEmployees} employees`,
+              };
             })}
-          </div>
+          />
         </div>
 
         {!isLoading ? (
           <>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
               <DashboardSection
+                dataTour="hr-payroll-disbursement-trend"
                 title="Disbursement trend"
                 subtitle="Amount handed to Finance for each of the latest processed cycles."
               >
@@ -433,6 +527,7 @@ export default function HRPayrollWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="hr-payroll-payment-progress"
                 title="Payment progress"
                 subtitle="Paid, processing, and pending employees in the current cycle."
               >
@@ -457,6 +552,7 @@ export default function HRPayrollWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="hr-payroll-department-headcount"
                 title="Headcount by department"
                 subtitle="Employees included in the current salary cycle."
               >
@@ -487,6 +583,7 @@ export default function HRPayrollWorkspaceDashboard() {
               </DashboardSection>
 
               <DashboardSection
+                dataTour="hr-payroll-department-payout"
                 title="Payout by department"
                 subtitle="Net salary and payment progress for each department."
                 bodyClassName="max-h-[360px] overflow-y-auto p-0"
@@ -529,8 +626,51 @@ export default function HRPayrollWorkspaceDashboard() {
               </DashboardSection>
             </div>
 
+            {isAllUnitsView && byUnit.length > 0 ? (
+              <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+                <DashboardSection
+                  dataTour="hr-payroll-unit-cost"
+                  title="Payroll cost by unit"
+                  subtitle="Net salary payout and headcount compared across every unit."
+                >
+                  <ReactApexChart
+                    type="bar"
+                    height={280}
+                    options={{
+                      chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold, sans-serif" },
+                      colors: ["#2563EB"],
+                      dataLabels: { enabled: false },
+                      grid: { borderColor: "#E2E8F0", strokeDashArray: 4 },
+                      plotOptions: { bar: { borderRadius: 5, columnWidth: "46%" } },
+                      xaxis: {
+                        categories: byUnit.map((unit) => unit.unitName),
+                        labels: { rotate: -30, style: { colors: "#64748B", fontSize: "10px" } },
+                      },
+                      yaxis: { labels: { style: { colors: "#64748B", fontSize: "10px" }, formatter: (value: number) => currency(value) } },
+                      tooltip: { y: { formatter: (value: number) => currency(value) } },
+                    }}
+                    series={[{ name: "Net payout", data: byUnit.map((unit) => unit.payout) }]}
+                  />
+                </DashboardSection>
+                <DashboardSection
+                  dataTour="hr-payroll-unit-share"
+                  title="Payroll cost share by unit"
+                  subtitle="Which units account for the most payroll spend."
+                >
+                  <DonutChart
+                    centerLabel="Payout"
+                    labels={byUnit.map((unit) => unit.unitName)}
+                    series={byUnit.map((unit) => unit.payout)}
+                    tooltipValue={byUnit.map((unit) => currency(unit.payout))}
+                    wrapLabels
+                  />
+                </DashboardSection>
+              </div>
+            ) : null}
+
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="hr-payroll-recent-cycles"
                 title="Recent payroll cycles"
                 subtitle="The latest cycles processed and sent to Finance."
                 bodyClassName="max-h-[360px] overflow-y-auto p-0"
@@ -584,6 +724,7 @@ export default function HRPayrollWorkspaceDashboard() {
               </DashboardSection>
 
               <DashboardSection
+                dataTour="hr-payroll-top-payouts"
                 title="Top net payouts"
                 subtitle="Highest net salaries in the current salary cycle."
                 bodyClassName="max-h-[360px] overflow-y-auto p-0"

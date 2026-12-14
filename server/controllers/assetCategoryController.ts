@@ -3,18 +3,9 @@ import mongoose from "mongoose";
 import { AssetCategory } from "../models/AssetCategory.js";
 import { AssetSubCategory } from "../models/AssetSubCategory.js";
 import WorkspaceMember from "../models/WorkspaceMember.js";
+import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 
-const getCurrentWorkspaceId = (req) => {
-    return (
-        req.workspaceMembership?.workspace ||
-        req.user?.activeWorkspaceId ||
-        req.user?.activeWorkspace ||
-        req.user?.primaryWorkspace ||
-        req.user?.workspaceId ||
-        req.body?.workspaceId ||
-        req.query?.workspaceId
-    );
-};
+const getCurrentWorkspaceId = resolveRequestedWorkspaceId;
 
 const getCurrentUserId = (req) => req.user?._id || req.user?.id || req.user || null;
 
@@ -70,7 +61,7 @@ async function generateCategoryCode(workspaceId, categoryName) {
 
 export const getCategories = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         if (!workspaceId) return res.status(400).json({ message: "Workspace is required" });
 
@@ -132,7 +123,7 @@ export const getCategories = async (req, res, next) => {
 
 export const createCategory = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         if (!workspaceId) return res.status(400).json({ message: "Workspace is required" });
 
@@ -175,7 +166,7 @@ export const createCategory = async (req, res, next) => {
 
 export const updateCategory = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         if (!workspaceId) return res.status(400).json({ message: "Workspace is required" });
 
@@ -216,7 +207,7 @@ export const updateCategory = async (req, res, next) => {
 
 export const getSubCategories = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         if (!workspaceId) return res.status(400).json({ message: "Workspace is required" });
 
@@ -264,7 +255,7 @@ export const getSubCategories = async (req, res, next) => {
 
 export const createSubCategory = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         if (!workspaceId) return res.status(400).json({ message: "Workspace is required" });
 
@@ -306,7 +297,7 @@ export const createSubCategory = async (req, res, next) => {
 
 export const updateSubCategory = async (req, res, next) => {
     try {
-        const workspaceId = getCurrentWorkspaceId(req);
+        const workspaceId = await getCurrentWorkspaceId(req);
         const userId = getCurrentUserId(req);
         if (!workspaceId) return res.status(400).json({ message: "Workspace is required" });
 

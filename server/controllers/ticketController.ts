@@ -8,6 +8,7 @@ import Department from "../models/Department.js";
 import TenantEmployee from "../models/TenantEmployee.js";
 import { createNotification } from "../utils/notify.js";
 import { uploadFileToS3 } from "../config/s3config.js";
+import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 
 const nullableObjectIdFields = [
     "assigneeUserId",
@@ -300,6 +301,11 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
     try {
         const { status, department, assigneeUserId, tenantCompanyId } = req.query;
         const filter: any = await buildTicketScopeFilter(req);
+
+        if ((req as any).workspaceMembership?.workspace) {
+            const workspaceIds = await resolveWorkspaceScopeIds(req);
+            filter.workspaceId = { $in: workspaceIds };
+        }
 
         if (tenantCompanyId && mongoose.Types.ObjectId.isValid(String(tenantCompanyId))) {
             filter.tenantCompanyId = new mongoose.Types.ObjectId(String(tenantCompanyId));

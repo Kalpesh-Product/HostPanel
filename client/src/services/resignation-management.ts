@@ -16,8 +16,8 @@ export const updateResignationSettings = async (payload: Record<string, any>) =>
 
 
 
-export const getResignationRequests = async () => {
-  const response = await axiosPrivate.get("/api/hr/resignation-management/requests");
+export const getResignationRequests = async (params?: Record<string, any>) => {
+  const response = await axiosPrivate.get("/api/hr/resignation-management/requests", { params });
   return unwrap(response);
 };
 

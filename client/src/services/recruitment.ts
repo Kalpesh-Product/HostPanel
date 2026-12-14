@@ -17,13 +17,13 @@ const toFormData = (payload: Record<string, any>) => {
   return formData;
 };
 
-export const getRecruitmentOverview = async () => {
-  const response = await axiosPrivate.get("/api/hr/recruitment");
+export const getRecruitmentOverview = async (params?: Record<string, any>) => {
+  const response = await axiosPrivate.get("/api/hr/recruitment", { params });
   return unwrap(response);
 };
 
-export const getRecruitmentJobOpenings = async () => {
-  const response = await axiosPrivate.get("/api/hr/recruitment/jobs");
+export const getRecruitmentJobOpenings = async (params?: Record<string, any>) => {
+  const response = await axiosPrivate.get("/api/hr/recruitment/jobs", { params });
   return unwrap(response);
 };
 

@@ -201,6 +201,9 @@ const workspaceSchema = new mongoose.Schema(
       },
       payslipTemplateLockedAt: { type: Date, default: null },
       payslipTemplateLockedBy: { type: mongoose.Schema.Types.ObjectId, ref: "HostUser", default: null },
+      // PF/ESI/TDS only ever apply to an India workspace (see payrollService.ts);
+      // this additionally lets HR opt out until the company is EPFO/ESIC-registered.
+      statutoryEnabled: { type: Boolean, default: true },
     },
     attendanceGeofence: {
       enabled: { type: Boolean, default: false },
