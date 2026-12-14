@@ -1112,12 +1112,15 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                       Closed: "bg-emerald-50 text-emerald-700 border-emerald-100",
                     }[lead.hostPanelStatus || "Pending"] ||
                     "bg-slate-50 text-slate-600 border-slate-200";
+                  const isPaid = lead.paymentStatus === "Paid";
                   return (
                     <select
                       aria-label={`Update status for ${lead.fullName}`}
                       value={lead.hostPanelStatus || "Pending"}
                       onChange={(event) => handleStatusChange(lead._id, event.target.value)}
-                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider outline-none focus:ring-2 focus:ring-[#2563EB]/20 ${statusStyle}`}
+                      disabled={isPaid}
+                      title={isPaid ? "Already accepted and paid — status is locked" : undefined}
+                      className={`rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider outline-none focus:ring-2 focus:ring-[#2563EB]/20 ${isPaid ? "cursor-not-allowed opacity-70" : "cursor-pointer"} ${statusStyle}`}
                     >
                       {HOST_PANEL_STATUSES.map((status) => (
                         <option key={status} value={status}>
