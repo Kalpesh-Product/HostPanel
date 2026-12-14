@@ -996,7 +996,7 @@ export default function AdministrationWorkspaceDashboardPage() {
           </section>
         ) : null}
         <section className="mb-6">
-          <div className="mb-2 flex items-center justify-end">
+          {/* <div className="mb-2 flex items-center justify-end">
             <button
               type="button"
               onClick={() => setRefreshKey((key) => key + 1)}
@@ -1009,12 +1009,11 @@ export default function AdministrationWorkspaceDashboardPage() {
               />
               Refresh
             </button>
-          </div>
+          </div> */}
           <ModuleGridSection
             tourId="administration-dept-modules"
             title="Manage administration operations"
             description="Open the same enabled modules available in the Administration Dashboard dropdown."
-            columns={3}
             items={enabledModules.map((module) => {
               const Icon = module.icon;
               return {

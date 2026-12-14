@@ -531,7 +531,7 @@ export default function TenantCompanyDetailPage() {
                 </div>
 
                 {/* Package & Company Details */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div data-tour="tenant-detail-package-billing" className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><FileText size={14} /> Sales Package Summary</h3>
                     <div className="grid grid-cols-2 gap-4">
@@ -551,7 +551,7 @@ export default function TenantCompanyDetailPage() {
                 </div>
 
                 {/* Customer Profile & Manager */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div data-tour="tenant-detail-profile-admin" className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><Building2 size={14} /> Customer Profile</h3>
                     <div className="grid grid-cols-2 gap-4">

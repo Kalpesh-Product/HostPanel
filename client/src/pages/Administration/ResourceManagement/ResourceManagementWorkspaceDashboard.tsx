@@ -318,7 +318,6 @@ export default function ResourceManagementWorkspaceDashboard() {
             tourId="admin-resource-management-modules"
             title="Manage resources"
             description="Open the resource register to add, update, allocate, maintain, or export workspace resources."
-            columns={2}
             items={[
               {
                 icon: <LayoutList size={19} />,

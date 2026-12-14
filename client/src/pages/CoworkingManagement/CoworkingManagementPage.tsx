@@ -163,6 +163,7 @@ function ChartCard({
   return (
     <div
       id={id}
+      data-tour={`coworking-management-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
@@ -681,7 +682,7 @@ export default function CoworkingManagementPage() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <div data-tour="coworking-management-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
             {/* Photo area — a real coworking-space photo (Unsplash License,
                 Adolfo Félix), faded into the white panel on the left via mask,

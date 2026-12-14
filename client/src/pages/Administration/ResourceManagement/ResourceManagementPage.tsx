@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { AppShell } from '@/components/layout/AppShell';
 import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import BulkUploadModal from '@/components/BulkUploadModal';
 import { ResourceManagementSkeleton } from '@/components/ui/Skeleton';
 import { createResource, deleteResource, getResources, updateResource } from '@/services/resources';
@@ -20,7 +25,6 @@ import {
   Monitor,
   Plus,
   Save,
-  Search,
   ShieldAlert,
   Tag,
   Trash2,
@@ -983,35 +987,23 @@ function ResourceManagementPageInner() {
 
   return (
     <AppShell>
-      <div className="overflow-x-hidden min-h-full bg-white text-[#0F172A] font-sans text-[12px]">
-        <PageFrame>
-          <div className="flex flex-col gap-4">
-
-          <div data-tour="admin-resource-header" className="mb-3 flex items-center justify-between">
-            <div>
-              <h1 className="text-title font-pmedium text-primary uppercase">Resource Management</h1>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Manage floor-by-floor inventory for open desks, cabin desks, meeting rooms, conference rooms, and virtual offices.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {/* <button
-                type="button"
-                onClick={handleBulkUploadClick}
-                className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                title="Bulk Upload"
-              >
-                <UploadCloud size={16} className="text-blue-500" />
-                <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
-              </button> */}
-              {isFounder ? (
-                <div data-tour="admin-resource-page-unit-scope">
-                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
-                </div>
-              ) : null}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
-          </div>
+      <PageShell>
+          <ModuleHeader
+            tourId="admin-resource-header"
+            icon={LayoutGrid}
+            title="Resource Management"
+            subtitle="Manage floor-by-floor inventory for open desks, cabin desks, meeting rooms, conference rooms, and virtual offices."
+            actions={
+              <div className="flex items-center gap-2">
+                {isFounder ? (
+                  <div data-tour="admin-resource-page-unit-scope">
+                    <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                  </div>
+                ) : null}
+                <ReportExportButton onClick={() => setShowExportModal(true)} />
+              </div>
+            }
+          />
 
           {errorMessage ? (
             <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 flex items-center gap-2">
@@ -1028,308 +1020,181 @@ function ResourceManagementPageInner() {
 
           {isInitialLoading ? <ResourceManagementSkeleton /> : null}
 
-          {/* ── Stat Cards (DESIGN.md: border-l-4 accent per card) ── */}
-          <div data-tour="admin-resource-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {[
-              { key: 'total', label: 'Total Resources', value: String(stats.total), icon: LayoutGrid },
-              { key: 'active', label: 'Active', value: String(stats.active), icon: CheckCircle2 },
-              { key: 'maintenance', label: 'Under Maintenance', value: String(stats.maintenance), icon: Wrench },
-              { key: 'disabled', label: 'Disabled', value: String(stats.disabled), icon: ShieldAlert },
-            ].map((card, idx) => {
-              const Icon = card.icon;
-              const borderColors = ['', 'border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500', 'border-l-4 border-l-amber-500', 'border-l-4 border-l-slate-500'];
-              const iconClasses = ['bg-slate-50 text-slate-600', 'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600', 'bg-amber-50 text-amber-600', 'bg-slate-100 text-slate-500'];
-              const iconClass = iconClasses[idx] || 'bg-slate-50 text-slate-600';
-              const labelToneClass = (borderColors[idx] || '').includes('border-l')
-                ? (iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400')
-                : 'text-slate-400';
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconClass} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {/* ── Stat Cards ── */}
+          <MetricCardGrid
+            tourId="admin-resource-summary"
+            columns={4}
+            cards={[
+              { label: 'Total Resources', value: stats.total, note: 'Every resource in the register', icon: LayoutGrid, tone: 'slate' },
+              { label: 'Active', value: stats.active, note: 'Available for booking', icon: CheckCircle2, tone: 'blue' },
+              { label: 'Under Maintenance', value: stats.maintenance, note: 'Temporarily out of service', icon: Wrench, tone: 'emerald' },
+              { label: 'Disabled', value: stats.disabled, note: 'Not in active use', icon: ShieldAlert, tone: 'amber' },
+            ]}
+          />
 
-          {/* ── Data Panel ── */}
-          <div className="flex flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm min-h-[500px]">
-            {/* ── Panel Header ── */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              {/* LEFT: status sub-tab pills */}
-              <div data-tour="admin-resource-tabs" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {['All Status', ...statusOptions].map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === status
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {status === 'All Status' ? 'All' : status}
-                  </button>
-                ))}
-              </div>
-
-              {/* RIGHT: search + primary actions */}
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    data-tour="admin-resource-search"
-                    type="text"
-                    placeholder="Search by name, ID, category, or location"
-                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                  />
-                </div>
-                {/* <button
-                  onClick={openAddModal}
-                  data-tour="admin-resource-add-btn"
-                  className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap"
+          {/* ── Filters Row ── */}
+          <div data-tour="admin-resource-filters" className="rounded-[2rem] border border-slate-100 bg-white p-3 shadow-sm">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 items-end">
+              <div>
+                <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Category</label>
+                <select
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
+                  value={categoryFilter}
+                  onChange={(event) => setCategoryFilter(event.target.value)}
                 >
-                  <Plus size={13} strokeWidth={3} /> ADD RESOURCE
-                </button> */}
-              </div>
-            </div>
-
-            {/* ── Filters Row ── */}
-            <div data-tour="admin-resource-filters" className="border-b border-slate-100 bg-white p-3">
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 items-end">
-                <div>
-                  <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Category</label>
-                  <select
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
-                    value={categoryFilter}
-                    onChange={(event) => setCategoryFilter(event.target.value)}
-                  >
-                    <option>All Categories</option>
-                    {resourceCategoryOptions.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Floor</label>
-                  <select
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
-                    value={floorFilter}
-                    onChange={(event) => setFloorFilter(event.target.value)}
-                  >
-                    <option>All Floors</option>
-                    {availableFloors.map((floor) => (
-                      <option key={floor} value={floor}>{floor}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Wing</label>
-                  <select
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
-                    value={wingFilter}
-                    onChange={(event) => setWingFilter(event.target.value)}
-                  >
-                    <option>All Wings</option>
-                    {availableWings.map((wing) => (
-                      <option key={wing} value={wing}>{wing}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-                >
-                  <X size={14} /> Reset Filters
-                </button>
-              </div>
-            </div>
-
-            {filteredResources.length > 0 ? (
-              <>
-                <div className="grid gap-3 p-3 xl:hidden">
-                  {filteredResources.map((resource) => (
-                    <div key={resource.recordId} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-start gap-3">
-                          <div className="shrink-0 rounded-xl bg-slate-100 p-2.5 text-blue-600">
-                            {typeIcon(resource.type)}
-                          </div>
-                          <div className="min-w-0">
-                            <h3 className="truncate text-[13px] font-black tracking-tight text-slate-900">{resource.name}</h3>
-                            <p className="mt-1 truncate text-[10px] font-pmedium uppercase tracking-widest text-slate-400">{resource.id || resource.recordId}</p>
-                            <p className="mt-1 truncate text-[10px] font-pmedium uppercase tracking-widest text-blue-600">{getLocationLabel(resource) || 'Unassigned location'}</p>
-                          </div>
-                        </div>
-                        {statusBadge(resource.status)}
-                      </div>
-
-                      <div className="mt-4 grid grid-cols-2 gap-2.5 text-[12px]">
-                        <div className="rounded-2xl bg-slate-50 px-3 py-2.5">
-                          <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Category</p>
-                          <p className="mt-1 font-bold text-slate-900">{getResourceCategoryLabel(resource.resourceCategory)}</p>
-                        </div>
-                        <div className="rounded-2xl bg-slate-50 px-3 py-2.5">
-                          <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Inventory</p>
-                          <p className="mt-1 font-bold text-slate-900">{isDeskCategory(resource.resourceCategory) ? getInventoryModeLabel(resource.inventoryMode) : 'Not applicable'}</p>
-                        </div>
-                        <div className="rounded-2xl bg-slate-50 px-3 py-2.5">
-                          <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Capacity</p>
-                          <p className="mt-1 font-bold text-slate-900">{resource.capacity} Pax</p>
-                        </div>
-                        <div className="rounded-2xl bg-slate-50 px-3 py-2.5">
-                          <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Credits</p>
-                          <p className="mt-1 font-black text-slate-900">{getCreditValue(resource)}</p>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 rounded-2xl bg-slate-50 px-3 py-3">
-                        <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">
-                          {isPerPersonPricingCategory(resource.resourceCategory) ? 'Pricing Per Person' : 'Pricing'}
-                        </p>
-                        <p className="mt-1 text-[12px] font-semibold text-slate-700">
-                          {resource.pricePerHour && resource.pricePerHour > 0
-                            ? `${wsMoney(resource.pricePerHour)} / hr${isPerPersonPricingCategory(resource.resourceCategory) ? '' : ''}`
-                            : resource.pricing || 'Pricing pending'}
-                        </p>
-                        <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                          {resource.pricePerDay && resource.pricePerDay > 0
-                            ? `${wsMoney(resource.pricePerDay)} / day${isPerPersonPricingCategory(resource.resourceCategory) ? '' : ''}`
-                            : 'Daily rate not set'}
-                        </p>
-                      </div>
-
-                      {resource.currentlyBooked ? (
-                        <p className="mt-3 text-[10px] font-pmedium uppercase tracking-widest text-amber-600">Currently booked</p>
-                      ) : null}
-
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <button title="View Details" onClick={() => setViewingResource(resource)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900">
-                          <Eye size={16} />
-                        </button>
-                        <button title="Edit Resource" onClick={() => openEditModal(resource)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
-                          <Edit2 size={16} />
-                        </button>
-                        <button title="Delete Resource" onClick={() => setDeletingResource(resource)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-red-200 hover:bg-red-50 hover:text-red-600">
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </div>
+                  <option>All Categories</option>
+                  {resourceCategoryOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
-                </div>
-
-                <div className="hidden xl:block flex-1 overflow-x-auto">
-                  <table data-tour="admin-resource-table" className="w-full text-left">
-                    <thead className="text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-                      <tr>
-                        <th className="px-3.5 py-2 w-8 text-center">#</th>
-                        <th className="px-3.5 py-2">Resource</th>
-                        <th className="px-3.5 py-2">Category</th>
-                        <th className="px-3.5 py-2">Inventory</th>
-                        <th className="px-3.5 py-2">Floor</th>
-                        <th className="px-3.5 py-2">Wing</th>
-                        <th className="px-3.5 py-2">Capacity</th>
-                        <th className="px-3.5 py-2">Hourly</th>
-                        <th className="px-3.5 py-2">Daily</th>
-                        <th className="px-3.5 py-2">Credits</th>
-                        <th className="px-3.5 py-2 text-center">Status</th>
-                        <th className="px-3.5 py-2 text-center">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-50">
-                      {filteredResources.map((resource, index) => (
-                        <tr key={resource.recordId} className="transition-all hover:bg-blue-50/30">
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-500 text-center">{index + 1}</td>
-                          <td className="px-3.5 py-2">
-                            <div className="flex items-center gap-2.5">
-                              <div className="shrink-0 rounded-xl bg-slate-100 p-2 text-blue-600 leading-none">
-                                {typeIcon(resource.type)}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-[12px] font-pmedium text-slate-900 truncate max-w-[150px]">{resource.name}</p>
-                                <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{resource.id || resource.recordId}</p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{getResourceCategoryLabel(resource.resourceCategory)}</td>
-                          <td className="px-3.5 py-2">
-                            {isDeskCategory(resource.resourceCategory) ? (
-                              <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${resource.inventoryMode === 'area'
-                                ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                                : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                }`}>
-                                {getInventoryModeLabel(resource.inventoryMode)}
-                              </span>
-                            ) : (
-                              <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                                Not applicable
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{resource.floor || '--'}</td>
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700">{resource.wing || '--'}</td>
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{resource.capacity} Pax</td>
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">
-                            {resource.pricePerHour && resource.pricePerHour > 0
-                              ? `${wsMoney(resource.pricePerHour)}${isPerPersonPricingCategory(resource.resourceCategory) ? '' : ''}`
-                              : resource.pricing || '--'}
-                          </td>
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">
-                            {resource.pricePerDay && resource.pricePerDay > 0
-                              ? `${wsMoney(resource.pricePerDay)}${isPerPersonPricingCategory(resource.resourceCategory) ? '' : ''}`
-                              : '--'}
-                          </td>
-                          <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-900 text-center">{getCreditValue(resource)}</td>
-                          <td className="px-3.5 py-2 text-center whitespace-nowrap">
-                            <div className="flex items-center justify-center gap-1.5">
-                              {statusBadge(resource.status)}
-                              {resource.currentlyBooked ? (
-                                <div className="w-2 h-2 rounded-full bg-amber-500" title="Currently booked" />
-                              ) : null}
-                            </div>
-                          </td>
-                          <td className="px-3.5 py-2">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button title="View Details" onClick={() => setViewingResource(resource)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900">
-                                <Eye size={14} />
-                              </button>
-                              {/* <button title="Edit Resource" onClick={() => openEditModal(resource)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
-                                <Edit2 size={14} />
-                              </button>
-                              <button title="Delete Resource" onClick={() => setDeletingResource(resource)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-red-200 hover:bg-red-50 hover:text-red-600">
-                                <Trash2 size={14} />
-                              </button> */}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            ) : (
-              <div className="m-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-10 text-center">
-                <p className="text-sm font-pmedium uppercase tracking-widest text-slate-500">No resources found</p>
-                <p className="mt-2 text-sm font-medium text-slate-500">
-                  Try clearing the filters or add a new desk, meeting room, conference room, cabin, or virtual office.
-                </p>
+                </select>
               </div>
+
+              <div>
+                <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Floor</label>
+                <select
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
+                  value={floorFilter}
+                  onChange={(event) => setFloorFilter(event.target.value)}
+                >
+                  <option>All Floors</option>
+                  {availableFloors.map((floor) => (
+                    <option key={floor} value={floor}>{floor}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Wing</label>
+                <select
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-pmedium text-slate-700 focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10 outline-none transition-all cursor-pointer"
+                  value={wingFilter}
+                  onChange={(event) => setWingFilter(event.target.value)}
+                >
+                  <option>All Wings</option>
+                  {availableWings.map((wing) => (
+                    <option key={wing} value={wing}>{wing}</option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+              >
+                <X size={14} /> Reset Filters
+              </button>
+            </div>
+          </div>
+
+          <DataTable
+            tableTourId="admin-resource-table"
+            searchTourId="admin-resource-search"
+            rows={filteredResources}
+            rowKey={(resource) => resource.recordId || resource.id || ''}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search by name, ID, category, or location"
+            emptyIcon={LayoutGrid}
+            emptyText="No resources found. Try clearing the filters or add a new desk, meeting room, conference room, cabin, or virtual office."
+            filters={
+              <FilterSelect
+                data-tour="admin-resource-tabs"
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+              >
+                {['All Status', ...statusOptions].map((status) => (
+                  <option key={status} value={status}>{status === 'All Status' ? 'All' : status}</option>
+                ))}
+              </FilterSelect>
+            }
+            columns={[
+              {
+                key: 'resource',
+                header: 'Resource',
+                render: (resource) => (
+                  <div className="flex items-center gap-2.5">
+                    <div className="shrink-0 rounded-xl bg-slate-100 p-2 text-blue-600 leading-none">
+                      {typeIcon(resource.type)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-pmedium text-slate-900 truncate max-w-[150px]">{resource.name}</p>
+                      <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">{resource.id || resource.recordId}</p>
+                    </div>
+                  </div>
+                ),
+              },
+              { key: 'category', header: 'Category', render: (resource) => <span className="text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{getResourceCategoryLabel(resource.resourceCategory)}</span> },
+              {
+                key: 'inventory',
+                header: 'Inventory',
+                render: (resource) => (
+                  isDeskCategory(resource.resourceCategory) ? (
+                    <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${resource.inventoryMode === 'area'
+                      ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      }`}>
+                      {getInventoryModeLabel(resource.inventoryMode)}
+                    </span>
+                  ) : (
+                    <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
+                      Not applicable
+                    </span>
+                  )
+                ),
+              },
+              { key: 'floor', header: 'Floor', render: (resource) => <span className="text-[12px] font-pmedium text-slate-700">{resource.floor || '--'}</span> },
+              { key: 'wing', header: 'Wing', render: (resource) => <span className="text-[12px] font-pmedium text-slate-700">{resource.wing || '--'}</span> },
+              { key: 'capacity', header: 'Capacity', render: (resource) => <span className="text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{resource.capacity} Pax</span> },
+              {
+                key: 'hourly',
+                header: 'Hourly',
+                render: (resource) => (
+                  <span className="text-[12px] font-pmedium text-slate-700 whitespace-nowrap">
+                    {resource.pricePerHour && resource.pricePerHour > 0 ? wsMoney(resource.pricePerHour) : resource.pricing || '--'}
+                  </span>
+                ),
+              },
+              {
+                key: 'daily',
+                header: 'Daily',
+                render: (resource) => (
+                  <span className="text-[12px] font-pmedium text-slate-700 whitespace-nowrap">
+                    {resource.pricePerDay && resource.pricePerDay > 0 ? wsMoney(resource.pricePerDay) : '--'}
+                  </span>
+                ),
+              },
+              { key: 'credits', header: 'Credits', className: 'text-center', render: (resource) => <span className="text-[12px] font-pmedium text-slate-900">{getCreditValue(resource)}</span> },
+              {
+                key: 'status',
+                header: 'Status',
+                className: 'text-center',
+                render: (resource) => (
+                  <div className="flex items-center justify-center gap-1.5">
+                    {statusBadge(resource.status)}
+                    {resource.currentlyBooked ? (
+                      <div className="w-2 h-2 rounded-full bg-amber-500" title="Currently booked" />
+                    ) : null}
+                  </div>
+                ),
+              },
+            ]}
+            actions={(resource) => (
+              <>
+                <button title="View Details" onClick={() => setViewingResource(resource)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900">
+                  <Eye size={14} />
+                </button>
+                <button title="Edit Resource" onClick={() => openEditModal(resource)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
+                  <Edit2 size={14} />
+                </button>
+                <button title="Delete Resource" onClick={() => setDeletingResource(resource)} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:border-red-200 hover:bg-red-50 hover:text-red-600">
+                  <Trash2 size={14} />
+                </button>
+              </>
             )}
-          </div>
-          </div>
-        </PageFrame>
+          />
+      </PageShell>
 
         {/* ── Add / Edit Resource Modal ─────────────────────────────────── */}
         {isEditorOpen ? (
@@ -1974,7 +1839,6 @@ function ResourceManagementPageInner() {
             errors: bulkUploadSummary.failedRows,
           } : null}
         />
-      </div>
 
       <ExportReportModal
         isOpen={showExportModal}

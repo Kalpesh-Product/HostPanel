@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ElementType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -18,7 +18,6 @@ import {
   Monitor,
   MapPin,
   RefreshCw,
-  Search,
   ShieldAlert,
   Users,
   User,
@@ -38,6 +37,11 @@ import { getTenantCompanies } from '@/services/tenant-companies';
 import { createReport } from '@/services/reports';
 import ExportReportModal, { type ExportParams } from '@/components/ExportReportModal';
 import ReportExportButton from '@/components/ReportExportButton';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
 import { isFounderScopeRole } from '@/utils/unitScopeReads';
 import { isDateInExportPeriod } from '@/utils/export-period';
@@ -180,12 +184,6 @@ interface InviteCounts {
   pending: number;
   approved: number;
   rejected: number;
-}
-
-interface StatItem {
-  label: string;
-  value: number;
-  icon: ElementType;
 }
 
 interface MasterCalendarMonthMeta {
@@ -1410,17 +1408,17 @@ export default function BookingsPage() {
     });
   }, [activeScope, activeTab, externalRows, historyRows, internalTopManagementRows, departmentScopedRows, bookingTypeFilter, resourceFilter, searchQuery, tenantRows]);
 
-  const stats = useMemo(() => {
+  const stats: MetricCard[] = useMemo(() => {
     if (activeScope === 'tenant') {
       const tenantBooked = tenantRows.filter((row) => getLiveMeetingStatus(row as unknown as Record<string, unknown>) === 'Booked').length;
       const tenantInProgress = tenantRows.filter((row) => getLiveMeetingStatus(row as unknown as Record<string, unknown>) === 'In Progress').length;
       const tenantCompleted = tenantRows.filter((row) => getLiveMeetingStatus(row as unknown as Record<string, unknown>) === 'Completed').length;
       return [
-        { label: 'Total Bookings', value: tenantRows.length, icon: Building2 },
-        { label: 'Booked', value: tenantBooked, icon: CalendarDays },
-        { label: 'In Progress', value: tenantInProgress, icon: Clock },
-        { label: 'Completed', value: tenantCompleted, icon: CheckCircle2 },
-      ] as StatItem[];
+        { label: 'Total Bookings', value: tenantRows.length, note: 'Every tenant reservation on record', icon: Building2, tone: 'blue' },
+        { label: 'Booked', value: tenantBooked, note: 'Upcoming, not yet started', icon: CalendarDays, tone: 'blue' },
+        { label: 'In Progress', value: tenantInProgress, note: 'Happening right now', icon: Clock, tone: 'emerald' },
+        { label: 'Completed', value: tenantCompleted, note: 'Finished tenant meetings', icon: CheckCircle2, tone: 'amber' },
+      ];
     }
     const source = activeScope === 'history'
       ? historyRows
@@ -1430,11 +1428,11 @@ export default function BookingsPage() {
           ? internalTopManagementRows
           : externalRows;
     return [
-      { label: 'Upcoming Bookings', value: source.filter((b) => b.category === 'upcoming').length, icon: CalendarDays },
-      { label: 'Completed', value: source.filter((b) => b.category === 'completed').length, icon: CheckCircle2 },
-      { label: 'History', value: source.filter((b) => b.category === 'history').length, icon: Clock },
-      { label: 'Resource Types', value: new Set(source.map((b) => b.resourceType)).size, icon: LayoutGrid },
-    ] as StatItem[];
+      { label: 'Upcoming Bookings', value: source.filter((b) => b.category === 'upcoming').length, note: 'Scheduled, not yet started', icon: CalendarDays, tone: 'blue' },
+      { label: 'Completed', value: source.filter((b) => b.category === 'completed').length, note: 'Finished for this scope', icon: CheckCircle2, tone: 'blue' },
+      { label: 'History', value: source.filter((b) => b.category === 'history').length, note: 'Archived past activity', icon: Clock, tone: 'emerald' },
+      { label: 'Resource Types', value: new Set(source.map((b) => b.resourceType)).size, note: 'Distinct resource kinds in use', icon: LayoutGrid, tone: 'amber' },
+    ];
   }, [activeScope, externalRows, historyRows, internalTopManagementRows, departmentScopedRows, tenantRows]);
 
   const handleExportBookingsReport = async ({ format, dataWindow, period, reportMonth, dateFrom, dateTo }: ExportParams) => {
@@ -1711,286 +1709,167 @@ export default function BookingsPage() {
 
   return (
     <>
-      <div className="min-h-full bg-white text-[#0F172A] font-sans text-[12px]">
-        {loadingInternal ? (
-          <BookingsSkeleton />
-        ) : (
-            <div className="flex flex-col gap-4">
-
-            {/* ── Header ────────────────────────────────────────────── */}
-            <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-3">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  Meeting Room Booking
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">View meeting room bookings Internal, External, and Tenant.</p>
-              </div>
+      {loadingInternal ? (
+        <div className="min-h-full bg-white text-[#0F172A] font-sans text-[12px]"><BookingsSkeleton /></div>
+      ) : (
+        <PageShell>
+          <ModuleHeader
+            tourId="admin-bookings-header"
+            icon={CalendarDays}
+            title="Meeting Room Booking"
+            subtitle="View meeting room bookings Internal, External, and Tenant."
+            actions={
               <div className="flex items-center gap-2">
-                {/* <button
-                  type="button"
-                  onClick={() => setViewingCalendar(true)}
-                  className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                >
-                  <CalendarDays size={16} />
-                  <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-blue-500 text-white px-1.5 py-0.5 rounded">CALENDAR</span>
-                </button> */}
                 {isFounder ? (
                   <div data-tour="admin-meeting-bookings-unit-scope">
                     <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
                   </div>
                 ) : null}
                 <ReportExportButton onClick={() => setShowExportModal(true)} />
-
               </div>
-            </div>
+            }
+          />
 
-            {/* ── Scope Tabs (pill tabs) ────────────────────────────── */}
-            <div data-tour="admin-bookings-tabs" data-active-tab={activeScope} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
-              {scopeTabs.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => { setActiveScope(tab.key); setActiveTab('All'); setSearchQuery(''); }}
-                  className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
-                    activeScope === tab.key
-                      ? 'bg-[#2563EB] text-white shadow-sm'
-                      : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
+          {/* ── Scope Tabs (pill tabs) ────────────────────────────── */}
+          <div data-tour="admin-bookings-tabs" data-active-tab={activeScope} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            {scopeTabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => { setActiveScope(tab.key); setActiveTab('All'); setSearchQuery(''); }}
+                className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                  activeScope === tab.key
+                    ? 'bg-[#2563EB] text-white shadow-sm'
+                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <MetricCardGrid tourId="admin-bookings-summary" columns={4} cards={stats} />
+
+          <DataTable
+            tableTourId="admin-bookings-table"
+            searchTourId="admin-bookings-search"
+            rows={visibleRows}
+            rowKey={(row) => row.id || row.bookingCode}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder={activeScope === 'tenant' ? 'Search company, resource, date...' : 'Search bookings...'}
+            emptyText="No bookings found matching your filters."
+            filters={
+              <div className="flex items-center gap-2">
+                <FilterSelect
+                  data-tour="admin-bookings-status-filters"
+                  aria-label="Filter by status"
+                  value={activeTab}
+                  onChange={(e) => setActiveTab(e.target.value)}
                 >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {/* ── Stat Cards ────────────────────────────────────────── */}
-            <div data-tour="admin-bookings-summary" className="mb-3 grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-              {stats.map((stat, idx) => {
-                const Icon = stat.icon;
-                const borderColors = ['', 'border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500', 'border-l-4 border-l-amber-500'];
-                const iconClasses = ['bg-blue-50 text-blue-600', 'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600', 'bg-amber-50 text-amber-600'];
-                const labelToneClass = ['text-slate-400', 'text-blue-600', 'text-emerald-600', 'text-amber-600'][idx] || 'text-slate-400';
-                return (
-                  <div key={stat.label} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                    <div className="min-w-0">
-                      <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{stat.label}</p>
-                      <p className="text-[15px] font-pmedium text-slate-900">{stat.value}</p>
-                    </div>
-                    <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                      <Icon size={16} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* ── Department Tracker (internal / department scope) ──── */}
-            {/* {(activeScope === 'internal' || activeScope === 'department') && trackerPeriods.length > 0 && (
-              <div className="mb-3 rounded-[2rem] border border-slate-100 bg-white p-4 shadow-sm">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-xs font-pmedium uppercase tracking-widest text-slate-500">
-                    <FileText size={14} className="mr-2 inline-block" />
-                    Department Tracker
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    <select
-                      className="w-full sm:w-auto px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer"
-                      value={trackerMonth}
-                      onChange={(e) => setTrackerMonth(e.target.value)}
+                  {(activeScope === 'tenant' ? tenantStatusOptions : bookingStatusOptions).map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </FilterSelect>
+                {activeScope !== 'tenant' && (
+                  <>
+                    <FilterSelect
+                      data-tour="admin-bookings-resource-filter"
+                      aria-label="Filter by resource"
+                      value={resourceFilter}
+                      onChange={(e) => setResourceFilter(e.target.value)}
                     >
-                      {trackerPeriods.map((period) => (
-                        <option key={period.key} value={period.month}>
-                          {period.label}
-                        </option>
+                      {resourceOptions.map((opt) => (
+                        <option key={opt}>{opt}</option>
                       ))}
-                    </select>
-                  </div>
-                </div>
-                <table className="w-full table-auto text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-3 py-4">Department</th>
-                      <th className="px-3 py-4 text-center">Bookings</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {departmentTrackerSummary.map((dept) => (
-                      <tr key={dept.department} className="hover:bg-blue-50/30 transition-all group">
-                        <td className="px-3 py-4 text-xs font-pmedium text-slate-900">{dept.department}</td>
-                        <td className="px-3 py-4 text-center text-xs font-pmedium text-slate-900">{dept.bookings}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot className="border-t border-slate-200 bg-slate-50/50">
-                    <tr>
-                      <td className="px-3 py-4 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Totals</td>
-                      <td className="px-3 py-4 text-center text-xs font-pmedium text-slate-900">{departmentTrackerTotals.bookings}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                    </FilterSelect>
+                    <FilterSelect
+                      data-tour="admin-bookings-type-filter"
+                      aria-label="Filter by booking type"
+                      value={bookingTypeFilter}
+                      onChange={(e) => setBookingTypeFilter(e.target.value)}
+                    >
+                      {bookingTypeOptions.map((opt) => (
+                        <option key={opt}>{opt}</option>
+                      ))}
+                    </FilterSelect>
+                  </>
+                )}
               </div>
-            )} */}
-
-            {/* ── Data Panel ──────────────────────────────────────── */}
-            <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden flex flex-col flex-1 min-h-[500px]">
-              {/* ── Panel Header ── */}
-              <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 shrink-0 bg-slate-50/50">
-                <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
-                  {/* ── Sub-tabs: Status ── */}
-                  <div data-tour="admin-bookings-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                    {(activeScope === 'tenant' ? tenantStatusOptions : bookingStatusOptions).map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        onClick={() => setActiveTab(status)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                          activeTab === status
-                            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
-                      >
-                        {status}
-                      </button>
-                    ))}
+            }
+            columns={[
+              {
+                key: 'resource',
+                header: 'Resource',
+                render: (row) => (
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-primary">
+                      <MapPin size={14} />
+                    </div>
+                    <div>
+                      <div className="font-pmedium text-[#0F172A] text-[13px]">{row.resourceName}</div>
+                      <div className="text-[10px] font-pmedium text-slate-500 uppercase tracking-wider mt-0.5">
+                        {row.resourceType}{row.resourceLocation ? ` • ${row.resourceLocation}` : ''}
+                      </div>
+                    </div>
                   </div>
-                  {activeScope !== 'tenant' && (
-                    <>
-                      <select
-                        data-tour="admin-bookings-resource-filter"
-                        className="w-full sm:w-auto px-3 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-700 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 outline-none transition-all cursor-pointer"
-                        value={resourceFilter}
-                        onChange={(e) => setResourceFilter(e.target.value)}
-                      >
-                        {resourceOptions.map((opt) => (
-                          <option key={opt}>{opt}</option>
-                        ))}
-                      </select>
-                      <select
-                        data-tour="admin-bookings-type-filter"
-                        className="w-full sm:w-auto px-3 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-slate-700 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 outline-none transition-all cursor-pointer"
-                        value={bookingTypeFilter}
-                        onChange={(e) => setBookingTypeFilter(e.target.value)}
-                      >
-                        {bookingTypeOptions.map((opt) => (
-                          <option key={opt}>{opt}</option>
-                        ))}
-                      </select>
-                    </>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="relative min-w-[200px]">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                    <input
-                      data-tour="admin-bookings-search"
-                      type="text"
-                      placeholder={activeScope === 'tenant' ? 'Search company, resource, date...' : 'Search bookings...'}
-                      className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-xs font-pmedium outline-none placeholder:text-slate-500 transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* ── Bookings Table ──────────────────────────────────── */}
-              <div className="overflow-x-auto">
-              <table data-tour="admin-bookings-table" className="w-full min-w-[1120px] text-left">
-                <thead className="bg-white text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100">
-                  <tr>
-                    <th className="px-3.5 py-2 whitespace-nowrap">Resource</th>
-                    {activeScope === 'tenant' && <th className="px-3.5 py-2 whitespace-nowrap">Company</th>}
-                    <th className="px-3.5 py-2 whitespace-nowrap">Schedule</th>
-                    <th className="px-3.5 py-2 whitespace-nowrap">Booked By</th>
-                    {activeScope !== 'tenant' && <th className="px-3.5 py-2 whitespace-nowrap">Company / Dept</th>}
-                    <th className="px-3.5 py-2 text-center whitespace-nowrap">Status</th>
-                    {activeScope !== 'tenant' && <th className="px-3.5 py-2 text-center whitespace-nowrap">Type</th>}
-                    <th className="px-3.5 py-2 text-center whitespace-nowrap">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {visibleRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={activeScope === 'tenant' ? 5 : 7} className="px-3.5 py-20 text-center font-pmedium text-slate-400">
-                        No bookings found matching your filters.
-                      </td>
-                    </tr>
-                  ) : (
-                    visibleRows.map((row) => {
-                      const liveStatus = getLiveMeetingStatus(row as unknown as Record<string, unknown>);
-                      const isInternalLikeScope = activeScope === 'internal' || activeScope === 'department' || activeScope === 'history';
-                      return (
-                        <tr key={row.id || row.bookingCode} className="hover:bg-blue-50/30 transition-all group">
-                          <td className="px-3.5 py-2">
-                            <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-primary">
-                                <MapPin size={14} />
-                              </div>
-                              <div>
-                                <div className="font-pmedium text-[#0F172A] text-[13px]">{row.resourceName}</div>
-                                <div className="text-[10px] font-pmedium text-slate-500 uppercase tracking-wider mt-0.5">
-                                  {row.resourceType}{row.resourceLocation ? ` • ${row.resourceLocation}` : ''}
-                                </div>
-                              </div>
-                            </div>
-                          </td>
-                          {activeScope === 'tenant' && (
-                            <td className="px-3.5 py-2">
-                              <span className="font-pmedium text-[#0F172A] text-[13px]">{row.companyName || row.company}</span>
-                            </td>
-                          )}
-                          <td className="px-3.5 py-2">
-                            {renderScheduleSummary(row as unknown as Record<string, unknown>, { showDate: true, showHistory: false })}
-                          </td>
-                          <td className="px-3.5 py-2">
-                            <div className="font-pmedium text-slate-800 text-xs">{row.bookedBy || '-'}</div>
-                            <div className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5">
-                              {row.role || 'Manager'}
-                            </div>
-                            {/* {isInternalLikeScope && row.bookingType !== 'External' && row.bookingType !== 'Tenant' && (
-                              <span className={`mt-1 inline-flex px-1.5 py-0.5 rounded text-[8px] font-pmedium uppercase tracking-wider border ${bookingScopeBadge(row.bookingScope)}`}>
-                                {bookingScopeLabel(row.role)}
-                              </span>
-                            )} */}
-                          </td>
-                          {activeScope !== 'tenant' && (
-                            <td className="px-3.5 py-2">
-                              <span className="font-pmedium text-[#0F172A] text-[13px]">{row.company || row.department}</span>
-                            </td>
-                          )}
-                          <td className="px-3.5 py-2 text-center">
-                            <span className={statusPillClass(liveStatus)}>
-                              {liveStatus}
-                            </span>
-                          </td>
-                          {activeScope !== 'tenant' && (
-                            <td className="px-3.5 py-2 text-center">
-                              <span className={statusPillClass(row.bookingType)}>
-                                {row.bookingType}
-                              </span>
-                            </td>
-                          )}
-                          <td className="px-3.5 py-2">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button
-                                onClick={() => setViewingDetails(row)}
-                                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all"
-                                title="View Details"
-                              >
-                                <Eye size={15} strokeWidth={2.5} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-              </div>
-            </div>
-            </div>
-        )}
-      </div>
+                ),
+              },
+              ...(activeScope === 'tenant' ? [{
+                key: 'company',
+                header: 'Company',
+                render: (row: typeof visibleRows[number]) => <span className="font-pmedium text-[#0F172A] text-[13px]">{row.companyName || row.company}</span>,
+              }] : []),
+              {
+                key: 'schedule',
+                header: 'Schedule',
+                render: (row) => renderScheduleSummary(row as unknown as Record<string, unknown>, { showDate: true, showHistory: false }),
+              },
+              {
+                key: 'bookedBy',
+                header: 'Booked By',
+                render: (row) => (
+                  <>
+                    <div className="font-pmedium text-slate-800 text-xs">{row.bookedBy || '-'}</div>
+                    <div className="text-[10px] font-pmedium text-slate-500 flex items-center gap-1.5">
+                      {row.role || 'Manager'}
+                    </div>
+                  </>
+                ),
+              },
+              ...(activeScope !== 'tenant' ? [{
+                key: 'companyDept',
+                header: 'Company / Dept',
+                render: (row: typeof visibleRows[number]) => <span className="font-pmedium text-[#0F172A] text-[13px]">{row.company || row.department}</span>,
+              }] : []),
+              {
+                key: 'status',
+                header: 'Status',
+                className: 'text-center',
+                render: (row) => {
+                  const liveStatus = getLiveMeetingStatus(row as unknown as Record<string, unknown>);
+                  return <span className={statusPillClass(liveStatus)}>{liveStatus}</span>;
+                },
+              },
+              ...(activeScope !== 'tenant' ? [{
+                key: 'type',
+                header: 'Type',
+                className: 'text-center',
+                render: (row: typeof visibleRows[number]) => <span className={statusPillClass(row.bookingType)}>{row.bookingType}</span>,
+              }] : []),
+            ]}
+            actions={(row) => (
+              <button
+                onClick={() => setViewingDetails(row)}
+                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all"
+                title="View Details"
+              >
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          />
+        </PageShell>
+      )}
 
       {/* ── View Details Modal ───────────────────────────────────────── */}
       {viewingDetails && (

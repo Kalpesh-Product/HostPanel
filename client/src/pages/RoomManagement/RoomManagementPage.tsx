@@ -82,18 +82,19 @@ export default function RoomManagementPage({ roomType, title, noun }: { roomType
     formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 2 });
 
   const [tab, setTab] = useState<Tab>("reservations");
+  const tourPrefix = roomType === "Dorm" ? "hostel-management" : "co-living-management";
 
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
-        <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div data-tour={`${tourPrefix}-header`} className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">{title}</h2>
             <p className="text-xs font-pmedium text-slate-500 mt-1">Manage {noun.toLowerCase()} inventory, booking history, reports, and controls.</p>
           </div>
         </div>
 
-        <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+        <div data-tour={`${tourPrefix}-tabs`} data-active-tab={tab} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
           {(
             [
               { key: "reservations", label: "Reservations" },
@@ -118,13 +119,14 @@ export default function RoomManagementPage({ roomType, title, noun }: { roomType
         {tab === "reservations" && <RoomReservationsPanel roomType={roomType} noun={noun} formatCurrency={formatCurrency} />}
         {tab === "history" && <BookingHistoryPanel roomType={roomType} noun={noun} formatCurrency={formatCurrency} />}
         {tab === "reports" && <ReportsPanel roomType={roomType} formatCurrency={formatCurrency} />}
-        {tab === "settings" && <SettingsPanel />}
+        {tab === "settings" && <SettingsPanel roomType={roomType} />}
       </PageFrame>
     </div>
   );
 }
 
 function BookingHistoryPanel({ roomType, noun, formatCurrency }: { roomType: GuestRoomType; noun: string; formatCurrency: (value?: number) => string }) {
+  const tourPrefix = roomType === "Dorm" ? "hostel-management" : "co-living-management";
   const [bookings, setBookings] = useState<RoomStayBooking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -168,7 +170,7 @@ function BookingHistoryPanel({ roomType, noun, formatCurrency }: { roomType: Gue
 
   return (
     <>
-      <div className="mb-3 mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div data-tour={`${tourPrefix}-history-summary`} className="mb-3 mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           { key: "total", label: "Total Bookings", value: String(bookings.length), icon: Bed, cardClass: baseCardClass, iconClass: "bg-blue-50 text-blue-600" },
           { key: "checkedout", label: "Checked-out", value: String(checkedOut), icon: CheckCircle2, cardClass: `${baseCardClass} border-l-4 border-l-slate-400`, iconClass: "bg-slate-100 text-slate-600" },
@@ -189,14 +191,14 @@ function BookingHistoryPanel({ roomType, noun, formatCurrency }: { roomType: Gue
         <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 p-3 sm:p-4 lg:p-5 xl:flex-row xl:items-center xl:justify-between">
           <div className="relative w-full xl:w-72">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-            <input className={`${FIELD} pl-9`} placeholder="Search booking # or guest..." value={query} onChange={(event) => setQuery(event.target.value)} />
+            <input data-tour={`${tourPrefix}-history-search`} className={`${FIELD} pl-9`} placeholder="Search booking # or guest..." value={query} onChange={(event) => setQuery(event.target.value)} />
           </div>
-          <div className="flex items-center gap-2">
+          <div data-tour={`${tourPrefix}-history-filters`} className="flex items-center gap-2">
             <DatePickerField value={from} onChange={setFrom} ariaLabel="From date" placeholder="From date" size="compact" className="w-[146px]" />
             <DatePickerField value={to} onChange={setTo} ariaLabel="To date" placeholder="To date" size="compact" className="w-[146px]" />
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div data-tour={`${tourPrefix}-history-table`} className="min-h-0 flex-1 overflow-auto">
           <table className="min-w-[900px] w-full text-left">
             <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
               <tr>
@@ -236,6 +238,7 @@ function BookingHistoryPanel({ roomType, noun, formatCurrency }: { roomType: Gue
 }
 
 function ReportsPanel({ roomType, formatCurrency }: { roomType: GuestRoomType; formatCurrency: (value?: number) => string }) {
+  const tourPrefix = roomType === "Dorm" ? "hostel-management" : "co-living-management";
   const [days, setDays] = useState(30);
   const [data, setData] = useState<any>(null);
 
@@ -268,7 +271,7 @@ function ReportsPanel({ roomType, formatCurrency }: { roomType: GuestRoomType; f
 
   return (
     <>
-      <div className="mb-3 mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div data-tour={`${tourPrefix}-reports-summary`} className="mb-3 mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
         {cards.map((card) => {
           const Icon = card.icon;
           return (
@@ -282,18 +285,18 @@ function ReportsPanel({ roomType, formatCurrency }: { roomType: GuestRoomType; f
 
       <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 p-3 sm:p-4 lg:p-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex gap-1.5">
+          <div data-tour={`${tourPrefix}-reports-filters`} className="flex gap-1.5">
             {[7, 30, 90].map((value) => (
               <button key={value} type="button" onClick={() => setDays(value)} className={`rounded-lg px-3 py-1.5 text-[11px] font-pmedium ${days === value ? "bg-[#2563EB] text-white" : "bg-slate-100 text-slate-500"}`}>
                 {value} days
               </button>
             ))}
           </div>
-          <button type="button" onClick={download} className={ACTION_BUTTON_LABELLED}>
+          <button data-tour={`${tourPrefix}-reports-download`} type="button" onClick={download} className={ACTION_BUTTON_LABELLED}>
             <FileDown size={14} /> Download CSV
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div data-tour={`${tourPrefix}-reports-table`} className="min-h-0 flex-1 overflow-auto">
           <table className="w-full text-left">
             <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
               <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3 text-center">Checked-out</th><th className="px-4 py-3 text-right">Revenue</th></tr>
@@ -316,7 +319,8 @@ function ReportsPanel({ roomType, formatCurrency }: { roomType: GuestRoomType; f
   );
 }
 
-function SettingsPanel() {
+function SettingsPanel({ roomType }: { roomType: GuestRoomType }) {
+  const tourPrefix = roomType === "Dorm" ? "hostel-management" : "co-living-management";
   const [form, setForm] = useState({ checkInTime: "12:00", checkOutTime: "11:00" });
   const [busy, setBusy] = useState(false);
 
@@ -343,7 +347,7 @@ function SettingsPanel() {
   };
 
   return (
-    <div className="mt-8 overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
+    <div data-tour={`${tourPrefix}-settings`} className="mt-8 overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
       <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/50 p-5">
         <div className="rounded-2xl bg-blue-50 p-2 text-blue-600"><Settings2 size={18} /></div>
         <div>

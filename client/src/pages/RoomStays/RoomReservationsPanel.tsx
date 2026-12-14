@@ -216,7 +216,7 @@ export default function RoomReservationsPanel({
               ))}
             </div>
           </div>
-          <button type="button" onClick={() => setShowCreate(true)} className={PRIMARY_BUTTON}>
+          <button data-tour={stayTour(roomType, "reservations-create")} type="button" onClick={() => setShowCreate(true)} className={PRIMARY_BUTTON}>
             <Plus size={14} /> New Reservation
           </button>
         </div>

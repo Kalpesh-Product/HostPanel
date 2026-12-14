@@ -348,7 +348,6 @@ export default function TenantCompaniesWorkspaceDashboard() {
             tourId="admin-tenant-companies-modules"
             title="Manage tenant companies"
             description="Open the tenant register to review contracts, employees, spaces, billing, and credits."
-            columns={2}
             items={[
               {
                 icon: <LayoutList size={19} />,

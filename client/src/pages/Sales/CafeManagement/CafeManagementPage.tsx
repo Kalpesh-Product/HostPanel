@@ -322,7 +322,7 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
   };
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={tab} className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageShell>
         <ModuleHeader
           tourId="cafe-header"
@@ -344,7 +344,7 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
         {/* Tab strip — hidden on single-view dedicated routes; paired views
             (Tables & Menu Items, Reports & Settings) show only their tabs. */}
         {(lockedTabs ?? TAB_KEYS).length > 1 ? (
-        <div data-tour="cafe-tabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+        <div data-tour="cafe-tabs" data-active-tab={tab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
           {(
             [
               { key: "reservations", label: "Reservations" },
@@ -412,7 +412,7 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
               </select>
             }
             toolbarActions={
-              <button type="button" onClick={() => setDialog({ kind: "tables" })} className={ADD_BUTTON}>
+              <button data-tour="cafe-tables-create" type="button" onClick={() => setDialog({ kind: "tables" })} className={ADD_BUTTON}>
                 <Plus size={13} strokeWidth={3} /> ADD TABLE
               </button>
             }
@@ -500,7 +500,7 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
                 <button type="button" onClick={() => setDialog({ kind: "categories" })} className={ACTION_BUTTON_LABELLED} title="Manage Categories">
                   <Tags size={13} /> CATEGORIES
                 </button>
-                <button type="button" onClick={() => setDialog({ kind: "menu" })} className={ADD_BUTTON}>
+                <button data-tour="cafe-menu-create" type="button" onClick={() => setDialog({ kind: "menu" })} className={ADD_BUTTON}>
                   <Plus size={13} strokeWidth={3} /> ADD MENU ITEM
                 </button>
               </>
@@ -934,11 +934,11 @@ function FloorOrdersPanel({
         ]}
         actions={(order) =>
           order.status === "Served" ? (
-            <button type="button" onClick={() => onView(order)} className="inline-flex items-center rounded-xl bg-[#2563EB] px-3 py-2 text-[9px] font-pmedium uppercase tracking-widest text-white shadow-sm hover:bg-blue-700">
+            <button data-tour="cafe-orders-row-action" type="button" onClick={() => onView(order)} className="inline-flex items-center rounded-xl bg-[#2563EB] px-3 py-2 text-[9px] font-pmedium uppercase tracking-widest text-white shadow-sm hover:bg-blue-700">
               Discount &amp; settle
             </button>
           ) : (
-            <button type="button" onClick={() => onView(order)} className={ACTION_BUTTON} title="View order">
+            <button data-tour="cafe-orders-row-action" type="button" onClick={() => onView(order)} className={ACTION_BUTTON} title="View order">
               <Eye size={14} />
             </button>
           )
@@ -1049,7 +1049,7 @@ function OrderHistoryPanel({
           },
         ]}
         actions={(order) => (
-          <button type="button" onClick={() => onView(order)} className={ACTION_BUTTON} title="View order"><Eye size={14} /></button>
+          <button data-tour="cafe-history-row-action" type="button" onClick={() => onView(order)} className={ACTION_BUTTON} title="View order"><Eye size={14} /></button>
         )}
       />
     </>
@@ -1092,7 +1092,7 @@ function CafeReportsPanel({ formatCurrency }: { formatCurrency: (value?: number)
           </div>
         }
         toolbarActions={
-          <button type="button" onClick={download} className={ACTION_BUTTON_LABELLED}>
+          <button data-tour="cafe-reports-download" type="button" onClick={download} className={ACTION_BUTTON_LABELLED}>
             <FileDown size={14} /> Download CSV
           </button>
         }
@@ -1140,7 +1140,7 @@ function CafeSettingsPanel({ value, onSaved }: { value: CafeSettings; onSaved: (
   const policy = form.reservationPolicy;
 
   return (
-    <div className="mt-8 overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
+    <div data-tour="cafe-settings" className="mt-8 overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
       <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/50 p-5">
         <div className="rounded-2xl bg-blue-50 p-2 text-blue-600"><Settings2 size={18} /></div>
         <div>

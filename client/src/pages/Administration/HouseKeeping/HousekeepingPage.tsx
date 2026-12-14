@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import { HousekeepingSkeleton } from '@/components/ui/Skeleton';
 import { formatTime12h } from '@/utils/time';
 import WebsiteFormField from '@/components/WebsiteFormField';
@@ -1378,46 +1383,36 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
   const assignedLeaveTypes = leaveBalance?.leaveTypes || leaveTypes;
 
   return (
-      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-        <PageFrame>
-          <div className="flex flex-col gap-4">
-
-          {/* Header */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h1 className="text-title font-pmedium text-primary uppercase">
-                {lockedTab
-                  ? HOUSEKEEPING_VIEW_META[lockedTab]?.title || "Housekeeping"
-                  : "Housekeeping"}
-              </h1>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {lockedTab
-                  ? HOUSEKEEPING_VIEW_META[lockedTab]?.subtitle ||
-                    "Core Module - Administration Manager"
-                  : "Core Module - Administration Manager"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {isFounder ? (
-                <div data-tour="admin-housekeeping-page-unit-scope">
-                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
-                </div>
-              ) : null}
-              <ReportExportButton
-                onClick={() => setShowExportModal(true)}
-                aria-label="Export housekeeping report"
-              />
-              <button
-                type="button"
-                onClick={() => { setBulkUploadMessage(''); setBulkUploadFile(null); setIsBulkUploadModalOpen(true); }}
-                className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                title="Bulk Upload"
-              >
-                <UploadCloud size={16} className="text-blue-500" />
-                <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
-              </button>
-            </div>
-          </div>
+    <>
+      <PageShell>
+          <ModuleHeader
+            tourId="admin-housekeeping-header"
+            icon={ClipboardList}
+            title={lockedTab ? HOUSEKEEPING_VIEW_META[lockedTab]?.title || "Housekeeping" : "Housekeeping"}
+            subtitle={lockedTab ? HOUSEKEEPING_VIEW_META[lockedTab]?.subtitle || "Core Module - Administration Manager" : "Core Module - Administration Manager"}
+            actions={
+              <div className="flex items-center gap-2 flex-wrap">
+                {isFounder ? (
+                  <div data-tour="admin-housekeeping-page-unit-scope">
+                    <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                  </div>
+                ) : null}
+                <ReportExportButton
+                  onClick={() => setShowExportModal(true)}
+                  aria-label="Export housekeeping report"
+                />
+                <button
+                  type="button"
+                  onClick={() => { setBulkUploadMessage(''); setBulkUploadFile(null); setIsBulkUploadModalOpen(true); }}
+                  className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
+                  title="Bulk Upload"
+                >
+                  <UploadCloud size={16} className="text-blue-500" />
+                  <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
+                </button>
+              </div>
+            }
+          />
 
           {errorMessage ? <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-pmedium text-red-700">{errorMessage}</div> : null}
           {bulkUploadMessage ? <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-pmedium text-emerald-700">{bulkUploadMessage}</div> : null}
@@ -1481,83 +1476,67 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
             </div>
           ) : null}
 
-          {/* ── Stat Cards (DESIGN.md: border-l-4 accent per card) ── */}
-          <div data-tour="admin-housekeeping-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {summaryCards.map((card, idx) => {
-              const Icon = card.icon;
-              const borderColors = ['', 'border-l-4 border-l-amber-500', 'border-l-4 border-l-red-500', 'border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500'];
-              const iconClasses = ['bg-slate-50 text-slate-600', 'bg-amber-50 text-amber-600', 'bg-red-50 text-red-600', 'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600'];
-              const labelToneClass = ['text-slate-400', 'text-amber-600', 'text-red-600', 'text-blue-600', 'text-emerald-600'][idx] || 'text-slate-400';
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {/* ── Stat Cards ── */}
+          <MetricCardGrid
+            tourId="admin-housekeeping-summary"
+            columns={4}
+            cards={summaryCards.map((card, idx) => ({
+              label: card.label,
+              value: card.value,
+              note: 'For the currently open view',
+              icon: card.icon,
+              tone: (['slate', 'amber', 'rose', 'blue'] as const)[idx] || 'slate',
+            }))}
+          />
 
           {/* ── Data Panel ── */}
           <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
             {/* ── Panel Header ── */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-center gap-4 bg-slate-50/50">
-              <div data-tour="admin-housekeeping-filters" className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row items-center gap-4 bg-slate-50/50">
+              {activeTab === 'scheduled' || activeTab === 'auto' || activeTab === 'history' || (activeTab === 'staff' && staffSubTab === 'list') ? (
+                <div data-tour="admin-housekeeping-search-wrap" className="relative w-full flex-1 xl:min-w-[180px]">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                  <input
+                    data-tour="admin-housekeeping-search"
+                    type="text"
+                    placeholder={activeTab === 'staff' ? 'Search employees...' : 'Search task or area...'}
+                    className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200/60 rounded-xl text-[13px] font-pmedium text-[#0F172A] outline-none placeholder:text-slate-500 transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 shadow-sm"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                  />
+                </div>
+              ) : <div className="flex-1" />}
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 w-full xl:w-auto">
+              <div data-tour="admin-housekeeping-filters" className="flex flex-wrap items-center gap-2">
                 {activeTab === 'scheduled' ? (
-                  <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                  <FilterSelect aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
                     {['All Status', 'Pending', 'In Progress', 'Completed'].map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        onClick={() => setStatusFilter(status)}
-                        className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium transition-all ${
-                          statusFilter === status
-                            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
-                      >
-                        {status}
-                      </button>
+                      <option key={status} value={status}>{status}</option>
                     ))}
-                  </div>
+                  </FilterSelect>
                 ) : null}
 
                 {activeTab === 'history' ? (
                   <>
-                    <select className="px-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer" value={historyMonth} onChange={(event) => setHistoryMonth(event.target.value)}>
+                    <FilterSelect aria-label="Filter by month" value={historyMonth} onChange={(event) => setHistoryMonth(event.target.value)}>
                       {MONTHS.map((m) => <option key={m}>{m}</option>)}
-                    </select>
-                    <select className="px-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[11px] font-pmedium text-slate-700 outline-none cursor-pointer" value={historyYear} onChange={(event) => setHistoryYear(event.target.value)}>
+                    </FilterSelect>
+                    <FilterSelect aria-label="Filter by year" value={historyYear} onChange={(event) => setHistoryYear(event.target.value)}>
                       {YEARS.map((y) => <option key={y}>{y}</option>)}
-                    </select>
+                    </FilterSelect>
                   </>
                 ) : null}
 
                 {activeTab === 'staff' && staffSubTab === 'list' ? (
-                  <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                  <FilterSelect aria-label="Filter by status" value={employeeStatusFilter} onChange={(event) => setEmployeeStatusFilter(event.target.value)}>
                     {[{ key: 'all', label: 'All' }, { key: 'active', label: 'Active' }, { key: 'inactive', label: 'Inactive' }].map((pill) => (
-                      <button
-                        key={pill.key}
-                        type="button"
-                        onClick={() => setEmployeeStatusFilter(pill.key)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-all ${
-                          employeeStatusFilter === pill.key
-                            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
-                      >
-                        {pill.label}
-                      </button>
+                      <option key={pill.key} value={pill.key}>{pill.label}</option>
                     ))}
-                  </div>
+                  </FilterSelect>
                 ) : null}
 
                 {activeTab === 'staff' && staffSubTab === 'attendance' ? (
-                  <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                  <FilterSelect aria-label="Filter by attendance status" value={attendanceStatusFilter} onChange={(event) => setAttendanceStatusFilter(event.target.value)}>
                     {[
                       { key: 'all', label: 'All' },
                       { key: 'checked_in', label: 'Checked In' },
@@ -1565,83 +1544,36 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
                       { key: 'completed', label: 'Completed' },
                       { key: 'not_started', label: 'Not Started' },
                     ].map((pill) => (
-                      <button
-                        key={pill.key}
-                        type="button"
-                        onClick={() => setAttendanceStatusFilter(pill.key)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-all ${
-                          attendanceStatusFilter === pill.key
-                            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
-                      >
-                        {pill.label}
-                      </button>
+                      <option key={pill.key} value={pill.key}>{pill.label}</option>
                     ))}
-                  </div>
+                  </FilterSelect>
                 ) : null}
 
                 {activeTab === 'staff' && staffSubTab === 'leave' ? (
-                  <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                  <FilterSelect aria-label="Filter by leave status" value={leaveStatusFilter} onChange={(event) => setLeaveStatusFilter(event.target.value)}>
                     {[
                       { key: 'all', label: 'All' },
                       { key: 'pending', label: 'Pending' },
                       { key: 'approved', label: 'Approved' },
                       { key: 'rejected', label: 'Rejected' },
                     ].map((pill) => (
-                      <button
-                        key={pill.key}
-                        type="button"
-                        onClick={() => setLeaveStatusFilter(pill.key)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-all ${
-                          leaveStatusFilter === pill.key
-                            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
-                      >
-                        {pill.label}
-                      </button>
+                      <option key={pill.key} value={pill.key}>{pill.label}</option>
                     ))}
-                  </div>
+                  </FilterSelect>
                 ) : null}
 
                 {activeTab === 'auto' ? (
-                  <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                  <FilterSelect aria-label="Filter by assignment status" value={bookingTaskFilter} onChange={(event) => setBookingTaskFilter(event.target.value)}>
                     {[
                       { key: 'all', label: 'All' },
                       { key: 'unassigned', label: 'Needs Assignment' },
                       { key: 'assigned', label: 'Assigned' },
                     ].map((pill) => (
-                      <button
-                        key={pill.key}
-                        type="button"
-                        onClick={() => setBookingTaskFilter(pill.key)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-all ${
-                          bookingTaskFilter === pill.key
-                            ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                            : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                        }`}
-                      >
-                        {pill.label}
-                      </button>
+                      <option key={pill.key} value={pill.key}>{pill.label}</option>
                     ))}
-                  </div>
+                  </FilterSelect>
                 ) : null}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {activeTab === 'scheduled' || activeTab === 'auto' || activeTab === 'history' || (activeTab === 'staff' && staffSubTab === 'list') ? (
-                  <div data-tour="admin-housekeeping-search-wrap" className="relative w-full xl:w-64 shrink-0">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                    <input
-                      data-tour="admin-housekeeping-search"
-                      type="text"
-                      placeholder={activeTab === 'staff' ? 'Search employees...' : 'Search task or area...'}
-                      className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200/60 rounded-xl text-[13px] font-pmedium text-[#0F172A] outline-none placeholder:text-slate-500 transition-all focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 shadow-sm"
-                      value={searchQuery}
-                      onChange={(event) => setSearchQuery(event.target.value)}
-                    />
-                  </div>
-                ) : null}
                 {activeTab === 'scheduled' ? (
                   <button
                     onClick={() => { setEditingTask(null); setTaskForm(taskFormState()); setTaskFormError(''); setIsTaskModalOpen(true); }}
@@ -1749,8 +1681,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
               isPerformanceLoading ? <HousekeepingSkeleton /> : <PerformanceTab rows={performance} />
             ) : null}
           </div>
-          </div>
-        </PageFrame>
+      </PageShell>
 
         {/* -- Task Modal --------------------------------------------------- */}
         {isTaskModalOpen ? (
@@ -2276,7 +2207,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
           defaultDataWindow="Monthly"
           onExport={handleExportReport}
         />
-      </div>
+    </>
   );
 }
 
@@ -2293,83 +2224,91 @@ function TaskInfoRow({ label, value }: { label: string; value?: string | number 
 
 function TasksTable({ tasks, onView, onEdit, onCancel, onChangeStatus, emptyText }: TasksTableProps) {
   return (
-    <div className="flex-1 overflow-x-auto">
-      <table data-tour="admin-housekeeping-scheduled-table" className="w-full min-w-[1120px] text-left font-pmedium">
-        <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-          <tr>
-            <th className="px-5 py-4">Task Name & ID</th>
-            <th className="px-5 py-4">Location</th>
-            <th className="px-5 py-4">Floor / Wing</th>
-            <th className="px-5 py-4">Assigned To</th>
-            <th className="px-5 py-4">Start Time</th>
-            <th className="px-5 py-4 text-center">Status</th>
-            <th className="px-5 py-4 text-center w-28">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100/60">
-          {tasks.map((task) => (
-            <tr key={task.id} className="group transition-colors hover:bg-slate-50/50">
-              <td className="px-5 py-4">
-                <div className="text-xs font-pmedium text-slate-900">{task.taskName}</div>
-                <div className="mt-0.5 text-[10px] font-pmedium text-slate-400">{task.taskCode}</div>
-              </td>
-              <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{task.location || task.area || 'General'}</td>
-              <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">
-                {task.floor || 'Any'}
-                {task.wing ? ` / ${task.wing}` : ''}
-              </td>
-              <td className="px-5 py-4">
-                <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                  <UserCheck size={14} className="text-slate-400" />{task.assignedTo || 'Unassigned'}
-                </div>
-              </td>
-              <td className="px-5 py-4">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-pmedium text-slate-600">
-                  <Clock size={12} /> {task.startTaskTime ? formatTime12h(task.startTaskTime) : task.timeSlotLabel ? formatTime12h(task.timeSlotLabel) : 'Anytime'}
+    <DataTable
+      compact
+      tableTourId="admin-housekeeping-scheduled-table"
+      rows={tasks}
+      rowKey={(task) => task.id || task.taskCode || ''}
+      emptyText={emptyText}
+      columns={[
+        {
+          key: 'task',
+          header: 'Task Name & ID',
+          render: (task) => (
+            <>
+              <div className="text-xs font-pmedium text-slate-900">{task.taskName}</div>
+              <div className="mt-0.5 text-[10px] font-pmedium text-slate-400">{task.taskCode}</div>
+            </>
+          ),
+        },
+        { key: 'location', header: 'Location', render: (task) => <span className="text-[11px] font-pmedium text-slate-600">{task.location || task.area || 'General'}</span> },
+        {
+          key: 'floorWing',
+          header: 'Floor / Wing',
+          render: (task) => (
+            <span className="text-[11px] font-pmedium text-slate-600">
+              {task.floor || 'Any'}
+              {task.wing ? ` / ${task.wing}` : ''}
+            </span>
+          ),
+        },
+        {
+          key: 'assignedTo',
+          header: 'Assigned To',
+          render: (task) => (
+            <div className="flex items-center gap-2 font-pmedium text-slate-900">
+              <UserCheck size={14} className="text-slate-400" />{task.assignedTo || 'Unassigned'}
+            </div>
+          ),
+        },
+        {
+          key: 'startTime',
+          header: 'Start Time',
+          render: (task) => (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-pmedium text-slate-600">
+              <Clock size={12} /> {task.startTaskTime ? formatTime12h(task.startTaskTime) : task.timeSlotLabel ? formatTime12h(task.timeSlotLabel) : 'Anytime'}
+            </span>
+          ),
+        },
+        {
+          key: 'status',
+          header: 'Status',
+          className: 'text-center',
+          render: (task) => (
+            <div className="flex flex-col items-center gap-1">
+              <select
+                value={task.status}
+                onChange={(event) => onChangeStatus(task, event.target.value)}
+                title="Click to change status"
+                className={`cursor-pointer rounded border px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider outline-none ${statusBadge(task.status)}`}
+              >
+                {(SCHEDULED_TASK_STATUSES.includes(task.status || '') ? SCHEDULED_TASK_STATUSES : [task.status || 'Pending', ...SCHEDULED_TASK_STATUSES]).map((status) => (
+                  <option key={status} value={status}>{status}</option>
+                ))}
+              </select>
+              {isTaskOverdue(task) ? (
+                <span className="inline-block rounded px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider border bg-red-50 text-red-600 border-red-200">
+                  Overdue
                 </span>
-              </td>
-              <td className="px-5 py-4 text-center">
-                <div className="flex flex-col items-center gap-1">
-                  <select
-                    value={task.status}
-                    onChange={(event) => onChangeStatus(task, event.target.value)}
-                    title="Click to change status"
-                    className={`cursor-pointer rounded border px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider outline-none ${statusBadge(task.status)}`}
-                  >
-                    {(SCHEDULED_TASK_STATUSES.includes(task.status || '') ? SCHEDULED_TASK_STATUSES : [task.status || 'Pending', ...SCHEDULED_TASK_STATUSES]).map((status) => (
-                      <option key={status} value={status}>{status}</option>
-                    ))}
-                  </select>
-                  {isTaskOverdue(task) ? (
-                    <span className="inline-block rounded px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider border bg-red-50 text-red-600 border-red-200">
-                      Overdue
-                    </span>
-                  ) : null}
-                </div>
-              </td>
-              <td className="px-5 py-4">
-                <div className="flex items-center justify-center gap-1.5">
-                  <button onClick={() => onView(task)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700" title="View">
-                    <Eye size={14} strokeWidth={2.5} />
-                  </button>
-                  <button onClick={() => onEdit(task)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-amber-100 hover:text-amber-700" title="Edit Task">
-                    <Edit size={14} strokeWidth={2.5} />
-                  </button>
-                  <button onClick={() => onCancel(task)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-red-100 hover:text-red-700" title="Cancel Task">
-                    <Trash2 size={14} strokeWidth={2.5} />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-          {tasks.length === 0 ? (
-            <tr>
-              <td colSpan={7} className="py-16 text-center font-pmedium text-slate-400">{emptyText}</td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
+              ) : null}
+            </div>
+          ),
+        },
+      ]}
+      actions={(task) => (
+        <>
+          <button onClick={() => onView(task)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700" title="View">
+            <Eye size={14} strokeWidth={2.5} />
+          </button>
+          <button onClick={() => onEdit(task)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-amber-100 hover:text-amber-700" title="Edit Task">
+            <Edit size={14} strokeWidth={2.5} />
+          </button>
+          <button onClick={() => onCancel(task)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-red-100 hover:text-red-700" title="Cancel Task">
+            <Trash2 size={14} strokeWidth={2.5} />
+          </button>
+        </>
+      )}
+    />
   );
 }
 
@@ -2448,128 +2387,125 @@ function AutoTasks({ tasks, onAssign, onDone, onToggleRequirement }: AutoTasksPr
 
 function HistoryTable({ tasks, month, year, onView }: HistoryTableProps) {
   return (
-    <div className="flex-1 overflow-x-auto">
-      <table data-tour="admin-housekeeping-history-table" className="w-full min-w-[1120px] text-left font-pmedium">
-        <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-          <tr>
-            <th className="px-5 py-4">Task Name & ID</th>
-            <th className="px-5 py-4">Location</th>
-            <th className="px-5 py-4">Floor / Wing</th>
-            <th className="px-5 py-4">Assigned To</th>
-            <th className="px-5 py-4">Start Time</th>
-            <th className="px-5 py-4">End Time</th>
-            <th className="px-5 py-4 text-center">Status</th>
-            <th className="px-5 py-4 text-center w-16">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100/60">
-          {tasks.map((task) => (
-            <tr key={task.id} className="group transition-colors hover:bg-slate-50/50">
-              <td className="px-5 py-4">
-                <div className="text-xs font-pmedium text-slate-900">{task.taskName}</div>
-                <div className="mt-0.5 text-[10px] font-pmedium text-slate-400">{task.taskCode}</div>
-              </td>
-              <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{task.location || task.area || task.roomName || 'General'}</td>
-              <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">
-                {task.floor || 'Any'}
-                {task.wing ? ` / ${task.wing}` : ''}
-              </td>
-              <td className="px-5 py-4">
-                <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                  <UserCheck size={14} className="text-slate-400" />{task.completedBy || task.assignedTo || 'Admin'}
-                </div>
-              </td>
-              <td className="px-5 py-4">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-pmedium text-slate-600">
-                  <Clock size={12} /> {task.startTaskTime ? formatTime12h(task.startTaskTime) : task.timeSlotLabel ? formatTime12h(task.timeSlotLabel) : 'Anytime'}
-                </span>
-              </td>
-              <td className="px-5 py-4 text-[11px] font-pmedium text-blue-600">{formatHistoryDateTime(task.completedAt)}</td>
-              <td className="px-5 py-4 text-center">
-                <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider text-green-600 whitespace-nowrap">
-                  <Check size={12} /> Done
-                </span>
-              </td>
-              <td className="px-5 py-4 text-center">
-                <button onClick={() => onView(task)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700" title="View">
-                  <Eye size={14} strokeWidth={2.5} />
-                </button>
-              </td>
-            </tr>
-          ))}
-          {tasks.length === 0 ? (
-            <tr>
-              <td colSpan={8} className="py-16 text-center font-pmedium text-slate-400">No historical data found for {month} {year}.</td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      compact
+      tableTourId="admin-housekeeping-history-table"
+      rows={tasks}
+      rowKey={(task) => task.id || task.taskCode || ''}
+      emptyText={`No historical data found for ${month} ${year}.`}
+      columns={[
+        {
+          key: 'task',
+          header: 'Task Name & ID',
+          render: (task) => (
+            <>
+              <div className="text-xs font-pmedium text-slate-900">{task.taskName}</div>
+              <div className="mt-0.5 text-[10px] font-pmedium text-slate-400">{task.taskCode}</div>
+            </>
+          ),
+        },
+        { key: 'location', header: 'Location', render: (task) => <span className="text-[11px] font-pmedium text-slate-600">{task.location || task.area || task.roomName || 'General'}</span> },
+        {
+          key: 'floorWing',
+          header: 'Floor / Wing',
+          render: (task) => (
+            <span className="text-[11px] font-pmedium text-slate-600">
+              {task.floor || 'Any'}
+              {task.wing ? ` / ${task.wing}` : ''}
+            </span>
+          ),
+        },
+        {
+          key: 'assignedTo',
+          header: 'Assigned To',
+          render: (task) => (
+            <div className="flex items-center gap-2 font-pmedium text-slate-900">
+              <UserCheck size={14} className="text-slate-400" />{task.completedBy || task.assignedTo || 'Admin'}
+            </div>
+          ),
+        },
+        {
+          key: 'startTime',
+          header: 'Start Time',
+          render: (task) => (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-pmedium text-slate-600">
+              <Clock size={12} /> {task.startTaskTime ? formatTime12h(task.startTaskTime) : task.timeSlotLabel ? formatTime12h(task.timeSlotLabel) : 'Anytime'}
+            </span>
+          ),
+        },
+        { key: 'endTime', header: 'End Time', render: (task) => <span className="text-[11px] font-pmedium text-blue-600">{formatHistoryDateTime(task.completedAt)}</span> },
+        {
+          key: 'status',
+          header: 'Status',
+          className: 'text-center',
+          render: () => (
+            <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider text-green-600 whitespace-nowrap">
+              <Check size={12} /> Done
+            </span>
+          ),
+        },
+      ]}
+      actions={(task) => (
+        <button onClick={() => onView(task)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700" title="View">
+          <Eye size={14} strokeWidth={2.5} />
+        </button>
+      )}
+    />
   );
 }
 
 function EmployeeListTab({ employees, onView, onEdit }: EmployeeListTabProps) {
   return (
-    <div data-tour="admin-housekeeping-staff-list" className="flex-1 overflow-y-auto">
-      {/* <div className="border-b border-slate-100/60 bg-slate-50/50 px-5 py-3">
-        <span className="inline-flex items-center rounded-lg bg-[#2563EB] px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-white">Employee List</span>
-        <span className="ml-2 text-[10px] font-pmedium text-slate-400">Onboarded via HR &middot; Administration &middot; Housekeeping</span>
-      </div> */}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[1000px] text-left font-pmedium">
-          <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-            <tr>
-              <th className="px-5 py-4">Name</th>
-              <th className="px-5 py-4">Employee ID</th>
-              <th className="px-5 py-4">Job Title / Code</th>
-              <th className="px-5 py-4">Department</th>
-              <th className="px-5 py-4">Phone</th>
-              <th className="px-5 py-4 text-center">Status</th>
-              <th className="px-5 py-4 text-center w-24">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100/60">
-            {employees.map((employee) => (
-              <tr key={employee.id} className="group transition-colors hover:bg-slate-50/50">
-                <td className="px-5 py-4">
-                  <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                    <UserCheck size={14} className="text-slate-400" />{employee.fullName}
-                  </div>
-                </td>
-                <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{employee.employeeId || '-'}</td>
-                <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">
-                  {employee.jobTitle || 'Housekeeping'}{employee.jobCode ? ` (${employee.jobCode})` : ''}
-                </td>
-                <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{employee.department || (employee.departments || [])[0] || 'Administration'}</td>
-                <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{employee.phone || 'No phone'}</td>
-                <td className="px-5 py-4 text-center">
-                  <span className="inline-block rounded px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider border bg-emerald-50 text-emerald-600 border-emerald-200">
-                    {employee.status || 'active'}
-                  </span>
-                </td>
-                <td className="px-5 py-4">
-                  <div className="flex items-center justify-center gap-1.5">
-                    <button onClick={() => onView(employee)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700" title="View">
-                      <Eye size={14} strokeWidth={2.5} />
-                    </button>
-                    <button onClick={() => onEdit(employee)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-amber-100 hover:text-amber-700" title="Edit">
-                      <Edit size={14} strokeWidth={2.5} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {employees.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="py-16 text-center font-pmedium text-slate-400">
-                  No housekeeping employees yet. Onboard one from HR &rarr; Employee Management with Job Role = Housekeeping.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <DataTable
+      compact
+      tableTourId="admin-housekeeping-staff-list"
+      rows={employees}
+      rowKey={(employee) => employee.id || employee.employeeId || ''}
+      emptyText="No housekeeping employees yet. Onboard one from HR → Employee Management with Job Role = Housekeeping."
+      columns={[
+        {
+          key: 'name',
+          header: 'Name',
+          render: (employee) => (
+            <div className="flex items-center gap-2 font-pmedium text-slate-900">
+              <UserCheck size={14} className="text-slate-400" />{employee.fullName}
+            </div>
+          ),
+        },
+        { key: 'employeeId', header: 'Employee ID', render: (employee) => <span className="text-[11px] font-pmedium text-slate-600">{employee.employeeId || '-'}</span> },
+        {
+          key: 'jobTitle',
+          header: 'Job Title / Code',
+          render: (employee) => (
+            <span className="text-[11px] font-pmedium text-slate-600">
+              {employee.jobTitle || 'Housekeeping'}{employee.jobCode ? ` (${employee.jobCode})` : ''}
+            </span>
+          ),
+        },
+        { key: 'department', header: 'Department', render: (employee) => <span className="text-[11px] font-pmedium text-slate-600">{employee.department || (employee.departments || [])[0] || 'Administration'}</span> },
+        { key: 'phone', header: 'Phone', render: (employee) => <span className="text-[11px] font-pmedium text-slate-600">{employee.phone || 'No phone'}</span> },
+        {
+          key: 'status',
+          header: 'Status',
+          className: 'text-center',
+          render: (employee) => (
+            <span className="inline-block rounded px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider border bg-emerald-50 text-emerald-600 border-emerald-200">
+              {employee.status || 'active'}
+            </span>
+          ),
+        },
+      ]}
+      actions={(employee) => (
+        <>
+          <button onClick={() => onView(employee)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700" title="View">
+            <Eye size={14} strokeWidth={2.5} />
+          </button>
+          <button onClick={() => onEdit(employee)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-amber-100 hover:text-amber-700" title="Edit">
+            <Edit size={14} strokeWidth={2.5} />
+          </button>
+        </>
+      )}
+    />
   );
 }
 
@@ -2660,53 +2596,42 @@ function LeaveRequestsTab({
           <h3 className="mb-4 text-xs font-pmedium uppercase tracking-widest text-slate-700">All Leave Requests</h3>
           {isAllLeaveLoading ? (
             <HousekeepingSkeleton />
-          ) : allLeaveRequests.length > 0 ? (
-            <div className="overflow-x-auto rounded-xl border border-slate-100/60">
-              <table className="w-full min-w-[720px] text-left font-pmedium">
-                <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                  <tr>
-                    <th className="px-5 py-4">Employee</th>
-                    <th className="px-5 py-4">Leave Type</th>
-                    <th className="px-5 py-4">Start Date</th>
-                    <th className="px-5 py-4">End Date</th>
-                    <th className="px-5 py-4">Days</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {allLeaveRequests.map((request) => (
-                    <tr key={request.recordId} className="transition-colors hover:bg-slate-50/50">
-                      <td className="px-5 py-4 text-xs font-pmedium text-slate-900">{request.employeeName}</td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.leaveType}</td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.startDate}</td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.endDate}</td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.days}</td>
-                      <td className="px-5 py-4">
-                        <span className={`inline-block rounded px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider border ${
-                          request.status === 'approved' ? 'bg-green-50 text-green-600 border-green-200'
-                            : request.status === 'rejected' ? 'bg-red-50 text-red-600 border-red-200'
-                            : 'bg-amber-50 text-amber-600 border-amber-200'
-                        }`}>
-                          {request.status}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => onViewLeaveRequest(request)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 hover:bg-slate-50"
-                        >
-                          <Eye size={12} /> View
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           ) : (
-            <p className="text-xs font-pmedium text-slate-400">No leave requests match this filter.</p>
+            <DataTable
+              compact
+              rows={allLeaveRequests}
+              rowKey={(request) => request.recordId || ''}
+              emptyText="No leave requests match this filter."
+              columns={[
+                { key: 'employee', header: 'Employee', render: (request) => <span className="text-xs font-pmedium text-slate-900">{request.employeeName}</span> },
+                { key: 'leaveType', header: 'Leave Type', render: (request) => <span className="text-[11px] font-pmedium text-slate-600">{request.leaveType}</span> },
+                { key: 'startDate', header: 'Start Date', render: (request) => <span className="text-[11px] font-pmedium text-slate-600">{request.startDate}</span> },
+                { key: 'endDate', header: 'End Date', render: (request) => <span className="text-[11px] font-pmedium text-slate-600">{request.endDate}</span> },
+                { key: 'days', header: 'Days', render: (request) => <span className="text-[11px] font-pmedium text-slate-600">{request.days}</span> },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (request) => (
+                    <span className={`inline-block rounded px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider border ${
+                      request.status === 'approved' ? 'bg-green-50 text-green-600 border-green-200'
+                        : request.status === 'rejected' ? 'bg-red-50 text-red-600 border-red-200'
+                        : 'bg-amber-50 text-amber-600 border-amber-200'
+                    }`}>
+                      {request.status}
+                    </span>
+                  ),
+                },
+              ]}
+              actions={(request) => (
+                <button
+                  type="button"
+                  onClick={() => onViewLeaveRequest(request)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 hover:bg-slate-50"
+                >
+                  <Eye size={12} /> View
+                </button>
+              )}
+            />
           )}
         </div>
 
@@ -3016,49 +2941,47 @@ function AttendanceMonthModal({
 
 function PerformanceTab({ rows }: PerformanceTabProps) {
   return (
-    <div data-tour="admin-housekeeping-performance-table" className="flex-1 overflow-x-auto p-2">
-      <table className="w-full min-w-[900px] text-left font-pmedium">
-        <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-          <tr>
-            <th className="px-5 py-4">Staff Member</th>
-            <th className="px-5 py-4 text-center">Assigned</th>
-            <th className="px-5 py-4 text-center">Completed</th>
-            <th className="px-5 py-4 text-center">Completion Rate</th>
-            <th className="px-5 py-4 text-center">On-Time Rate</th>
-            <th className="px-5 py-4 text-center">Pending</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100/60">
-          {rows.map((row) => (
-            <tr key={row.staffId} className="transition-colors hover:bg-slate-50/50">
-              <td className="px-5 py-4">
-                <div className="flex items-center gap-2 text-slate-900">
-                  <UserCheck size={14} className="text-slate-400" />{row.fullName}
-                </div>
-              </td>
-              <td className="px-5 py-4 text-center text-slate-700">{row.tasksAssigned}</td>
-              <td className="px-5 py-4 text-center text-slate-700">{row.tasksCompleted}</td>
-              <td className="px-5 py-4 text-center">
-                <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-pmedium text-blue-700">
-                  <TrendingUp size={11} />{row.completionRate}%
-                </span>
-              </td>
-              <td className="px-5 py-4 text-center">
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-pmedium text-emerald-700">
-                  <BarChart3 size={11} />{row.onTimeRate}%
-                </span>
-              </td>
-              <td className="px-5 py-4 text-center text-amber-600">{row.pendingCount}</td>
-            </tr>
-          ))}
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={6} className="py-16 text-center font-pmedium text-slate-400">No performance data yet.</td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      compact
+      tableTourId="admin-housekeeping-performance-table"
+      rows={rows}
+      rowKey={(row) => row.staffId || ''}
+      emptyText="No performance data yet."
+      columns={[
+        {
+          key: 'staff',
+          header: 'Staff Member',
+          render: (row) => (
+            <div className="flex items-center gap-2 text-slate-900">
+              <UserCheck size={14} className="text-slate-400" />{row.fullName}
+            </div>
+          ),
+        },
+        { key: 'assigned', header: 'Assigned', className: 'text-center', render: (row) => <span className="text-slate-700">{row.tasksAssigned}</span> },
+        { key: 'completed', header: 'Completed', className: 'text-center', render: (row) => <span className="text-slate-700">{row.tasksCompleted}</span> },
+        {
+          key: 'completionRate',
+          header: 'Completion Rate',
+          className: 'text-center',
+          render: (row) => (
+            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-pmedium text-blue-700">
+              <TrendingUp size={11} />{row.completionRate}%
+            </span>
+          ),
+        },
+        {
+          key: 'onTimeRate',
+          header: 'On-Time Rate',
+          className: 'text-center',
+          render: (row) => (
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-pmedium text-emerald-700">
+              <BarChart3 size={11} />{row.onTimeRate}%
+            </span>
+          ),
+        },
+        { key: 'pending', header: 'Pending', className: 'text-center', render: (row) => <span className="text-amber-600">{row.pendingCount}</span> },
+      ]}
+    />
   );
 }
 

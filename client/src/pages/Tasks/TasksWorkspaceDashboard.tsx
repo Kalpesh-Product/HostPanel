@@ -382,6 +382,7 @@ export default function TasksWorkspaceDashboard() {
           description="Live workload, progress, priority, overdue tasks, and assignment coverage for your current role."
           tags={["Workload", "Progress", "Priorities", "Assignments"]}
         />
+      </div>
 
       {loadError && !isLoading ? (
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
@@ -601,7 +602,6 @@ export default function TasksWorkspaceDashboard() {
           </SectionCard>
         </>
       ) : null}
-      </div>
     </PageShell>
   );
 }

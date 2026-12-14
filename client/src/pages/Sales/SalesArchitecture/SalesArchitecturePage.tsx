@@ -2364,7 +2364,7 @@ export default function SalesArchitecturePage({
   };
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
+    <div data-active-tab={activeTab} className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
         <PageShell>
           <ModuleHeader

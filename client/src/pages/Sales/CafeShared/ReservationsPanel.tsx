@@ -249,7 +249,7 @@ export default function ReservationsPanel({
             </div>
           </div>
           {allowCreate && (
-            <button type="button" onClick={() => setShowCreate(true)} className={PRIMARY_BUTTON}>
+            <button data-tour="cafe-orders-reservations-create" type="button" onClick={() => setShowCreate(true)} className={PRIMARY_BUTTON}>
               <Plus size={14} /> New Reservation
             </button>
           )}
