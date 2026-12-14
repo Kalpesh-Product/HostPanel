@@ -63,6 +63,16 @@ const fetchLeadLimitsFromMasterPanel = async () => {
 const leadLimitForPlan = (limits, plan) =>
   Object.prototype.hasOwnProperty.call(limits, plan) ? limits[plan] : limits.basic;
 
+// Basic website enquiries are lead tracking only, regardless of vertical.
+const isBasicWebsiteInquiry = async (lead, workspaceId) => {
+  if (sanitizeValue(lead.source).toLowerCase() === "nomad" ||
+      sanitizeValue(lead.source).toLowerCase() === "nomads") return false;
+  const companyId = await resolveCompanyIdFromWorkspace(workspaceId);
+  const subscription = await WorkspaceSubscription.findOne({ companyId, workspaceId })
+    .select("plan").lean().exec();
+  return ["basic", "static-free"].includes(subscription?.plan || "basic");
+};
+
 const sanitizeValue = (value) => String(value || "").trim();
 const NOMADS_API_BASE_URL = sanitizeValue(
   process.env.NOMADS_API_BASE_URL ||
@@ -2278,6 +2288,9 @@ export const previewLeadPayment = async (req, res, next) => {
         .status(403)
         .json({ message: "Lead does not belong to this HostPanel workspace" });
     }
+    if (await isBasicWebsiteInquiry(lead, hostWorkspaceId)) {
+      return res.status(403).json({ message: "Basic plan website enquiries do not require payment." });
+    }
     const payment = await computeLeadPayment(lead);
 
     // Read-only availability check — same conflict query finalize-booking
@@ -2710,6 +2723,18 @@ export const updateLeads = async (req, res, next) => {
       }
 
       if (typeof comment === "string") localLead.comment = comment;
+
+      if (await isBasicWebsiteInquiry(localLead, hostWorkspaceId)) {
+        if (normalizedHostStatus !== "Accepted") {
+          return res.status(400).json({ message: "Basic website leads support Pending, Accepted and Closed only." });
+        }
+        localLead.hostPanelStatus = "Accepted";
+        localLead.hostPanelStatusUpdatedAt = new Date();
+        localLead.paymentStatus = "Not Required";
+        await localLead.save();
+        await syncHostPanelStatusToNomads(leadId, hostWorkspaceId, "Accepted");
+        return res.status(200).json({ message: "Lead accepted. No payment is required.", lead: localLead.toObject() });
+      }
 
       if (normalizedHostStatus === "Accepted") {
         // Cafe table reservation — free unless the host configured an advance
