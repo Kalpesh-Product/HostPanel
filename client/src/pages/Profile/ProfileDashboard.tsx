@@ -13,9 +13,10 @@ import {
   UserRound,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import DashboardModuleCard from "../../components/DashboardModuleCard";
-import { getModuleGridClass, MODULE_CARD_ITEM_CLASS } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "../../components/page/PageShell";
+import HeroBanner from "../../components/page/HeroBanner";
+import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
+import ModuleGridSection, { type ModuleGridItem } from "../../components/page/ModuleGridSection";
 import profileDashboardBanner from "../../assets/profile-dashboard-banner.png";
 import useAuth from "../../hooks/useAuth";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
@@ -23,9 +24,7 @@ import useDashboardAccess from "../../hooks/useDashboardAccess";
 import { getAssets } from "../../services/assets";
 import { getMyPayslips } from "../../services/finance";
 import {
-  DashboardBanner,
   DashboardSection,
-  DashboardStatTile,
 } from "../Administration/AdministrationModuleDashboardShared";
 import { getProfileTabItemsForPlan, type ProfileTabId } from "./profileAccess";
 
@@ -209,117 +208,128 @@ export default function ProfileDashboard() {
     };
   }, [axiosPrivate, displayName, hasCustomProfileModules, userId]);
 
-  const renderModules = (items: typeof modules) => (
-    <div className={getModuleGridClass()}>
-      {items.map((item) => {
-        const Icon = ICONS[item.id];
-        return (
-          <div key={item.id} className={MODULE_CARD_ITEM_CLASS}>
-            <DashboardModuleCard
-              icon={<Icon size={19} />}
-              title={item.label}
-              route={item.route}
-              description={MODULE_COPY[item.id]}
-              color={MODULE_COLORS[item.id]}
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
+  const moduleItems = (items: typeof modules): ModuleGridItem[] =>
+    items.map((item) => {
+      const Icon = ICONS[item.id];
+      return {
+        icon: <Icon size={19} />,
+        title: item.label,
+        route: item.route,
+        description: MODULE_COPY[item.id],
+        color: MODULE_COLORS[item.id],
+        state: { fromSection: "profile-dashboard", moduleTitle: item.label },
+      };
+    });
+
+  const profileMetricCards: MetricCard[] = [
+    {
+      icon: UserRound,
+      label: "My Profile",
+      value: `${profileReadiness}%`,
+      note: `${completedFields} of ${profileFields.length} essential details ready`,
+      badge: profileReadiness === 100 ? "Complete" : "Review",
+      progress: profileReadiness,
+      tone: "blue",
+    },
+    {
+      icon: Building2,
+      label: "Unit Profile",
+      value: workspaceLabel,
+      note: "Identity, branding and unit details",
+      badge: "Current unit",
+      progress: workspaceLabel === "Current unit" ? 0 : 100,
+      tone: "cyan",
+    },
+    {
+      icon: KeyRound,
+      label: "Password Security",
+      value: "Available",
+      note: "Password and credential controls",
+      badge: "Secure",
+      progress: 100,
+      tone: "violet",
+    },
+    {
+      icon: CreditCard,
+      label: "Plan & Billing",
+      value: titleCase(normalizedPlan),
+      note: "Plan, billing cycle and renewal details",
+      badge: "Active plan",
+      progress: 100,
+      tone: "emerald",
+    },
+  ];
+
+  const selfServiceMetricCards: MetricCard[] = [
+    {
+      icon: PackageCheck,
+      label: "Assigned Assets",
+      value: isCustomSummaryLoading ? "..." : (customSummary.assignedAssets ?? "—"),
+      note: "Asset units currently assigned to you",
+      badge: "Assigned",
+      progress: customSummary.assignedAssets ? 100 : 0,
+      tone: "amber",
+    },
+    {
+      icon: BadgeIndianRupee,
+      label: "Payslips",
+      value: isCustomSummaryLoading ? "..." : (customSummary.payslips ?? "—"),
+      note: "Salary statements available in your profile",
+      badge: "Available",
+      progress: customSummary.payslips ? 100 : 0,
+      tone: "emerald",
+    },
+    {
+      icon: LogOut,
+      label: "Resignation Requests",
+      value: isCustomSummaryLoading ? "..." : (customSummary.activeResignations ?? "—"),
+      note: "Requests currently under review",
+      badge: customSummary.activeResignations ? "In review" : "None",
+      progress: customSummary.activeResignations ? 100 : 0,
+      tone: "rose",
+    },
+  ];
 
   return (
-    <div className="min-h-full font-pmedium text-[12px] text-slate-900">
-      <PageFrame>
-        <DashboardBanner
-          title="Profile"
+    <PageShell>
+        <HeroBanner
+          tourId="profile-hub-banner"
+          image={profileDashboardBanner}
+          titlePrimary="Profile"
+          titleAccent="Dashboard"
           description="A single view of your identity, unit access, account security, billing, and employee self-service modules."
           tags={["Personal Details", "Unit Access", "Security", "Plan & Billing"]}
-          image={profileDashboardBanner}
-          moduleCount={modules.length}
-          dataTour="profile-hub-banner"
         />
 
         {isLoading ? (
-          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />
+              <div key={index} className="h-[112px] animate-pulse rounded-2xl bg-slate-100" />
             ))}
           </div>
         ) : (
-          <div data-tour="profile-hub-stats" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DashboardStatTile
-              icon={<UserRound size={20} />}
-              label="My Profile"
-              value={`${profileReadiness}%`}
-              sub={`${completedFields} of ${profileFields.length} essential details ready`}
-              tone="blue"
-            />
-            <DashboardStatTile
-              icon={<Building2 size={20} />}
-              label="Unit Profile"
-              value={workspaceLabel}
-              sub="Identity, branding and unit details"
-              tone="cyan"
-            />
-            <DashboardStatTile
-              icon={<KeyRound size={20} />}
-              label="Password Security"
-              value="Available"
-              sub="Password and credential controls"
-              tone="violet"
-            />
-            <DashboardStatTile
-              icon={<CreditCard size={20} />}
-              label="Plan & Billing"
-              value={titleCase(normalizedPlan)}
-              sub="Plan, billing cycle and renewal details"
-              tone="green"
-            />
-          </div>
+          <MetricCardGrid tourId="profile-hub-stats" columns={4} cards={profileMetricCards} />
         )}
 
         {hasCustomProfileModules ? (
-          <div data-tour="profile-hub-self-service" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <DashboardStatTile
-              icon={<PackageCheck size={20} />}
-              label="Assigned Assets"
-              value={isCustomSummaryLoading ? "..." : (customSummary.assignedAssets ?? "—")}
-              sub="Asset units currently assigned to you"
-              tone="amber"
-            />
-            <DashboardStatTile
-              icon={<BadgeIndianRupee size={20} />}
-              label="Payslips"
-              value={isCustomSummaryLoading ? "..." : (customSummary.payslips ?? "—")}
-              sub="Salary statements available in your profile"
-              tone="green"
-            />
-            <DashboardStatTile
-              icon={<LogOut size={20} />}
-              label="Resignation Requests"
-              value={isCustomSummaryLoading ? "..." : (customSummary.activeResignations ?? "—")}
-              sub="Requests currently under review"
-              tone="rose"
-            />
-          </div>
+          <MetricCardGrid tourId="profile-hub-self-service" columns={3} cards={selfServiceMetricCards} />
         ) : null}
 
-        <div data-tour="profile-hub-modules" className="mb-6">
-          <p className="text-sm font-pmedium text-slate-900">Profile modules</p>
-          <p className="mt-1 text-[10px] text-slate-500">
-            Open the relevant profile module; the existing tabs and workflows remain unchanged.
-          </p>
-          {renderModules(standardModules)}
-        </div>
+        <ModuleGridSection
+          tourId="profile-hub-modules"
+          title="Profile modules"
+          description="Open the relevant profile module; the existing tabs and workflows remain unchanged."
+          items={moduleItems(standardModules)}
+        />
 
         {customModules.length > 0 ? (
-          <div data-tour="profile-hub-custom-modules" className="mb-6 border-t border-slate-100 pt-5">
-            <p className="text-sm font-pmedium text-slate-900">Custom plan modules</p>
-            <p className="mt-1 text-[10px] text-slate-500">
-              Employee self-service records and requests included with the Custom plan.
-            </p>
-            {renderModules(customModules)}
+          <div className="border-t border-slate-100 pt-4">
+            <ModuleGridSection
+              tourId="profile-hub-custom-modules"
+              title="Custom plan modules"
+              description="Employee self-service records and requests included with the Custom plan."
+              items={moduleItems(customModules)}
+            />
           </div>
         ) : null}
 
@@ -348,7 +358,6 @@ export default function ProfileDashboard() {
             <DetailRow icon={<KeyRound size={17} />} label="Password security" value="Password controls available" />
           </DashboardSection>
         </div>
-      </PageFrame>
-    </div>
+    </PageShell>
   );
 }
