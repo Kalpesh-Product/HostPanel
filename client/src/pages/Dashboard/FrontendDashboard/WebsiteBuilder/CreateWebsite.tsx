@@ -186,6 +186,39 @@ const WebsiteBuilderEditorSkeleton = () => {
   );
 };
 
+// Optional contact fields: checked only when filled. The map rule mirrors the
+// server's normalizeMapUrl (websiteTemplateControllers.ts), which otherwise
+// silently blanks a non-Google link on save.
+const GOOGLE_MAPS_EMBED_HOSTS = ["google.com", "www.google.com", "maps.google.com", "google.co.in", "www.google.co.in"];
+const isGoogleMapsEmbedUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return /^https?:$/.test(url.protocol) &&
+      GOOGLE_MAPS_EMBED_HOSTS.includes(url.hostname.toLowerCase()) &&
+      url.pathname.toLowerCase().startsWith("/maps/embed");
+  } catch {
+    return false;
+  }
+};
+const optionalRule = (test: (value: string) => boolean, message: string) => ({
+  validate: (value: unknown) => {
+    const text = String(value ?? "").trim();
+    return !text || test(text) || message;
+  },
+});
+const EMAIL_RULE = optionalRule((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Enter a valid email address");
+const PHONE_RULE = optionalRule((v) => /^[+\d\s()-]{7,20}$/.test(v), "Use 7-20 digits; +, spaces, brackets and - allowed");
+const MAP_URL_RULE = optionalRule(isGoogleMapsEmbedUrl, "Paste the Google Maps embed link (https://www.google.com/maps/embed?...)");
+const FIELD_LABELS: Record<string, string> = {
+  companyName: "Company name",
+  about: "About",
+  websiteEmail: "Email",
+  phone: "Phone",
+  mapUrl: "Map embed URL",
+  testimonials: "Testimonial rating",
+};
+const RATING_RULE = optionalRule((v) => /^[1-5]$/.test(v), "Rating must be a whole number from 1 to 5");
+
 const DEFAULT_PAGE_NAV_ITEMS = [
   "Home",
   "About Us",
@@ -1289,6 +1322,9 @@ const CreateWebsite = () => {
   const draftHydrationReadyRef = useRef(false);
   const lastDraftSnapshotRef = useRef("");
   const pendingDraftSnapshotRef = useRef("");
+  // Last draft that failed to save, so the same content is not re-sent every
+  // 1.2s while the server is down.
+  const failedDraftRef = useRef<{ snapshot: string; at: number }>({ snapshot: "", at: 0 });
   const uploadedDraftFileKeysRef = useRef<Set<string>>(new Set());
   const pendingDraftFileKeysRef = useRef<string[]>([]);
   // Holds the currently-scheduled (not yet fired) autosave timer, so an
@@ -3257,6 +3293,7 @@ const CreateWebsite = () => {
       if (error?.response?.status === 413) {
         draftFileByteBudgetRef.current = 700 * 1024;
       }
+      failedDraftRef.current = { snapshot: pendingDraftSnapshotRef.current, at: Date.now() };
       pendingDraftSnapshotRef.current = "";
       pendingDraftFileKeysRef.current = [];
       draftHasDeferredFilesRef.current = false;
@@ -3282,6 +3319,14 @@ const CreateWebsite = () => {
 
     const snapshot = JSON.stringify(draftData);
     if (snapshot === lastDraftSnapshotRef.current) return;
+
+    // Same content just failed: wait out a 30s back-off instead of retrying at 1.2s.
+    const RETRY_AFTER_FAILURE_MS = 30 * 1000;
+    const failedAgo = Date.now() - failedDraftRef.current.at;
+    const delay =
+      snapshot === failedDraftRef.current.snapshot && failedAgo < RETRY_AFTER_FAILURE_MS
+        ? RETRY_AFTER_FAILURE_MS - failedAgo
+        : 1200;
 
     const timeoutId = window.setTimeout(() => {
       // A save is still running: skip. When it settles, the status change
@@ -3428,7 +3473,7 @@ const CreateWebsite = () => {
       draftSaveInFlightRef.current = true;
       sessionDraftStartedRef.current = true;
       saveWebsiteDraft({ fd, pendingFieldFiles });
-    }, 1200);
+    }, delay);
     draftAutosaveTimeoutRef.current = timeoutId;
 
     return () => window.clearTimeout(timeoutId);
@@ -5397,15 +5442,27 @@ const CreateWebsite = () => {
                       <Controller
                         name="websiteEmail"
                         control={control}
+                        rules={EMAIL_RULE}
                         render={({ field }) => (
-                          <WebsiteFormField field={field} label="Email" />
+                          <WebsiteFormField
+                            field={field}
+                            label="Email"
+                            helperText={errors?.websiteEmail?.message}
+                            error={!!errors.websiteEmail}
+                          />
                         )}
                       />
                       <Controller
                         name="phone"
                         control={control}
+                        rules={PHONE_RULE}
                         render={({ field }) => (
-                          <WebsiteFormField field={field} label="Phone" />
+                          <WebsiteFormField
+                            field={field}
+                            label="Phone"
+                            helperText={errors?.phone?.message}
+                            error={!!errors.phone}
+                          />
                         )}
                       />
                       <Controller
@@ -5423,8 +5480,14 @@ const CreateWebsite = () => {
                       <Controller
                         name="mapUrl"
                         control={control}
+                        rules={MAP_URL_RULE}
                         render={({ field }) => (
-                          <WebsiteFormField field={field} label="Map Embed URL" />
+                          <WebsiteFormField
+                            field={field}
+                            label="Map Embed URL"
+                            helperText={errors?.mapUrl?.message}
+                            error={!!errors.mapUrl}
+                          />
                         )}
                       />
                     </div>
@@ -6270,6 +6333,7 @@ const CreateWebsite = () => {
                         <Controller
                           name={`testimonials.${index}.rating`}
                           control={control}
+                          rules={RATING_RULE}
                           render={({ field }) => (
                             <WebsiteFormField
                               field={field}
@@ -6404,25 +6468,7 @@ const CreateWebsite = () => {
                 <Controller
                   name="mapUrl"
                   control={control}
-                  // rules={{
-                  //   required: "Map URL is required",
-                  //   validate: (val) => {
-                  //     const MAP_EMBED_REGEX =
-                  //       /^https?:\/\/(www\.)?(google\.com|maps\.google\.com)\/maps\/embed(\/v1\/[a-z]+|\?pb=|\/?\?)/i;
-
-                  //     const v = (val || "").trim();
-
-                  //     // If they pasted a full iframe, fail validation (or you can auto-extract)
-                  //     // if (/<\s*iframe/i.test(v)) {
-                  //     //   return 'Paste only the "src" URL from the embed code (not the full <iframe>).';
-                  //     // }
-
-                  //     return (
-                  //       MAP_EMBED_REGEX.test(v) ||
-                  //       "Ewnter a valid Google Maps *embed* URL (e.g. https://www.google.com/maps/embed?pb=...)"
-                  //     );
-                  //   },
-                  // }}
+                  rules={MAP_URL_RULE}
                   render={({ field }) => (
                     <WebsiteFormField
                       field={{
@@ -6451,7 +6497,7 @@ const CreateWebsite = () => {
                 <Controller
                   name="websiteEmail"
                   control={control}
-                  // rules={{ required: "Email is required" }}
+                  rules={EMAIL_RULE}
                   render={({ field }) => (
                     <WebsiteFormField
                       field={field}
@@ -6469,7 +6515,7 @@ const CreateWebsite = () => {
                 <Controller
                   name="phone"
                   control={control}
-                  // rules={{ required: "Phone is required" }}
+                  rules={PHONE_RULE}
                   render={({ field }) => (
                     <WebsiteFormField
                       field={field}
@@ -6870,9 +6916,18 @@ const CreateWebsite = () => {
                   onClick={() => {
                     if (isWebsiteSubmitting || isRedirectingAfterCreate) return;
                     setShowConfirmPopup(false);
-                    void handleSubmit((values, e) => {
-                      submitCreateWebsite(values, e);
-                    })();
+                    void handleSubmit(
+                      (values, e) => {
+                        submitCreateWebsite(values, e);
+                      },
+                      // The invalid field may sit on another page tab, so say which ones.
+                      (formErrors) => {
+                        const fields = Object.keys(formErrors)
+                          .map((key) => FIELD_LABELS[key] || key)
+                          .join(", ");
+                        toast.error(`Fix these fields before publishing: ${fields}`);
+                      },
+                    )();
                   }}
                 >
                 {isWebsiteSubmitting

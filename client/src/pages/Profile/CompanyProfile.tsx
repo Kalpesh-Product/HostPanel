@@ -333,7 +333,7 @@ const { data: userDetails, refetch: refetchProfile } = useQuery({
           label: "Types of Vertical",
           value: Array.isArray(workspace?.businessTypes) ? workspace.businessTypes.join(", ") || "-" : "-",
         },
-        { name: "selectedPlan", label: "Selected Plan", value: workspace?.selectedPlan || "-" },
+        { name: "selectedPlan", label: "Selected Plan", value: workspace?.selectedPlan ? String(workspace.selectedPlan).charAt(0).toUpperCase() + String(workspace.selectedPlan).slice(1) : "-" },
       ];
 
   const selectedPlan = String(workspace?.selectedPlan || dashboardPlan || "basic").toLowerCase();
@@ -744,7 +744,7 @@ const { data: userDetails, refetch: refetchProfile } = useQuery({
         dataTour="company-profile-info"
         action={
           upgradePlanOptions.length > 0 ? (
-            <PrimaryButton title="Upgrade Plan?" handleSubmit={() => setIsUpgradeModalOpen(true)} />
+            <span data-tour="company-profile-upgrade" className="inline-flex"><PrimaryButton title="Upgrade Plan?" handleSubmit={() => setIsUpgradeModalOpen(true)} /></span>
           ) : null
         }
       >

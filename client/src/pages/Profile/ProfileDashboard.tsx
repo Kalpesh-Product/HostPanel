@@ -21,6 +21,7 @@ import profileDashboardBanner from "../../assets/profile-dashboard-banner.png";
 import useAuth from "../../hooks/useAuth";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
+import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import { getAssets } from "../../services/assets";
 import { getMyPayslips } from "../../services/finance";
 import {
@@ -94,6 +95,7 @@ export default function ProfileDashboard() {
   const { auth } = useAuth();
   const axiosPrivate = useAxiosPrivate();
   const { plan, roleBand, departmentNames, isLoading } = useDashboardAccess();
+  const { location: workspaceLocation } = useWorkspacePreferences();
   const user = (auth?.user || {}) as Record<string, any>;
   const normalizedPlan = String(plan || "basic").trim().toLowerCase();
   const displayName =
@@ -104,8 +106,10 @@ export default function ProfileDashboard() {
   const phone = String(user.phone || user.mobile || "").trim() || "Not available";
   const rawRole = user.workspaceMembership?.role || user.role || roleBand || "member";
   const roleLabel = titleCase(String(rawRole).toLowerCase() === "owner" ? "founder" : rawRole);
-  const departmentLabel =
-    departmentNames.length > 0
+  // Founders and super admins cover every department (same wording as My Profile).
+  const departmentLabel = ["owner", "super_admin"].includes(String(roleBand))
+    ? "All Departments"
+    : departmentNames.length > 0
       ? departmentNames.join(", ")
       : titleCase(user.department || user.departmentName || "Not assigned");
   const workspaceLabel = String(
@@ -115,8 +119,9 @@ export default function ProfileDashboard() {
       user.tenantCompanyName ||
       "Current unit",
   ).trim();
+  // The unit's city/state/country from workspace settings (Company Profile's source).
   const locationLabel = String(
-    user.workspace?.location || user.location || user.city || "Not available",
+    workspaceLocation || user.workspace?.location || user.location || user.city || "Not available",
   ).trim();
   const modules = getProfileTabItemsForPlan(normalizedPlan, {
     roleBand,

@@ -698,7 +698,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
         value: Number.isFinite(leadLimit) ? `${Math.max(leadLimit - total, 0)} / ${leadLimit}` : "Unlimited",
         icon: Target,
       },
-      { label: "Yet to Received from WONO", value: formatMoney(invoicedNotReceivedTotal, hostInvoicesCurrency), icon: FileText },
+      { label: "Yet to receive from WoNo", value: formatMoney(invoicedNotReceivedTotal, hostInvoicesCurrency), icon: FileText },
       { label: "Received from WONO", value: formatMoney(receivedFromWonoTotal, hostInvoicesCurrency), icon: Wallet },
     ];
   }, [leads, pageTitle, leadLimit, invoicedNotReceivedTotal, receivedFromWonoTotal, hostInvoicesCurrency, workspaceCurrency]);
@@ -982,7 +982,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                 tone: "violet",
               },
               {
-                label: "Yet to Received from WONO",
+                label: "Yet to receive from WoNo",
                 value: leadStats[4]?.value ?? 0,
                 note: "Invoiced, not settled",
                 icon: FileText,

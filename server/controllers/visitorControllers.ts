@@ -625,12 +625,46 @@ export const listVisitors = async (req, res, next) => {
       unitName: unitNameById.get(toId(visitor?.workspace)) || "",
     }));
 
+    // Opt-in whole-scope counts (the list above is capped at 100 rows).
+    // shortcut: day/month boundaries use the active unit's timezone even for unitScope=all; split per unit if units span timezones.
+    let counts = undefined;
+    if (String(req.query?.includeCounts || "") === "1") {
+      const timeZone = normalizeTimeZone(workspace?.preferences?.timezone);
+      const visitDate = { $ifNull: ["$checkInAt", "$createdAt"] };
+      const since = new Date();
+      since.setMonth(since.getMonth() - 12, 1);
+      const [row] = await VisitorLog.aggregate([
+        { $match: { workspace: { $in: scopedWorkspaceIds } } },
+        {
+          $facet: {
+            total: [{ $count: "n" }],
+            checkedIn: [{ $match: { status: "checked_in" } }, { $count: "n" }],
+            today: [
+              { $match: { $expr: { $eq: [{ $dateToString: { format: "%Y-%m-%d", date: visitDate, timezone: timeZone } }, getZonedDateKey(new Date(), timeZone)] } } },
+              { $count: "n" },
+            ],
+            byMonth: [
+              { $match: { $expr: { $gte: [visitDate, since] } } },
+              { $group: { _id: { $dateToString: { format: "%Y-%m", date: visitDate, timezone: timeZone } }, count: { $sum: 1 } } },
+            ],
+          },
+        },
+      ]);
+      counts = {
+        total: row?.total?.[0]?.n || 0,
+        checkedIn: row?.checkedIn?.[0]?.n || 0,
+        today: row?.today?.[0]?.n || 0,
+        byMonth: Object.fromEntries((row?.byMonth || []).map((m) => [m._id, m.count])),
+      };
+    }
+
     return res.status(200).json({
       message: "Visitor logs loaded successfully.",
       data: {
         activeModule: "standard",
         visitors: formatted,
         summary: buildSummary(formatted),
+        ...(counts ? { counts } : {}),
       },
     });
   } catch (error) {

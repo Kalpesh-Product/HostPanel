@@ -754,9 +754,12 @@ const MODULE_STAT_PROVIDERS: Record<string, ProviderFn> = {
     };
   },
 
-  "organization-management": async ({ objectId, stringId, since30 }) => {
+  "organization-management": async ({ objectId, stringId, since30, enabledIds }) => {
     const memberBase = { workspace: objectId, isActive: true };
-    const deptBase = { workspaceId: objectId };
+    // Departments is its own tab (locked on Basic); don't count it when the
+    // unit can't open it. A never-matching filter keeps the Promise.all shape.
+    const departmentsEnabled = !enabledIds || enabledIds.has("org_tab_departments");
+    const deptBase = departmentsEnabled ? { workspaceId: objectId } : { _id: null };
     const logBase = { workspaceId: stringId, module: "Organization", success: true };
     const [members, departments, recentMembers, recentDepartments, notActive, monthlyMembers, monthlyDepartments, pendingInvites, invites30, accessChanges30, roleChanges30, transfers30] =
       await Promise.all([
@@ -766,7 +769,7 @@ const MODULE_STAT_PROVIDERS: Record<string, ProviderFn> = {
         safeCount(Department, { ...deptBase, createdAt: { $gte: since30 } }),
         safeCount(WorkspaceMember, { workspace: objectId, status: { $ne: "active" } }),
         monthlySeries(WorkspaceMember, "workspace", objectId),
-        monthlySeries(Department, "workspaceId", objectId),
+        monthlySeries(Department, "workspaceId", objectId, departmentsEnabled ? {} : { _id: null }),
         safeCount(MemberInvite, { workspaceId: objectId, contextType: "workspace", status: "pending" }),
         safeCount(HostActivityLog, { ...logBase, action: "invite", createdAt: { $gte: since30 } }),
         safeCount(HostActivityLog, { ...logBase, action: "access", createdAt: { $gte: since30 } }),
@@ -780,7 +783,7 @@ const MODULE_STAT_PROVIDERS: Record<string, ProviderFn> = {
       completionRate: null,
       kpis: [
         { label: "Members", value: members },
-        { label: "Departments", value: departments },
+        ...(departmentsEnabled ? [{ label: "Departments", value: departments }] : []),
         { label: "Pending invites", value: pendingInvites },
         { label: "Access changes (30d)", value: accessChanges30 },
       ],
@@ -1843,17 +1846,20 @@ const NON_TRACKABLE_MODULE_IDS = new Set([
 ]);
 
 // Collections blended into the platform-wide 6-month activity trend.
+// `modules`: a source counts toward the trend only when one of these module
+// ids is enabled for the unit (aliases listed), so a downgraded unit's old
+// data from modules it no longer has doesn't inflate the chart.
 const TREND_SOURCES = [
-  { model: Ticket, field: "workspaceId", type: "objectId" },
-  { model: MeetingRoomBooking, field: "workspaceId", type: "objectId" },
-  { model: SupportTicket, field: "workspace", type: "objectId" },
-  { model: VisitorLog, field: "workspace", type: "objectId" },
-  { model: Asset, field: "workspaceId", type: "objectId" },
-  { model: WebsiteLead, field: "workspaceId", type: "string", escalatedOnly: true },
-  { model: WebsiteReview, field: "workspaceId", type: "string" },
-  { model: Resource, field: "workspaceId", type: "objectId" },
-  { model: TenantCompany, field: "workspaceId", type: "objectId" },
-  { model: ResignationRequest, field: "workspaceId", type: "objectId" },
+  { model: Ticket, field: "workspaceId", type: "objectId", modules: ["tickets"] },
+  { model: MeetingRoomBooking, field: "workspaceId", type: "objectId", modules: ["meeting-room-system", "bookings"] },
+  { model: SupportTicket, field: "workspace", type: "objectId", modules: ["customer-support"] },
+  { model: VisitorLog, field: "workspace", type: "objectId", modules: ["visitor-management", "visitors-management"] },
+  { model: Asset, field: "workspaceId", type: "objectId", modules: ["assets"] },
+  { model: WebsiteLead, field: "workspaceId", type: "string", escalatedOnly: true, modules: ["website-leads"] },
+  { model: WebsiteReview, field: "workspaceId", type: "string", modules: ["website-review"] },
+  { model: Resource, field: "workspaceId", type: "objectId", modules: ["resource-management"] },
+  { model: TenantCompany, field: "workspaceId", type: "objectId", modules: ["tenant-companies-admin", "tenant-companies-sales"] },
+  { model: ResignationRequest, field: "workspaceId", type: "objectId", modules: ["exit-management"] },
 ];
 
 // The Add-ons catalogue repeats every module id, so "first match wins" would
@@ -2023,6 +2029,7 @@ export const getAnalyticsOverview = async (req: Request, res: Response, next) =>
             objectId: workspaceObjectId,
             stringId: workspaceStringId,
             since30,
+            enabledIds: effectiveEnabled,
           });
           const insightSources = INSIGHT_SOURCES[id] ?? [];
           const insights = mergeInsights(
@@ -2091,7 +2098,10 @@ export const getAnalyticsOverview = async (req: Request, res: Response, next) =>
 
     const modules = settledModules.sort((a, b) => b.activityScore - a.activityScore);
 
-    const totals = modules.reduce(
+    // Modules off the plan stay in `modules` (flagged enabled:false) for the
+    // full picture, but the headline tiles count only what the unit can use.
+    const enabledModules = modules.filter((entry) => entry.enabled);
+    const totals = enabledModules.reduce(
       (acc, entry) => {
         acc.totalRecords += Number(entry.stats?.totalRecords) || 0;
         acc.activeLast30Days += Number(entry.stats?.activeLast30Days) || 0;
@@ -2100,7 +2110,7 @@ export const getAnalyticsOverview = async (req: Request, res: Response, next) =>
       },
       { totalRecords: 0, activeLast30Days: 0, openItems: 0 },
     );
-    const scored = modules.filter((entry) => Number(entry.stats?.totalRecords) > 0);
+    const scored = enabledModules.filter((entry) => Number(entry.stats?.totalRecords) > 0);
     totals.trackedModules = scored.length;
     totals.avgActivityScore = scored.length
       ? Math.round(scored.reduce((sum, entry) => sum + entry.activityScore, 0) / scored.length)
@@ -2109,7 +2119,7 @@ export const getAnalyticsOverview = async (req: Request, res: Response, next) =>
     // Platform-wide creation trend for the last 6 months.
     const trendBuckets = buildMonthKeys();
     const trendResults = await Promise.allSettled(
-      TREND_SOURCES.map(({ model, field, type, escalatedOnly }) => {
+      TREND_SOURCES.filter(({ modules: ids }) => ids.some((id) => effectiveEnabled.has(id))).map(({ model, field, type, escalatedOnly }) => {
         const matchValue = type === "string" ? workspaceStringId : workspaceObjectId;
         const extraMatch = escalatedOnly ? leadEscalationFilter(workspaceStringId) : {};
         return model.aggregate([

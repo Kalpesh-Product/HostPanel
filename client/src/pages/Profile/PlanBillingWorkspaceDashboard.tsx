@@ -17,17 +17,13 @@ import HeroBanner from "@/components/page/HeroBanner";
 import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
 import ModuleGridSection, { type ModuleGridItem } from "@/components/page/ModuleGridSection";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
+import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
+import { uniqueDisplayableModules, type IncludedModule } from "./planBillingModules";
 import financeDashboardBannerImage from "@/assets/finance-dashboard-banner.webp";
 import {
   DashboardSection,
 } from "../Administration/AdministrationModuleDashboardShared";
 
-type IncludedModule = {
-  id?: string;
-  label?: string;
-  section?: string;
-  source?: string;
-};
 
 type Invoice = {
   _id?: string;
@@ -112,12 +108,14 @@ const statusClass = (value?: string) => {
   return "bg-slate-100 text-slate-600";
 };
 
-const currencyOf = (invoice: Invoice) => invoice.currency || "USD";
+// Invoice currency first; with no invoice (e.g. Basic) show the workspace currency, not USD.
+const currencyOf = (invoice: Invoice, fallback = "USD") => invoice.currency || fallback;
 
 const amountOf = (invoice: Invoice) => Number(invoice.amount || 0) || 0;
 
 export default function PlanBillingWorkspaceDashboard() {
   const axios = useAxiosPrivate();
+  const { currency: workspaceCurrency } = useWorkspacePreferences();
 
   const { data: summary, isLoading: summaryLoading } = useQuery({
     queryKey: ["planBillingSummary"],
@@ -137,8 +135,9 @@ export default function PlanBillingWorkspaceDashboard() {
     enabled: Boolean(summary && planId !== "basic"),
   });
 
+  // Same filter as the Included Modules page, so both show the same count.
   const includedModules = useMemo<IncludedModule[]>(
-    () => (Array.isArray(summary?.includedModules) ? summary.includedModules : []),
+    () => uniqueDisplayableModules(Array.isArray(summary?.includedModules) ? summary.includedModules : []),
     [summary],
   );
   const invoices = useMemo<Invoice[]>(
@@ -271,10 +270,10 @@ export default function PlanBillingWorkspaceDashboard() {
         },
       },
       tooltip: {
-        y: { formatter: (value: number) => `${value} ${currencyOf(invoices[0] || {})}` },
+        y: { formatter: (value: number) => `${value} ${currencyOf(invoices[0] || {}, workspaceCurrency)}` },
       },
     }),
-    [invoices, monthlyPayments],
+    [invoices, monthlyPayments, workspaceCurrency],
   );
 
   const isLoading = summaryLoading || (planId !== "basic" && invoicesLoading);
@@ -337,7 +336,7 @@ export default function PlanBillingWorkspaceDashboard() {
     {
       icon: Receipt,
       label: "Total Paid",
-      value: `${currencyOf(invoices[0] || {})} ${stats.paidAmount.toLocaleString("en-IN")}`,
+      value: `${currencyOf(invoices[0] || {}, workspaceCurrency)} ${stats.paidAmount.toLocaleString("en-IN")}`,
       note: "Across all paid invoices",
       badge: "Collected",
       progress: shareOf(stats.paidCount, stats.invoiceCount),
@@ -553,7 +552,7 @@ export default function PlanBillingWorkspaceDashboard() {
                           {invoice.invoiceNumber || "—"}
                         </td>
                         <td className="truncate px-3 py-3">
-                          {currencyOf(invoice)} {amountOf(invoice).toLocaleString("en-IN")}
+                          {currencyOf(invoice, workspaceCurrency)} {amountOf(invoice).toLocaleString("en-IN")}
                         </td>
                         <td className="truncate px-3 py-3">
                           {formatDate(invoice.paidAt || invoice.createdAt)}

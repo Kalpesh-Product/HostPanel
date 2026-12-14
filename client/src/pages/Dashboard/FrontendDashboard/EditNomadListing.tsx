@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
 import UploadMultipleFilesInput from "../../../components/UploadMultipleFilesInput";
 import WebsiteFormField from "../../../components/WebsiteFormField";
+import { NOMAD_LISTING_LIMITS, WEBSITE_URL_RULE, lengthHint } from "./nomadListingFields";
 import WebsiteMultiSelectField from "../../../components/WebsiteMultiSelectField";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -481,6 +482,8 @@ const EditNomadListing = () => {
                   field={field}
                   label="Company Title"
                   disabled={isViewMode}
+                  maxLength={NOMAD_LISTING_LIMITS.companyTitle}
+                  helperText={isViewMode ? undefined : lengthHint(field.value, NOMAD_LISTING_LIMITS.companyTitle)}
                 />
               )}
             />
@@ -490,12 +493,15 @@ const EditNomadListing = () => {
             <Controller
               name="website"
               control={control}
+              rules={WEBSITE_URL_RULE}
               render={({ field }) => (
                 <WebsiteFormField
                   field={field}
                   label="Website URL"
                   disabled={isViewMode}
-                  helperText="Defaults to your company's registered website if left blank"
+                  maxLength={NOMAD_LISTING_LIMITS.website}
+                  error={!!errors.website}
+                  helperText={errors?.website?.message || "Defaults to your company's registered website if left blank"}
                 />
               )}
             />
@@ -721,6 +727,8 @@ const EditNomadListing = () => {
                   multiline
                   minRows={3}
                   disabled={isViewMode}
+                  maxLength={NOMAD_LISTING_LIMITS.address}
+                  helperText={isViewMode ? undefined : lengthHint(field.value, NOMAD_LISTING_LIMITS.address)}
                 />
               )}
             />
@@ -738,6 +746,8 @@ const EditNomadListing = () => {
                   multiline
                   minRows={3}
                   disabled={isViewMode}
+                  maxLength={NOMAD_LISTING_LIMITS.about}
+                  helperText={isViewMode ? undefined : lengthHint(field.value, NOMAD_LISTING_LIMITS.about)}
                 />
               )}
             />

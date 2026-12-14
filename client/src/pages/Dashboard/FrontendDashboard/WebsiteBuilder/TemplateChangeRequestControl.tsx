@@ -8,7 +8,8 @@ import useWorkspacePreferences from "../../../../hooks/useWorkspacePreferences";
 import TemplatePickerGrid, { type TemplateAvailability } from "./TemplatePickerGrid";
 import { buildDemoPreviewDraft } from "./templates/demoPreviewData";
 import { DEFAULT_TEMPLATE_ID, TEMPLATE_REGISTRY } from "./templates/templateRegistry";
-import { KIND_LABEL, kindFromVertical } from "./templates/verticalProfiles";
+import { kindFromVertical } from "./templates/verticalProfiles";
+import useDashboardAccess from "../../../../hooks/useDashboardAccess";
 
 const LIVE_PREVIEW_DRAFT_STORAGE_KEY = "website_builder_live_preview_draft";
 
@@ -69,6 +70,8 @@ const TemplateChangeRequestControl = ({
   const axios = useAxiosPrivate();
   // Previews quote prices in this workspace's currency, exactly like its live site.
   const { currency } = useWorkspacePreferences();
+  // Same cached module-access-map query the sidebar uses; carries the unit's verticals.
+  const { verticalKeys } = useDashboardAccess();
   const queryClient = useQueryClient();
   const submitGuardRef = useRef(false);
   const [open, setOpen] = useState(false);
@@ -123,16 +126,14 @@ const TemplateChangeRequestControl = ({
   const latestRequest = summary?.history?.[0] || null;
   const currentTemplateId = summary?.currentTemplateId || DEFAULT_TEMPLATE_ID;
   const quotaReached = Boolean(summary && summary.quota.remaining <= 0);
-  // The current template's own vertical is a more reliable signal than the company's stored
-  // vertical field, which companies that saved a website before the Co-Working-overwrite fix
-  // may still have stuck on the wrong value. kindFromVertical() defaults to "workspace" for
-  // ANY unrecognized input, so only trust it for a value we actually recognize — otherwise an
-  // empty/stale field would falsely claim "workspace" instead of showing no recommendation.
+  // Recommend every vertical the unit runs (Company Profile "Types of vertical"),
+  // falling back to the website's stored vertical. kindFromVertical() defaults to
+  // "workspace" for ANY unrecognized input, so only map values we recognize.
   const KNOWN_VERTICALS = ["cafe", "hostel", "co-living", "workation", "meeting-rooms", "co-working"];
-  const normalizedVertical = String(summary?.vertical || "").trim().toLowerCase();
-  const recommendedKind =
-    TEMPLATE_REGISTRY[currentTemplateId]?.recommendedFor?.[0] ||
-    (KNOWN_VERTICALS.includes(normalizedVertical) ? kindFromVertical(normalizedVertical) : null);
+  const unitVerticals = (verticalKeys.length ? verticalKeys : [String(summary?.vertical || "")])
+    .map((key) => String(key || "").trim().toLowerCase())
+    .filter((key) => KNOWN_VERTICALS.includes(key));
+  const unitKinds = [...new Set(unitVerticals.map(kindFromVertical))];
 
   useEffect(() => {
     if (!open) return;
@@ -289,17 +290,13 @@ const TemplateChangeRequestControl = ({
                   Your plan’s template-change limit has been reached. You can still preview available templates.
                 </div>
               ) : null}
-              {recommendedKind ? (
-                <p className="text-xs text-slate-500">
-                  Showing templates for your <span className="font-semibold text-slate-700">{KIND_LABEL[recommendedKind]}</span> business —
-                  recommended ones are marked below.
-                </p>
-              ) : null}
               <TemplatePickerGrid
+                // Remount when the unit's verticals load so the right section opens first.
+                key={unitKinds.join(",")}
                 selectedId={selectedId}
                 currentId={currentTemplateId}
                 availability={summary?.templates || []}
-                recommendedKind={recommendedKind}
+                unitKinds={unitKinds}
                 onSelect={setSelectedId}
                 onPreview={handlePreview}
               />

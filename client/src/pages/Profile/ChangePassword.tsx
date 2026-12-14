@@ -235,16 +235,18 @@ const ChangePassword = ({ pageTitle }: { pageTitle?: string }) => {
             }}
           />
           {!passwordVerified && (
-            <PrimaryButton
-              title="Verify"
-              type="button"
-              disabled={!formData.currentPassword || isVerifying}
-              loading={isVerifying}
-              handleSubmit={handlePasswordCheck}
-            />
+            <span data-tour="change-password-verify" className="inline-flex">
+              <PrimaryButton
+                title="Verify"
+                type="button"
+                disabled={!formData.currentPassword || isVerifying}
+                loading={isVerifying}
+                handleSubmit={handlePasswordCheck}
+              />
+            </span>
           )}
           {passwordVerified && (
-            <span className="inline-flex items-center gap-1.5 rounded-2xl bg-green-50 border border-green-200 px-4 py-2 text-xs font-semibold text-green-700">
+            <span data-tour="change-password-verified" className="inline-flex items-center gap-1.5 rounded-2xl bg-green-50 border border-green-200 px-4 py-2 text-xs font-semibold text-green-700">
               <ShieldCheck size={14} /> Verified
             </span>
           )}
@@ -325,12 +327,14 @@ const ChangePassword = ({ pageTitle }: { pageTitle?: string }) => {
 
         {/* Submit Button */}
         <div className="flex justify-center items-center">
-          <PrimaryButton
-            title="Submit"
-            handleSubmit={handlePasswordChange}
-            disabled={!passwordVerified || isChanging}
-            loading={isChanging}
-          />
+          <span data-tour="change-password-submit" className="inline-flex">
+            <PrimaryButton
+              title="Submit"
+              handleSubmit={handlePasswordChange}
+              disabled={!passwordVerified || isChanging}
+              loading={isChanging}
+            />
+          </span>
         </div>
       </section>
 
