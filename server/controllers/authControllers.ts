@@ -1823,7 +1823,13 @@ export const registerTenantEmployee = async (req, res, next) => {
     // Find existing user or create new one
     let user = await HostUser.findOne({ email: normalizeInviteEmail(email) }).exec();
     if (!user) {
-      const fallbackCompany = await Company.findOne({}).lean().exec();
+      const hostOwner = await HostUser.findById(company.ownerId).select("company").lean().exec();
+      const fallbackCompany = hostOwner?.company
+        ? await Company.findById(hostOwner.company).lean().exec()
+        : null;
+      if (!fallbackCompany) {
+        return res.status(409).json({ message: "The host company for this tenant could not be resolved. Contact your host administrator." });
+      }
       const fallbackCompanyId = fallbackCompany
         ? `${fallbackCompany.companyId}-dev-${Date.now().toString().slice(-6)}`
         : `tenant-dev-${Date.now().toString().slice(-6)}`;
