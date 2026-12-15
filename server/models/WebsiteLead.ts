@@ -24,7 +24,7 @@ const websiteLeadSchema = new mongoose.Schema(
     },
     hostPanelStatusUpdatedAt: { type: Date, default: null },
     // Host panel pricing snapshot, computed at accept time from leadMeta
-    // (rate x duration) + the 5% HostPanel platform fee. Amounts stay in the
+    // (rate x duration) + the 7% WONO platform fee. Amounts stay in the
     // lead until the payment completes and the booking is finalized below.
     paymentStatus: {
       type: String,
@@ -43,7 +43,7 @@ const websiteLeadSchema = new mongoose.Schema(
     discountValue: { type: Number, default: 0, min: 0 },
     discountAmount: { type: Number, default: 0, min: 0 },
     paymentBaseAmount: { type: Number, default: 0, min: 0 },
-    paymentPlatformFeePercent: { type: Number, default: 5, min: 0, max: 100 },
+    paymentPlatformFeePercent: { type: Number, default: 7, min: 0, max: 100 },
     paymentPlatformFeeAmount: { type: Number, default: 0, min: 0 },
     paymentStripeFeePercent: { type: Number, default: 2, min: 0, max: 100 },
     paymentStripeFeeAmount: { type: Number, default: 0, min: 0 },
