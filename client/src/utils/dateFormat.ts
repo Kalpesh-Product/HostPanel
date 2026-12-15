@@ -55,6 +55,89 @@ export const convertToISOFormat = (
   return `${formattedDate}T${formattedTime}`;
 };
 
+export const DEFAULT_DISPLAY_DATE_FORMAT = 'DD MMM YYYY';
+
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+type DisplayDateParts = { date: Date; timeZone?: string };
+
+// A plain 'YYYY-MM-DD' string is a calendar day, not a moment in time.
+// Read it as UTC noon and format it in UTC so the timezone option never
+// moves it to another day.
+const parseDisplayDate = (
+  value: string | Date | null | undefined,
+  timeZone?: string,
+): DisplayDateParts | null => {
+  if (!value) return null;
+  if (typeof value === 'string') {
+    const dateOnly = value.trim().match(DATE_ONLY_RE);
+    if (dateOnly) {
+      const [, year, month, day] = dateOnly;
+      const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), 12));
+      return Number.isNaN(parsed.getTime()) ? null : { date: parsed, timeZone: 'UTC' };
+    }
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : { date, timeZone };
+};
+
+// Shared workspace date formatter. dateFormat follows the Unit Settings
+// pattern (for example 'DD MMM YYYY', 'DD-MM-YYYY', 'YYYY-MM-DD').
+// A plain 'YYYY-MM-DD' string is read verbatim (no timezone shift).
+// Datetime strings and Date objects use the optional workspace timezone.
+// Returns '' when the value is missing or not a valid date.
+export const formatWorkspaceDate = (
+  value: string | Date | null | undefined,
+  dateFormat: string = DEFAULT_DISPLAY_DATE_FORMAT,
+  timeZone?: string,
+): string => {
+  const parsed = parseDisplayDate(value, timeZone);
+  if (!parsed) return '';
+  const { date } = parsed;
+
+  const tzOption = parsed.timeZone ? { timeZone: parsed.timeZone } : {};
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    year: 'numeric',
+    month: 'numeric',
+    day: '2-digit',
+    ...tzOption,
+  }).formatToParts(date);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value || '';
+
+  const year = pick('year');
+  const month = Number(pick('month'));
+  const day = pick('day');
+  const monthShort = date.toLocaleDateString('en-GB', { month: 'short', ...tzOption });
+  const monthLong = date.toLocaleDateString('en-GB', { month: 'long', ...tzOption });
+
+  const pattern = String(dateFormat || DEFAULT_DISPLAY_DATE_FORMAT).trim() || DEFAULT_DISPLAY_DATE_FORMAT;
+  // Replace longest tokens first so 'DD' is not eaten by 'D'.
+  const tokens: [string, string][] = [
+    ['YYYY', year],
+    ['YY', year.slice(-2)],
+    ['MMMM', monthLong],
+    ['MMM', monthShort],
+    ['MM', String(month).padStart(2, '0')],
+    ['M', String(month)],
+    ['DD', day],
+    ['D', String(Number(day))],
+  ];
+  return pattern.replace(/YYYY|YY|MMMM|MMM|MM|M|DD|D/g, (token) => {
+    const found = tokens.find(([key]) => key === token);
+    return found ? found[1] : token;
+  });
+};
+
+// Formats a date as '14 Dec 2026' (or the given workspace dateFormat).
+export const formatDisplayDate = (
+  value: string | Date | null | undefined,
+  timeZone?: string,
+  dateFormat: string = DEFAULT_DISPLAY_DATE_FORMAT,
+): string => {
+  if (!value) return '';
+  return formatWorkspaceDate(value, dateFormat, timeZone) || String(value);
+};
+
 export const formatDuration = (start: string | Date, end: string | Date): string => {
   const diffMs = dayjs(end).diff(dayjs(start));
   const duration = dayjs.duration(diffMs);

@@ -279,6 +279,7 @@ const statusTone = (status?: string) => {
 
 export default function SalesWorkspaceDashboardPage() {
   const access = useDashboardAccess();
+  const showAttendance = !access.isLoading && access.hasModule("attendance");
   const [data, setData] = useState<DashboardData>(EMPTY_DATA);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -910,12 +911,14 @@ export default function SalesWorkspaceDashboardPage() {
         {!isLoading ? (
           <section
             data-tour="sales-dept-team-visitors"
-            className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2"
+            className={`mb-6 grid grid-cols-1 gap-4 ${showAttendance ? "xl:grid-cols-2" : ""}`}
           >
-            <TeamLiveStatusCard
-              department="sales"
-              viewAllRoute="/common-modules/attendance"
-            />
+            {showAttendance ? (
+              <TeamLiveStatusCard
+                department="sales"
+                viewAllRoute="/common-modules/attendance"
+              />
+            ) : null}
             <DepartmentVisitorsCard department="sales" title="Sales Visitors" />
           </section>
         ) : null}

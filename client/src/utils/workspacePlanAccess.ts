@@ -140,8 +140,9 @@ export const getWorkspacePlan = (user: unknown): PlanType => {
 // and Profile Details. Basic plan has no real departments at all — those
 // workspaces only ever have a Founder and (optionally) one Super Admin, see
 // BASIC_PLAN_PSEUDO_DEPARTMENTS below. Professional includes Sales,
-// Administration, Technology, and workspace-created custom departments.
-// Custom is unrestricted.
+// Technology, Administration, and workspace-created custom departments (same
+// list as the server's organizationControllers / workspaceControllers plan
+// filters). Custom is unrestricted.
 const DEFAULT_DEPARTMENT_NAMES = new Set([
   "hr",
   "administration",
@@ -154,8 +155,8 @@ const DEFAULT_DEPARTMENT_NAMES = new Set([
 
 const PROFESSIONAL_DEPARTMENT_NAMES = new Set([
   "sales",
-  "administration",
   "technology",
+  "administration",
 ]);
 
 export const getPlanAllowedDepartmentNames = (

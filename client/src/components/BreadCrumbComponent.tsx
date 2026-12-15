@@ -1939,6 +1939,26 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
     ],
   },
   {
+    // Must stay before /:id so "/virtual-offices/list" is not treated as a
+    // company id and labelled "Company Details".
+    pattern: "/department-accesses/sales-department/virtual-offices/list",
+    crumbs: [
+      {
+        label: SECTION_LABELS.departmentAccesses,
+        path: "/department-accesses",
+      },
+      {
+        label: "Sales Dashboard",
+        path: "/department-accesses/sales-department",
+      },
+      {
+        label: "Virtual Offices",
+        path: "/department-accesses/sales-department/virtual-offices",
+      },
+      { label: "Companies & Payments" },
+    ],
+  },
+  {
     pattern: "/department-accesses/sales-department/virtual-offices/:id",
     crumbs: [
       {
@@ -1958,24 +1978,6 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
         path: "/department-accesses/sales-department/virtual-offices/list",
       },
       { label: "Company Details" },
-    ],
-  },
-  {
-    pattern: "/department-accesses/sales-department/virtual-offices/list",
-    crumbs: [
-      {
-        label: SECTION_LABELS.departmentAccesses,
-        path: "/department-accesses",
-      },
-      {
-        label: "Sales Dashboard",
-        path: "/department-accesses/sales-department",
-      },
-      {
-        label: "Virtual Offices",
-        path: "/department-accesses/sales-department/virtual-offices",
-      },
-      { label: "Companies & Payments" },
     ],
   },
   {

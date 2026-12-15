@@ -183,6 +183,8 @@ const ViewAllButton = ({ route }: { route: string }) => {
  * department's own greeting/header banner.
  */
 export function SalesDashboardWidgets() {
+  const { hasModule } = useDashboardAccess();
+  const showAttendance = hasModule("attendance");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [dashboard, setDashboard] = useState<DashboardState>(DEFAULT_DASHBOARD);
@@ -437,7 +439,7 @@ export function SalesDashboardWidgets() {
       </div>
 
       {/* Team status, live visitors and recent leads — a fixed trio */}
-      <div data-tour="sales-team-activity" className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div data-tour="sales-team-activity" className={`grid grid-cols-1 gap-4 ${showAttendance ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
         <TeamLiveStatusCard department="sales" viewAllRoute="/department-accesses/sales-department/leads-management" />
 
         <DepartmentVisitorsCard department="sales" title="Sales Visitors" />

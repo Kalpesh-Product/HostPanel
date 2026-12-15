@@ -1010,6 +1010,9 @@ export async function billCafeOrder(req: AuthenticatedRequest, res: Response, ne
 
         const order = await CafeOrder.findOne({ _id: orderId, workspaceId, status: "Served" });
         if (!order) throw conflict("Only a served order can be settled.");
+        if (discountType === "fixed" && discountValue > order.subtotal) {
+            throw badRequest("Discount cannot be more than the subtotal.");
+        }
         await attachReservationDeposit(order, workspaceId, getOptionalUserObjectId(req));
         const discountAmount = discountType === "percentage"
             ? roundMoney(order.subtotal * discountValue / 100)

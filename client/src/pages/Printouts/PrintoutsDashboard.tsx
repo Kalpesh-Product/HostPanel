@@ -18,6 +18,7 @@ import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDon
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import printoutBannerImage from "../../assets/module-banners/printout-management-banner.webp";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
+import useWorkspaceDateFormat from "../../hooks/useWorkspaceDateFormat";
 import { getStoredUser } from "../../lib/auth-session";
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import { statusPillClass } from "../../lib/status-pill";
@@ -45,17 +46,6 @@ const asDate = (value?: string | null) => {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
-};
-
-const dateLabel = (value?: string | null) => {
-  if (!value) return "Not recorded";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Not recorded";
-  return date.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
 };
 
 function Empty({ children }: { children: ReactNode }) {
@@ -100,6 +90,7 @@ function ChartCard({
 }
 
 export default function PrintoutsDashboard() {
+  const formatDate = useWorkspaceDateFormat();
   const axios = useAxiosPrivate();
   const [requests, setRequests] = useState<PrintoutRequestRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -520,7 +511,7 @@ export default function PrintoutsDashboard() {
                               {request.priority || "Medium"}
                             </td>
                             <td className="truncate px-4 py-3">
-                              {dateLabel(request.createdAt)}
+                              {formatDate(request.createdAt, "Not recorded")}
                             </td>
                             <td className="truncate px-5 py-3">
                               <span

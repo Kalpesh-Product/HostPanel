@@ -11,6 +11,7 @@ import { ArrowUpRight, CheckCircle2, Radio, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useFreshCurrentUser } from "@/hooks/useFreshCurrentUser";
+import useDashboardAccess from "@/hooks/useDashboardAccess";
 import { getTeamAttendance } from "@/services/attendance";
 
 interface AttendanceRecord {
@@ -181,6 +182,10 @@ export const TeamLiveStatusCard = ({
   viewAllRoute = "/common-modules/attendance",
 }: TeamLiveStatusCardProps) => {
   const currentUser = useFreshCurrentUser();
+  // Attendance isn't on every plan (e.g. Professional) — skip the card
+  // entirely rather than show a roster that will always be empty.
+  const { hasModule } = useDashboardAccess();
+  const attendanceEnabled = hasModule("attendance");
 
   const currentUserDepartments = useMemo(() => {
     if (!department) return [];
@@ -281,6 +286,8 @@ export const TeamLiveStatusCard = ({
   const presentCount = liveTeamRoster.filter((staff) =>
     normalizeText(staff.status).includes("present"),
   ).length;
+
+  if (!attendanceEnabled) return null;
 
   return (
     <section className="flex h-full min-h-[360px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">

@@ -355,7 +355,7 @@ const DEFAULT_WORKSPACE_DEPARTMENT_NAMES = new Set([
 ]);
 const generalData: NavNode[] = [
   { id: "profile", label: "Profile", icon: User, route: "/profile" },
-  { id: "logout", label: "Sign Out", icon: LogOut, isRed: true, route: "/sign-out" },
+  { id: "logout", label: "Log Out", icon: LogOut, isRed: true, route: "/sign-out" },
 ];
 // Plan & Billing has its own standalone page (no Profile tab bar), using the
 // same PlanBillingTab component it did when it lived under Profile. Gated by

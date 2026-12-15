@@ -818,9 +818,9 @@ export const getWorkspaceManagementOverview = async (req, res, next) => {
     // Hand-synced with the client's isDepartmentAllowedForPlan in
     // client/src/utils/workspacePlanAccess.ts — keep both in lockstep.
     // Basic workspaces have no real departments (Founder/Super Admin only);
-    // Professional includes Sales + Technology plus workspace-created departments; Custom is unrestricted.
+    // Professional includes Sales + Technology + Administration plus workspace-created departments; Custom is unrestricted.
     const DEFAULT_DEPARTMENT_NAMES = new Set(["hr", "administration", "sales", "finance", "maintenance", "technology", "it"]);
-    const PROFESSIONAL_DEPARTMENT_NAMES = new Set(["sales", "technology"]);
+    const PROFESSIONAL_DEPARTMENT_NAMES = new Set(["sales", "technology", "administration"]);
     const isDepartmentAllowedForWorkspacePlan = (plan: unknown, name: unknown) => {
       const normalizedPlan = String(plan || "basic")
         .trim()
@@ -1657,13 +1657,13 @@ export const getWorkspaceModuleAccessMap = async (req, res, next) => {
     if (enabledModuleIds.includes("billing-payments") && !enabledModuleIds.includes("landlord-payables")) {
       enabledModuleIds.push("landlord-payables");
     }
-    const modules =
-      Array.isArray(workspace.modules) && workspace.modules.length > 0
-        ? workspace.modules
-        : buildWorkspaceModulesStructure({
-            selectedPlan,
-            enabledModuleIds,
-          });
+    // Always rebuilt from the current plan/enabledModuleIds rather than
+    // trusting the stored workspace.modules, which goes stale the moment a
+    // plan changes (its active flags are computed at write time, not read time).
+    const modules = buildWorkspaceModulesStructure({
+      selectedPlan,
+      enabledModuleIds,
+    });
     const catalog = buildWorkspaceModuleCatalog({
       selectedPlan,
       enabledModuleIds,

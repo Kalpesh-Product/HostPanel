@@ -20,6 +20,7 @@ import DataTable from '../../components/page/DataTable';
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from '../../components/UnitScopeSelector';
 import DatePickerField from '../../components/ui/DatePickerField';
 import { formatTime12h } from '../../utils/time';
+import { formatWorkspaceDate } from '../../utils/dateFormat';
 import { getEmployeeDisplayName } from '../../utils/user-helpers';
 import {
   canAccessAdminDashboard,
@@ -334,7 +335,7 @@ function resolveMemberUserId(member?: any) {
 
 function bookingScopeKey(value?: string) {
   const role = normalizeRole(value);
-  if (role === 'owner') {
+  if (role === 'owner' || role === 'founder') {
     return 'owner';
   }
   if (role === 'super-admin') {
@@ -3594,6 +3595,9 @@ export function MeetingRoomsPage() {
   }, [selectedCalendarDateKey]);
 
   // --------- FORMATTING HELPERS ---------
+  const formatDisplayDate = (value: string | Date | null | undefined) =>
+    formatWorkspaceDate(value, workspacePreferences.dateFormat, workspacePreferences.timezone);
+
   const formatCurrency = (amount?: number | null) =>
     formatWorkspaceCurrency(Number(amount || 0), workspacePreferences.currency, {
       minimumFractionDigits: 0,
@@ -3624,13 +3628,13 @@ export function MeetingRoomsPage() {
       <div className="text-[12px] font-pmedium text-slate-600 flex flex-col gap-0.5">
         {showDate && (
           <span className="font-pmedium text-[#0F172A]">
-            {booking.date || ''}{isMultiDay ? ` ? ${booking.endDate}` : ''}
+            {formatDisplayDate(booking.date)}{isMultiDay ? ` to ${formatDisplayDate(booking.endDate)}` : ''}
           </span>
         )}
         <span className="whitespace-nowrap">{formatTimeSlot(booking.startTime, booking.endTime)}</span>
         {isRescheduledBooking(booking) && booking.previousDate && (
           <span className="text-[10px] font-pmedium text-purple-500 line-through">
-            {booking.previousDate}{isPreviouslyMultiDay ? ` ? ${booking.previousEndDate}` : ''} {formatTimeSlot(booking.previousStartTime, booking.previousEndTime)}
+            {formatDisplayDate(booking.previousDate)}{isPreviouslyMultiDay ? ` to ${formatDisplayDate(booking.previousEndDate)}` : ''} {formatTimeSlot(booking.previousStartTime, booking.previousEndTime)}
           </span>
         )}
       </div>
@@ -4246,6 +4250,7 @@ export function MeetingRoomsPage() {
         department: managerProfile.department,
       });
       await reloadBookings();
+      toast.success('Room booked');
     } catch (error: any) {
       setRoomBookingError(error?.response?.data?.message || error?.message || 'Failed to create booking.');
       setIsSavingBooking(false);
@@ -4270,6 +4275,7 @@ export function MeetingRoomsPage() {
     try {
       await cancelBooking(bookingToCancel.recordId, reasonToSend);
       await reloadBookings();
+      toast.success('Booking cancelled');
     } catch (error: any) {
       setErrorMessage(error?.response?.data?.message || error?.message || 'Failed to cancel booking.');
       setIsSavingBooking(false);
@@ -4675,6 +4681,7 @@ export function MeetingRoomsPage() {
         applyTax: externalBookingForm.applyTax !== false,
       } as any);
       await reloadBookings();
+      toast.success('Room booked');
 
       // Send email confirmation if client has an email address (silent don't fail booking on email error)
       if (externalBookingForm.email) {
@@ -4741,6 +4748,7 @@ export function MeetingRoomsPage() {
         requirements: internalBookingForm.requirements,
       } as any);
       await reloadBookings();
+      toast.success('Room booked');
       setShowInternalBookingDialog(false);
       setInternalBookingForm({ bookedForName: '', bookedForUserId: '', department: '', roomType: '', floor: '', wing: '', roomName: '', date: '', startTime: '', endTime: '', attendees: 1, purpose: '', inviteParticipantIds: [], notes: '', requirements: [] });
     } catch (error: any) {
@@ -4793,6 +4801,7 @@ export function MeetingRoomsPage() {
         requirements: tenantBookingForm.requirements,
       } as any);
       await reloadBookings();
+      toast.success('Room booked');
       setShowTenantBookingDialog(false);
       setTenantBookingForm({ tenantCompanyId: '', tenantCompanyName: '', bookedByName: '', bookedByEmail: '', bookedByPhone: '', roomType: '', floor: '', wing: '', roomName: '', date: '', startTime: '', endTime: '', attendees: 1, purpose: '', notes: '', creditsToDeduct: 0, inviteParticipantIds: [], requirements: [] });
       setTenantSearchQuery('');
@@ -4939,7 +4948,7 @@ export function MeetingRoomsPage() {
                   </div>
                   <div>
                     <p className="text-[12px] font-pmedium text-amber-950">Add a meeting or conference room before accepting bookings.</p>
-                    <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-amber-700">Sales Dashboard ? Resource & Pricing</p>
+                    <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-amber-700">Sales Dashboard &gt; Resource &amp; Pricing</p>
                   </div>
                 </div>
                 <button
@@ -5157,7 +5166,7 @@ export function MeetingRoomsPage() {
                     }},
                     { key: 'schedule', header: 'Schedule', render: (invite) => (
                       <div className="text-[12px] font-pmedium text-slate-600 flex flex-col gap-0.5">
-                        <span className="font-pmedium text-[#0F172A]">{invite.date}</span>
+                        <span className="font-pmedium text-[#0F172A]">{formatDisplayDate(invite.date)}</span>
                         <span className="whitespace-nowrap">{formatTimeSlot(invite.startTime, invite.endTime)}</span>
                       </div>
                     )},
@@ -5223,7 +5232,7 @@ export function MeetingRoomsPage() {
                       )
                     }},
                     { key: 'date', header: 'Date', render: (b) => (
-                      <span className="whitespace-nowrap text-[12px] text-slate-600">{b.date || ''}</span>
+                      <span className="whitespace-nowrap text-[12px] text-slate-600">{formatDisplayDate(b.date)}</span>
                     )},
                     { key: 'time', header: 'Start & End Time', render: (b) => (
                       <span className="whitespace-nowrap text-[12px] text-slate-600">{formatTimeSlot(b.startTime || b.checkIn, b.endTime || b.checkOut)}</span>
@@ -5339,7 +5348,7 @@ export function MeetingRoomsPage() {
                               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px] font-pmedium text-slate-600">
                                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
                                   <p className="text-[9px] font-pmedium text-slate-400 uppercase tracking-widest">Date</p>
-                                  <p className="mt-1 leading-snug break-words">{booking.date || selectedCalendarDateKey}</p>
+                                  <p className="mt-1 leading-snug break-words">{formatDisplayDate(booking.date || selectedCalendarDateKey)}</p>
                                 </div>
                                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
                                   <p className="text-[9px] font-pmedium text-slate-400 uppercase tracking-widest">Room</p>
@@ -5400,7 +5409,7 @@ export function MeetingRoomsPage() {
                             {b.date === todayStr && <span className="text-[9px] font-pmedium bg-amber-100 text-amber-700 px-2 py-0.5 rounded-md uppercase tracking-wider border border-amber-200">Today</span>}
                           </div>
                           <p className="text-[11px] font-pmedium text-slate-500 mt-1 whitespace-nowrap">{b.roomName}</p>
-                          <p className="text-[10px] font-pmedium text-slate-400 mt-1">{b.date}</p>
+                          <p className="text-[10px] font-pmedium text-slate-400 mt-1">{formatDisplayDate(b.date)}</p>
                         </div>
                       </div>
                     )) : (
@@ -5424,7 +5433,7 @@ export function MeetingRoomsPage() {
       {/* 1. BOOK NEW ROOM MODAL */}
       <AnimatePresence>
         {showBookingDialog && (
-          <div className="fixed inset-0 z-[80] flex items-end md:items-center justify-center">
+          <div role="dialog" aria-modal="true" aria-labelledby="meetings-book-title" className="fixed inset-0 z-[80] flex items-end md:items-center justify-center">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { setShowBookingDialog(false); setRoomBookingError(''); setRoomFieldErrors({}); }} className="absolute inset-0 bg-[#0F172A]/40 backdrop-blur-sm" />
             <motion.div
               initial={{ y: "100%", opacity: 0, scale: 0.95 }}
@@ -5440,10 +5449,10 @@ export function MeetingRoomsPage() {
               <div className="px-6 py-4 md:p-8 flex justify-between items-start gap-4 border-b border-slate-100 sticky top-0 bg-white/95 backdrop-blur-sm z-20">
                 <div>
                   <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">New Booking</p>
-                  <h2 className="mt-1 text-xl md:text-2xl font-pmedium text-primary tracking-tight">Book Meeting Room</h2>
+                  <h2 id="meetings-book-title" className="mt-1 text-xl md:text-2xl font-pmedium text-primary tracking-tight">Book Meeting Room</h2>
                   <p className="text-[11px] font-pmedium text-slate-400 uppercase tracking-widest mt-1">Host: {managerProfile.name}</p>
                 </div>
-                <button type="button" onClick={() => { setShowBookingDialog(false); setRoomBookingError(''); setRoomFieldErrors({}); }} className="w-10 h-10 bg-slate-50 hover:bg-red-50 text-slate-400 hover:text-red-500 rounded-full flex items-center justify-center transition-colors shadow-sm border border-slate-200">
+                <button type="button" aria-label="Close" onClick={() => { setShowBookingDialog(false); setRoomBookingError(''); setRoomFieldErrors({}); }} className="w-10 h-10 bg-slate-50 hover:bg-red-50 text-slate-400 hover:text-red-500 rounded-full flex items-center justify-center transition-colors shadow-sm border border-slate-200">
                   <X size={20} strokeWidth={2.5} />
                 </button>
               </div>
@@ -5455,7 +5464,7 @@ export function MeetingRoomsPage() {
                   </div>
                   <p className="mt-5 text-base font-pmedium text-slate-950">No meeting resources are available yet</p>
                   <p className="mt-2 max-w-md text-[12px] font-pmedium leading-relaxed text-slate-500">
-                    Add an active Meeting Room or Conference Room before creating a booking. You can manage these resources under Sales Dashboard ? Resource & Pricing.
+                    Add an active Meeting Room or Conference Room before creating a booking. You can manage these resources under Sales Dashboard &gt; Resource &amp; Pricing.
                   </p>
                   <button
                     type="button"
@@ -6505,7 +6514,7 @@ export function MeetingRoomsPage() {
               <div className="p-6 md:p-8 space-y-6">
                 <div className="p-4 bg-white border border-slate-200/60 rounded-2xl text-[13px] font-pmedium text-slate-600 shadow-sm space-y-1.5">
                   <p>
-                    You are rejecting the meeting invite on <span className="font-pmedium text-[#0F172A]">{inviteToReject.date}</span> at <span className="font-pmedium text-[#0F172A] whitespace-nowrap">{formatTimeSlot(inviteToReject.startTime, inviteToReject.endTime)}</span>.
+                    You are rejecting the meeting invite on <span className="font-pmedium text-[#0F172A]">{formatDisplayDate(inviteToReject.date)}</span> at <span className="font-pmedium text-[#0F172A] whitespace-nowrap">{formatTimeSlot(inviteToReject.startTime, inviteToReject.endTime)}</span>.
                   </p>
                   <p className="text-slate-500">
                     This will notify <span className="font-pmedium text-[#0F172A]">{inviteToReject.bookedByName}</span> with your reason.
@@ -6560,7 +6569,7 @@ export function MeetingRoomsPage() {
 
               <div className="p-6 md:p-8 space-y-6">
                 <div className="p-4 bg-white border border-slate-200/60 rounded-2xl text-[13px] font-pmedium text-slate-600 shadow-sm">
-                  You are cancelling the meeting on <span className="font-pmedium text-[#0F172A]">{bookingToCancel.date}</span> at <span className="font-pmedium text-[#0F172A]">{bookingToCancel.checkIn}</span>. This action cannot be undone.
+                  You are cancelling the meeting on <span className="font-pmedium text-[#0F172A]">{formatDisplayDate(bookingToCancel.date)}</span> at <span className="font-pmedium text-[#0F172A]">{formatTimeSlot(bookingToCancel.checkIn || bookingToCancel.startTime, bookingToCancel.checkOut || bookingToCancel.endTime)}</span>. This action cannot be undone.
                 </div>
                 {normalize(bookingToCancel.bookingType) === 'tenant' && Number(bookingToCancel.bookingCredits || 0) > 0 && (
                   <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl text-[13px] font-pmedium text-emerald-800 flex items-center gap-2 shadow-sm">
@@ -6641,8 +6650,8 @@ export function MeetingRoomsPage() {
                     <div className="text-right">
                       <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Current Schedule</p>
                       <p className="font-pmedium text-[#0F172A] text-[13px]">
-                        {(rescheduleData as any).originalDate || rescheduleData.date}
-                        {(rescheduleData as any).originalEndDate && (rescheduleData as any).originalEndDate !== ((rescheduleData as any).originalDate || rescheduleData.date) ? ` ? ${(rescheduleData as any).originalEndDate}` : ''}
+                        {formatDisplayDate((rescheduleData as any).originalDate || rescheduleData.date)}
+                        {(rescheduleData as any).originalEndDate && (rescheduleData as any).originalEndDate !== ((rescheduleData as any).originalDate || rescheduleData.date) ? ` to ${formatDisplayDate((rescheduleData as any).originalEndDate)}` : ''}
                         {' '} {formatTimeOptionLabel((rescheduleData as any).originalStartTime || rescheduleData.startTime || '')} {formatTimeOptionLabel((rescheduleData as any).originalEndTime || rescheduleData.endTime || '')}
                       </p>
                     </div>

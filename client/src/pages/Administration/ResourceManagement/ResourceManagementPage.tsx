@@ -111,6 +111,8 @@ const resourceCategoryOptions = [
   { value: 'meeting_room', label: 'Meeting Room' },
   { value: 'conference_room', label: 'Conference Room' },
   { value: 'virtual_office', label: 'Virtual Office' },
+  { value: 'room', label: 'Room' },
+  { value: 'dorm', label: 'Dorm' },
 ];
 
 const inventoryModeOptions = [
@@ -258,6 +260,8 @@ function deriveResourceTypeFromCategory(category = ''): string {
   if (category === 'cabin_desk') return 'Cabin Desk';
   if (category === 'conference_room') return 'Conference Room';
   if (category === 'virtual_office') return 'Virtual Office';
+  if (category === 'room') return 'Room';
+  if (category === 'dorm') return 'Dorm';
   return 'Meeting Room';
 }
 
@@ -560,7 +564,9 @@ class ResourceManagementErrorBoundary extends React.Component<ErrorBoundaryProps
 
 function ResourceManagementPageInner() {
   const workspacePreferences = useWorkspacePreferences();
-  const wsMoney = (value: number) => formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 0 });
+  // Same precision as Resource & Pricing's own formatter, so the same
+  // resource's price doesn't round differently between the two pages.
+  const wsMoney = (value: number) => formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 2 });
   const [resources, setResources] = useState<Resource[]>([]);
   const [unitScope, setUnitScope] = useState<UnitScope>('current');
   const { units: accessibleUnits, activeUnitId } = useUnitScopeOptions();

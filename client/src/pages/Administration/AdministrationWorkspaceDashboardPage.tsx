@@ -311,6 +311,8 @@ function RecordsTable({
 
 export default function AdministrationWorkspaceDashboardPage() {
   const access = useDashboardAccess();
+  const showFinance = !access.isLoading && access.hasModule("finance-management");
+  const showAttendance = !access.isLoading && access.hasModule("attendance");
   const [data, setData] = useState<AdministrationDashboardData>(EMPTY_DATA);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -348,7 +350,9 @@ export default function AdministrationWorkspaceDashboardPage() {
             : Promise.resolve(null),
         getVisitorManagementOverview(scopeParam),
         getPrintoutRequests(scoped),
-        getDepartmentFinanceData(DEFAULT_FISCAL_YEAR, "Administration"),
+        showFinance
+          ? getDepartmentFinanceData(DEFAULT_FISCAL_YEAR, "Administration")
+          : Promise.resolve(null),
       ]),
       Promise.all(
         reads.map(async (read) => {
@@ -460,7 +464,7 @@ export default function AdministrationWorkspaceDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
+  }, [refreshKey, unitScope, isFounder, accessibleUnits.length, activeUnitId, showFinance]);
 
   const enabledModules = useMemo(() => {
     if (access.isLoading) return [...ADMINISTRATION_MODULES];
@@ -921,11 +925,16 @@ export default function AdministrationWorkspaceDashboardPage() {
           </div>
         )}
         {!isLoading ? (
-          <section data-tour="administration-dept-activity" className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <TeamLiveStatusCard
-              department="administration"
-              viewAllRoute="/department-accesses/administration-department/bookings"
-            />
+          <section
+            data-tour="administration-dept-activity"
+            className={`mb-6 grid grid-cols-1 gap-4 ${showAttendance ? "xl:grid-cols-2" : ""}`}
+          >
+            {showAttendance ? (
+              <TeamLiveStatusCard
+                department="administration"
+                viewAllRoute="/department-accesses/administration-department/bookings"
+              />
+            ) : null}
             <DepartmentVisitorsCard
               department="administration"
               title="Administration Visitors"
@@ -939,11 +948,10 @@ export default function AdministrationWorkspaceDashboardPage() {
                 Administration operations overview
               </h2>
               <p className="mt-1 text-[10px] text-slate-500">
-                Front-desk activity, facilities workload, and approved budget
-                position.
+                Front-desk activity, facilities workload{showFinance ? ", and approved budget position" : ""}.
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <div className={`grid grid-cols-1 gap-4 ${showFinance ? "xl:grid-cols-3" : "xl:grid-cols-2"}`}>
               <SummaryCard
                 title="Tenant operations"
                 icon={<Building2 size={18} />}
@@ -976,22 +984,24 @@ export default function AdministrationWorkspaceDashboardPage() {
                   },
                 ]}
               />
-              <SummaryCard
-                title="Administration budget"
-                icon={<WalletCards size={18} />}
-                rows={[
-                  {
-                    label: "Projected budget",
-                    value: currency(budget.projected),
-                  },
-                  { label: "Actual spent", value: currency(budget.actual) },
-                  { label: "Remaining", value: currency(budget.remaining) },
-                  {
-                    label: "Open printout requests",
-                    value: stats.pendingPrintouts + stats.inProgressPrintouts,
-                  },
-                ]}
-              />
+              {showFinance ? (
+                <SummaryCard
+                  title="Administration budget"
+                  icon={<WalletCards size={18} />}
+                  rows={[
+                    {
+                      label: "Projected budget",
+                      value: currency(budget.projected),
+                    },
+                    { label: "Actual spent", value: currency(budget.actual) },
+                    { label: "Remaining", value: currency(budget.remaining) },
+                    {
+                      label: "Open printout requests",
+                      value: stats.pendingPrintouts + stats.inProgressPrintouts,
+                    },
+                  ]}
+                />
+              ) : null}
             </div>
           </section>
         ) : null}
@@ -1030,43 +1040,43 @@ export default function AdministrationWorkspaceDashboardPage() {
         </section>
         {!isLoading ? (
           <>
-            <div data-tour="administration-dept-budget-chart" className="mb-4">
-              <ChartCard
-                title="Administration Budget: Projected vs Actual Spent"
-                subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plan for Administration.`}
-                action={
-                  access.hasModule("finance-management") ? (
+            {showFinance ? (
+              <div data-tour="administration-dept-budget-chart" className="mb-4">
+                <ChartCard
+                  title="Administration Budget: Projected vs Actual Spent"
+                  subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plan for Administration.`}
+                  action={
                     <Link
                       to="/extra-common-modules/finance-management"
                       className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[9px] uppercase tracking-[0.06em] text-slate-600 hover:border-blue-200 hover:text-blue-700"
                     >
                       Finance Management
                     </Link>
-                  ) : undefined
-                }
-              >
-                {budget.hasData ? (
-                  <GroupedBarGraph
-                    options={budgetChartOptions}
-                    series={[
-                      {
-                        name: "Projected budget",
-                        data: budget.rows.map((row) => row.projected),
-                      },
-                      {
-                        name: "Actual spent",
-                        data: budget.rows.map((row) => row.actual),
-                      },
-                    ]}
-                  />
-                ) : (
-                  <Empty>
-                    No approved Administration monthly budget is available for{" "}
-                    {DEFAULT_FISCAL_YEAR}.
-                  </Empty>
-                )}
-              </ChartCard>
-            </div>
+                  }
+                >
+                  {budget.hasData ? (
+                    <GroupedBarGraph
+                      options={budgetChartOptions}
+                      series={[
+                        {
+                          name: "Projected budget",
+                          data: budget.rows.map((row) => row.projected),
+                        },
+                        {
+                          name: "Actual spent",
+                          data: budget.rows.map((row) => row.actual),
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <Empty>
+                      No approved Administration monthly budget is available for{" "}
+                      {DEFAULT_FISCAL_YEAR}.
+                    </Empty>
+                  )}
+                </ChartCard>
+              </div>
+            ) : null}
             <div data-tour="administration-dept-booking-trend" className="mb-4">
               <ChartCard
                 title="Monthly Booking Activity"

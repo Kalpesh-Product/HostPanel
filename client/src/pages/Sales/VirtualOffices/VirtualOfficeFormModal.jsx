@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Building2, Users, LayoutGrid, Banknote, CreditCard, Loader2, X, MapPin } from "lucide-react";
 import { Country, State, City } from "country-state-city";
 import { toast } from "sonner";
@@ -26,7 +26,9 @@ function Field({ label, required = false, error, children }) {
       <span className="mb-1 block text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
         {label} {required ? <span className="text-rose-500">*</span> : null}
       </span>
-      {children}
+      <div className={error ? "rounded-xl ring-2 ring-rose-300 ring-offset-1" : ""}>
+        {children}
+      </div>
       {error ? <p className="mt-0.5 text-[10px] font-pmedium text-rose-600">{error}</p> : null}
     </label>
   );
@@ -38,6 +40,8 @@ const inputClass =
 export default function VirtualOfficeFormModal({ open, mode = "create", initialRecord = null, onClose, onSaved }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
+  const contentRef = useRef(null);
   const [isSaving, setIsSaving] = useState(false);
   const [siteResources, setSiteResources] = useState([]);
   const workspacePreferences = useWorkspacePreferences();
@@ -47,6 +51,7 @@ export default function VirtualOfficeFormModal({ open, mode = "create", initialR
   useEffect(() => {
     if (!open) return;
     setFieldErrors({});
+    setSubmitError("");
     setForm(mode === "edit" ? buildFormFromRecord(initialRecord) : { ...EMPTY_FORM });
   }, [open, mode, initialRecord]);
 
@@ -164,9 +169,13 @@ export default function VirtualOfficeFormModal({ open, mode = "create", initialR
     const errors = validateForm(form);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
+      const count = Object.keys(errors).length;
+      setSubmitError(`Please complete the ${count} required field${count === 1 ? "" : "s"} highlighted in red.`);
+      contentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
       toast.error("Please fix the highlighted fields.");
       return;
     }
+    setSubmitError("");
     setIsSaving(true);
     try {
       const payload = buildSavePayload(form);
@@ -201,8 +210,13 @@ export default function VirtualOfficeFormModal({ open, mode = "create", initialR
           </button>
         </div>
 
-        <div className="max-h-[70vh] overflow-y-auto px-4 py-4 sm:px-5 bg-slate-50/30">
+        <div ref={contentRef} className="max-h-[70vh] overflow-y-auto px-4 py-4 sm:px-5 bg-slate-50/30">
           <div className="space-y-4">
+            {submitError ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-pmedium text-rose-700">
+                {submitError}
+              </div>
+            ) : null}
             <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
               <h4 className="flex items-center gap-2.5 border-b border-slate-200/80 pb-2"><span className="p-1.5 rounded-lg bg-blue-100 text-blue-700 shrink-0"><Building2 size={16} /></span><span className="text-[12px] font-pmedium text-primary uppercase tracking-[0.16em]">1. Company Profile</span></h4>
               <div className="grid gap-4 sm:grid-cols-2">

@@ -142,6 +142,8 @@ const ViewAllButton = ({ route }: { route: string }) => {
  * department's own greeting/header banner.
  */
 export function TechDashboardWidgets() {
+  const { hasModule } = useDashboardAccess();
+  const showAttendance = hasModule("attendance");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [dashboard, setDashboard] = useState<DashboardState>(DEFAULT_DASHBOARD);
@@ -294,7 +296,7 @@ export function TechDashboardWidgets() {
       </div>
 
       {/* Team status and live visitors — a fixed pair */}
-      <div data-tour="tech-team-status" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div data-tour="tech-team-status" className={`grid grid-cols-1 gap-4 ${showAttendance ? "lg:grid-cols-2" : ""}`}>
         <TeamLiveStatusCard department="tech" viewAllRoute="/key-apps/website-builder/leads" />
 
         <DepartmentVisitorsCard department="tech" title="Tech Visitors" />

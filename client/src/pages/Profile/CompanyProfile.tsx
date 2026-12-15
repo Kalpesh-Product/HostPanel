@@ -15,7 +15,7 @@ import useAuth from "../../hooks/useAuth";
 import useWorkspacePreferences from "../../hooks/useWorkspacePreferences";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
 import { updateWorkspaceSettings } from "../../services/unit-settings";
-import { getCities, getCountries, getStates } from "../../utils/locationApi";
+import { getCities, getCountries, getStates, INVALID_CURRENCY_CODES } from "../../utils/locationApi";
 import { toast } from "sonner";
 import PrimaryButton from "../../components/PrimaryButton";
 import MuiModal from "../../components/MuiModal";
@@ -181,7 +181,7 @@ const { data: userDetails, refetch: refetchProfile } = useQuery({
         new Set(
           Country.getAllCountries()
             .map((item: any) => String(item?.currency || "").trim().toUpperCase())
-            .filter(Boolean),
+            .filter((code) => Boolean(code) && !INVALID_CURRENCY_CODES.has(code)),
         ),
       ).sort((a, b) => a.localeCompare(b));
     } catch {

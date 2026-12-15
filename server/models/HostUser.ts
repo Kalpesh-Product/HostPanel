@@ -50,8 +50,16 @@ const hostUserSchema = new mongoose.Schema(
     },
     resetPasswordToken: String,
     resetPasswordExpire: Date,
+    // One login per browser tab/session. refreshTokens holds every active
+    // session token so a second login (or a unit switch) does not sign out
+    // other sessions of the same account. refreshToken keeps the latest token
+    // for backward compatibility with older sessions/clients.
     refreshToken: {
       type: String,
+    },
+    refreshTokens: {
+      type: [String],
+      default: [],
     },
     companyId: {
       type: String,

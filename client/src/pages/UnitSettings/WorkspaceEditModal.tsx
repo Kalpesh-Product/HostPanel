@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Country } from "country-state-city";
 import { Building2, Globe2, Layers, Loader2, MapPin, Pencil, X } from "lucide-react";
-import { getCities, getStates } from "../../utils/locationApi";
+import { getCities, getStates, INVALID_CURRENCY_CODES } from "../../utils/locationApi";
 import { inferWorkspaceTimeZone } from "../../lib/workspaceLocalization";
 
 export interface EditUnitForm {
@@ -33,7 +33,7 @@ export const EMPTY_EDIT_FORM: EditUnitForm = {
 export const ALL_BUSINESS_TYPES = [
   "Co-Working",
   "Co-Living",
-  "Workation",
+  // "Workation",
   "Cafe",
   "Hostels",
   "Meeting Rooms",
@@ -88,7 +88,11 @@ export default function WorkspaceEditModal({
     ).values(),
   );
   const currencyOptions = Array.from(
-    new Set(countries.map((item) => item.currency).filter(Boolean)),
+    new Set(
+      countries
+        .map((item) => item.currency)
+        .filter((code) => Boolean(code) && !INVALID_CURRENCY_CODES.has(code)),
+    ),
   ).sort((a, b) => a.localeCompare(b));
 
   const inputClassName =

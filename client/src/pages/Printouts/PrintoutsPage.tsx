@@ -10,7 +10,7 @@ import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGri
 import DataTable from '@/components/page/DataTable';
 import AttachmentDropzone from '@/components/AttachmentDropzone';
 import { statusPillClass } from '@/lib/status-pill';
-import humanDate from '@/utils/humanDateForamt';
+import useWorkspaceDateFormat from '@/hooks/useWorkspaceDateFormat';
 import { getStoredUser } from '@/lib/auth-session';
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from '@/components/UnitScopeSelector';
 import { createPrintoutRequest, getPrintoutRequests, updatePrintoutRequest } from '@/services/printouts';
@@ -57,6 +57,7 @@ const emptyForm = {
 };
 
 export default function PrintoutsPage() {
+  const formatDate = useWorkspaceDateFormat();
   const storedUser = useMemo(() => getStoredUser(), []);
   const currentUserId: string = storedUser?.id || storedUser?._id || '';
   const role = String(storedUser?.workspaceMembership?.role || storedUser?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
@@ -144,6 +145,11 @@ export default function PrintoutsPage() {
       toast.error('Please describe what needs to be printed');
       return;
     }
+    const copiesValue = Number(form.copies);
+    if (!Number.isInteger(copiesValue) || copiesValue < 1 || copiesValue > 999) {
+      toast.error('Copies must be a whole number from 1 to 999');
+      return;
+    }
     setSubmitting(true);
     try {
       if (editingRequestId) {
@@ -175,7 +181,9 @@ export default function PrintoutsPage() {
       closeRequestModal();
       loadRequests();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to submit request');
+      const rawMessage = String(err?.response?.data?.message || '');
+      const isCopiesError = /validation failed/i.test(rawMessage) && /copies/i.test(rawMessage);
+      toast.error(isCopiesError ? 'Copies must be a whole number from 1 to 999' : rawMessage || 'Failed to submit request');
     } finally {
       setSubmitting(false);
     }
@@ -343,7 +351,7 @@ export default function PrintoutsPage() {
               key: 'createdAt',
               header: 'Submitted',
               render: (request) => (
-                <span className="flex items-center gap-1 text-[11px] text-slate-500"><Clock size={11} className="text-slate-400" /> {humanDate(request.createdAt)}</span>
+                <span className="flex items-center gap-1 text-[11px] text-slate-500"><Clock size={11} className="text-slate-400" /> {formatDate(request.createdAt, '—')}</span>
               ),
             },
           ]}
@@ -390,10 +398,13 @@ export default function PrintoutsPage() {
                   <input
                     type="number"
                     min={1}
+                    max={999}
+                    step={1}
                     value={form.copies}
                     onChange={(e) => setForm((f) => ({ ...f, copies: e.target.value }))}
                     className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-[12px] font-pmedium"
                   />
+                  <p className="mt-1 text-[10px] font-pmedium text-slate-400">From 1 to 999 copies</p>
                 </div>
                 <div>
                   <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-wider">Priority</label>
@@ -512,7 +523,7 @@ export default function PrintoutsPage() {
                 </div>
                 <div>
                   <p className="text-[9px] text-slate-500 uppercase font-pmedium tracking-widest mb-1">Submitted</p>
-                  <p className="text-[12px] font-pmedium text-slate-900">{humanDate(viewingRequest.createdAt)}</p>
+                  <p className="text-[12px] font-pmedium text-slate-900">{formatDate(viewingRequest.createdAt, '—')}</p>
                 </div>
               </div>
               {viewingRequest.notes ? (

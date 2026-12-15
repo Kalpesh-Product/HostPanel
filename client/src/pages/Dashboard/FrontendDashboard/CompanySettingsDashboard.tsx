@@ -305,7 +305,7 @@ const CompanySettingsDashboard = () => {
                   }}
                   className="ml-1 rounded-full bg-[#2563EB] px-3.5 py-2 text-[9px] font-pmedium uppercase tracking-widest text-white transition-colors hover:bg-[#1E3D73]"
                 >
-                  Renew
+                  {planSummary?.isTrialing ? "Manage plan" : "Renew"}
                 </button>
               </div>
             )}

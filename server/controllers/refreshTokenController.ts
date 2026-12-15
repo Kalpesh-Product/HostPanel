@@ -164,7 +164,9 @@ const refreshTokenController = async (req, res, next) => {
     if (!refreshToken) {
       return res.sendStatus(401);
     }
-    const user = await HostUser.findOne({ refreshToken }).lean().exec();
+    const user = await HostUser.findOne({
+      $or: [{ refreshTokens: refreshToken }, { refreshToken }],
+    }).lean().exec();
     if (user?.isDeleted) {
       res.clearCookie("clientCookie", {
         httpOnly: true,
@@ -201,7 +203,7 @@ const refreshTokenController = async (req, res, next) => {
 
       if (disabledByFounder) {
         const founderEmail = await getFounderEmailForWorkspace(lastMembership?.workspace);
-        await HostUser.findByIdAndUpdate(user._id, { refreshToken: "" }).exec();
+        await HostUser.findByIdAndUpdate(user._id, { refreshToken: "", refreshTokens: [] }).exec();
         res.clearCookie("clientCookie", {
           httpOnly: true,
           sameSite: "None",

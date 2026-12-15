@@ -159,6 +159,20 @@ const hasVisitorAccess = ({
   return VISITOR_MEMBER_GRANT_ALIASES.has(normalizedPermission) && grantedSet.has(normalizedPermission);
 };
 
+// Legacy records created before the VM-01 fix saved the Department default
+// 'Meeting' for Standard/Tenant visitors, even though those forms never show
+// that option. Read them back as the first option the form actually showed.
+const LEGACY_NON_DEPARTMENT_PURPOSE = "Meeting";
+const DEFAULT_STANDARD_PURPOSE = "Exploring Services";
+const resolveVisitorPurpose = (visitor: any, value: any = visitor?.purpose) => {
+  const visitorType = String(visitor?.visitorType || "standard").trim().toLowerCase();
+  const text = String(value || "").trim();
+  if (visitorType !== "department" && text === LEGACY_NON_DEPARTMENT_PURPOSE) {
+    return DEFAULT_STANDARD_PURPOSE;
+  }
+  return text;
+};
+
 const formatVisitor = (visitor: any) => ({
   id: toId(visitor?._id),
   visitorCode: visitor?.visitorCode || "",
@@ -175,8 +189,8 @@ const formatVisitor = (visitor: any) => ({
   visitorCompanyType: visitor?.visitorCompanyType || "individual",
   visitorType: visitor?.visitorType || "standard",
   tenantCompanyName: visitor?.tenantCompanyName || "",
-  purpose: visitor?.purpose || "",
-  reason: visitor?.reason || "",
+  purpose: resolveVisitorPurpose(visitor, visitor?.purpose),
+  reason: resolveVisitorPurpose(visitor, visitor?.reason),
   hostUserId: toId(visitor?.hostUser),
   hostName: visitor?.hostName || "",
   hostRole: visitor?.hostRole || "",
@@ -693,8 +707,15 @@ export const createVisitor = async (req, res, next) => {
     const firstName = String(payload.firstName || "").trim() || rawFullName.split(" ")[0] || "";
     const lastName = String(payload.lastName || "").trim() || rawFullName.split(" ").slice(1).join(" ") || "";
     const fullName = rawFullName || `${firstName} ${lastName}`.trim();
-    const purpose = String(payload.purpose || "").trim();
-    const reason = String(payload.reason || "").trim();
+    const visitorType = String(payload.visitorType || "standard").trim().toLowerCase();
+    const rawPurpose = String(payload.purpose || "").trim();
+    const purpose = visitorType !== "department" && rawPurpose === LEGACY_NON_DEPARTMENT_PURPOSE
+      ? DEFAULT_STANDARD_PURPOSE
+      : rawPurpose;
+    const rawReason = String(payload.reason || "").trim();
+    const reason = visitorType !== "department" && rawReason === LEGACY_NON_DEPARTMENT_PURPOSE
+      ? DEFAULT_STANDARD_PURPOSE
+      : rawReason;
     if (!fullName || !purpose) {
       return res.status(400).json({ message: "fullName and purpose are required." });
     }
@@ -729,7 +750,7 @@ export const createVisitor = async (req, res, next) => {
       city: String(payload.city || "").trim(),
       company: String(payload.company || "").trim(),
       visitorCompanyType: String(payload.visitorCompanyType || "individual").trim().toLowerCase(),
-      visitorType: String(payload.visitorType || "standard").trim().toLowerCase(),
+      visitorType,
       tenantCompanyName: String(payload.tenantCompanyName || "").trim(),
       purpose,
       reason,

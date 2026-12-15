@@ -223,6 +223,8 @@ const ViewAllButton = ({ route }: { route: string }) => {
  * department, without the department's own greeting/header banner.
  */
 export function AdministrationDashboardWidgets() {
+  const { hasModule } = useDashboardAccess();
+  const showAttendance = hasModule("attendance");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [dashboard, setDashboard] = useState<DashboardState>(DEFAULT_DASHBOARD);
@@ -505,7 +507,7 @@ export function AdministrationDashboardWidgets() {
 
       {/* Team status, live visitors and the housekeeping queue — a fixed trio
           (always rendered together) so it shares one bounded row. */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className={`grid grid-cols-1 gap-4 ${showAttendance ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
         <div data-tour="administration-team-status">
           <TeamLiveStatusCard department="administration" viewAllRoute="/department-accesses/administration-department/bookings" />
         </div>

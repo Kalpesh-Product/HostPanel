@@ -684,7 +684,7 @@ export const deleteMyAccount = async (req, res) => {
 
       await HostUser.updateMany(
         { _id: { $in: teamUserIds } },
-        { isDeleted: true, deletedAt: now, refreshToken: "" },
+        { isDeleted: true, deletedAt: now, refreshToken: "", refreshTokens: [] },
       ).exec();
 
       await WorkspaceMember.updateMany(
@@ -708,6 +708,7 @@ export const deleteMyAccount = async (req, res) => {
     user.isDeleted = true;
     user.deletedAt = now;
     user.refreshToken = "";
+    user.refreshTokens = [];
     await user.save();
 
     await WorkspaceMember.updateMany(

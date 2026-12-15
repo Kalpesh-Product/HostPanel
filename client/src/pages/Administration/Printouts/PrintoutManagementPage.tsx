@@ -9,7 +9,7 @@ import ModuleHeader from '@/components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
 import DataTable from '@/components/page/DataTable';
 import { statusPillClass } from '@/lib/status-pill';
-import humanDate from '@/utils/humanDateForamt';
+import useWorkspaceDateFormat from '@/hooks/useWorkspaceDateFormat';
 import { axiosPrivate } from '@/utils/axios';
 import { getDepartments } from '@/services/organization';
 import { getWorkspaceMembers } from '@/services/auth';
@@ -86,6 +86,7 @@ const emptyWalkInForm = {
 };
 
 export default function PrintoutManagementPage() {
+  const formatDate = useWorkspaceDateFormat();
   const [requests, setRequests] = useState<PrintoutRequestRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'requests' | 'history'>('requests');
@@ -868,7 +869,7 @@ export default function PrintoutManagementPage() {
                 </div>
                 <div>
                   <p className="text-[9px] text-slate-500 uppercase font-pmedium tracking-widest mb-1">Submitted</p>
-                  <p className="text-[12px] font-pmedium text-slate-900">{humanDate(viewingRequest.createdAt)}</p>
+                  <p className="text-[12px] font-pmedium text-slate-900">{formatDate(viewingRequest.createdAt, '—')}</p>
                 </div>
               </div>
 
@@ -954,6 +955,8 @@ function PrintoutFormFields({ form, setForm }: { form: typeof emptyRequestForm; 
           <input
             type="number"
             min={1}
+            max={999}
+            step={1}
             value={form.copies}
             onChange={(e) => setForm((f: any) => ({ ...f, copies: e.target.value }))}
             className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-[12px]"

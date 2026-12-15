@@ -177,6 +177,19 @@ export interface DayPassModalProps {
 
 const PAYMENT_MODES = ["Cash", "UPI", "Card"] as const;
 
+// Matches the server's default when a workspace has no business hours saved.
+const DEFAULT_DAY_HOURS = { start: "09:00", end: "22:00", is24Hours: false };
+
+const formatTime12h = (time: string) => {
+  const [hourRaw, minuteRaw] = String(time || "").split(":");
+  const hour = Number(hourRaw);
+  const minute = Number(minuteRaw);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return time;
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${String(hour12).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${suffix}`;
+};
+
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[12px] font-pmedium text-slate-900 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 placeholder:text-slate-400";
 
@@ -256,6 +269,11 @@ export default function DayPassBookingModal({
   const isSoldOut = Boolean(availability) && availableCount <= 0;
   const isLimited = Boolean(availability) && availableCount > 0 && availableCount <= 3;
   const exceedsAvailability = !isSoldOut && attendees > availableCount;
+  const dayHours = availability?.businessHours || DEFAULT_DAY_HOURS;
+  const dayHoursLabel = dayHours.is24Hours
+    ? "Open 24 hours"
+    : `${formatTime12h(dayHours.start)} – ${formatTime12h(dayHours.end)}`;
+  const deskLimitMessage = `Only ${availableCount} desk${availableCount === 1 ? "" : "s"} free on this date.`;
   const pricePerDay = Number(availability?.pricePerDay) || 0;
   const ratePerPass = useMemo(
     () => (passType === "Half-Day" ? pricePerDay * HALF_DAY_RATE_PERCENT : pricePerDay),
@@ -336,7 +354,7 @@ export default function DayPassBookingModal({
           <div>
             <h2 className="text-[14px] font-pmedium text-slate-900">Issue Coworking Day Pass</h2>
             <p className="mt-0.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-              Daily Flexi Desk · Full-Day 09:00 AM – 07:00 PM
+              Daily Flexi Desk · Full-Day {dayHoursLabel}
             </p>
           </div>
           <button
@@ -496,6 +514,11 @@ export default function DayPassBookingModal({
                   className={`${inputClass} pl-8`}
                 />
               </div>
+              {exceedsAvailability ? (
+                <span className="mt-1 block text-[10px] font-pmedium text-rose-600">
+                  {deskLimitMessage}
+                </span>
+              ) : null}
             </label>
 
             {/* Guest details */}
@@ -527,7 +550,7 @@ export default function DayPassBookingModal({
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-[9px] font-pmedium uppercase tracking-widest text-slate-500">
-                    Email
+                    Email (optional)
                   </span>
                   <input
                     type="email"
@@ -623,7 +646,13 @@ export default function DayPassBookingModal({
                 type="button"
                 onClick={handleSubmit}
                 disabled={!canSubmit}
-                title={isSoldOut ? "🛑 Sold Out for this Date" : undefined}
+                title={
+                  isSoldOut
+                    ? "🛑 Sold Out for this Date"
+                    : exceedsAvailability
+                      ? deskLimitMessage
+                      : undefined
+                }
                 className={`flex items-center justify-center gap-1.5 rounded-xl py-3 text-[11px] font-pmedium uppercase tracking-widest shadow-sm transition ${
                   canSubmit
                     ? "bg-[#2563EB] text-white hover:bg-blue-700 active:scale-[0.98]"

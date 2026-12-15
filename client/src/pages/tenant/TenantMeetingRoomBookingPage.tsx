@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import FilterSelect from '@/components/page/FilterSelect';
 import {
   Calendar, Clock, MapPin, Search, Users, Building2, X, CheckCircle2, AlertCircle, Plus, Presentation, Monitor,
 } from 'lucide-react';
@@ -624,155 +627,138 @@ export default function TenantMeetingRoomBookingPage() {
     ? `${selectedInviteeCount} invitee${selectedInviteeCount === 1 ? '' : 's'} selected`
     : 'No invitees selected';
 
+  const totalRooms = summary.total;
+  const share = (value: number) => (totalRooms ? Math.round((value / totalRooms) * 100) : 0);
+
+  const metricCards: MetricCard[] = [
+    { label: 'Available Rooms', value: summary.total, note: 'Bookable rooms in this view', badge: summary.total ? 'Ready' : 'None', progress: 100, icon: Building2, tone: 'slate' },
+    { label: 'Meeting Rooms', value: summary.meeting, note: 'Standard meeting spaces', badge: `${share(summary.meeting)}%`, progress: share(summary.meeting), icon: Monitor, tone: 'blue' },
+    { label: 'Conference Rooms', value: summary.conference, note: 'Larger conference spaces', badge: `${share(summary.conference)}%`, progress: share(summary.conference), icon: Presentation, tone: 'violet' },
+    { label: 'Floors Covered', value: summary.floors, note: 'Floors with rooms in view', badge: `${summary.floors} floors`, progress: 100, icon: MapPin, tone: 'emerald' },
+  ];
+
   return (
-    <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="tenant-rooms-header"
+          icon={Calendar}
+          title="Meeting Room Booking"
+          subtitle="Browse active meeting and conference rooms by floor and wing, then book a slot directly from the tenant portal."
+        />
 
-          {/* ── Header ── */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h1 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Meeting Room Booking
-              </h1>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Browse active meeting and conference rooms by floor and wing, then book a slot directly from the tenant portal.
-              </p>
-            </div>
+        {errorMessage && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+            {errorMessage}
           </div>
+        )}
 
-          {errorMessage && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
-              {errorMessage}
+        <MetricCardGrid tourId="tenant-rooms-summary" columns={4} cards={metricCards} />
+
+        <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white/80 shadow-sm backdrop-blur-md">
+          <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:p-4 xl:flex-row xl:items-center lg:p-5">
+            <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" data-tour="tenant-rooms-type-pills">
+              {ROOM_TYPE_OPTIONS.map((option) => (
+                <button
+                  key={option}
+                  onClick={() => setSelectedType(option)}
+                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
+                    selectedType === option ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
             </div>
-          )}
 
-          {/* ── Stat Cards ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0" data-tour="tenant-rooms-summary">
-            {[
-              { label: 'Available Rooms', value: summary.total, borderClass: '', iconClass: 'bg-slate-50 text-slate-600', icon: <Building2 size={16} /> },
-              { label: 'Meeting Rooms', value: summary.meeting, borderClass: 'border-l-4 border-l-blue-500', iconClass: 'bg-blue-50 text-blue-600', icon: <Monitor size={16} /> },
-              { label: 'Conference Rooms', value: summary.conference, borderClass: 'border-l-4 border-l-violet-500', iconClass: 'bg-violet-50 text-violet-600', icon: <Presentation size={16} /> },
-              { label: 'Floors Covered', value: summary.floors, borderClass: 'border-l-4 border-l-emerald-500', iconClass: 'bg-emerald-50 text-emerald-600', icon: <MapPin size={16} /> },
-            ].map((card) => (
-              <div key={card.label} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass}`}>
-                <div className="min-w-0">
-                  <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.borderClass ? card.iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400' : 'text-slate-400'}`}>{card.label}</p>
-                  <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                </div>
-                <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>{card.icon}</div>
-              </div>
-            ))}
-          </div>
-
-          {/* ── Data Panel ── */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-
-            {/* Panel header row: type pills → search → floor/wing/type filters */}
-            <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" data-tour="tenant-rooms-type-pills">
-                {ROOM_TYPE_OPTIONS.map((option) => (
-                  <button
-                    key={option}
-                    onClick={() => setSelectedType(option)}
-                    className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
-                      selectedType === option ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-                <select value={selectedFloor} onChange={(e) => setSelectedFloor(e.target.value)}
-                  data-tour="tenant-rooms-floor-filter"
-                  className="min-w-[110px] cursor-pointer appearance-none rounded-lg border border-blue-100 bg-blue-50/50 py-2.5 pl-3 pr-8 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none hover:bg-blue-50">
+            <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
+              <div data-tour="tenant-rooms-floor-filter">
+                <FilterSelect value={selectedFloor} onChange={(e) => setSelectedFloor(e.target.value)} aria-label="Filter by floor">
                   <option value="all">All Floors</option>
                   {availableFloors.map((floor) => <option key={floor} value={floor}>{floor}</option>)}
-                </select>
-                <select value={selectedWing} onChange={(e) => setSelectedWing(e.target.value)}
-                  data-tour="tenant-rooms-wing-filter"
-                  className="min-w-[100px] cursor-pointer appearance-none rounded-lg border border-blue-100 bg-blue-50/50 py-2.5 pl-3 pr-8 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none hover:bg-blue-50">
+                </FilterSelect>
+              </div>
+              <div data-tour="tenant-rooms-wing-filter">
+                <FilterSelect value={selectedWing} onChange={(e) => setSelectedWing(e.target.value)} aria-label="Filter by wing">
                   <option value="all">All Wings</option>
                   {availableWings.map((wing) => <option key={wing} value={wing}>{wing}</option>)}
-                </select>
-                <div className="relative min-w-[180px] flex-1" data-tour="tenant-rooms-search">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    type="text"
-                    placeholder="Search rooms..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                  />
-                </div>
+                </FilterSelect>
+              </div>
+              <div className="relative min-w-[180px] flex-1" data-tour="tenant-rooms-search">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                <input
+                  type="search"
+                  placeholder="Search rooms..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
+                />
               </div>
             </div>
+          </div>
 
-            {/* Room grid */}
-            <div className="flex-1 p-3 sm:p-4 lg:p-5 bg-white/20 overflow-y-auto" data-tour="tenant-rooms-grid">
-              {groupedRooms.length === 0 ? (
-                <div className="py-16 text-center">
-                  <div className="w-14 h-14 bg-slate-50 border border-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
-                    <Calendar size={22} />
-                  </div>
-                  <p className="font-pmedium text-slate-700">No rooms available</p>
-                  <p className="text-sm font-pregular text-slate-500 mt-1">Try another floor, wing, or room type.</p>
+          <div className="flex-1 bg-white/20 p-3 sm:p-4 lg:p-5" data-tour="tenant-rooms-grid">
+            {groupedRooms.length === 0 ? (
+              <div className="py-16 text-center">
+                <div className="w-14 h-14 bg-slate-50 border border-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
+                  <Calendar size={22} />
                 </div>
-              ) : (
-                <div className="space-y-6">
-                  {groupedRooms.map((group) => (
-                    <section key={`${group.floor}-${group.wing}`} className="space-y-3">
-                      <div className="flex items-center justify-between gap-3 border-b border-slate-100/60 pb-2">
-                        <div className="flex items-center gap-2">
-                          <MapPin size={13} className="text-slate-400 shrink-0" />
-                          <h2 className="text-[12px] font-pmedium uppercase tracking-widest text-slate-700">Floor {group.floor}{group.wing}</h2>
-                        </div>
-                        <span className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">{group.rooms.length} available</span>
+                <p className="font-pmedium text-slate-700">No rooms available</p>
+                <p className="text-sm font-pregular text-slate-500 mt-1">Try another floor, wing, or room type.</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {groupedRooms.map((group) => (
+                  <section key={`${group.floor}-${group.wing}`} className="space-y-3">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-100/60 pb-2">
+                      <div className="flex items-center gap-2">
+                        <MapPin size={13} className="text-slate-400 shrink-0" />
+                        <h2 className="text-[12px] font-pmedium uppercase tracking-widest text-slate-700">Floor {group.floor}{group.wing}</h2>
                       </div>
+                      <span className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">{group.rooms.length} available</span>
+                    </div>
 
-                      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
-                        {group.rooms.map((room) => (
-                          <article key={room.recordId || room.name} className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
-                            <div className="p-4 border-b border-slate-100/60 bg-slate-50/60 flex items-start justify-between gap-3">
-                              <div className="flex items-start gap-3 min-w-0">
-                                <div className="p-2 rounded-2xl bg-white border border-slate-100 shadow-sm shrink-0">{getRoomIcon(room)}</div>
-                                <div className="min-w-0">
-                                  <h3 className="text-[13px] font-pmedium text-slate-900 leading-tight truncate">{room.name}</h3>
-                                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 mt-0.5">Floor {room.floor}{room.wing}</p>
-                                </div>
-                              </div>
-                              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${room.type === 'Conference Room' ? 'bg-violet-50 text-violet-700' : 'bg-blue-50 text-blue-700'}`}>{room.type}</span>
-                            </div>
-                            <div className="p-4 flex-1 flex flex-col gap-3">
-                              <div className="flex items-center gap-2 flex-wrap text-[10px] font-pmedium text-slate-500">
-                                <span className="px-2 py-1 rounded-md bg-slate-50 border border-slate-100 flex items-center gap-1"><Users size={11} /> {room.capacity} people</span>
-                                <span className="px-2 py-1 rounded-md bg-slate-50 border border-slate-100 flex items-center gap-1"><Clock size={11} /> {getRoomRateLabel(room)}</span>
-                              </div>
-                              <div className="space-y-1.5 text-[11px] font-pmedium text-slate-600">
-                                <div className="flex items-start gap-1.5"><CheckCircle2 size={12} className="text-emerald-500 mt-0.5 shrink-0" /><span>Available for booking</span></div>
-                                {room.description && (
-                                  <div className="flex items-start gap-1.5 line-clamp-2"><AlertCircle size={12} className="text-slate-400 mt-0.5 shrink-0" /><span>{room.description}</span></div>
-                                )}
+                    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+                      {group.rooms.map((room) => (
+                        <article key={room.recordId || room.name} className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
+                          <div className="p-4 border-b border-slate-100/60 bg-slate-50/60 flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className="p-2 rounded-2xl bg-white border border-slate-100 shadow-sm shrink-0">{getRoomIcon(room)}</div>
+                              <div className="min-w-0">
+                                <h3 className="text-[13px] font-pmedium text-slate-900 leading-tight truncate">{room.name}</h3>
+                                <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 mt-0.5">Floor {room.floor}{room.wing}</p>
                               </div>
                             </div>
-                            <div className="px-4 pb-4">
-                              <button onClick={() => handleOpenBooking(room)}
-                                className="w-full px-4 py-2.5 rounded-xl bg-[#2563EB] text-white font-pmedium text-[10px] uppercase tracking-widest hover:bg-primary/95 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
-                                <Plus size={12} strokeWidth={3} /> Book Room
-                              </button>
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${room.type === 'Conference Room' ? 'bg-violet-50 text-violet-700' : 'bg-blue-50 text-blue-700'}`}>{room.type}</span>
+                          </div>
+                          <div className="p-4 flex-1 flex flex-col gap-3">
+                            <div className="flex items-center gap-2 flex-wrap text-[10px] font-pmedium text-slate-500">
+                              <span className="px-2 py-1 rounded-md bg-slate-50 border border-slate-100 flex items-center gap-1"><Users size={11} /> {room.capacity} people</span>
+                              <span className="px-2 py-1 rounded-md bg-slate-50 border border-slate-100 flex items-center gap-1"><Clock size={11} /> {getRoomRateLabel(room)}</span>
                             </div>
-                          </article>
-                        ))}
-                      </div>
-                    </section>
-                  ))}
-                </div>
-              )}
-            </div>
+                            <div className="space-y-1.5 text-[11px] font-pmedium text-slate-600">
+                              <div className="flex items-start gap-1.5"><CheckCircle2 size={12} className="text-emerald-500 mt-0.5 shrink-0" /><span>Available for booking</span></div>
+                              {room.description && (
+                                <div className="flex items-start gap-1.5 line-clamp-2"><AlertCircle size={12} className="text-slate-400 mt-0.5 shrink-0" /><span>{room.description}</span></div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="px-4 pb-4">
+                            <button onClick={() => handleOpenBooking(room)}
+                              className="w-full px-4 py-2.5 rounded-xl bg-[#2563EB] text-white font-pmedium text-[10px] uppercase tracking-widest hover:bg-primary/95 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                              <Plus size={12} strokeWidth={3} /> Book Room
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
           </div>
         </div>
+      </PageShell>
 
         {/* ── Booking modal ── */}
         {selectedRoom && (
@@ -1043,7 +1029,6 @@ export default function TenantMeetingRoomBookingPage() {
             </form>
           </div>
         )}
-      </PageFrame>
-    </div>
+    </>
   );
 }

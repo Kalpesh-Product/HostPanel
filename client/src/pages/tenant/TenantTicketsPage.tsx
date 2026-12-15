@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import PageFrame from '@/components/Pages/PageFrame';
 import {
   AlertCircle,
   Building2,
@@ -10,13 +9,16 @@ import {
   FileText,
   MessageSquarePlus,
   Plus,
-  Search,
   Ticket,
   UserCheck,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { TicketsSkeleton } from '@/components/ui/Skeleton';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
 import WebsiteFormField from '@/components/WebsiteFormField';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
@@ -324,216 +326,149 @@ export default function TenantTicketsPage() {
         ? 'You have not raised any active tickets yet.'
         : 'No resolved or closed tickets in history yet.';
 
+  const share = (value: number) => (statusCounts.all ? Math.round((value / statusCounts.all) * 100) : 0);
+
+  const metricCards: MetricCard[] = [
+    { label: 'Total Tickets', value: statusCounts.all, note: 'Tickets in this scope', badge: statusCounts.open ? `${statusCounts.open} open` : 'Up to date', progress: statusCounts.all ? 100 : 0, icon: Ticket, tone: 'blue' },
+    { label: 'Open (Raised)', value: statusCounts.open, note: 'Waiting for action', badge: statusCounts.open ? 'Waiting' : 'Clear', progress: share(statusCounts.open), icon: AlertCircle, tone: 'amber' },
+    { label: 'In Progress', value: statusCounts.progress, note: 'Currently being worked', badge: statusCounts.progress ? 'Active' : 'None', progress: share(statusCounts.progress), icon: Clock, tone: 'cyan' },
+    { label: 'Closed / Resolved', value: statusCounts.closed, note: 'Completed tickets', badge: `${share(statusCounts.closed)}% done`, progress: share(statusCounts.closed), icon: CheckCircle2, tone: 'emerald' },
+  ];
+
   return (
-    <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="tenant-tickets-header"
+          icon={Ticket}
+          title="Tickets"
+          subtitle={`Raise and track support tickets for ${tenantCompanyName}.`}
+          actions={
+            <button
+              onClick={openCreateModal}
+              data-tour="tenant-tickets-raise-btn"
+              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap uppercase tracking-widest"
+            >
+              <Plus size={13} strokeWidth={3} /> Raise Ticket
+            </button>
+          }
+        />
 
-          {/* ── Header ── */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h1 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Tickets
-              </h1>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Raise and track support tickets for {tenantCompanyName}.
-              </p>
-            </div>
+        {errorMessage && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+            {errorMessage}
           </div>
+        )}
 
-          {errorMessage && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
-              {errorMessage}
-            </div>
-          )}
-
-          {/* ── Main Tabs: Company / Raised / History ── */}
-          <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm" data-tour="tenant-tickets-tabs">
-            {mainTabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => switchMainTab(tab.key)}
-                className={`flex-1 min-w-[120px] rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all whitespace-nowrap cursor-pointer ${
-                  activeTab === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                {tab.label}
-                {tab.openCount > 0 && (
-                  <span className={`ml-1.5 px-1.5 py-0.5 rounded-md text-[9px] font-pmedium leading-none border ${activeTab === tab.key ? 'bg-white/20 text-white border-white/30' : 'bg-red-50 text-red-600 border-red-100'}`}>
-                    {tab.openCount}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          {/* ── Stat Cards ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0" data-tour="tenant-tickets-summary">
-            {[
-              { key: 'total', label: 'Total Tickets', value: statusCounts.all, borderClass: '', iconClass: 'bg-slate-50 text-slate-600', icon: <Ticket size={16} /> },
-              { key: 'open', label: 'Open (Raised)', value: statusCounts.open, borderClass: 'border-l-4 border-l-amber-500', iconClass: 'bg-amber-50 text-amber-600', icon: <AlertCircle size={16} /> },
-              { key: 'progress', label: 'In Progress', value: statusCounts.progress, borderClass: 'border-l-4 border-l-blue-500', iconClass: 'bg-blue-50 text-blue-600', icon: <Clock size={16} /> },
-              { key: 'closed', label: 'Closed / Resolved', value: statusCounts.closed, borderClass: 'border-l-4 border-l-emerald-500', iconClass: 'bg-emerald-50 text-emerald-600', icon: <CheckCircle2 size={16} /> },
-            ].map((card) => (
-              <button
-                key={card.key}
-                type="button"
-                onClick={() => setFilterStatus(card.key === 'total' ? 'all' : card.key)}
-                className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md cursor-pointer ${card.borderClass} ${filterStatus === (card.key === 'total' ? 'all' : card.key) ? 'ring-2 ring-[#2563EB]/30' : ''}`}
-              >
-                <div className="min-w-0 text-left">
-                  <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.borderClass ? card.iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400' : 'text-slate-400'}`}>{card.label}</p>
-                  <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                </div>
-                <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>{card.icon}</div>
-              </button>
-            ))}
-          </div>
-
-          {/* ── Data Panel ── */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-
-            {/* Panel header row: status pills → search → add */}
-            <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" data-tour="tenant-tickets-status-filters">
-                {STATUS_PILLS.map((pill) => (
-                  <button
-                    key={pill.key}
-                    onClick={() => setFilterStatus(pill.key)}
-                    className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
-                      filterStatus === pill.key ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-                <div className="relative min-w-[180px] flex-1" data-tour="tenant-tickets-search">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    type="text"
-                    placeholder="Search tickets..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                  />
-                </div>
-                <button
-                  onClick={openCreateModal}
-                  data-tour="tenant-tickets-raise-btn"
-                  className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap uppercase tracking-widest"
-                >
-                  <Plus size={13} strokeWidth={3} /> Raise Ticket
-                </button>
-              </div>
-            </div>
-
-            {/* Table */}
-            <div className="overflow-x-auto flex-1 bg-white/20" data-tour="tenant-tickets-table">
-              <table className="hidden lg:table w-full text-left font-pmedium">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-5 py-4">Ticket Details</th>
-                    <th className="px-5 py-4">Raised By</th>
-                    <th className="px-5 py-4">Routing</th>
-                    <th className="px-5 py-4">Priority</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4">Updated</th>
-                    <th className="px-5 py-4 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {visibleTickets.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-16 text-center font-pmedium text-slate-400">{emptyStateMessage}</td>
-                    </tr>
-                  ) : visibleTickets.map((ticket) => (
-                    <tr key={ticket.recordId || ticket.id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4 align-top max-w-[300px]">
-                        <span className="text-[10px] font-pmedium text-slate-500 mb-1 inline-block">{ticket.id}</span>
-                        <div className="font-pmedium text-[#0F172A] text-[13px]" title={ticket.title}>{ticket.title}</div>
-                        <div className="text-[11px] text-slate-500 mt-1 line-clamp-2">{ticket.description}</div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2 font-pmedium text-slate-900 text-[12px]">
-                          <UserCheck size={14} className="text-slate-400 shrink-0" />
-                          <span className="truncate">{ticket.requesterName || ticket.submittedBy || 'Unknown'}</span>
-                        </div>
-                        <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{tenantCompanyName}</p>
-                      </td>
-                      <td className="px-5 py-4 align-top">
-                        <div className="flex items-center gap-1.5 text-[11px] font-pmedium text-[#2563EB]">
-                          <Building2 size={12} />
-                          {ticket.department || 'Administration'}
-                        </div>
-                        {ticket.category && <p className="mt-1 text-[10px] font-pmedium text-slate-400">{ticket.category}</p>}
-                      </td>
-                      <td className="px-5 py-4 align-top">{getPriorityBadge(ticket.priority)}</td>
-                      <td className="px-5 py-4 align-top">{getStatusBadge(ticket.status)}</td>
-                      <td className="px-5 py-4 align-top">
-                        <span className="text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{formatDate(ticket.updatedAt || ticket.createdAt)}</span>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <button
-                          onClick={() => setSelectedTicket(ticket)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
-                          title="View details"
-                          aria-label={`View details for ${ticket.id || ticket.title}`}
-                        >
-                          <Eye size={15} strokeWidth={2.5} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {/* Mobile cards */}
-              <div className="flex flex-col gap-3 lg:hidden p-3 bg-slate-50/30">
-                {visibleTickets.length === 0 ? (
-                  <div className="py-16 text-center font-pmedium text-slate-400">{emptyStateMessage}</div>
-                ) : visibleTickets.map((ticket) => (
-                  <div key={ticket.recordId || ticket.id} className="bg-white border p-4 rounded-[20px] shadow-sm flex flex-col gap-3 transition-all border-slate-200/60">
-                    <div className="flex justify-between items-start gap-3">
-                      <div className="flex-1 flex flex-col gap-1.5 min-w-0">
-                        <span className="font-pmedium text-[10px] text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded w-max border border-blue-100">{ticket.id}</span>
-                        <h3 className="font-pmedium text-[#0F172A] text-[13px]">{ticket.title}</h3>
-                        <p className="text-[12px] text-slate-500 line-clamp-2">{ticket.description}</p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        {getStatusBadge(ticket.status)}
-                        {getPriorityBadge(ticket.priority)}
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 bg-slate-50/70 p-3 rounded-xl border border-slate-100 mt-1">
-                      <div>
-                        <span className={statusPillClass('raised by')}>Raised By</span>
-                        <span className="text-[11px] font-pmedium text-[#0F172A] truncate block" title={ticket.submittedBy}>{ticket.requesterName || ticket.submittedBy || 'Unknown'}</span>
-                      </div>
-                      <div>
-                        <span className={statusPillClass('routed to')}>Routed To</span>
-                        <span className="text-[11px] font-pmedium text-[#2563EB] truncate block">{ticket.department || 'Administration'}</span>
-                      </div>
-                    </div>
-                    <div className="flex justify-between items-center mt-1 border-t border-slate-100/60 pt-3">
-                      <span className="font-pmedium text-slate-700 text-[11px] flex items-center gap-1.5"><Calendar size={12} /> {formatDate(ticket.createdAt)}</span>
-                      <button
-                        onClick={() => setSelectedTicket(ticket)}
-                        className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                        aria-label={`View details for ${ticket.id || ticket.title}`}
-                      >
-                        <Eye size={15} strokeWidth={2.5} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+        {/* ── Main Tabs: Company / Raised / History ── */}
+        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" data-tour="tenant-tickets-tabs">
+          {mainTabs.map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => switchMainTab(tab.key)}
+              className={`flex-1 min-w-[120px] rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+              {tab.openCount > 0 && (
+                <span className={`ml-1.5 px-1.5 py-0.5 rounded-md text-[9px] font-pmedium leading-none border ${activeTab === tab.key ? 'bg-white/20 text-white border-white/30' : 'bg-red-50 text-red-600 border-red-100'}`}>
+                  {tab.openCount}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
 
+        <MetricCardGrid tourId="tenant-tickets-summary" columns={4} cards={metricCards} />
+
+        <DataTable
+          tableTourId="tenant-tickets-table"
+          rows={visibleTickets}
+          rowKey={(ticket) => ticket.recordId || ticket.id}
+          loading={false}
+          emptyText={emptyStateMessage}
+          emptyIcon={Ticket}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search tickets..."
+          searchTourId="tenant-tickets-search"
+          filters={
+            <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" data-tour="tenant-tickets-status-filters">
+              {STATUS_PILLS.map((pill) => (
+                <button
+                  key={pill.key}
+                  onClick={() => setFilterStatus(pill.key)}
+                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
+                    filterStatus === pill.key ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+          }
+          columns={[
+            {
+              key: 'details',
+              header: 'Ticket Details',
+              className: 'max-w-[320px] whitespace-normal align-top',
+              render: (ticket) => (
+                <div>
+                  <span className="text-[10px] font-pmedium text-slate-500 mb-1 inline-block">{ticket.id}</span>
+                  <div className="font-pmedium text-[#0F172A] text-[13px]" title={ticket.title}>{ticket.title}</div>
+                  <div className="text-[11px] text-slate-500 mt-1 line-clamp-2">{ticket.description}</div>
+                </div>
+              ),
+            },
+            {
+              key: 'raisedBy',
+              header: 'Raised By',
+              render: (ticket) => (
+                <>
+                  <div className="flex items-center gap-2 font-pmedium text-slate-900 text-[12px]">
+                    <UserCheck size={14} className="text-slate-400 shrink-0" />
+                    <span className="truncate">{ticket.requesterName || ticket.submittedBy || 'Unknown'}</span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{tenantCompanyName}</p>
+                </>
+              ),
+            },
+            {
+              key: 'routing',
+              header: 'Routing',
+              render: (ticket) => (
+                <>
+                  <div className="flex items-center gap-1.5 text-[11px] font-pmedium text-[#2563EB]">
+                    <Building2 size={12} />
+                    {ticket.department || 'Administration'}
+                  </div>
+                  {ticket.category && <p className="mt-1 text-[10px] font-pmedium text-slate-400">{ticket.category}</p>}
+                </>
+              ),
+            },
+            { key: 'priority', header: 'Priority', render: (ticket) => getPriorityBadge(ticket.priority) },
+            { key: 'status', header: 'Status', render: (ticket) => getStatusBadge(ticket.status) },
+            {
+              key: 'updatedAt',
+              header: 'Updated',
+              render: (ticket) => (
+                <span className="text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{formatDate(ticket.updatedAt || ticket.createdAt)}</span>
+              ),
+            },
+          ]}
+          actions={(ticket) => (
+            <button
+              onClick={() => setSelectedTicket(ticket)}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
+              title="View details"
+              aria-label={`View details for ${ticket.id || ticket.title}`}
+            >
+              <Eye size={15} strokeWidth={2.5} />
+            </button>
+          )}
+        />
+      </PageShell>
         {/* ── Create ticket modal ── */}
         {showCreateForm && (
           <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-3 animate-in fade-in duration-200">
@@ -736,7 +671,6 @@ export default function TenantTicketsPage() {
             </div>
           </div>
         )}
-      </PageFrame>
-    </div>
+    </>
   );
 }

@@ -25,7 +25,8 @@ import {
   updateHousekeepingTask,
   updateHousekeepingTaskRequirements,
 } from '@/services/housekeeping';
-import { updateEmployeeRecord } from '@/services/hr';
+import { createEmployeeRecord, updateEmployeeRecord } from '@/services/hr';
+import useModuleAccessMap from '@/hooks/useModuleAccessMap';
 import { getResources } from '@/services/resources';
 import UnitScopeSelector, { useUnitScopeOptions, type UnitScope } from '@/components/UnitScopeSelector';
 import { isFounderScopeRole } from '@/utils/unitScopeReads';
@@ -590,6 +591,9 @@ const HOUSEKEEPING_VIEW_META: Record<
 };
 
 function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
+  const { hasModuleAccess } = useModuleAccessMap();
+  const showAttendanceSubTab = hasModuleAccess('attendance');
+  const showLeaveSubTab = hasModuleAccess('leave-requests');
   const [showExportModal, setShowExportModal] = useState(false);
   const [activeTab, setActiveTab] = useState(lockedTab || 'staff');
   const [staffSubTab, setStaffSubTab] = useState<'list' | 'attendance' | 'leave'>('list');
@@ -630,6 +634,9 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
   const [editingEmployee, setEditingEmployee] = useState<HousekeepingEmployee | null>(null);
   const [employeeEditForm, setEmployeeEditForm] = useState<EmployeeEditFormState>(employeeEditFormState());
   const [isSavingEmployee, setIsSavingEmployee] = useState(false);
+  const [isAddStaffModalOpen, setIsAddStaffModalOpen] = useState(false);
+  const [employeeAddForm, setEmployeeAddForm] = useState<EmployeeEditFormState>(employeeEditFormState());
+  const [employeeAddError, setEmployeeAddError] = useState('');
   const [attendanceByEmployeeId, setAttendanceByEmployeeId] = useState<Record<string, ProxyAttendance>>({});
   const [selectedLeaveEmployeeId, setSelectedLeaveEmployeeId] = useState('');
   const [leaveRequests, setLeaveRequests] = useState<EmployeeLeaveRequest[]>([]);
@@ -1092,6 +1099,46 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
     setEmployeeEditForm(employeeEditFormState(employee));
   }
 
+  useEffect(() => {
+    if (staffSubTab === 'attendance' && !showAttendanceSubTab) setStaffSubTab('list');
+    if (staffSubTab === 'leave' && !showLeaveSubTab) setStaffSubTab('list');
+  }, [staffSubTab, showAttendanceSubTab, showLeaveSubTab]);
+
+  function openAddStaff(): void {
+    setEmployeeAddForm(employeeEditFormState());
+    setEmployeeAddError('');
+    setIsAddStaffModalOpen(true);
+  }
+
+  async function saveEmployeeAdd(event: React.FormEvent): Promise<void> {
+    event.preventDefault();
+    if (!employeeAddForm.fullName.trim() || !employeeAddForm.email.trim()) {
+      setEmployeeAddError('Full name and email are required.');
+      return;
+    }
+    setIsSavingEmployee(true);
+    try {
+      await createEmployeeRecord({
+        fullName: employeeAddForm.fullName.trim(),
+        email: employeeAddForm.email.trim().toLowerCase(),
+        phone: employeeAddForm.phone.trim(),
+        currentAddress: employeeAddForm.currentAddress.trim(),
+        jobTitle: employeeAddForm.jobTitle.trim() || 'Housekeeping Staff',
+        departmentNames: ['Administration'],
+        isHousekeepingStaff: true,
+        status: 'active',
+      });
+      setIsAddStaffModalOpen(false);
+      setEmployeeAddError('');
+      setErrorMessage('');
+      await loadHousekeepingEmployees();
+    } catch (error: any) {
+      setEmployeeAddError(error?.response?.data?.message || error?.message || 'Failed to add employee.');
+    } finally {
+      setIsSavingEmployee(false);
+    }
+  }
+
   async function saveEmployeeEdit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (!editingEmployee?.id) return;
@@ -1456,10 +1503,10 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
           {activeTab === 'staff' ? (
             <div data-tour="admin-housekeeping-staff-subtabs" className="mb-3 flex bg-slate-100/60 p-1 rounded-xl border border-slate-200/50">
               {([
-                { key: 'list', label: 'Employee List' },
-                { key: 'attendance', label: 'Attendance' },
-                { key: 'leave', label: 'Leave Requests' },
-              ] as const).map((sub) => (
+                { key: 'list', label: 'Employee List', show: true },
+                { key: 'attendance', label: 'Attendance', show: showAttendanceSubTab },
+                { key: 'leave', label: 'Leave Requests', show: showLeaveSubTab },
+              ] as const).filter((sub) => sub.show).map((sub) => (
                 <button
                   key={sub.key}
                   type="button"
@@ -1584,7 +1631,17 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
                     Add Scheduled Task
                   </button>
                 ) : null}
-                {activeTab === 'staff' && staffSubTab === 'leave' ? (
+                {activeTab === 'staff' && staffSubTab === 'list' ? (
+                  <button
+                    onClick={openAddStaff}
+                    data-tour="admin-housekeeping-add-staff-btn"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition-all hover:bg-[#2563EB]/90 active:scale-95 whitespace-nowrap"
+                  >
+                    <Plus size={13} strokeWidth={3} />
+                    Add Staff
+                  </button>
+                ) : null}
+                {activeTab === 'staff' && staffSubTab === 'leave' && showLeaveSubTab ? (
                   <button
                     onClick={() => setIsApplyLeaveModalOpen(true)}
                     data-tour="admin-housekeeping-apply-leave-btn"
@@ -1998,6 +2055,42 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
               <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-5">
                 <button onClick={() => setViewingEmployee(null)} className="rounded-xl px-4 py-2 text-xs font-pmedium text-slate-600 transition-all hover:bg-slate-100">Close</button>
               </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* -- Add Employee Modal --------------------------------------------- */}
+        {isAddStaffModalOpen ? (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0F172A]/40 p-4 backdrop-blur-sm">
+            <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl border border-white/70">
+              <div className="flex items-center justify-between gap-4 border-b border-slate-100 bg-blue-50/30 px-6 py-5">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full flex items-center justify-center shadow-sm shrink-0 bg-[#2563EB] text-white"><Plus size={18} /></div>
+                  <div>
+                    <h2 className="text-xl font-pmedium text-slate-800">Add Housekeeping Staff</h2>
+                    <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Creates a housekeeping employee record</p>
+                  </div>
+                </div>
+                <button onClick={() => setIsAddStaffModalOpen(false)} aria-label="Close" className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition-all hover:bg-slate-100"><X size={18} /></button>
+              </div>
+              <form onSubmit={saveEmployeeAdd} noValidate className="flex flex-col gap-4 p-6">
+                {employeeAddError ? (
+                  <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-[11px] font-pmedium text-red-700">{employeeAddError}</div>
+                ) : null}
+                <WebsiteFormField required label="Full Name" value={employeeAddForm.fullName} onChange={(e) => setEmployeeAddForm({ ...employeeAddForm, fullName: e.target.value })} />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <WebsiteFormField type="tel" label="Phone" value={employeeAddForm.phone} onChange={(e) => setEmployeeAddForm({ ...employeeAddForm, phone: e.target.value })} />
+                  <WebsiteFormField required type="email" label="Email" value={employeeAddForm.email} onChange={(e) => setEmployeeAddForm({ ...employeeAddForm, email: e.target.value })} />
+                </div>
+                <WebsiteFormField multiline minRows={2} label="Address" value={employeeAddForm.currentAddress} onChange={(e) => setEmployeeAddForm({ ...employeeAddForm, currentAddress: e.target.value })} />
+                <WebsiteFormField label="Designation" value={employeeAddForm.jobTitle} onChange={(e) => setEmployeeAddForm({ ...employeeAddForm, jobTitle: e.target.value })} />
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setIsAddStaffModalOpen(false)} className="rounded-xl px-4 py-2 text-xs font-pmedium text-slate-600 transition-all hover:bg-slate-100">Cancel</button>
+                  <button data-readonly-write type="submit" disabled={isSavingEmployee} className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-pmedium text-white shadow-sm transition-all hover:bg-[#2563EB]/90 disabled:opacity-50">
+                    {isSavingEmployee ? 'Saving...' : 'Add Staff'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         ) : null}
@@ -2461,7 +2554,7 @@ function EmployeeListTab({ employees, onView, onEdit }: EmployeeListTabProps) {
       tableTourId="admin-housekeeping-staff-list"
       rows={employees}
       rowKey={(employee) => employee.id || employee.employeeId || ''}
-      emptyText="No housekeeping employees yet. Onboard one from HR → Employee Management with Job Role = Housekeeping."
+      emptyText="No housekeeping employees yet. Use Add Staff to add one."
       columns={[
         {
           key: 'name',

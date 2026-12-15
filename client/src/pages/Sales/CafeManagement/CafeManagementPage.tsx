@@ -1303,20 +1303,25 @@ function OwnerOrderDialog({
     setLiveOrder(order);
   }, [order._id]);
 
+  const safeDiscountValue = Math.max(0, Number(discountValue || 0) || 0);
   const discountAmount =
     discountType === "percentage"
-      ? Math.min(liveOrder.subtotal, (liveOrder.subtotal * Math.min(100, Number(discountValue || 0))) / 100)
+      ? Math.min(liveOrder.subtotal, (liveOrder.subtotal * Math.min(100, safeDiscountValue)) / 100)
       : discountType === "fixed"
-        ? Math.min(liveOrder.subtotal, Number(discountValue || 0))
+        ? Math.min(liveOrder.subtotal, safeDiscountValue)
         : 0;
   const taxableAmount = Math.max(0, liveOrder.subtotal - discountAmount);
   const taxAmount = taxableAmount * (liveOrder.taxPercent / 100);
   const settlementTotal = taxableAmount + taxAmount;
 
   const markPaid = async () => {
+    const numericDiscount = Number(discountValue || 0);
+    if (!Number.isFinite(numericDiscount) || numericDiscount < 0) return toast.error("Enter a valid discount.");
+    if (discountType === "percentage" && numericDiscount > 100) return toast.error("Percentage discount cannot exceed 100%.");
+    if (discountType === "fixed" && numericDiscount > (liveOrder.subtotal || 0)) return toast.error("Discount cannot be more than the subtotal.");
     setBusy(true);
     try {
-      await billCafeOrder(liveOrder._id, { discountType, discountValue: discountType === "none" ? 0 : Number(discountValue || 0), paymentMethod });
+      await billCafeOrder(liveOrder._id, { discountType, discountValue: discountType === "none" ? 0 : numericDiscount, paymentMethod });
       toast.success("Payment settled. Table is now free.");
       await onChanged();
     } catch (error) {
@@ -1488,7 +1493,7 @@ function OwnerOrderDialog({
             max={discountType === "percentage" ? 100 : undefined}
             disabled={discountType === "none"}
             value={discountValue}
-            onChange={(event: any) => setDiscountValue(event.target.value)}
+            onChange={(event: any) => setDiscountValue(Number(event.target.value) < 0 ? "0" : event.target.value)}
           />
           <WebsiteFormField label="Payment method" select value={paymentMethod} onChange={(event: any) => setPaymentMethod(event.target.value)}>
             <option>Cash</option>

@@ -972,6 +972,11 @@ export async function getTenantCompanySectorsForCurrentUser(userId) {
 
 export async function getTenantCompanyForCurrentUser(userId, tenantCompanyId) {
   const access = await resolveWorkspaceAccess(userId);
+  if (!mongoose.isValidObjectId(tenantCompanyId)) {
+    const err = new Error("Tenant company not found.");
+    err.statusCode = 404;
+    throw err;
+  }
   const company = await TenantCompany.findById(tenantCompanyId).lean();
   ensureTenantCompanyExists(company, access.workspaceId);
   return { tenant: await formatTenantCompany(company) };

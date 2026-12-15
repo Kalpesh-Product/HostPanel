@@ -7,6 +7,7 @@ import ModuleHeader from "../../components/page/ModuleHeader";
 import PageShell from "../../components/page/PageShell";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
+import useModuleAccessMap from "../../hooks/useModuleAccessMap";
 import { getWorkspaceManagementOverview } from "../../services/unit-management";
 
 type StatusEntry = { status?: string; count?: number };
@@ -76,6 +77,10 @@ function TabButton({ label, isActive, onClick }) {
 
 export default function UnitWorkItemsPage() {
   const axiosPrivate = useAxiosPrivate();
+  const { hasModuleAccess } = useModuleAccessMap();
+  const showTasks = hasModuleAccess("tasks");
+  const showAssets = hasModuleAccess("assets");
+  const showInventory = hasModuleAccess("inventory");
   const [overview, setOverview] = useState<Overview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("tickets");
@@ -104,12 +109,12 @@ export default function UnitWorkItemsPage() {
   const summary = overview?.summary || {};
 
   const workloadRows = [
-    { label: "Tickets", value: Number(summary.totalTickets || 0) },
-    { label: "Tasks", value: Number(summary.totalTasks || 0) },
-    { label: "Bookings", value: Number(summary.totalMeetingBookings || 0) },
-    { label: "Assets", value: Number(summary.totalAssets || 0) },
-    { label: "Inventory", value: Number(summary.totalInventory || 0) },
-  ].filter((item) => item.value > 0);
+    { label: "Tickets", value: Number(summary.totalTickets || 0), show: true },
+    { label: "Tasks", value: Number(summary.totalTasks || 0), show: showTasks },
+    { label: "Bookings", value: Number(summary.totalMeetingBookings || 0), show: true },
+    { label: "Assets", value: Number(summary.totalAssets || 0), show: showAssets },
+    { label: "Inventory", value: Number(summary.totalInventory || 0), show: showInventory },
+  ].filter((item) => item.show && item.value > 0);
 
   const combinedData = useMemo(() => {
     const byStatus = (entries: StatusEntry[] = []) => {
@@ -158,12 +163,16 @@ export default function UnitWorkItemsPage() {
   }, [workspaceList]);
 
   const tabs = [
-    { key: "tickets", label: "Tickets" },
-    { key: "tasks", label: "Tasks" },
-    { key: "assets", label: "Assets" },
-    { key: "inventory", label: "Inventory" },
-    { key: "bookings", label: "Meeting Room Bookings" },
-  ];
+    { key: "tickets", label: "Tickets", show: true },
+    { key: "tasks", label: "Tasks", show: showTasks },
+    { key: "assets", label: "Assets", show: showAssets },
+    { key: "inventory", label: "Inventory", show: showInventory },
+    { key: "bookings", label: "Meeting Room Bookings", show: true },
+  ].filter((tab) => tab.show);
+
+  useEffect(() => {
+    if (!tabs.some((tab) => tab.key === activeTab)) setActiveTab("tickets");
+  }, [tabs, activeTab]);
 
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
@@ -174,13 +183,13 @@ export default function UnitWorkItemsPage() {
           <PageShell>
             <ModuleHeader icon={ClipboardList} title="Work Items" subtitle="Tasks, tickets, assets, inventory, and bookings across every linked unit." tourId="unit-work-items-header" />
 
-            <MetricCardGrid tourId="unit-work-items-stats" columns={5} cards={[
-              { icon: Ticket, label: "Tickets", value: Number(summary.totalTickets || 0), note: "Across linked units", tone: "amber" },
-              { icon: ClipboardList, label: "Tasks", value: Number(summary.totalTasks || 0), note: "Across linked units", tone: "violet" },
-              { icon: Package, label: "Assets", value: Number(summary.totalAssets || 0), note: "Across linked units", tone: "rose" },
-              { icon: Boxes, label: "Inventory", value: Number(summary.totalInventory || 0), note: "Across linked units", tone: "cyan" },
-              { icon: CalendarDays, label: "Meeting bookings", value: Number(summary.totalMeetingBookings || 0), note: "Across linked units", tone: "blue" },
-            ]} />
+            <MetricCardGrid tourId="unit-work-items-stats" columns={5} cards={([
+              { icon: Ticket, label: "Tickets", value: Number(summary.totalTickets || 0), note: "Across linked units", tone: "amber" as const, show: true },
+              { icon: ClipboardList, label: "Tasks", value: Number(summary.totalTasks || 0), note: "Across linked units", tone: "violet" as const, show: showTasks },
+              { icon: Package, label: "Assets", value: Number(summary.totalAssets || 0), note: "Across linked units", tone: "rose" as const, show: showAssets },
+              { icon: Boxes, label: "Inventory", value: Number(summary.totalInventory || 0), note: "Across linked units", tone: "cyan" as const, show: showInventory },
+              { icon: CalendarDays, label: "Meeting bookings", value: Number(summary.totalMeetingBookings || 0), note: "Across linked units", tone: "blue" as const, show: true },
+            ]).filter((card) => card.show).map(({ show: _show, ...card }) => card)} />
 
             <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
               <div data-tour="unit-work-items-workload" className="border-b border-slate-100 px-5 py-4">
@@ -244,7 +253,7 @@ export default function UnitWorkItemsPage() {
                   </div>
                 ) : null}
 
-                {activeTab === "tasks" ? (
+                {showTasks && activeTab === "tasks" ? (
                   <div className="mt-4 space-y-4">
                     <div data-tour="unit-work-items-tasks" className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
                       {combinedData.tasks.byStatus.map((item) => (
@@ -266,7 +275,7 @@ export default function UnitWorkItemsPage() {
                   </div>
                 ) : null}
 
-                {activeTab === "assets" ? (
+                {showAssets && activeTab === "assets" ? (
                   <div className="mt-4 space-y-4">
                     <div data-tour="unit-work-items-assets" className="grid gap-3 md:grid-cols-3 xl:grid-cols-4">
                       {combinedData.assets.byStatus.map((item) => (
@@ -288,7 +297,7 @@ export default function UnitWorkItemsPage() {
                   </div>
                 ) : null}
 
-                {activeTab === "inventory" ? (
+                {showInventory && activeTab === "inventory" ? (
                   <div className="mt-4 space-y-4">
                     <div data-tour="unit-work-items-inventory" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                       {combinedData.inventory.byCategory.map((item) => (

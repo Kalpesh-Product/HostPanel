@@ -114,7 +114,8 @@ function SectionCard({
 }
 
 export default function CalendarWorkspaceDashboard() {
-  const { workspacePlan, isLoading: isPlanLoading } = useModuleAccessMap();
+  const { workspacePlan, isLoading: isPlanLoading, hasModuleAccess } = useModuleAccessMap();
+  const tasksEnabled = hasModuleAccess("tasks");
   const workspacePreferences = useWorkspacePreferences();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -269,7 +270,7 @@ export default function CalendarWorkspaceDashboard() {
     { label: "Tasks", value: stats.tasks, note: "Task deadlines on the calendar", badge: `${scheduleShare(stats.tasks)}% of schedule`, progress: scheduleShare(stats.tasks), icon: CheckCircle2, tone: "emerald" },
     { label: "Tickets", value: stats.tickets, note: "Ticket activity and due dates", badge: `${scheduleShare(stats.tickets)}% of schedule`, progress: scheduleShare(stats.tickets), icon: Ticket, tone: "violet" },
     { label: "Collaborative", value: stats.withAttendees, note: "Items with invited attendees", badge: stats.withAttendees ? "Shared" : "None", progress: scheduleShare(stats.withAttendees), icon: Users, tone: "rose" },
-  ];
+  ].filter((card) => card.label !== "Tasks" || tasksEnabled);
 
   return (
     <PageShell>

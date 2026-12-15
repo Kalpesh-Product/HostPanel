@@ -502,13 +502,12 @@ function BookingDialog({
 
   const isDorm = roomType === "Dorm";
   const maxBeds = isDorm ? Math.max(0, liveRoom.availableBeds) : liveRoom.availableBeds > 0 ? 1 : 0;
-  const nights = Math.max(
-    1,
-    Math.round(
-      (new Date(stayCheckOut).getTime() - new Date(stayCheckIn).getTime()) /
-        (24 * 60 * 60 * 1000),
-    ),
+  const rawNights = Math.round(
+    (new Date(stayCheckOut).getTime() - new Date(stayCheckIn).getTime()) /
+      (24 * 60 * 60 * 1000),
   );
+  const hasValidStayRange = Boolean(stayCheckIn && stayCheckOut) && Number.isFinite(rawNights) && rawNights > 0;
+  const nights = Math.max(1, Number.isFinite(rawNights) ? rawNights : 1);
   const subtotalBeforeDiscount = room.pricePerNight * nights * (isDorm ? bedCount : 1);
   const rawDiscountValue = Math.max(0, Number(discountValue) || 0);
   const rawDiscount =
@@ -845,7 +844,7 @@ function BookingDialog({
                       value={stayCheckOut}
                       onChange={(event) => setStayCheckOut(event.target.value)}
                     />
-                    <p className="mt-1 text-[9px] font-pmedium text-slate-400">By {checkTimes.checkOutTime} · {nights} night{nights === 1 ? "" : "s"}</p>
+                    <p className="mt-1 text-[9px] font-pmedium text-slate-400">By {checkTimes.checkOutTime}{hasValidStayRange ? ` · ${nights} night${nights === 1 ? "" : "s"}` : ""}</p>
                   </div>
                 </div>
                 <div className={`mt-3 rounded-lg px-3 py-2 text-[10px] font-pmedium ${availabilityError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>

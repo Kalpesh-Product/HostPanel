@@ -1818,6 +1818,7 @@ export default function TenantCompaniesPage() {
   // its own full fetch instead of `tenants`.
   const [creditRequestTenants, setCreditRequestTenants] = useState([]);
   const [isLoadingCreditRequestTenants, setIsLoadingCreditRequestTenants] = useState(false);
+  const [viewingCreditRequest, setViewingCreditRequest] = useState<any>(null);
   const [countries, setCountries] = useState([]);
   const [states, setStates] = useState([]);
   const [cities, setCities] = useState([]);
@@ -4204,7 +4205,7 @@ export default function TenantCompaniesPage() {
             tableTourId="sales-tenant-request-table"
             searchTourId="sales-tenant-request-search"
             rows={displayedCreditRequests}
-            rowKey={(request: any) => request.id || `${request.tenantCompanyId}-${request.requestedAtAt}`}
+            rowKey={(request: any) => request.id || request._id || `${request.tenantCompanyId}-${request.requestedAt || 'request'}`}
             searchValue={searchQuery}
             onSearchChange={setSearchQuery}
             searchPlaceholder="Search requests..."
@@ -4219,6 +4220,10 @@ export default function TenantCompaniesPage() {
                 >
                   {[
                     { key: 'All Requests', label: 'All' },
+                    { key: 'PENDING_SALES_APPROVAL', label: 'Pending approval' },
+                    { key: 'APPROVED_AWAITING_PAYMENT', label: 'Awaiting payment' },
+                    { key: 'PAYMENT_SUBMITTED', label: 'Payment submitted' },
+                    { key: 'PAYMENT_CONFIRMED', label: 'Payment confirmed' },
                     { key: 'COMPLETED', label: 'Completed' },
                     { key: 'REJECTED', label: 'Rejected' },
                   ].map(({ key, label }) => (
@@ -4229,28 +4234,39 @@ export default function TenantCompaniesPage() {
             }
             columns={[
               {
+                key: 'sr',
+                header: 'Sr No',
+                className: 'w-[60px] text-center',
+                render: (_request: any, index: number) => <span className="text-[11px] font-pmedium text-slate-400">{index + 1}</span>,
+              },
+              {
                 key: 'tenant',
-                header: 'Tenant',
+                header: 'Tenant Info',
+                className: 'min-w-[220px]',
                 render: (request: any) => (
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-[11px] font-black shadow-sm shrink-0 border border-slate-200">
-                      {getInitials(request.tenantCompanyName || 'TC')}
-                    </div>
-                    <div>
-                      <p className="font-black text-slate-900 text-sm max-w-45 truncate" title={request.tenantCompanyName}>{request.tenantCompanyName}</p>
-                      <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mt-0.5">{request.tenantCompanyCode}</p>
-                    </div>
+                  <p className="break-words text-sm font-pmedium text-slate-800" title={request.tenantCompanyName}>{request.tenantCompanyName || '--'}</p>
+                ),
+              },
+              {
+                key: 'request',
+                header: 'Credit Request',
+                className: 'min-w-[220px]',
+                render: (request: any) => (
+                  <div className="space-y-1">
+                    <p className="text-sm font-pmedium text-slate-800">{formatInteger(request.requestedCredits)} <span className="text-[10px] text-slate-400">CR</span></p>
+                    <p className="text-[10px] font-pmedium text-slate-500">{formatCurrency(request.totalAmount || 0)} at {formatCurrency(request.ratePerCredit || 0)} / CR</p>
+                    <p className="text-[10px] font-pmedium text-slate-400">Balance: {formatInteger(request.currentCredits || 0)} CR</p>
                   </div>
                 ),
               },
               {
-                key: 'requested',
-                header: 'Requested credits',
+                key: 'requestedBy',
+                header: 'Requested By',
+                className: 'min-w-[160px]',
                 render: (request: any) => (
-                  <div className="space-y-1.5">
-                    <p className="text-lg font-black text-slate-950">{formatInteger(request.requestedCredits)} <span className="text-xs text-slate-400">CR</span></p>
-                    <p className="text-[10px] font-pmedium uppercase tracking-widest text-blue-600">{formatCurrency(request.totalAmount || 0)} at {formatCurrency(request.ratePerCredit || 0)} / CR</p>
-                    <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Current balance: {formatInteger(request.currentCredits || 0)} CR</p>
+                  <div>
+                    <p className="text-xs font-pmedium text-slate-800">{request.requestedByName || '--'}</p>
+                    <p className="mt-1 text-[10px] font-pmedium text-slate-400">{formatDateLabel(request.requestedAt || request.requestedAtAt)}</p>
                   </div>
                 ),
               },
@@ -4286,36 +4302,39 @@ export default function TenantCompaniesPage() {
                   </>
                 ),
               },
-              {
-                key: 'requestedBy',
-                header: 'Requested by',
-                render: (request: any) => (
-                  <>
-                    <p className="font-pmedium text-slate-800 text-xs">{request.requestedByName || '--'}</p>
-                    <p className="mt-1 text-[10px] font-pmedium text-slate-400">{formatDateLabel(request.requestedAtAt || request.requestedAt)}</p>
-                  </>
-                ),
-              },
             ]}
             actions={(request: any) => (
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="flex items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setViewingCreditRequest(request)}
+                  className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                  title="View credit request"
+                  aria-label={`View credit request for ${request.tenantCompanyName || 'tenant company'}`}
+                >
+                  <Eye size={13} />
+                </button>
                 {request.status === 'PENDING_SALES_APPROVAL' && (
                   <>
                     <button
                       type="button"
                       onClick={() => handleCreditRequestAction(request, 'APPROVED_AWAITING_PAYMENT')}
                       data-readonly-write
-                      className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-green-700 transition-all hover:bg-green-100"
+                      className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 transition-all hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-600"
+                      title="Approve request"
+                      aria-label={`Approve credit request for ${request.tenantCompanyName || 'tenant company'}`}
                     >
-                      Approve
+                      <CheckCircle2 size={13} />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleCreditRequestAction(request, 'REJECTED')}
                       data-readonly-write
-                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-rose-700 transition-all hover:bg-rose-100"
+                      className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 transition-all hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                      title="Reject request"
+                      aria-label={`Reject credit request for ${request.tenantCompanyName || 'tenant company'}`}
                     >
-                      Reject
+                      <XCircle size={13} />
                     </button>
                   </>
                 )}
@@ -4324,9 +4343,11 @@ export default function TenantCompaniesPage() {
                     type="button"
                     onClick={() => handleCreditRequestAction(request, 'PAYMENT_CONFIRMED')}
                     data-readonly-write
-                    className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 transition-all hover:bg-blue-100"
+                    className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
+                    title="Verify payment"
+                    aria-label={`Verify payment for ${request.tenantCompanyName || 'tenant company'}`}
                   >
-                    Verify payment
+                    <CheckCircle2 size={13} />
                   </button>
                 )}
                 {['PAYMENT_CONFIRMED', 'INVOICE_GENERATED'].includes(request.status) && (
@@ -4334,9 +4355,11 @@ export default function TenantCompaniesPage() {
                     type="button"
                     onClick={() => handleCreditRequestAction(request, 'COMPLETED')}
                     data-readonly-write
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-emerald-700 transition-all hover:bg-emerald-100"
+                    className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 transition-all hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-600"
+                    title="Add credits"
+                    aria-label={`Add credits for ${request.tenantCompanyName || 'tenant company'}`}
                   >
-                    Add credits
+                    <CreditCard size={13} />
                   </button>
                 )}
               </div>
@@ -4344,6 +4367,58 @@ export default function TenantCompaniesPage() {
           />
         )}
       </PageShell>
+
+      {viewingCreditRequest && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F172A]/70 p-3 backdrop-blur-sm sm:p-6">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] border border-white/70 bg-white shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between border-b border-slate-100 bg-slate-50 px-6 py-5">
+              <div>
+                <span className="mb-2 inline-block rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-blue-600">Extra Credit Request</span>
+                <h2 className="mt-1 flex items-center gap-2 text-lg font-pmedium text-slate-900"><CreditCard size={20} /> {viewingCreditRequest.tenantCompanyName || 'Tenant credit request'}</h2>
+                <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Requested {formatDateLabel(viewingCreditRequest.requestedAt || viewingCreditRequest.requestedAtAt)}</p>
+              </div>
+              <button type="button" onClick={() => setViewingCreditRequest(null)} className="shrink-0 rounded-full bg-white p-2 text-slate-500 shadow-sm transition-transform hover:scale-110 hover:text-slate-900" aria-label="Close credit request details"><X size={16} /></button>
+            </div>
+            <div className="flex-1 space-y-5 overflow-y-auto p-6">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+                  <p className="text-[9px] font-pmedium uppercase tracking-widest text-blue-600">Credits Requested</p>
+                  <p className="mt-1 text-xl font-pmedium text-blue-900">{formatInteger(viewingCreditRequest.requestedCredits)} CR</p>
+                </div>
+                <div className="rounded-xl border border-amber-100 bg-amber-50 p-4">
+                  <p className="text-[9px] font-pmedium uppercase tracking-widest text-amber-600">Total Amount</p>
+                  <p className="mt-1 text-xl font-pmedium text-amber-900">{formatCurrency(viewingCreditRequest.totalAmount || 0)}</p>
+                </div>
+                <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4">
+                  <p className="text-[9px] font-pmedium uppercase tracking-widest text-emerald-600">Current Balance</p>
+                  <p className="mt-1 text-xl font-pmedium text-emerald-900">{formatInteger(viewingCreditRequest.currentCredits || 0)} CR</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+                <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Requested By</p><p className="mt-1 text-xs font-pmedium text-slate-800">{viewingCreditRequest.requestedByName || '--'}</p></div>
+                <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Status</p><div className="mt-1"><span className={`inline-flex rounded-full border px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest ${getCreditRequestStatusClass(viewingCreditRequest.status)}`}>{getCreditRequestStatusLabel(viewingCreditRequest.status)}</span></div></div>
+                <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Rate Per Credit</p><p className="mt-1 text-xs font-pmedium text-slate-800">{formatCurrency(viewingCreditRequest.ratePerCredit || 0)} / CR</p></div>
+                <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Invoice</p><p className="mt-1 text-xs font-pmedium text-blue-600">{viewingCreditRequest.invoiceNumber || 'Pending'}</p></div>
+                <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Invoice Status</p><p className="mt-1 text-xs font-pmedium text-slate-800">{viewingCreditRequest.invoiceStatus || 'Pending'}</p></div>
+                <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Payment Transaction</p><p className="mt-1 break-all text-xs font-pmedium text-slate-800">{viewingCreditRequest.paymentTransactionId || '--'}</p></div>
+              </div>
+              {viewingCreditRequest.requestedReason && (
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Reason for Request</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-700">{viewingCreditRequest.requestedReason}</p>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-3">
+                {viewingCreditRequest.invoiceFileUrl && <a href={viewingCreditRequest.invoiceFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 hover:bg-blue-100"><FileText size={13} /> View Invoice</a>}
+                {viewingCreditRequest.paymentProofFileUrl && <a href={viewingCreditRequest.paymentProofFileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 hover:bg-slate-50"><FileText size={13} /> View Payment Proof</a>}
+              </div>
+            </div>
+            <div className="flex shrink-0 justify-end border-t border-slate-100 bg-slate-50 px-6 py-4">
+              <button type="button" onClick={() => setViewingCreditRequest(null)} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 transition-all hover:bg-slate-100">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
 
           <BulkUploadModal
             open={isBulkUploadOpen}

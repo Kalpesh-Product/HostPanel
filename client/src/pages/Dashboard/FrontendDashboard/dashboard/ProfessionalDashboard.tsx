@@ -281,9 +281,9 @@ const GETTING_STARTED_STEPS = [
   },
   {
     icon: Ticket,
-    label: "Raise a support ticket",
+    label: "Raise a ticket",
     description: "Track issues through to resolution.",
-    route: "/common-modules/customer-support",
+    route: "/common-modules/tickets/list",
     color: "#ef4444",
   },
   {
@@ -583,6 +583,14 @@ const ProfessionalDashboard = ({
     ];
   }, [tenantsRaw]);
 
+  // Max is a multiple of 5 with 5 ticks, so every tick is a whole count.
+  const wholeNumberYAxis = (series: { data: number[] }[]) => ({
+    min: 0,
+    max: Math.max(5, Math.ceil(Math.max(0, ...series.flatMap((s) => s.data)) / 5) * 5),
+    tickAmount: 5,
+    decimalsInFloat: 0,
+  });
+
   const bookingBarOptions = {
     chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     colors: ["#1E3D73"],
@@ -602,6 +610,7 @@ const ProfessionalDashboard = ({
         "Mar",
       ],
     },
+    yaxis: wholeNumberYAxis(bookingsByMonth),
     plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#f0f0f0" },
@@ -611,11 +620,13 @@ const ProfessionalDashboard = ({
   const ticketBarOptions = {
     ...bookingBarOptions,
     colors: ["#2563EB", "#f59e0b", "#22c55e"],
+    yaxis: wholeNumberYAxis(ticketsByMonth),
   };
 
   const tenantBarOptions = {
     ...bookingBarOptions,
     colors: ["#1E3D73", "#80bf01"],
+    yaxis: wholeNumberYAxis(tenantsByMonth),
   };
 
   // Donut data
@@ -755,7 +766,7 @@ const ProfessionalDashboard = ({
             icon: Ticket,
             label: "Raise a Ticket",
             description: "Report and track a unit issue",
-            route: "/common-modules/customer-support",
+            route: "/common-modules/tickets/list",
             color: "#ef4444",
           },
         ]
@@ -820,7 +831,7 @@ const ProfessionalDashboard = ({
   const gettingStartedSteps = GETTING_STARTED_STEPS.filter((step) => {
     if (step.route.includes("tenant-companies")) return showTenants;
     if (step.route.includes("meeting-room-booking")) return showBookings;
-    if (step.route.includes("customer-support")) return showTickets;
+    if (step.route.includes("tickets")) return showTickets;
     if (step.route.includes("visitor-management")) return showVisitors;
     return false;
   });
@@ -957,7 +968,7 @@ const ProfessionalDashboard = ({
               value={ticketStats.open}
               sub={`${ticketStats.inProgress} in progress`}
               color="#ef4444"
-              route="/common-modules/customer-support"
+              route="/common-modules/tickets/list"
             />
           )}
           {showVisitors && (
@@ -1211,10 +1222,10 @@ const ProfessionalDashboard = ({
               className="grid grid-cols-1 lg:grid-cols-2 gap-5"
             >
               <ActivityPanel
-                eyebrow="Support"
+                eyebrow="Tickets"
                 title="Recent Tickets"
                 action={
-                  <ViewAllLink route="/common-modules/customer-support" />
+                  <ViewAllLink route="/common-modules/tickets/list" />
                 }
               >
                 {recentTickets.length > 0 ? (
@@ -1232,9 +1243,9 @@ const ProfessionalDashboard = ({
                   <EmptyState
                     icon={Ticket}
                     title="No tickets yet"
-                    description="Support tickets will appear here as they're raised."
+                    description="Tickets raised in your unit will appear here."
                     actionLabel="Raise a Ticket"
-                    route="/common-modules/customer-support"
+                    route="/common-modules/tickets/list"
                   />
                 )}
               </ActivityPanel>

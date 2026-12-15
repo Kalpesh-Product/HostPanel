@@ -12,7 +12,7 @@ import logo from "../../assets/WONO_LOGO_Black_TP.svg";
 import Footer from "../../components/Footer";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import useAuth from "../../hooks/useAuth";
-import { showSuccessAlert } from "../../utils/alerts";
+import { showSuccessAlert, showLoadingAlert, closeLoadingAlert } from "../../utils/alerts";
 import { switchWorkspaceSession } from "../../services/workspace-session";
 import {
   clearInviteOnboardingState,
@@ -489,6 +489,7 @@ const FinalizeSetupPage: React.FC = () => {
   const handleCompleteSetup = async () => {
     try {
       setIsSubmitting(true);
+      showLoadingAlert("Creating your business location...");
       const response = await axiosPrivate.post("/api/workspaces/setup", {
         workspaceDetails,
         selectedPlan,
@@ -576,11 +577,13 @@ const FinalizeSetupPage: React.FC = () => {
             }
           : prevState.user,
       }));
+      closeLoadingAlert();
       await showSuccessAlert(
         response.data?.message || "Business location created successfully. Redirecting to dashboard...",
       );
       navigate("/dashboard", { replace: true });
     } catch (error: any) {
+      closeLoadingAlert();
       toast.error(error?.response?.data?.message || "Failed to complete unit setup.");
     } finally {
       setIsSubmitting(false);

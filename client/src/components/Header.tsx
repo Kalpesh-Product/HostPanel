@@ -430,7 +430,7 @@ const Header = ({
               <span className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center transition-colors group-hover:bg-red-100">
                 <LogOut size={15} />
               </span>
-              Sign Out
+              Log Out
             </button>
           </div>
         </div>

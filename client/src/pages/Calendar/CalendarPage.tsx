@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { toast } from 'sonner';
 import {
   Calendar as CalendarIcon,
   CalendarDays,
@@ -531,6 +532,13 @@ function UnifiedCalendar() {
     setEventForm({ title: '', startTime: defaultStart, endTime: bumpEndTime(defaultStart), description: '', inviteeUserIds: [], guestEmails: [] });
   };
 
+  const openAddEventToday = () => {
+    const todayKey = getWorkspaceDateKey(new Date(), workspacePreferences.timezone);
+    const [year, month, day] = todayKey.split('-').map(Number);
+    if (!year || !month || !day) { openCreateEventModal(new Date()); return; }
+    openCreateEventModal(new Date(year, month - 1, day));
+  };
+
   const closeCreateEventModal = () => {
     setCreateEventDate(null);
     setEventForm({ title: '', startTime: '', endTime: '', description: '', inviteeUserIds: [], guestEmails: [] });
@@ -566,6 +574,7 @@ function UnifiedCalendar() {
         guestEmails: eventForm.guestEmails,
       });
       closeCreateEventModal();
+      toast.success('Event created');
       refreshCalendar(true);
     } catch (error: any) {
       setEventFormError(error?.response?.data?.message || error?.message || 'Failed to create event.');
@@ -757,11 +766,24 @@ function UnifiedCalendar() {
             subtitle={workspacePlan === 'custom'
               ? 'Unified view of your bookings, tasks, tickets, holidays, and company events.'
               : 'Unified view of your bookings, tickets, and personal events.'}
-            actions={isFounderScope ? (
-              <div data-tour="calendar-unit-scope">
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+            actions={(
+              <div className="flex flex-wrap items-center gap-2">
+                {isFounderScope && (
+                  <div data-tour="calendar-unit-scope">
+                    <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  data-tour="calendar-add-event"
+                  onClick={openAddEventToday}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white transition hover:bg-blue-700"
+                >
+                  <CalendarPlus size={14} />
+                  Add event
+                </button>
               </div>
-            ) : undefined}
+            )}
           />
 
           {loadError && (
