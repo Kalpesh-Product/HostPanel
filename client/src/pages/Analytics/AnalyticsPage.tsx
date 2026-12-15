@@ -327,10 +327,10 @@ const DeepDiveCard = ({ entry }: { entry: AnalyticsModuleEntry }) => {
       ? `${entry.activityScore}/100`
       : `${stats.completionRate}%`;
   const moduleSummaryCards = [
-    { label: "Total Records", value: formatNumber(stats?.totalRecords), icon: Database, color: "#2563EB", borderClass: "border-l-blue-500" },
-    { label: "Last 30 Days", value: formatNumber(stats?.activeLast30Days), icon: Activity, color: "#80bf01", borderClass: "border-l-[#80bf01]" },
-    { label: "Open Items", value: formatNumber(stats?.openItems), icon: ListTodo, color: "#f59e0b", borderClass: "border-l-amber-500" },
-    { label: stats?.completionRate === null || stats?.completionRate === undefined ? "Activity Score" : "Completion", value: completionValue, icon: BarChart3, color: "#7c3aed", borderClass: "border-l-violet-500" },
+    { label: "Total records", value: formatNumber(stats?.totalRecords), note: "All records in this module", icon: Database, tone: "blue" as const },
+    { label: "Last 30 days", value: formatNumber(stats?.activeLast30Days), note: "Recently created records", icon: Activity, tone: "emerald" as const },
+    { label: "Open items", value: formatNumber(stats?.openItems), note: "Records awaiting action", icon: ListTodo, tone: "amber" as const },
+    { label: stats?.completionRate === null || stats?.completionRate === undefined ? "Activity score" : "Completion", value: completionValue, note: stats?.completionRate === null || stats?.completionRate === undefined ? "Module usage score" : "Completed record share", icon: BarChart3, tone: "violet" as const },
   ];
   const hasPeakDay = (insights?.byDay ?? []).some((point) => point.count > 0);
   const hasPeakHour = (insights?.byHour ?? []).some((point) => point.count > 0);
@@ -421,24 +421,8 @@ const DeepDiveCard = ({ entry }: { entry: AnalyticsModuleEntry }) => {
         ) : null}
       </div>
 
-      <div data-tour="analytics-module-tiles" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3 pb-1">
-        {moduleSummaryCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className={`bg-white p-5 rounded-[2rem] border border-slate-100 border-l-4 ${card.borderClass} shadow-sm flex justify-between items-center transition-all hover:shadow-md`}
-            >
-              <div className="min-w-0">
-                <p className="text-[9px] font-pmedium uppercase tracking-widest mb-1" style={{ color: card.color }}>{card.label}</p>
-                <p className="text-[14px] font-pmedium text-slate-900">{card.value}</p>
-              </div>
-              <div className="p-2 rounded-2xl shrink-0" style={{ backgroundColor: `${card.color}18` }}>
-                <Icon size={16} style={{ color: card.color }} />
-              </div>
-            </div>
-          );
-        })}
+      <div className="p-3 pb-1">
+        <MetricCardGrid tourId="analytics-module-tiles" columns={4} cards={moduleSummaryCards} />
       </div>
 
       {kpis.length > 0 || usageHeadline ? (

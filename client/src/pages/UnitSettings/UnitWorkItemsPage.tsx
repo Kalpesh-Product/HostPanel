@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Boxes, CalendarDays, ClipboardList, Package, Ticket } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import PageShell from "../../components/page/PageShell";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceManagementOverview } from "../../services/unit-management";
@@ -38,28 +41,6 @@ type Overview = { workspaces?: Workspace[]; summary?: Summary };
 
 const WORKLOAD_COLORS = ["#2563EB", "#F59E0B", "#7C3AED", "#0F766E", "#64748B"];
 const COMBINED_RECENT_LIMIT = 12;
-
-function StatTile({ icon: Icon, label, value, tone = "amber" }) {
-  const toneClassName = {
-    amber: "border-l-amber-500 bg-amber-50 text-amber-700",
-    violet: "border-l-violet-500 bg-violet-50 text-violet-700",
-    rose: "border-l-rose-500 bg-rose-50 text-rose-700",
-    cyan: "border-l-cyan-500 bg-cyan-50 text-cyan-700",
-    orange: "border-l-orange-500 bg-orange-50 text-orange-700",
-  }[tone];
-
-  return (
-    <div className="flex min-h-[96px] items-center gap-4 rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-sm">
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-l-2 ${toneClassName}`}>
-        <Icon size={18} />
-      </div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">{label}</p>
-        <p className="mt-1 truncate text-[20px] font-pmedium leading-none text-slate-900">{value}</p>
-      </div>
-    </div>
-  );
-}
 
 function StatusPill({ label, value, tone = "slate" }) {
   const toneClassName = {
@@ -190,25 +171,16 @@ export default function UnitWorkItemsPage() {
         {isLoading ? (
           <div className="bg-white/80 rounded-2xl border border-slate-100 shadow-sm min-h-[400px] animate-pulse" />
         ) : (
-          <div className="flex flex-col gap-4 text-slate-700 font-sans">
-            <div data-tour="unit-work-items-header" className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  Work Items
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  Tasks, tickets, assets, inventory, and bookings across every linked unit.
-                </p>
-              </div>
-            </div>
+          <PageShell>
+            <ModuleHeader icon={ClipboardList} title="Work Items" subtitle="Tasks, tickets, assets, inventory, and bookings across every linked unit." tourId="unit-work-items-header" />
 
-            <div data-tour="unit-work-items-stats" className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              <StatTile icon={Ticket} label="Tickets" value={Number(summary.totalTickets || 0)} tone="amber" />
-              <StatTile icon={ClipboardList} label="Tasks" value={Number(summary.totalTasks || 0)} tone="violet" />
-              <StatTile icon={Package} label="Assets" value={Number(summary.totalAssets || 0)} tone="rose" />
-              <StatTile icon={Boxes} label="Inventory" value={Number(summary.totalInventory || 0)} tone="cyan" />
-              <StatTile icon={CalendarDays} label="Meeting Bookings" value={Number(summary.totalMeetingBookings || 0)} tone="orange" />
-            </div>
+            <MetricCardGrid tourId="unit-work-items-stats" columns={5} cards={[
+              { icon: Ticket, label: "Tickets", value: Number(summary.totalTickets || 0), note: "Across linked units", tone: "amber" },
+              { icon: ClipboardList, label: "Tasks", value: Number(summary.totalTasks || 0), note: "Across linked units", tone: "violet" },
+              { icon: Package, label: "Assets", value: Number(summary.totalAssets || 0), note: "Across linked units", tone: "rose" },
+              { icon: Boxes, label: "Inventory", value: Number(summary.totalInventory || 0), note: "Across linked units", tone: "cyan" },
+              { icon: CalendarDays, label: "Meeting bookings", value: Number(summary.totalMeetingBookings || 0), note: "Across linked units", tone: "blue" },
+            ]} />
 
             <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
               <div data-tour="unit-work-items-workload" className="border-b border-slate-100 px-5 py-4">
@@ -366,7 +338,7 @@ export default function UnitWorkItemsPage() {
                 ) : null}
               </div>
             </section>
-          </div>
+          </PageShell>
         )}
       </PageFrame>
     </div>

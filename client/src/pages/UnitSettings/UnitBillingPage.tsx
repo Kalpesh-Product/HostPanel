@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CreditCard, Loader2, ReceiptText, Save } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import PageShell from "../../components/page/PageShell";
 import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceSettings, updateWorkspaceSettings } from "../../services/unit-settings";
@@ -75,24 +77,22 @@ export default function UnitBillingPage() {
         {isLoading ? (
           <div className="bg-white/80 rounded-2xl border border-slate-100 shadow-sm min-h-[400px] animate-pulse" />
         ) : (
-          <div className="flex flex-col gap-4 text-slate-700 font-sans">
-            <div data-tour="unit-billing-header" className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  Billing & Payments
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  Manage tax rules and accepted payment methods for the selected unit.
-                </p>
-              </div>
-              <div data-tour="unit-billing-unit-scope" className="shrink-0">
+          <PageShell>
+            <ModuleHeader
+              icon={CreditCard}
+              title="Billing & Payments"
+              subtitle="Manage tax rules and accepted payment methods for the selected unit."
+              tourId="unit-billing-header"
+              actions={(
+                <div data-tour="unit-billing-unit-scope" className="shrink-0">
                 <UnitScopeSelector
                   value={unitScope}
                   onChange={setUnitScope}
                   allowAllUnits={false}
                 />
-              </div>
-            </div>
+                </div>
+              )}
+            />
 
             <section className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
               <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
@@ -200,7 +200,7 @@ export default function UnitBillingPage() {
                 </div>
               </div>
             </section>
-          </div>
+          </PageShell>
         )}
       </PageFrame>
     </div>

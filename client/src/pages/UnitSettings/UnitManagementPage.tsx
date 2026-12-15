@@ -26,6 +26,9 @@ import useAuth from "../../hooks/useAuth";
 import { getWorkspaceManagementOverview } from "../../services/unit-management";
 import { switchWorkspaceSession } from "../../services/workspace-session";
 import PageFrame from "../../components/Pages/PageFrame";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import PageShell from "../../components/page/PageShell";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 
@@ -89,58 +92,6 @@ function SectionCard({ title, subtitle, children, bodyClassName = "p-5" }) {
       </div>
       <div className={bodyClassName}>{children}</div>
     </section>
-  );
-}
-
-function MetricCard({ icon: Icon, label, value, tone = "blue" }) {
-  const toneClassName = {
-    blue: "bg-blue-50 text-blue-600",
-    emerald: "bg-emerald-50 text-emerald-600",
-    amber: "bg-amber-50 text-amber-600",
-    violet: "bg-violet-50 text-violet-600",
-    rose: "bg-rose-50 text-rose-600",
-    cyan: "bg-cyan-50 text-cyan-600",
-    orange: "bg-orange-50 text-orange-600",
-    indigo: "bg-indigo-50 text-indigo-600",
-    slate: "bg-slate-50 text-slate-600",
-  }[tone];
-
-  const accentClassName = {
-    blue: "border-l-4 border-l-blue-500",
-    emerald: "border-l-4 border-l-emerald-500",
-    amber: "border-l-4 border-l-amber-500",
-    violet: "border-l-4 border-l-violet-500",
-    rose: "border-l-4 border-l-rose-500",
-    cyan: "border-l-4 border-l-cyan-500",
-    orange: "border-l-4 border-l-orange-500",
-    indigo: "border-l-4 border-l-indigo-500",
-    slate: "",
-  }[tone];
-
-  const labelToneClassName = {
-    blue: "text-blue-600",
-    emerald: "text-emerald-600",
-    amber: "text-amber-600",
-    violet: "text-violet-600",
-    rose: "text-rose-600",
-    cyan: "text-cyan-600",
-    orange: "text-orange-600",
-    indigo: "text-indigo-600",
-    slate: "text-slate-400",
-  }[tone];
-
-  return (
-    <div className={`w-full bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${accentClassName}`}>
-      <div className="min-w-0">
-        <p className={`text-[10px] font-pmedium ${labelToneClassName} uppercase tracking-widest mb-1`}>
-          {label}
-        </p>
-        <p className="text-[15px] font-pmedium text-slate-900 truncate">{value}</p>
-      </div>
-      <div className={`p-2 rounded-2xl ${toneClassName} shrink-0`}>
-        <Icon size={16} />
-      </div>
-    </div>
   );
 }
 
@@ -680,46 +631,36 @@ export default function WorkspaceManagementPage() {
           {isLoading ? (
             <CardsGridSkeleton />
           ) : (
-            <div className="flex flex-col gap-4 text-slate-700 font-sans">
+            <PageShell>
 
               {/* 1. HEADER */}
-              <div data-tour="unit-management-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-                <div>
-                  <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                    Unit Management
-                  </h2>
-                  <p className="text-xs font-pmedium text-slate-500 mt-1">
-                    {isMultiUnit
-                      ? "Review every unit linked to this founder account and compare operational health from one place."
-                      : "Review the operational health of this unit — tickets, meeting room bookings and performance."}
-                  </p>
-                </div>
-                <div className="h-9 inline-flex items-center rounded-2xl border border-slate-200 bg-white px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-500 shadow-sm whitespace-nowrap">
+              <ModuleHeader
+                icon={Building2}
+                title="Unit Management"
+                subtitle={isMultiUnit ? "Review every linked unit and compare operational health from one place." : "Review this unit's tickets, bookings, and performance."}
+                tourId="unit-management-header"
+                actions={<div className="h-9 inline-flex items-center rounded-2xl border border-slate-200 bg-white px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-500 shadow-sm whitespace-nowrap">
                   Current Unit: <span className="text-[#0F172A] ml-1.5">{activeWorkspaceName}</span>
-                </div>
-              </div>
+                </div>}
+              />
 
               {/* 2. STAT CARDS (4-col grid, border-l-4 accents per DESIGN.md).
                   Only shown when more than one unit exists — the combined
                   overview is meaningless for a single unit, where the unit card
                   below already carries all of its own data. */}
               {isMultiUnit ? (
-                <div data-tour="unit-management-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-                  <MetricCard icon={Users} label="Employees" value={summary.totalEmployees} tone="blue" />
-                  {!isActiveWorkspaceProfessional ? (
-                    <MetricCard icon={Briefcase} label="Departments" value={summary.totalDepartments} tone="emerald" />
-                  ) : null}
-                  <MetricCard icon={Ticket} label="Tickets" value={summary.totalTickets} tone="amber" />
-                  {!isActiveWorkspaceProfessional ? (
-                    <>
-                      <MetricCard icon={CheckCircle2} label="Tasks" value={summary.totalTasks} tone="violet" />
-                      <MetricCard icon={Package} label="Assets" value={summary.totalAssets || 0} tone="rose" />
-                      <MetricCard icon={Boxes} label="Inventory" value={summary.totalInventory || 0} tone="cyan" />
-                    </>
-                  ) : null}
-                  <MetricCard icon={CalendarDays} label="Meeting Room Bookings" value={summary.totalMeetingBookings || 0} tone="orange" />
-                  <MetricCard icon={BarChart3} label="Performance" value={`${summary.performance?.overallScore || 0}%`} tone="indigo" />
-                </div>
+                <MetricCardGrid tourId="unit-management-summary" cards={[
+                  { icon: Users, label: "Employees", value: summary.totalEmployees, note: "Across linked units", tone: "blue" },
+                  ...(!isActiveWorkspaceProfessional ? [{ icon: Briefcase, label: "Departments", value: summary.totalDepartments, note: "Across linked units", tone: "emerald" as const }] : []),
+                  { icon: Ticket, label: "Tickets", value: summary.totalTickets, note: "Across linked units", tone: "amber" },
+                  ...(!isActiveWorkspaceProfessional ? [
+                    { icon: CheckCircle2, label: "Tasks", value: summary.totalTasks, note: "Across linked units", tone: "violet" as const },
+                    { icon: Package, label: "Assets", value: summary.totalAssets || 0, note: "Across linked units", tone: "rose" as const },
+                    { icon: Boxes, label: "Inventory", value: summary.totalInventory || 0, note: "Across linked units", tone: "cyan" as const },
+                  ] : []),
+                  { icon: CalendarDays, label: "Meeting bookings", value: summary.totalMeetingBookings || 0, note: "Across linked units", tone: "blue" },
+                  { icon: BarChart3, label: "Performance", value: `${summary.performance?.overallScore || 0}%`, note: "Overall score", tone: "slate" },
+                ]} />
               ) : null}
 
               {/* 2b. VISUAL SUMMARY — the same numbers above, read at a
@@ -914,27 +855,23 @@ export default function WorkspaceManagementPage() {
                             </div>
                           </div>
 
-                          <div className="px-4 sm:px-5 pb-4 sm:pb-5 grid gap-3 grid-cols-3">
-                            <MetricCard icon={Users} label="Employees" value={workspace.metrics.totalEmployees} tone="blue" />
-                            <MetricCard icon={Ticket} label="Tickets" value={workspace.metrics.totalTickets} tone="amber" />
-                            <MetricCard icon={BarChart3} label="Performance" value={`${workspace.metrics.performance?.overallScore || 0}%`} tone="indigo" />
-                          </div>
+                          <div className="px-4 pb-4 sm:px-5 sm:pb-5"><MetricCardGrid columns={3} cards={[
+                            { icon: Users, label: "Employees", value: workspace.metrics.totalEmployees, note: "Unit headcount", tone: "blue" },
+                            { icon: Ticket, label: "Tickets", value: workspace.metrics.totalTickets, note: "Unit workload", tone: "amber" },
+                            { icon: BarChart3, label: "Performance", value: `${workspace.metrics.performance?.overallScore || 0}%`, note: "Overall score", tone: "slate" },
+                          ]} /></div>
 
                           {expandedWorkspaceId === workspace.id ? (
                             <div className="border-t border-slate-100/60 bg-slate-50/50 p-4 sm:p-5">
-                              <div className="grid gap-3 grid-cols-2 md:grid-cols-4 mb-4">
-                                {!isWorkspaceProfessional ? (
-                                  <MetricCard icon={Briefcase} label="Departments" value={workspace.metrics.totalDepartments} tone="emerald" />
-                                ) : null}
-                                {!isWorkspaceProfessional ? (
-                                  <>
-                                    <MetricCard icon={CheckCircle2} label="Tasks" value={workspace.metrics.totalTasks} tone="violet" />
-                                    <MetricCard icon={Package} label="Assets" value={workspace.metrics.totalAssets || 0} tone="rose" />
-                                    <MetricCard icon={Boxes} label="Inventory" value={workspace.metrics.totalInventory || 0} tone="cyan" />
-                                  </>
-                                ) : null}
-                                <MetricCard icon={CalendarDays} label="Meeting Room Bookings" value={workspace.metrics.totalMeetingBookings || 0} tone="orange" />
-                              </div>
+                              <div className="mb-4"><MetricCardGrid cards={[
+                                ...(!isWorkspaceProfessional ? [
+                                  { icon: Briefcase, label: "Departments", value: workspace.metrics.totalDepartments, note: "Unit structure", tone: "emerald" as const },
+                                  { icon: CheckCircle2, label: "Tasks", value: workspace.metrics.totalTasks, note: "Unit workload", tone: "violet" as const },
+                                  { icon: Package, label: "Assets", value: workspace.metrics.totalAssets || 0, note: "Unit resources", tone: "rose" as const },
+                                  { icon: Boxes, label: "Inventory", value: workspace.metrics.totalInventory || 0, note: "Unit stock", tone: "cyan" as const },
+                                ] : []),
+                                { icon: CalendarDays, label: "Meeting bookings", value: workspace.metrics.totalMeetingBookings || 0, note: "Unit bookings", tone: "blue" },
+                              ]} /></div>
                               <div className="flex items-center gap-1 rounded-2xl bg-slate-100/70 p-1 flex-wrap">
                                 <TabButton
                                   label="Employees"
@@ -1230,7 +1167,7 @@ export default function WorkspaceManagementPage() {
                   )}
                 </div>
               </section>
-            </div>
+            </PageShell>
           )}
         </PageFrame>
       </div>
