@@ -23,6 +23,7 @@ import {
   Activity,
   Sparkles,
   Check,
+  BarChart3,
 } from "lucide-react";
 import { MetricTile, RecentItem } from "./DashboardShared";
 import type { QuickLinkItem } from "./DashboardShared";
@@ -54,13 +55,22 @@ interface BasicDashboardProps {
   enabledModuleIds: Set<string>;
 }
 
-// The shared module catalog (ModuleCardsLanding) doesn't carry a route for
-// "visitor-management" — only its plural department-tab alias
-// "visitors-management" — so it's added here rather than touching the
-// shared file for one dashboard's sake.
+// The shared module catalog (ModuleCardsLanding) has no route for the Basic
+// module ids below, so Quick Actions silently dropped them. Added here rather
+// than touching the shared file for one dashboard's sake.
 const BASIC_ROUTE_BY_ID: Record<string, string> = {
   ...DEFAULT_SECTION_ROUTES,
-  "visitor-management": "/visitors/visitor-management",
+  "visitor-management": "/visitors/dashboard",
+  "website-builder": "/key-apps/website-builder",
+  "wono-nomad": "/key-apps/wono-nomad",
+  "organization-management": "/core-modules/organization-management",
+  "access-grants": "/core-modules/access-grants",
+  analytics: "/core-modules/analytics",
+};
+
+const BASIC_ICON_BY_ID: Record<string, ElementType> = {
+  ...ICON_BY_ID,
+  analytics: BarChart3,
 };
 
 const BASIC_MODULE_COPY: Record<
@@ -75,9 +85,17 @@ const BASIC_MODULE_COPY: Record<
     description: "Log & track visitors",
     color: "#80bf01",
   },
-  "tech-website-builder": {
+  "website-builder": {
     description: "Build & publish your site",
     color: "#7c3aed",
+  },
+  "wono-nomad": {
+    description: "List your spaces on wono.co",
+    color: "#2563EB",
+  },
+  analytics: {
+    description: "See how your unit is used",
+    color: "#64748b",
   },
   "website-leads": {
     description: "Follow up on every enquiry",
@@ -165,7 +183,7 @@ const WorkspaceProgress = ({
       icon: Eye,
       label: "Log your first visitor",
       description: "Start tracking arrivals and front-desk activity.",
-      route: "/visitors/visitor-management",
+      route: "/visitors/dashboard",
       complete: visitorCount > 0,
       visible: showVisitors,
     },
@@ -377,7 +395,8 @@ const BasicDashboard = ({
   // workspace (enabled axis) AND granted to the current member (access axis).
   const canUse = (id: string) =>
     hasModuleUse(grantedModuleIds, enabledModuleIds, id);
-  const showWebsite = canUse("tech-website-builder");
+  // Basic grants "website-builder"; "tech-website-builder" is the department alias.
+  const showWebsite = canUse("website-builder") || canUse("tech-website-builder");
   const showVisitors = canUse("visitors-management");
   const showLeads = canUse("website-leads");
   const showOrg = canUse("organization-management");
@@ -432,18 +451,27 @@ const BasicDashboard = ({
     });
 
   // ── Visitors (same endpoint as the Visitor Management terminal) ──────────────
-  const { data: visitorsRaw = [], isLoading: visitorsLoading } = useQuery({
+  // includeCounts asks the server for whole-workspace totals; the list itself
+  // is capped at 100 rows and only feeds Recent Visitors.
+  const { data: visitorData, isLoading: visitorsLoading } = useQuery({
     queryKey: ["dashboard-visitors-basic"],
     queryFn: async () => {
       const res = await axiosPrivate.get("/api/v1/visitors", {
-        params: { limit: 100 },
+        params: { limit: 100, includeCounts: 1 },
       });
       const visitors = res?.data?.data?.visitors ?? [];
-      return Array.isArray(visitors) ? visitors : [];
+      return {
+        visitors: Array.isArray(visitors) ? visitors : [],
+        counts: res?.data?.data?.counts as
+          | { total: number; checkedIn: number; today: number; byMonth: Record<string, number> }
+          | undefined,
+      };
     },
     staleTime: 5 * 60 * 1000,
     enabled: showVisitors,
   });
+  const visitorsRaw = useMemo(() => visitorData?.visitors ?? [], [visitorData]);
+  const visitorCounts = visitorData?.counts;
 
   // ── Website leads (same endpoint as CompanyLeads) ──────────────────────────
   const { data: leadsRaw = [], isLoading: leadsLoading } = useQuery({
@@ -464,6 +492,14 @@ const BasicDashboard = ({
 
   // ── Derived: visitor stats ─────────────────────────────────────────────────
   const visitorStats = useMemo(() => {
+    if (visitorCounts) {
+      return {
+        todayCount: visitorCounts.today,
+        totalCount: visitorCounts.total,
+        checkedIn: visitorCounts.checkedIn,
+      };
+    }
+    // Fallback for a server without includeCounts: count the (capped) list.
     const today = dayjs();
     const todayVisitors = visitorsRaw.filter((v: any) => {
       const d = v.checkInAt || v.createdAt || "";
@@ -477,22 +513,39 @@ const BasicDashboard = ({
       totalCount: visitorsRaw.length,
       checkedIn,
     };
-  }, [visitorsRaw]);
+  }, [visitorsRaw, visitorCounts]);
 
   // ── Derived: monthly visitor trend (FY) ────────────────────────────────────
   const visitorsByMonth = useMemo(() => {
     const counts = new Array(12).fill(0);
+    // Only the current Apr–Mar year; earlier years would stack onto the same months.
+    const now = new Date();
+    const fyStart = new Date(now.getFullYear() - (now.getMonth() < 3 ? 1 : 0), 3, 1);
+    if (visitorCounts) {
+      counts.forEach((_, i) => {
+        counts[i] = visitorCounts.byMonth?.[dayjs(fyStart).add(i, "month").format("YYYY-MM")] || 0;
+      });
+      return [{ name: "Visitors", data: counts }];
+    }
+    const fyEnd = new Date(fyStart.getFullYear() + 1, 3, 1);
     visitorsRaw.forEach((v: any) => {
       const d = new Date(v.checkInAt || v.createdAt || "");
-      if (!isNaN(d.getTime())) counts[fyMonthIndex(d)]++;
+      if (d >= fyStart && d < fyEnd) counts[fyMonthIndex(d)]++;
     });
     return [{ name: "Visitors", data: counts }];
-  }, [visitorsRaw]);
+  }, [visitorsRaw, visitorCounts]);
 
   const visitorBarOptions = {
     chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
     colors: ["#80bf01"],
     xaxis: { categories: FY_MONTHS },
+    // Max is a multiple of 5 with 5 ticks, so every tick is a whole visitor count.
+    yaxis: {
+      min: 0,
+      max: Math.max(5, Math.ceil(Math.max(...visitorsByMonth[0].data) / 5) * 5),
+      tickAmount: 5,
+      decimalsInFloat: 0,
+    },
     plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
     dataLabels: { enabled: false },
     grid: { borderColor: "#f0f0f0" },
@@ -582,7 +635,7 @@ const BasicDashboard = ({
       seenRoutes.add(route);
       const copy = BASIC_MODULE_COPY[id];
       links.push({
-        icon: ICON_BY_ID[id] || LayoutGrid,
+        icon: BASIC_ICON_BY_ID[id] || LayoutGrid,
         label,
         description: copy?.description || "Open this module",
         route,
@@ -656,7 +709,7 @@ const BasicDashboard = ({
                 label="Visitors Today"
                 value={visitorStats.todayCount}
                 sub={`${visitorStats.checkedIn} on-site`}
-                route="/visitors/visitor-management"
+                route="/visitors/dashboard"
                 color="#059669"
               />
             )}
@@ -791,7 +844,7 @@ const BasicDashboard = ({
                 action={
                   <button
                     type="button"
-                    onClick={() => navigate("/visitors/visitor-management")}
+                    onClick={() => navigate("/visitors/dashboard")}
                     className="group inline-flex items-center gap-1 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB]"
                   >
                     View all{" "}
@@ -836,7 +889,7 @@ const BasicDashboard = ({
                     title="No visitors logged yet"
                     description="Create the first visitor entry to start tracking front-desk activity."
                     actionLabel="Log a Visitor"
-                    route="/visitors/visitor-management"
+                    route="/visitors/dashboard"
                   />
                 )}
               </BasicActivityPanel>

@@ -379,6 +379,8 @@ export default function CompanyReviews() {
                   ))}
                 </select>
               </div>
+              {/* Guide hook only — same flex gap as the toolbar, so layout is unchanged. */}
+              <div data-tour="nomad-reviews-filters" className="flex items-center gap-2">
               <select value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)} aria-label="Filter by rating" className={selectClass}>
                 <option value="all">All Ratings</option>
                 {[5, 4, 3, 2, 1].map((n) => (
@@ -397,6 +399,7 @@ export default function CompanyReviews() {
                   <option key={name} value={name}>{name}</option>
                 ))}
               </select>
+              </div>
             </>
           }
         />

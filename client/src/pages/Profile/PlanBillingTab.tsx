@@ -19,6 +19,7 @@ import PageShell from "../../components/page/PageShell";
 import ModuleHeader from "../../components/page/ModuleHeader";
 import MetricCardGrid, { type MetricCard, type MetricTone } from "../../components/page/MetricCardGrid";
 import DataTable, { type DataColumn } from "../../components/page/DataTable";
+import { uniqueDisplayableModules, type IncludedModule } from "./planBillingModules";
 
 const MASTER_PANEL_BASE_URL =
   String(import.meta.env.VITE_MASTER_PANEL_BE_URL || "").trim() || "https://masterpanel.wono.co";
@@ -89,33 +90,10 @@ export type PlanBillingModulePage = (typeof TABS)[number]["key"];
 
 type TabKey = (typeof TABS)[number]["key"];
 
-type IncludedModule = {
-  id?: string;
-  label?: string;
-  section?: string;
-  source?: string;
-};
-
 type ModuleGroup = {
   section: string;
   modules: IncludedModule[];
 };
-
-const INTERNAL_MODULE_PREFIXES = ["org_", "org-", "visitors_", "visitors-"];
-
-const isDisplayableModule = (module: IncludedModule) => {
-  const id = String(module?.id || "").trim().toLowerCase();
-  const label = String(module?.label || "").trim();
-  if (!id || !label) return false;
-  if (INTERNAL_MODULE_PREFIXES.some((prefix) => id.startsWith(prefix))) return false;
-  if (label === module.id && /[_]/.test(label)) return false;
-  return true;
-};
-
-const getModuleKey = (module: IncludedModule) =>
-  `${String(module?.section || "Other").trim().toLowerCase()}::${String(module?.label || module?.id || "")
-    .trim()
-    .toLowerCase()}`;
 
 const getInvoiceUrl = (invoice: any) => invoice?.hostedInvoiceUrl || invoice?.invoicePdfUrl || "";
 
@@ -185,12 +163,7 @@ const PlanBillingTab = ({
   const invoices = useMemo(() => invoicesData || [], [invoicesData]);
 
   const visibleModules = useMemo(() => {
-    const unique = new Map<string, IncludedModule>();
-    includedModules.filter(isDisplayableModule).forEach((module) => {
-      const key = getModuleKey(module);
-      if (!unique.has(key)) unique.set(key, module);
-    });
-    return Array.from(unique.values()).sort((a, b) =>
+    return uniqueDisplayableModules(includedModules).sort((a, b) =>
       sectionOrderIndex(String(a.section || "Other")) - sectionOrderIndex(String(b.section || "Other")) ||
       String(a.label || "").localeCompare(String(b.label || "")),
     );
@@ -259,7 +232,8 @@ const PlanBillingTab = ({
     {
       icon: CreditCard,
       label: "Status",
-      value: planStatus.replace(/_/g, " "),
+      // Readable label: "none" -> "None", "expiring_soon" -> "Expiring Soon".
+      value: planStatus.replace(/_/g, " ").replace(/\b\w/g, (letter: string) => letter.toUpperCase()),
       note: isSubscriptionCancelled ? "Auto renewal is off" : "Current billing state",
       badge: planStatus === "active" ? "Active" : "Review",
       progress: planStatus === "active" ? 100 : planStatus === "none" ? 0 : 50,

@@ -10,6 +10,7 @@ import publicAxios from "axios";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
 import UploadMultipleFilesInput from "../../../components/UploadMultipleFilesInput";
 import WebsiteFormField from "../../../components/WebsiteFormField";
+import { NOMAD_LISTING_LIMITS, WEBSITE_URL_RULE, lengthHint } from "./nomadListingFields";
 import WebsiteMultiSelectField from "../../../components/WebsiteMultiSelectField";
 import useAuth from "../../../hooks/useAuth";
 import { Loader2, PackagePlus } from "lucide-react";
@@ -424,7 +425,8 @@ const NomadListing = () => {
                 <WebsiteFormField
                   field={field}
                   label="Company Title"
-                  helperText="Defaults to your company name if left blank"
+                  maxLength={NOMAD_LISTING_LIMITS.companyTitle}
+                  helperText={lengthHint(field.value, NOMAD_LISTING_LIMITS.companyTitle, "Defaults to your company name if left blank")}
                 />
               )}
             />
@@ -434,11 +436,14 @@ const NomadListing = () => {
             <Controller
               name="website"
               control={control}
+              rules={WEBSITE_URL_RULE}
               render={({ field }) => (
                 <WebsiteFormField
                   field={field}
                   label="Website URL"
-                  helperText="Defaults to your company's registered website if left blank"
+                  maxLength={NOMAD_LISTING_LIMITS.website}
+                  error={!!errors.website}
+                  helperText={errors?.website?.message || "Defaults to your company's registered website if left blank"}
                 />
               )}
             />
@@ -694,6 +699,8 @@ const NomadListing = () => {
                   label="Address"
                   multiline
                   minRows={3}
+                  maxLength={NOMAD_LISTING_LIMITS.address}
+                  helperText={lengthHint(field.value, NOMAD_LISTING_LIMITS.address)}
                 />
               )}
             />
@@ -709,6 +716,8 @@ const NomadListing = () => {
                   label="About"
                   multiline
                   minRows={3}
+                  maxLength={NOMAD_LISTING_LIMITS.about}
+                  helperText={lengthHint(field.value, NOMAD_LISTING_LIMITS.about)}
                 />
               )}
             />

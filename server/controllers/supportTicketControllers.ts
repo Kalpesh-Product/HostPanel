@@ -11,6 +11,32 @@ import {
 
 const buildTicketId = () => `ST-${Date.now().toString().slice(-8)}`;
 
+// Kept in the controller, not the schema, so existing longer tickets can still
+// be saved by status updates. Client mirrors these in CustomerSupportPage.tsx.
+const TITLE_MAX = 180;
+const DESCRIPTION_MAX = 3000;
+const PAGE_URL_MAX = 500;
+const isValidPageUrl = (value: string) =>
+  !value || value.startsWith("/") || /^https?:\/\/\S+$/i.test(value);
+
+// Returns an error message, or "" when the fields are acceptable. Unchanged
+// values (on update) are skipped so legacy tickets stay editable.
+const validateTicketFields = (
+  { title, description, pageUrl }: { title?: unknown; description?: unknown; pageUrl?: unknown },
+  existing: { title?: string; description?: string; pageUrl?: string } = {},
+) => {
+  const t = title === undefined ? undefined : String(title).trim();
+  const d = description === undefined ? undefined : String(description).trim();
+  const p = pageUrl === undefined ? undefined : String(pageUrl || "").trim();
+  if (t !== undefined && t !== existing.title && t.length > TITLE_MAX)
+    return `Title must be ${TITLE_MAX} characters or fewer.`;
+  if (d !== undefined && d !== existing.description && d.length > DESCRIPTION_MAX)
+    return `Description must be ${DESCRIPTION_MAX} characters or fewer.`;
+  if (p !== undefined && p !== existing.pageUrl && (p.length > PAGE_URL_MAX || !isValidPageUrl(p)))
+    return "Page URL must start with / or http(s)://.";
+  return "";
+};
+
 const normalizeStatus = (value: any) => {
   const raw = String(value || "").trim().toLowerCase();
   if (raw === "accepted") return "Accepted";
@@ -103,6 +129,8 @@ export const createSupportTicket = async (req, res, next) => {
     if (!title?.trim() || !description?.trim()) {
       return res.status(400).json({ message: "Title and description are required." });
     }
+    const fieldError = validateTicketFields({ title, description, pageUrl });
+    if (fieldError) return res.status(400).json({ message: fieldError });
 
     const workspaceId = await resolveRequestedWorkspaceId(req);
     let image = { id: "", url: "" };
@@ -238,6 +266,8 @@ export const updateSupportTicket = async (req, res, next) => {
     }
 
     const { title, description, pageUrl } = req.body;
+    const fieldError = validateTicketFields({ title, description, pageUrl }, ticket);
+    if (fieldError) return res.status(400).json({ message: fieldError });
 
     if (title !== undefined) {
       if (!String(title).trim()) {

@@ -446,6 +446,11 @@ export default function OrganizationWorkspaceDashboard() {
                 route: module.route,
                 description: module.description,
                 color: module.color,
+                meta: module.id === "platform-users"
+                  ? `${members.length} platform users`
+                  : locked
+                    ? undefined
+                    : `${departments.length} departments`,
                 locked,
                 lockedReason: locked
                   ? access.plan === "basic"

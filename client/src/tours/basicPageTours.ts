@@ -187,7 +187,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-website-builder-editor",
-    version: 11,
+    version: 12,
     title: "Website editor",
     description: "Build and update your website. Each tab controls a different page. Your work is autosaved as a draft while you build.",
     steps: [
@@ -334,7 +334,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-nomad-reviews",
-    version: 3,
+    version: 4,
     title: "Nomads reviews",
     description: "Moderate visitor feedback submitted through your Nomads listings and control which approved reviews are displayed publicly.",
     introSelector: '[data-tour="nomad-reviews-header"]',
@@ -381,7 +381,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-company-profile",
-    version: 3,
+    version: 4,
     title: "Company profile",
     description: "Review the company identity, workspace plan, contact information, and branding used throughout HostPanel.",
     introSelector: '[data-tour="company-profile-header"]',
@@ -389,15 +389,15 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
     steps: [
       { selector: '[data-tour="profile-tabs"]', title: "Move between profile areas", description: "These tabs switch between the profile pages you can open: Company Profile, My Profile, and Change Password, plus any self-service pages included with your plan." },
       { selector: '[data-tour="company-profile-logo"]', title: "Company logo", description: "Select the logo frame to preview the current logo or upload a new one; the camera button opens the uploader directly. After saving, the new logo is used in the HostPanel header and other company-facing surfaces." },
-      { text: "Upgrade Plan?", title: "Request a plan upgrade", description: "Opens the upgrade options available from your current plan. Choose a plan and send the request to the master panel for approval; the request status appears under the company information.", side: "left" },
+      { selector: '[data-tour="company-profile-upgrade"]', title: "Request a plan upgrade", description: "Opens the upgrade options available from your current plan. Choose a plan and send the request to the master panel for approval; the request status appears under the company information.", side: "left" },
       { selector: '[data-tour="company-profile-info"]', title: "Synced company information", description: "These company, unit, timezone, currency, and plan values are read-only here because they are synchronized from the active workspace setup." },
-      { text: "Danger Zone", title: "Danger Zone", description: "Delete your own account. Your record is kept for company history but you can no longer log in. Founders deleting their account also removes every team member's access, so it requires typing DELETE to confirm.", side: "top", align: "center" },
+      { selector: '[data-tour="company-profile-danger-zone"]', title: "Danger Zone", description: "Delete your own account. Your record is kept for company history but you can no longer log in. Founders deleting their account also removes every team member's access, so it requires typing DELETE to confirm.", side: "top", align: "center" },
     ],
     matches: exact("/profile/company-profile"),
   },
   {
     id: "basic-my-profile",
-    version: 3,
+    version: 4,
     title: "My profile",
     description: "Review and maintain your own workspace identity — profile photo, personal contact details, and the employment record HR keeps for you.",
     introSelector: '[data-tour="my-profile-header"]',
@@ -406,28 +406,28 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="profile-tabs"]', title: "Move between profile areas", description: "Switch between the profile pages you can open. My Profile holds your personal and employment record; the other tabs cover the company profile, credentials, and any self-service pages on your plan." },
       { selector: '[data-tour="my-profile-avatar"]', title: "Your profile photo", description: "Select the photo or the camera button to upload a new image (up to 2MB). You can crop it before saving, and selecting the current photo previews it in full size with a remove option." },
       { selector: '[data-tour="my-profile-personal"]', title: "Personal & contact details", description: "Your name, email, phone, addresses, location, and emergency contacts. Select Edit on this card when something needs updating." },
-      { text: "Edit", exactText: true, title: "Edit your details", description: "Opens the edit dialog for personal and contact fields. Name and email are locked here because they are managed with your login account." },
+      { selector: '[data-tour="my-profile-edit"]', title: "Edit your details", description: "Opens the edit dialog for personal and contact fields. Name and email are locked here because they are managed with your login account." },
       { textOnly: true, title: "Inside the edit dialog", description: "Pick the country dial code before entering your phone number so it is validated correctly. Choosing Country reloads State, then City, and a switch copies your current address to permanent. Save applies the changes after validation." },
       { selector: '[data-tour="my-profile-work"]', title: "Work details", description: "Employee ID, role, department, job title, joining date, manager, shift, notice period, and probation are maintained by HR and read-only here. Tenant-company members see their company and designation instead." },
-      { text: "Company SOPs", title: "Company documents", description: "On plans that include departments, active company-wide SOPs and policies published by HR appear here for viewing and download.", side: "top" },
+      { selector: '[data-tour="my-profile-company-sops"]', title: "Company documents", description: "On plans that include departments, active company-wide SOPs and policies published by HR appear here for viewing and download.", side: "top" },
       { selector: '[data-tour="my-profile-department-sops"]', title: "Department documents", description: "SOPs and policies scoped to your departments. Founders, Super Admins, and HR managers see every department grouped; other members see only what belongs to or is shared with their own department.", side: "top" },
     ],
     matches: exact("/profile/my-profile"),
   },
   {
     id: "basic-change-password",
-    version: 3,
+    version: 4,
     title: "Change password",
     description: "Securely verify your current password and replace it with a stronger one.",
     formDescription: "Verify your current password first — the new-password fields stay locked until verification succeeds.",
     steps: [
       { selector: '[data-tour="profile-tabs"]', title: "Move between profile areas", description: "Switch between the profile pages you can open; Change Password is one of the standard pages every plan includes." },
       { selector: '[data-tour="change-password-panel"]', title: "Update password", description: "The change happens in two stages: verify the current password, then set and confirm the new one. Fields unlock progressively as each stage completes." },
-      { text: "Verify", exactText: true, title: "Verify current password", description: "Checks your current password against the account. When it matches, a green Verified badge appears and the remaining fields unlock.", side: "left" },
-      { text: "Verified", exactText: true, title: "Verification confirmed", description: "This badge confirms your current password was accepted. The current-password field locks to prevent accidental edits." },
+      { selector: '[data-tour="change-password-verify"]', title: "Verify current password", description: "Checks your current password against the account. When it matches, a green Verified badge appears and the remaining fields unlock.", side: "left" },
+      { selector: '[data-tour="change-password-verified"]', title: "Verification confirmed", description: "This badge confirms your current password was accepted. The current-password field locks to prevent accidental edits." },
       { selector: 'button[title="Show password"], button[title="Hide password"]', title: "Show or hide password", description: "Each field has its own eye toggle so you can check what you typed without leaving it visible." },
       { selector: '[data-tour="change-password-requirements"]', title: "Password requirements", description: "The new password needs at least 8 characters with upper and lower case letters, plus at least one number or special character. The Submit button stays disabled until verification is done." },
-      { text: "Submit", exactText: true, title: "Change the password", description: "Validates the strength rules and confirmation match, then replaces the account password and signs the requirement checklist off." },
+      { selector: '[data-tour="change-password-submit"]', title: "Change the password", description: "Validates the strength rules and confirmation match, then replaces the account password and signs the requirement checklist off." },
     ],
     matches: exact("/profile/change-password"),
   },
@@ -480,7 +480,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-organization",
-    version: 11,
+    version: 13,
     title: "Organization management",
     description: "Manage the two people available on the Basic plan: the workspace Founder and one additional Super Admin.",
     formDescription: "Invite the one permitted Super Admin using a valid name and email address. Department management and other member roles are not included in Basic.",
@@ -491,7 +491,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="organization-unit-scope"]', title: "Unit selector", description: "Appears for a founder or super admin who belongs to more than one unit. Pick one unit to review and manage its users and departments, or All Units to read every unit together with a Unit column. In All Units the access switches and row actions stay off, and Add User is disabled, because a change must land on one unit — pick a unit again to make changes. Basic workspaces normally have only one unit, so this control stays hidden." },
       { selector: '[data-tour="organization-tabs"]', title: "Platform users and departments", description: "Platform Users holds the member list, invitations, roles, and access controls. Departments holds the organization structure; on Basic it stays locked because department management belongs to higher plans." },
       { selector: '[data-tour="organization-stats"]', title: "Member totals", description: "On Platform Users these cards count Total Platform Users, Enabled users, Disabled users, and Total Depts. On Departments the same row switches to Total Departments, Managers Assigned, Need Manager, and Total Members." },
-      { selector: '[data-tour="organization-status-filters"]', title: "Follow invitation and account status", description: "Switch between all, invited, registered, pending, joined, and disabled users to see where the additional user is in the onboarding process." },
+      { selector: '[data-tour="organization-status-filters"]', title: "Follow invitation and account status", description: "Filter between all, invited, registered, pending, joined, and disabled users to see where each user is in the onboarding process." },
       { selector: '[data-tour="organization-search"]', title: "Find a platform user", description: "Search the visible member list by name or email." },
       { selector: '[data-tour="organization-department-filter"]', title: "Filter by department or role", description: "Narrow the member list to one workspace role. Department choices apply to higher plans." },
       { selector: '[data-tour="organization-basic-user-limit"]', title: "Your two-user limit", description: "The Founder is the first user. Basic permits one additional Super Admin, so the workspace can contain two users in total. This counter shows whether that additional place has been used." },
@@ -519,7 +519,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-access-grants",
-    version: 11,
+    version: 13,
     title: "Access grants",
     description: "Review the Basic modules available to the Founder and the one additional Super Admin, then control the Super Admin’s sidebar access.",
     recordsDescription: "The list shows the Basic workspace users, their role and account state, plus the access actions available for each account.",
@@ -571,7 +571,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings",
-    version: 4,
+    version: 6,
     title: "Unit & Profile",
     description: "Create another unit branch under this founder account and manage every linked unit from one place.",
     introSelector: '[data-tour="unit-settings-header"]',
@@ -581,6 +581,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="unit-settings-create"]', title: "Start another branch unit", description: "The Create New Unit card is the only place a new branch starts. Only the Founder or Owner can open this protected flow, and the line under the button shows how many units your plan keeps and how many can be active at once." },
       { selector: '[data-tour="unit-settings-create-button"]', title: "Select Create Unit", description: "Create Unit opens password verification. Enter the current Founder account password to continue, then complete onboarding with the new branch's own unit name, brand name, country, state, city, address, and business vertical. Finishing onboarding links the unit to this account, adds it to the workspace switcher, and unlocks Unit Management. The line under the button shows how many units your plan keeps and how many can be active at once." },
       { selector: '[data-tour="unit-settings-linked-units"]', title: "Your linked units", description: "This table lists every unit linked to the account. Switch, enable, disable, or delete them from here; the main unit stays protected." },
+      { selector: '[data-tour="unit-settings-search"]', title: "Find a linked unit", description: "Search the shared unit table by unit name, business name, location, or plan. Use the status filter beside it to focus on current, active, disabled, or deleted units." },
       { selector: '[data-tour="unit-settings-table"]', title: "Unit columns", description: "One row per unit with its name and business name, state, plan, location, employee count, and creation date. The state reads Current for the unit you are in, Active for other usable units, Disabled for units turned off, and Deleted for removed units, and the Main badge marks the protected primary unit." },
       { selector: '[data-tour="unit-settings-row-actions"]', title: "What each row action does", description: "The icons at the end of a row follow that unit's state: eye opens Unit Details, pencil renames, the two arrows switch your session to that unit, the power icons enable or disable it, and the trash icon deletes it after confirmation. A deleted unit offers Request Recovery so the WONO team can restore it. Disabling the unit you are currently in returns you to the main unit, and the main unit itself shows Protected with no switch or delete action.", side: "left" },
     ],
@@ -604,7 +605,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management",
-    version: 2,
+    version: 4,
     title: "Unit Management",
     description: "Compare and manage every unit linked to the founder account after a second unit has been created.",
     introSelector: '[data-tour="unit-management-header"]',
@@ -623,7 +624,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-business-hours",
-    version: 2,
+    version: 3,
     title: "Business Hours",
     description: "Set the active unit's operating hours and timezone, and see the currency those preferences apply to.",
     introSelector: '[data-tour="unit-business-hours-header"]',
@@ -638,7 +639,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-fiscal-year",
-    version: 2,
+    version: 3,
     title: "Financial Year",
     description: "Choose the month the unit's financial year starts in, used by Finance, Accounting, budgets, and reports.",
     introSelector: '[data-tour="unit-fiscal-year-header"]',
@@ -652,7 +653,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-settings-billing",
-    version: 2,
+    version: 3,
     title: "Billing & Payments",
     description: "Configure the active unit's tax rules and accepted payment methods, which drive booking totals, payment evidence, and confirmation emails.",
     introSelector: '[data-tour="unit-billing-header"]',
@@ -667,7 +668,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management-employees",
-    version: 1,
+    version: 2,
     title: "Employees",
     description: "See how people are allocated across every linked unit and open the full employee directory.",
     introSelector: '[data-tour="unit-employees-header"]',
@@ -681,7 +682,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management-roles",
-    version: 1,
+    version: 3,
     title: "Roles & Access",
     description: "Compare role coverage and responsibility across every linked unit.",
     introSelector: '[data-tour="unit-roles-header"]',
@@ -694,7 +695,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management-work-items",
-    version: 3,
+    version: 4,
     title: "Work Items",
     description: "Review tickets, tasks, assets, inventory, and meeting-room bookings across every linked unit.",
     introSelector: '[data-tour="unit-work-items-header"]',
@@ -713,7 +714,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-unit-management-departments",
-    version: 1,
+    version: 2,
     title: "Departments",
     description: "Compare department structure, staffing, and workload across every linked unit.",
     introSelector: '[data-tour="unit-departments-header"]',
@@ -790,7 +791,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-customer-support",
-    version: 7,
+    version: 8,
     title: "Customer support",
     description: "Raise a support request to the WoNo team, track each ticket's status, and review how previous issues were resolved.",
     formDescription: "Describe the issue clearly and attach useful evidence before submitting a support request.",
@@ -964,14 +965,14 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-visitors-dashboard",
-    version: 4,
+    version: 7,
     title: "Visitor Management dashboard",
     description: "One dashboard for today's arrivals, approvals, walk-in bookings, and client activity at the front desk.",
     introSelector: '[data-tour="visitors-dashboard-banner"]',
     steps: [
       { selector: '[data-tour="visitors-dashboard-unit-scope"]', title: "Choose the unit", description: "Visitor records are stored per unit, so this picker on the banner decides which unit the whole dashboard reads — visitors, approvals, history, clients, and bookings. It appears only when your account has more than one unit. All Units totals every unit together." },
       { selector: '[data-tour="visitors-dashboard-stats"]', title: "Front desk summary", description: "Eight colour-coded tiles summarize the module: live visitors currently checked in, pending approvals, approved upcoming visits, completed visitor history, external clients, mapped tenant companies, meeting bookings, and the hosts available for visits. Each tile carries a one-line note, a short status badge, and a slim bar sized against the largest of the eight figures." },
-      { selector: '[data-tour="visitors-dashboard-modules"]', title: "Manage visitor operations", description: "These cards open the sections enabled for your plan and access: Daily Visitors for today's arrivals and check-ins, Visitor History for completed visits, Bookings for walk-in meeting-room reservations, and Clients for company records. Each card carries its current record count. Any section your plan or role does not include keeps the same card with a Lock pill and a one-line reason why." },
+      { selector: '[data-tour="visitors-dashboard-modules"]', title: "Manage visitor operations", description: "These shared cards are arranged three per row and open the sections enabled for your plan and access: Daily Visitors for today's arrivals and check-ins, Visitor History for completed visits, Day Pass Walk-in for daily flexi desk passes and badges, Bookings for walk-in meeting-room reservations, and Clients for company records. Each card carries its current record count. Sections your plan or role does not include move to the end of the list and keep their card with a Lock pill and a one-line reason why." },
       { selector: '[data-tour="visitors-dashboard-trend"]', title: "Monthly visitor trend", description: "Counts every visitor log created in each of the last 12 months so you can compare footfall across the year." },
       { selector: '[data-tour="visitors-dashboard-purposes"]', title: "Visit purposes", description: "Splits tracked visitors by their recorded purpose of visit — for example meeting, interview, or delivery — so you can see what is driving traffic." },
       { selector: '[data-tour="visitors-dashboard-hosts"]', title: "Visitors by host", description: "Shows which team members are hosting the most visits, so you can spot heavy hosts or an unassigned-host pattern." },
@@ -1122,24 +1123,6 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
 
     ],
     matches: (path) => /^\/common-modules\/tasks\/(company-tasks|my-tasks|my-assigned-tasks|assigned-department-tasks|department-tasks)$/.test(path),
-  },
-  {
-    id: "basic-leaves",
-    version: 1,
-    autoStart: false,
-    title: "Leave Requests",
-    description: "Apply for leave with live balance checks, follow your request through approval, and review company-wide or department absence when your role permits.",
-    steps: [
-      { selector: '[data-tour="leaves-tabs"]', title: "Leave areas", description: "My Leaves holds your own applications. Company Leaves, Assigned Dept Leaves, and the Leave Requests approval queue appear based on your role and department responsibilities." },
-      { selector: '[data-tour="leaves-summary"]', title: "Counts for the active tab", description: "These cards reflect the selected tab — available balance, days taken this month, pending items, and approvals." },
-      { selector: '[data-tour="leaves-department-cards"]', title: "Department absences", description: "One card per department shows how many approved employees are on leave today, giving an instant staffing picture." },
-      { selector: '[data-tour="leaves-status-filters"]', title: "Filter by status", description: "Switch between All, Pending, Approved, and Rejected requests in the current view." },
-      { selector: '[data-tour="leaves-search"]', title: "Search employees", description: "Find requests by employee name, ID, or department. Results update as you type." },
-      { selector: '[data-tour="leaves-department-filter"]', title: "Filter by department and status", description: "On shared views, narrow the list to one department or a specific request status." },
-      { selector: '[data-tour="leaves-apply-btn"]', title: "Apply for leave", description: "Choose the leave category and dates, then full day, half day, or partial hours. Sundays and holidays are excluded, balances are checked, and overlapping approved leave is blocked before submitting." },
-      { selector: '[data-tour="leaves-table"]', title: "Requests and actions", description: "Each row shows the leave type, dates, duration, mode, status, and approver. Open a request to review its details; approvers can approve or reject pending ones, and certificates can be attached where required.", side: "top" },
-    ],
-    matches: exact("/common-modules/leave-requests"),
   },
   {
     id: "basic-assets",
@@ -1582,7 +1565,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-administration-dashboard",
-    version: 1,
+    version: 2,
     title: "Administration Dashboard",
     description: "Tenant, front-desk, booking, visitor, resource, housekeeping, printout, and departmental budget visibility in one view.",
     introSelector: '[data-tour="administration-dashboard-banner"]',
@@ -1591,7 +1574,7 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
       { selector: '[data-tour="administration-dept-stats"]', title: "Administration at a glance", description: "Eight tiles summarize the department: tenant companies and how many are active, today's bookings, active and available resources, today's visitors, pending housekeeping, and open printout requests." },
       { selector: '[data-tour="administration-dept-activity"]', title: "Live team and visitor status", description: "Team Live Status shows who on the Administration team is checked in, on break, or absent right now. Administration Visitors lists today's front-desk visitor activity." },
       { selector: '[data-tour="administration-dept-overview"]', title: "Operations overview", description: "Tenant operations totals active and pending-or-expiring companies with available resources; Front desk & facilities covers today's visitors, check-ins, bookings, and pending housekeeping; Administration budget shows projected budget, actual spend, remaining balance, and open printout requests." },
-      { selector: '[data-tour="administration-dept-modules"]', title: "Manage administration operations", description: "Tenant Companies, Bookings, Visitors Management, Resource Management, House Keeping, and Printout Management each open their own dedicated workspace." },
+      { selector: '[data-tour="administration-dept-modules"]', title: "Manage administration operations", description: "Tenant Companies, Bookings, Resource Management, House Keeping, and Printout Management open their dedicated workspaces. Visitors Management opens its dashboard first, where you choose the visitor workspace you need." },
       { selector: '[data-tour="administration-dept-budget-chart"]', title: "Administration budget", description: "Projected budget against actual spend for the fiscal year, pulled from the Finance Management plan for Administration." },
       { selector: '[data-tour="administration-dept-booking-trend"]', title: "Monthly booking activity", description: "Meeting-room bookings recorded during the last 12 calendar months." },
       { selector: '[data-tour="administration-dept-status-breakdown"]', title: "Status breakdowns", description: "Six donuts split bookings, tenant companies, today's visitors, resources, housekeeping tasks, and printout requests by their current status." },
@@ -2107,7 +2090,11 @@ export const getBasicPageTour = (pathname: string): BasicPageTour | null => {
   const match = BASIC_PAGE_TOURS.find((tour) => tour.matches(normalizedPath));
   if (match) {
     const { matches: _matches, ...tour } = match;
-    return { ...tour, version: Math.max(BASIC_TOUR_VERSION, tour.version) };
+    // Global generation × 100 + the tour's own version. Math.max(9, version)
+    // used to pin every tour below 9 at 9, so bumping a tour never replayed it.
+    // Bump a tour's `version` to replay that tour; bump BASIC_TOUR_VERSION to
+    // replay every tour once.
+    return { ...tour, version: BASIC_TOUR_VERSION * 100 + tour.version };
   }
 
   // Basic-plan workspace members can still reach shared pages such as Profile,

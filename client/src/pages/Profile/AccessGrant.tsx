@@ -20,6 +20,11 @@ import {
   User,
 } from 'lucide-react';
 import PageFrame from '../../components/Pages/PageFrame';
+import DataTable, { type DataColumn } from '../../components/page/DataTable';
+import FilterSelect from '../../components/page/FilterSelect';
+import MetricCardGrid from '../../components/page/MetricCardGrid';
+import ModuleHeader from '../../components/page/ModuleHeader';
+import PageShell from '../../components/page/PageShell';
 import useAxiosPrivate from '../../hooks/useAxiosPrivate';
 import useAuth from '../../hooks/useAuth';
 
@@ -1503,6 +1508,21 @@ export default function AccessGrantsPage() {
     return filteredUsers;
   }, [filteredUsers, statusFilter]);
 
+  const accessGrantColumns: DataColumn<MappedMember>[] = [
+    ...(isAllUnitsView ? [{ key: 'unit', header: 'Unit', render: (user: MappedMember) => (user as unknown as { unitName?: string }).unitName || '—' }] : []),
+    { key: 'employeeId', header: 'Employee ID', render: (user) => <span className="text-slate-800">{user.employeeId || '—'}</span> },
+    { key: 'user', header: 'Platform User', render: (user) => <div className="flex items-center gap-2.5"><User size={14} className="shrink-0 text-slate-400" /><span className="text-slate-800">{user.name}</span></div> },
+    { key: 'email', header: 'Email', render: (user) => <span className="text-[11px] text-slate-500">{user.email}</span> },
+    { key: 'role', header: 'Access Role', render: (user) => getRoleBadge(user.roleGroup) },
+    { key: 'department', header: 'Department', render: (user) => {
+      const normalizedDepartments = Array.isArray(user.departments) ? user.departments.filter(Boolean) : [];
+      const hasAllDepartmentsAccess = user.roleGroup === 'Super-Admin' || (user.roleGroup === 'Founder' && (normalizedDepartments.length === 0 || (workspaceDepartmentCount > 0 && normalizedDepartments.length >= workspaceDepartmentCount)));
+      const departmentBadges = hasAllDepartmentsAccess ? ['All Departments'] : (normalizedDepartments.length > 0 ? normalizedDepartments : [user.department]).filter(Boolean);
+      return <div className="flex max-w-56 flex-wrap gap-1.5">{departmentBadges.map((dept) => <span key={dept} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] tracking-wide text-slate-600">{dept}</span>)}</div>;
+    } },
+    { key: 'status', header: 'Status', render: (user) => getStatusBadge(user.status) },
+  ];
+
   if (isLoading) {
     return (
       <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
@@ -1523,148 +1543,49 @@ export default function AccessGrantsPage() {
   return (
     <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
-        <div className="flex flex-col gap-4">
+        <PageShell>
 
           {/* 1. HEADER */}
-          <div data-tour="access-grants-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Access Grants
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Manage user roles and module access for {workspace?.workspaceName || 'this unit'}.
-              </p>
-            </div>
-            {canSelectUnit ? (
+          <ModuleHeader
+            icon={Shield}
+            title="Access Grants"
+            subtitle={`Manage user roles and module access for ${workspace?.workspaceName || 'this unit'}.`}
+            tourId="access-grants-header"
+            actions={canSelectUnit ? (
               <div data-tour="access-grants-unit-scope">
                 <UnitScopeSelector
                   value={unitScope}
                   onChange={setUnitScope}
                 />
               </div>
-            ) : null}
-          </div>
+            ) : undefined}
+          />
 
           {/* 3. STAT CARDS — 5-col grid matching DESIGN.md pattern */}
-          <div data-tour="access-grants-summary" className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-3 shrink-0">
-            {[
-              { key: 'total', label: 'Total Members', value: users.length, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md', iconClass: 'bg-slate-50 text-slate-600', Icon: Users },
-              { key: 'super-admin', label: 'Super Admin', value: stats.superAdmin, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-rose-500', iconClass: 'bg-rose-50 text-rose-600', Icon: Crown },
-              { key: 'admin', label: 'Admin', value: stats.admin, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500', iconClass: 'bg-amber-50 text-amber-600', Icon: Shield },
-              { key: 'manager', label: 'Manager', value: stats.manager, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500', iconClass: 'bg-blue-50 text-blue-600', Icon: UserCheck },
-              { key: 'employee', label: 'Employee', value: stats.employee, cardClass: 'bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500', iconClass: 'bg-emerald-50 text-emerald-600', Icon: UserCog },
-            ].map((card) => {
-              const Icon = card.Icon;
-              const labelToneClass = card.cardClass.includes('border-l')
-                ? (card.iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400')
-                : 'text-slate-400';
-              return (
-                <div key={card.key} className={card.cardClass}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${labelToneClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}><Icon size={16} /></div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid tourId="access-grants-summary" columns={5} cards={[
+            { icon: Users, label: 'Total members', value: users.length, note: 'Workspace users', tone: 'slate' },
+            { icon: Crown, label: 'Super admin', value: stats.superAdmin, note: 'Elevated access', tone: 'rose' },
+            { icon: Shield, label: 'Admin', value: stats.admin, note: 'Administrative access', tone: 'amber' },
+            { icon: UserCheck, label: 'Manager', value: stats.manager, note: 'Department access', tone: 'blue' },
+            { icon: UserCog, label: 'Employee', value: stats.employee, note: 'Assigned access', tone: 'emerald' },
+          ]} />
 
-          {/* 4. DATA PANEL */}
-          <div data-tour="access-grants-panel" className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-
-            {/* Inner header: search + role filter dropdown + ownership transfer action */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-
-              {/* LEFT: status sub-tab pills */}
-              <div data-tour="access-grants-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {['All', 'Active', 'Disabled'].map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setStatusFilter(s)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === s
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-
-              {/* RIGHT: Search + Dept filter + Transfer action */}
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                {/* Search */}
-                <div data-tour="access-grants-search" className="relative flex-1 min-w-[180px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    type="text"
-                    placeholder="Search by name, email, or dept..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr- py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                  />
-                </div>
-
-                {/* Role dropdown filter */}
-                <div data-tour="access-grants-role-filter" className="relative">
-                  <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]" size={13} />
-                  <select
-                    value={selectedRole}
-                    onChange={(e) => setSelectedRole(e.target.value)}
-                    className="pl-9 pr-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[110px]"
-                  >
-                    {ROLE_FILTERS.map((role) => (
-                      <option key={role} value={role}>{role}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Transfer Ownership — only allowed from the founder's main unit */}
-                {canEditAccessGrants && eligibleOwnershipCandidates.length > 0 && (
-                  <button
-                    data-tour="access-grants-transfer"
-                    onClick={() => {
-                      setTransferTargetUserId(eligibleOwnershipCandidates[0]?.id || '');
-                      setShowTransferWarning(false);
-                      setShowTransferDialog(true);
-                    }}
-                    disabled={!isMainUnitWorkspace || isAllUnitsView}
-                    title={
-                      isAllUnitsView
-                        ? 'Pick one unit to change ownership.'
-                        : isMainUnitWorkspace
-                          ? undefined
-                          : 'Ownership can only be transferred from your main unit.'
-                    }
-                    className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#2563EB]"
-                  >
-                    <ArrowRightLeft size={13} strokeWidth={2.5} />
-                    Transfer Ownership
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Table */}
-            <div className="overflow-x-auto flex-1">
-              <table data-tour="access-grants-table" className="w-full text-left">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    {isAllUnitsView ? <th className="px-5 py-4 text-left">Unit</th> : null}
-                    <th className="px-5 py-4 text-left">Employee ID</th>
-                    <th className="px-5 py-4 text-left">Platform User</th>
-                    <th className="px-5 py-4 text-left">Email</th>
-                    <th className="px-5 py-4 text-left">Access Role</th>
-                    <th className="px-5 py-4 text-left">Department</th>
-                    <th className="px-5 py-4 text-center">Status</th>
-                    {isAllUnitsView ? null : <th className="px-5 py-4 text-right">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {statusFilteredUsers.length > 0 ? (
-                    statusFilteredUsers.map((user) => {
+          <div data-tour="access-grants-panel">
+            <DataTable
+              tableTourId="access-grants-table"
+              searchTourId="access-grants-search"
+              columns={accessGrantColumns}
+              rows={statusFilteredUsers}
+              rowKey={(user) => user.id}
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search by name, email, or department..."
+              emptyText="No members match the selected filters."
+              emptyIcon={Users}
+              stickyFirstColumn
+              filters={<div className="flex items-center gap-2"><div data-tour="access-grants-status-filters"><FilterSelect value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by access status"><option value="All">All statuses</option><option value="Active">Active</option><option value="Disabled">Disabled</option></FilterSelect></div><div data-tour="access-grants-role-filter"><FilterSelect value={selectedRole} onChange={(event) => setSelectedRole(event.target.value)} aria-label="Filter by role">{ROLE_FILTERS.map((role) => <option key={role} value={role}>{role}</option>)}</FilterSelect></div></div>}
+              toolbarActions={canEditAccessGrants && eligibleOwnershipCandidates.length > 0 ? <button data-tour="access-grants-transfer" onClick={() => { setTransferTargetUserId(eligibleOwnershipCandidates[0]?.id || ''); setShowTransferWarning(false); setShowTransferDialog(true); }} disabled={!isMainUnitWorkspace || isAllUnitsView} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"><ArrowRightLeft size={13} strokeWidth={2.5} />Transfer Ownership</button> : undefined}
+              actions={isAllUnitsView ? undefined : (user) => {
                       const currentUserId = String(currentUser?.id || currentUser?._id || '').trim();
                       const rowUserId = String(user?.userId || user?.id || '').trim();
                       const hideAccessButtonForSelfSuperAdmin =
@@ -1678,50 +1599,7 @@ export default function AccessGrantsPage() {
                       const isAccountDeleted = Boolean(user.accountDeleted);
                       const isUserJoined = userStatusRaw === 'joined';
                       const isAccessLocked = !isUserJoined || isAccountDeleted;
-                      const normalizedDepartments = Array.isArray(user.departments)
-                        ? user.departments.filter(Boolean)
-                        : [];
-                      const hasAllDepartmentsAccess =
-                        user.roleGroup === 'Super-Admin' ||
-                        (user.roleGroup === 'Founder' &&
-                          (normalizedDepartments.length === 0 ||
-                            (workspaceDepartmentCount > 0 && normalizedDepartments.length >= workspaceDepartmentCount)));
-                      const departmentBadges = hasAllDepartmentsAccess
-                        ? ['All Departments']
-                        : (normalizedDepartments.length > 0 ? normalizedDepartments : [user.department]).filter(Boolean);
-
                       return (
-                        <tr key={user.id} className="hover:bg-slate-50/50 transition-colors group">
-                          {isAllUnitsView ? (
-                            <td className="px-5 py-4 whitespace-nowrap text-[11px] font-pmedium text-slate-600">
-                              {(user as unknown as { unitName?: string }).unitName || '—'}
-                            </td>
-                          ) : null}
-                          <td className="px-5 py-4">
-                            <span className="font-pmedium text-slate-800 text-[12px]">{user.employeeId || '—'}</span>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-2.5">
-                              <User size={14} className="shrink-0 text-slate-400" />
-                              <span className="font-pmedium text-slate-800 text-[12px]">{user.name}</span>
-                            </div>
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className="text-[11px] font-pmedium text-slate-500">{user.email}</span>
-                          </td>
-                          <td className="px-5 py-4">{getRoleBadge(user.roleGroup)}</td>
-                          <td className="px-5 py-4">
-                            <div className="flex flex-wrap gap-1.5 max-w-56">
-                              {departmentBadges.map((dept, i) => (
-                                <span key={i} className="px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded-md text-[9px] font-pmedium tracking-wide">{dept}</span>
-                              ))}
-                            </div>
-                          </td>
-                          <td className="px-5 py-4 text-center">
-                            {getStatusBadge(user.status)}
-                          </td>
-                          {isAllUnitsView ? null : (
-                          <td className="px-5 py-4">
                             <div data-tour="access-grants-row-actions" className="flex items-center justify-end gap-2">
                               {user.roleGroup === 'Founder' ? (
                                 <span
@@ -1779,23 +1657,11 @@ export default function AccessGrantsPage() {
                                 </>
                               )}
                             </div>
-                          </td>
-                          )}
-                        </tr>
                       );
-                    })
-                  ) : (
-                    <tr>
-                      <td colSpan={7} className="text-center py-20 text-slate-400 font-pmedium">
-                        No members found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+              }}
+            />
           </div>
-        </div>
+        </PageShell>
 
         {showDetailPanel && selectedUser && (
           <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">

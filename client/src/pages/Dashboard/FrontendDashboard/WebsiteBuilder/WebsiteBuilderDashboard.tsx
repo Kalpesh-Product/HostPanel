@@ -264,7 +264,8 @@ const WebsiteBuilderDashboard = () => {
       start = new Date(fiscalStartYear, 3, 1, 0, 0, 0, 0);
       end = new Date(fiscalStartYear + 1, 2, 31, 23, 59, 59, 999);
       categories = Array.from({ length: 12 }, (_, index) =>
-        new Date(fiscalStartYear, 3 + index, 1).toLocaleDateString("en-IN", {
+        // en-US: en-IN prints "Sept" while every other chart shows "Sep".
+        new Date(fiscalStartYear, 3 + index, 1).toLocaleDateString("en-US", {
           month: "short",
           year: "2-digit",
         }),

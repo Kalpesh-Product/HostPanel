@@ -338,6 +338,10 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
     retry: false,
   });
   const leadLimit = leadPlan?.limit ?? null;
+  const isBasicWebsiteLead = (lead) =>
+    ["basic", "static-free"].includes(leadPlan?.plan) &&
+    !["nomad", "nomads"].includes(String(lead?.source || "").trim().toLowerCase()) &&
+    lead?._leadType !== "Nomads" && !isNomadsLeads;
   const planCappedLeads = Number.isFinite(leadLimit) ? leads.slice(0, leadLimit) : leads;
   const lockedLeadsCount = Number.isFinite(leadLimit) ? Math.max(leads.length - leadLimit, 0) : 0;
 
@@ -488,6 +492,11 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
   // either way; whatever is in the field is what gets sent.
   const acceptLead = async (lead) => {
     const leadId = lead?._id;
+    if (!leadPlan) return;
+    if (isBasicWebsiteLead(lead)) {
+      updateLeadMutation.mutate({ leadId, hostPanelStatus: "Accepted" });
+      return;
+    }
     // A tour/visit has no bookable resource, so there is no amount to collect.
     // Skip the preview call entirely: a coworking tour's productType can match
     // a real Resource name, which would otherwise pop the payment modal.
@@ -698,7 +707,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
         value: Number.isFinite(leadLimit) ? `${Math.max(leadLimit - total, 0)} / ${leadLimit}` : "Unlimited",
         icon: Target,
       },
-      { label: "Yet to Received from WONO", value: formatMoney(invoicedNotReceivedTotal, hostInvoicesCurrency), icon: FileText },
+      { label: "Yet to receive from WoNo", value: formatMoney(invoicedNotReceivedTotal, hostInvoicesCurrency), icon: FileText },
       { label: "Received from WONO", value: formatMoney(receivedFromWonoTotal, hostInvoicesCurrency), icon: Wallet },
     ];
   }, [leads, pageTitle, leadLimit, invoicedNotReceivedTotal, receivedFromWonoTotal, hostInvoicesCurrency, workspaceCurrency]);
@@ -982,7 +991,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                 tone: "violet",
               },
               {
-                label: "Yet to Received from WONO",
+                label: "Yet to receive from WoNo",
                 value: leadStats[4]?.value ?? 0,
                 note: "Invoiced, not settled",
                 icon: FileText,
@@ -1122,7 +1131,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                       title={isPaid ? "Already accepted and paid — status is locked" : undefined}
                       className={`rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider outline-none focus:ring-2 focus:ring-[#2563EB]/20 ${isPaid ? "cursor-not-allowed opacity-70" : "cursor-pointer"} ${statusStyle}`}
                     >
-                      {HOST_PANEL_STATUSES.map((status) => (
+                      {(isBasicWebsiteLead(lead) ? ["Pending", "Accepted", "Closed"] : HOST_PANEL_STATUSES).map((status) => (
                         <option key={status} value={status}>
                           {status}
                         </option>
@@ -1319,7 +1328,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                   </>
                 ) : (
                   <>
-                  {(selectedLead.hostPanelStatus || "Pending") === "Pending" && !isCafeLead(selectedLead) && !isWorkationLead(selectedLead) && renderAcceptStepper(1)}
+                  {(selectedLead.hostPanelStatus || "Pending") === "Pending" && !isBasicWebsiteLead(selectedLead) && !isCafeLead(selectedLead) && !isWorkationLead(selectedLead) && renderAcceptStepper(1)}
                   <div>
                     <h3 className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100 pb-2 mb-3 flex items-center gap-2">
                       <Users size={14} /> Contact Information
@@ -1417,7 +1426,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                       (and any other non-payable enquiry) is "Not Required" — showing
                       it would print ₹0 booking amount, ₹0 platform fee and
                       "Total payable ₹0" for something nobody is paying for. */}
-                  {selectedLead.hostPanelStatus === "Accepted" && (selectedLead.paymentStatus || "Pending") !== "Not Required" && (
+                  {!isBasicWebsiteLead(selectedLead) && selectedLead.hostPanelStatus === "Accepted" && (selectedLead.paymentStatus || "Pending") !== "Not Required" && (
                     <div>
                       <h3 className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100 pb-2 mb-3 flex items-center gap-2">
                         <CheckCircle2 size={14} /> Payment Summary
@@ -1505,6 +1514,19 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                 ) : (
                   (() => {
                     const hostStatus = selectedLead.hostPanelStatus || "Pending";
+                    if (isBasicWebsiteLead(selectedLead) && selectedLead.paymentStatus !== "Paid") {
+                      if (hostStatus === "Closed") return null;
+                      return (
+                        <div className="p-4 border-t border-slate-100 flex items-center gap-3">
+                          <p className="flex-1 text-[12px] text-slate-500">Website enquiry only. No payment link or booking is created.</p>
+                          <button type="button" disabled={updateLeadMutation.isPending}
+                            onClick={() => handleStatusChange(selectedLead._id, hostStatus === "Accepted" ? "Closed" : "Accepted")}
+                            className="px-4 py-2 rounded-xl text-[12px] bg-blue-600 text-white disabled:opacity-60">
+                            {hostStatus === "Accepted" ? "Close Lead" : "Accept"}
+                          </button>
+                        </div>
+                      );
+                    }
                     const paymentStatus = selectedLead.paymentStatus || "Pending";
                     const isBusy = updateLeadMutation.isPending || previewPaymentMutation.isPending || finalizeBookingMutation.isPending;
                     const openAccept = () => acceptLead(selectedLead);

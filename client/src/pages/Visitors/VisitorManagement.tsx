@@ -462,8 +462,18 @@ function isVisitorCheckedOut(visitor = {}) {
   return hasCheckOutTime || status === 'checked out' || status === 'completed';
 }
 
+// Standard and Tenant visitor purpose options. The shared form state defaults to
+// 'Meeting' (a Department-visitor option), which these selects can't show, so
+// save and display the first option instead of a value the user never saw.
+const STANDARD_PURPOSES = ['Exploring Services', 'General Visit', 'Unit Enquiry', 'Delivery'];
+const standardPurposeOf = (purpose: unknown) => {
+  const value = String(purpose || '').trim();
+  return STANDARD_PURPOSES.includes(value) ? value : STANDARD_PURPOSES[0];
+};
+
+// Any script's letters plus spaces, apostrophes, dots and hyphens (José, O'Brien-Smith).
 function isValidName(value = '') {
-  return /^[A-Za-z\s]+$/.test(String(value || '').trim());
+  return /^[\p{L}\p{M}][\p{L}\p{M}\s'.-]*$/u.test(String(value || '').trim());
 }
 
 function isValidPhone(value = '') {
@@ -495,15 +505,15 @@ function getStandardVisitorValidationErrors(form = {}, isDepartmentVisitorType =
   const tenantCompanyName = String(form.tenantCompanyName || '').trim();
 
   if (!firstName) errors.firstName = requiredMessage;
-  else if (!isValidName(firstName)) errors.firstName = 'Only letters and spaces are allowed.';
+  else if (!isValidName(firstName)) errors.firstName = 'Use letters, spaces, apostrophes, dots or hyphens.';
 
   if (!lastName) errors.lastName = requiredMessage;
-  else if (!isValidName(lastName)) errors.lastName = 'Only letters and spaces are allowed.';
+  else if (!isValidName(lastName)) errors.lastName = 'Use letters, spaces, apostrophes, dots or hyphens.';
 
   if (!gender) errors.gender = requiredMessage;
 
   if (!phone) errors.phone = requiredMessage;
-  else if (!isValidPhone(phone)) errors.phone = 'Enter a valid 10-digit phone number.';
+  else if (!isValidPhone(phone)) errors.phone = 'Enter a valid 10-15 digit phone number.';
 
   if (!email) errors.email = requiredMessage;
   else if (!isValidEmail(email)) errors.email = 'Enter a valid email address.';
@@ -540,10 +550,10 @@ function getUnitTourValidationErrors(form = {}) {
   const email = String(form.pocEmail || '').trim();
 
   if (!pocName) errors.pocName = requiredMessage;
-  else if (!isValidName(pocName)) errors.pocName = 'Only letters and spaces are allowed.';
+  else if (!isValidName(pocName)) errors.pocName = 'Use letters, spaces, apostrophes, dots or hyphens.';
 
   if (!phone) errors.pocPhone = requiredMessage;
-  else if (!isValidPhone(phone)) errors.pocPhone = 'Enter a valid 10-digit phone number.';
+  else if (!isValidPhone(phone)) errors.pocPhone = 'Enter a valid 10-15 digit phone number.';
 
   if (!email) errors.pocEmail = requiredMessage;
   else if (!isValidEmail(email)) errors.pocEmail = 'Enter a valid email address.';
@@ -564,10 +574,10 @@ function getWalkInValidationErrors(form = {}, options = {}) {
   const attendees = Number(form.attendees || 0);
 
   if (!name) errors.name = requiredMessage;
-  else if (!isValidName(name)) errors.name = 'Only letters and spaces are allowed.';
+  else if (!isValidName(name)) errors.name = 'Use letters, spaces, apostrophes, dots or hyphens.';
 
   if (!phone) errors.phone = requiredMessage;
-  else if (!isValidPhone(phone)) errors.phone = 'Enter a valid 10-digit phone number.';
+  else if (!isValidPhone(phone)) errors.phone = 'Enter a valid 10-15 digit phone number.';
 
   if (!email) errors.email = requiredMessage;
   else if (!isValidEmail(email)) errors.email = 'Enter a valid email address.';
@@ -1206,7 +1216,9 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
   const navigate = useNavigate();
   const location = useLocation();
   const { auth } = useAuth();
-  const { hasModuleAccess } = useModuleAccessMap();
+  const { hasModuleAccess, workspacePlan, isLoading: isPlanLoading } = useModuleAccessMap();
+  // Waits for the plan to load: the hook reports "basic" until then.
+  const isDayPassLocked = !isPlanLoading && workspacePlan === 'basic';
   const axiosPrivate = useAxiosPrivate();
   const businessHours = useBusinessHours();
   const workspacePreferences = useWorkspacePreferences();
@@ -1417,7 +1429,8 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
   const [isLoggingVisitor, setIsLoggingVisitor] = useState(false);
   const isFrontdeskPage = location.pathname.endsWith('/frontdesk-action');
   const frontdeskOpen = isLoggingVisitor || isFrontdeskPage;
-  const navigateBackToManagement = () => navigate('/visitors/visitor-management');
+  // Daily Visitors, not the legacy combined page (which starts its own guide).
+  const navigateBackToManagement = () => navigate('/visitors/visitor-management/daily');
   const [viewingVisitor, setViewingVisitor] = useState(null);
   const [viewingBooking, setViewingBooking] = useState(null);
   const [viewingClient, setViewingClient] = useState(null);
@@ -1644,6 +1657,12 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
   // "Checked-in" (the guest is standing at the desk), so there is nothing to
   // toggle. Opening the modal is the only decision the front desk makes.
   const openDayPassModal = ({ visitor = null } = {}) => {
+    // Basic can't create the Open Desk resource a day pass needs; same lock as
+    // the Visitor dashboard card.
+    if (isDayPassLocked) {
+      toast.error('Day Pass is available on Professional and eligible Custom plans.');
+      return;
+    }
     setDayPassInitialData(
       visitor
         ? {
@@ -3933,9 +3952,9 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
             visitorCompanyType: form.visitorCompanyType,
             visitorType: form.standardVisitorType,
             tenantCompanyName: '',
-            purpose: form.purpose || 'Exploring Services',
+            purpose: standardPurposeOf(form.purpose),
             hostName: 'Front Desk',
-            reason: form.reason?.trim() || form.purpose || 'General Visit',
+            reason: form.reason?.trim() || standardPurposeOf(form.purpose),
             notes: form.reason?.trim() || '',
             status: 'checked_in',
           }, unitTargetId);
@@ -3945,10 +3964,10 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
             ? normalizeVisitorTrackingEntry(createdVisitor, workspacePreferences.timezone)
             : normalizeVisitorTrackingEntry({
               ...finalRecord,
-              purpose: form.purpose || 'Exploring Services',
+              purpose: standardPurposeOf(form.purpose),
               department: 'Frontdesk',
               host: 'Front Desk',
-              reason: form.reason?.trim() || form.purpose || 'General Visit',
+              reason: form.reason?.trim() || standardPurposeOf(form.purpose),
               approvalStatus: 'approved',
               approvalStatusLabel: 'Direct Check-in',
               statusKey: 'checked_in',
@@ -3971,7 +3990,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
             name: fullName || normalizedVisitor.name || normalizedVisitor.fullName || 'Visitor',
             phone: form.phone || '',
             company: normalizedCompany || 'Individual',
-            purpose: form.purpose || 'General Visit',
+            purpose: standardPurposeOf(form.purpose),
             host: 'Front Desk',
             badgeNo: normalizedVisitor.badgeNo || createdVisitor?.badgeNo || badge,
             checkIn: formatTimeLabel(new Date(), workspacePreferences.timezone),
@@ -4087,9 +4106,9 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           visitorCompanyType: form.visitorCompanyType,
           visitorType: form.standardVisitorType,
           tenantCompanyName: form.tenantCompanyName,
-          purpose: form.purpose || 'Exploring Services',
+          purpose: standardPurposeOf(form.purpose),
           hostUserId: form.hostUserId || undefined,
-          reason: form.reason?.trim() || form.purpose || 'Tenant company visit',
+          reason: form.reason?.trim() || standardPurposeOf(form.purpose),
           meetingTargetType: 'tenant-role',
           meetingTargetValue: form.tenantCompanyName,
           notes: '',
@@ -4629,8 +4648,9 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           return next;
         });
       }
+      toast.success('Visitor checked out.');
     } catch (error) {
-      alert(error.message || 'Unable to check the visitor out right now.');
+      toast.error(error.message || 'Unable to check the visitor out right now.');
     }
   };
 
@@ -5017,9 +5037,10 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
       <button
         data-tour="visitors-day-pass-action"
         type="button"
-        title="Issue a coworking day pass (daily flexi desk) at the front desk"
+        title={isDayPassLocked ? 'Available on Professional and eligible Custom plans' : 'Issue a coworking day pass (daily flexi desk) at the front desk'}
+        aria-disabled={isDayPassLocked}
         onClick={() => openDayPassModal({ visitor: null })}
-        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-[10px] font-pmedium text-blue-700 shadow-sm transition-all hover:bg-blue-100 active:scale-95"
+        className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-[10px] font-pmedium text-blue-700 shadow-sm transition-all hover:bg-blue-100 active:scale-95 ${isDayPassLocked ? 'opacity-50' : ''}`}
       >
         <Ticket size={13} strokeWidth={3} /> + WALK-IN DAY PASS
       </button>
@@ -5129,7 +5150,11 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           tourId="visitors-header"
           icon={Users}
           title={modulePage ? VISITOR_MODULE_PAGE_TITLES[modulePage] : 'Visitor Management'}
-          subtitle="Daily visitors, walk-in bookings, client conversion, payment proof, and invoice handoff in one front desk unit."
+          subtitle={
+            visitorAccess.tabs.bookings || visitorAccess.tabs.clients
+              ? 'Daily visitors, walk-in bookings, client conversion, payment proof, and invoice handoff in one front desk unit.'
+              : 'Daily visitors, check-ins, and visitor history in one front desk unit.'
+          }
           actions={
             (
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -5360,7 +5385,9 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                         }
                         openBookingFromVisitor(vis);
                       }}
-                      disabled={!visitorAccess.modes.walkin_booking}
+                      // Not `disabled`: a disabled button swallows the click, so the
+                      // upgrade message above would never show.
+                      aria-disabled={!visitorAccess.modes.walkin_booking}
                       className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[9px] font-pmedium uppercase shadow-sm transition-all ${
                         visitorAccess.modes.walkin_booking
                           ? 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
@@ -5373,9 +5400,10 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                   {!isCheckedOut ? (
                     <button
                       type="button"
-                      title="Issue a coworking day pass (daily flexi desk) pre-filled with this visitor's details."
+                      title={isDayPassLocked ? 'Available on Professional and eligible Custom plans' : "Issue a coworking day pass (daily flexi desk) pre-filled with this visitor's details."}
+                      aria-disabled={isDayPassLocked}
                       onClick={() => openDayPassModal({ visitor: vis })}
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[9px] font-pmedium uppercase text-teal-700 shadow-sm transition-all hover:bg-teal-100"
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[9px] font-pmedium uppercase text-teal-700 shadow-sm transition-all hover:bg-teal-100 ${isDayPassLocked ? 'opacity-50' : ''}`}
                     >
                       <Ticket size={11} /> Issue Day Pass
                     </button>
@@ -6040,7 +6068,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                             <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Phone Number <span className="text-red-400">*</span></label>
                             <input
                               type="tel"
-                              placeholder="10 digit phone number"
+                              placeholder="10-15 digit phone number"
                               value={form.phone}
                               onBlur={() => setStandardVisitorTouched((prev) => ({ ...prev, phone: true }))}
                               onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value.replace(/[^\d]/g, '') }))}
@@ -6307,7 +6335,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                               <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Purpose</label>
                               <select
                                 className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
-                                value={form.purpose}
+                                value={standardPurposeOf(form.purpose)}
                                 onChange={e => setForm({ ...form, purpose: e.target.value })}
                               >
                                 <option value="Exploring Services">Exploring Services</option>
@@ -6387,7 +6415,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                             <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Purpose</label>
                             <select
                               className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
-                              value={form.purpose}
+                              value={standardPurposeOf(form.purpose)}
                               onChange={e => setForm({ ...form, purpose: e.target.value })}
                             >
                               <option value="Exploring Services">Exploring Services</option>

@@ -11,6 +11,11 @@ import { Switch } from '@mui/material';
 import useAuth from '../../hooks/useAuth';
 import useAxiosPrivate from '../../hooks/useAxiosPrivate';
 import PageFrame from '../../components/Pages/PageFrame';
+import DataTable, { type DataColumn } from '../../components/page/DataTable';
+import FilterSelect from '../../components/page/FilterSelect';
+import MetricCardGrid from '../../components/page/MetricCardGrid';
+import ModuleHeader from '../../components/page/ModuleHeader';
+import PageShell from '../../components/page/PageShell';
 import { OrganizationSkeleton } from '../../components/ui/Skeleton';
 import {
   // assignOrganizationActingManager, // ACTING MANAGER: disabled - redundant (super admins already have all access)
@@ -495,7 +500,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
         setCurrentMemberGrantedModuleIds(
           Array.from(new Set(effectiveCurrentMemberGrantedModules.map((item) => String(item || '').trim()).filter(Boolean))),
         );
-        setWorkspacePlan(nextWorkspacePlan);
+        setWorkspacePlan(nextWorkspacePlan as PlanType);
         setAvailableCoreModules(nextAvailableCoreModules);
         setDepartments(visibleDepartments);
         setTeamMembers(nextMembers);
@@ -734,6 +739,8 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
   const normalizedTeamMemberRole = String(teamMemberFormData.role || '').trim().toLowerCase();
   const isSingleDepartmentTeamMemberRole = SINGLE_DEPARTMENT_TEAM_MEMBER_ROLES.has(normalizedTeamMemberRole);
   const inviteDepartmentOptions = departments.filter((dept) => isDepartmentAllowedForPlan(workspacePlan, dept.name));
+  // Departments tab is locked on Basic, so the list filter offers none there.
+  const filterDepartmentOptions = isBasicPlanWorkspace ? [] : inviteDepartmentOptions;
   const enabledDepartmentCount = inviteDepartmentOptions.length;
   const departmentManagerCount = inviteDepartmentOptions.filter((dept) => Boolean(dept.managerName)).length;
   const departmentsNeedingManager = inviteDepartmentOptions.filter((dept) => !dept.managerName).length;
@@ -1606,6 +1613,32 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
       currentRoleValue === 'founder' ||
       currentRoleValue === 'super_admin');
 
+  const renderMemberAccess = (member: TeamMember) => {
+    const normalizedRole = normalizeRoleValue(member.role);
+    const memberStatus = member.status ?? '';
+    const isOwner = normalizedRole === 'owner';
+    const isSelf = Boolean(member.userId) && String(member.userId) === currentUserId;
+    const isAccountDeleted = Boolean(member.accountDeleted);
+    if (memberStatus === 'invited' || memberStatus === 'invite_sent') return <span className={statusPillClass('Access Pending')}>Access Pending</span>;
+    if (memberStatus === 'pending' || memberStatus === 'accepted' || memberStatus === 'registered') return <span className={statusPillClass('Access Pending')}>Access Pending</span>;
+    const isAccessEnabled = memberStatus === 'joined' && !isAccountDeleted;
+    const canToggle = canToggleAccessByAccess && !isAllUnitsView && !isSelf && !isOwner && ['joined', 'disabled'].includes(memberStatus) && !isAccountDeleted;
+    const isSavingAccess = accessTogglePendingMemberId === member.id;
+    return <div className="flex flex-col items-start gap-1"><label className={`inline-flex items-center ${canToggle && !isSavingAccess ? 'cursor-pointer' : 'cursor-not-allowed'}`}><input type="checkbox" checked={isAccessEnabled} disabled={!canToggle || isSavingAccess} onChange={() => canToggle && !isSavingAccess && toggleMemberStatus(member.id, !isAccessEnabled)} className="sr-only" /><span className={`relative inline-flex h-6 w-11 items-center rounded-full ${!canToggle ? 'bg-slate-300 opacity-60' : isAccessEnabled ? 'bg-emerald-500' : 'bg-rose-500'}`}><span className={`absolute left-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-transform ${isAccessEnabled ? 'translate-x-5' : 'translate-x-0'}`}>{isSavingAccess ? <Loader2 size={10} className="animate-spin text-slate-400" /> : null}</span></span></label><span className="text-[10px] text-slate-500">{isSelf ? 'Self protected' : isOwner ? 'Owner protected' : isAccountDeleted ? 'Account deleted' : isAccessEnabled ? 'Access on' : 'Access off'}</span></div>;
+  };
+
+  const organizationMemberColumns: DataColumn<TeamMember>[] = [
+    ...(isAllUnitsView ? [{ key: 'unit', header: 'Unit', render: (member: TeamMember) => (member as TeamMember & { unitName?: string }).unitName || '—' }] : []),
+    { key: 'employeeId', header: 'Employee ID', render: (member) => member.employeeId || '—' },
+    { key: 'user', header: 'Platform User', render: (member) => <div className="flex items-center gap-2.5"><User size={14} className="shrink-0 text-slate-400" /><span className="text-slate-800">{member.name}</span></div> },
+    { key: 'email', header: 'Email', render: (member) => <span className="text-[11px] text-slate-500">{member.email}</span> },
+    { key: 'role', header: 'Access Role', render: (member) => getRoleBadge(member.role) },
+    { key: 'department', header: 'Department', render: (member) => { const role = normalizeRoleValue(member.role); const badges = role === 'owner' || role === 'super-admin' ? ['All Departments'] : (member.departmentNames || []).filter(Boolean); return <div className="flex max-w-56 flex-wrap gap-1.5">{badges.map((department) => <span key={department} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] tracking-wide text-slate-600">{normalizeDepartmentLabel(department)}</span>)}</div>; } },
+    { key: 'status', header: 'Status', render: (member) => getStatusBadge(member.status) },
+    { key: 'access', header: 'Access', render: renderMemberAccess },
+  ];
+  const showLegacyOrganizationTable = false;
+
   if (isLoading) {
     return <OrganizationSkeleton />;
   }
@@ -1614,28 +1647,23 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
     <>
       <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
       <PageFrame>
-        <div className="flex flex-col gap-4 text-slate-700 font-sans">
+        <PageShell>
 
         {/* 1. HEADER */}
-        <div
-          data-tour="organization-header"
-          className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5"
-        >
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-              {modulePage === 'departments' ? 'Departments' : modulePage === 'users' ? 'Platform Users' : 'Organization Management'}
-            </h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">Manage platform users and organization access.</p>
-          </div>
-          {canSelectUnit ? (
+        <ModuleHeader
+          icon={Building2}
+          title={modulePage === 'departments' ? 'Departments' : modulePage === 'users' ? 'Platform Users' : 'Organization Management'}
+          subtitle="Manage platform users and organization access."
+          tourId="organization-header"
+          actions={canSelectUnit ? (
             <div data-tour="organization-unit-scope">
               <UnitScopeSelector
                 value={unitScope}
                 onChange={setUnitScope}
               />
             </div>
-          ) : null}
-        </div>
+          ) : undefined}
+        />
 
         {/* 2. MAIN TABS (pill-style matching DESIGN.md) — hidden when opened from a module card */}
         {!modulePage && (
@@ -1666,69 +1694,19 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
         {/* 3. STAT CARDS (DESIGN.md 4-col grid with border-left accents) */}
         {/* Tab-aware: PLATFORM USERS shows user cards, DEPARTMENTS shows dept cards. */}
         {activeTab === 'users' ? (
-        <div data-tour="organization-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Total Platform Users</p>
-            <p className="text-[15px] font-pmedium text-slate-900">{teamMembers.length}</p>
-          </div>
-          <div className="p-2 rounded-2xl bg-slate-50 text-slate-600 shrink-0"><Shield size={16}/></div>
-        </div>
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Enabled Users</p>
-            <p className="text-[15px] font-pmedium text-slate-900">{activeMemberCount}</p>
-          </div>
-          <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><UserCheck size={16}/></div>
-        </div>
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-rose-500">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-rose-600 uppercase tracking-widest mb-1">Disabled Users</p>
-            <p className="text-[15px] font-pmedium text-slate-900">{disabledMemberCount}</p>
-          </div>
-          <div className="p-2 rounded-2xl bg-rose-50 text-rose-600 shrink-0"><UserX size={16}/></div>
-        </div>
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Total Depts</p>
-            <p className={`text-[15px] font-pmedium ${canAccessDepartmentsTab ? 'text-slate-900' : 'text-slate-300'}`}>
-              {canAccessDepartmentsTab ? enabledDepartmentCount : '--'}
-            </p>
-          </div>
-          <div className="p-2 rounded-2xl bg-amber-50 text-amber-600 shrink-0"><Building2 size={16}/></div>
-        </div>
-      </div>
+        <MetricCardGrid tourId="organization-stats" cards={[
+          { icon: Shield, label: 'Total platform users', value: teamMembers.length, note: 'Workspace members', tone: 'slate' },
+          { icon: UserCheck, label: 'Enabled users', value: activeMemberCount, note: 'Can access this unit', tone: 'emerald' },
+          { icon: UserX, label: 'Disabled users', value: disabledMemberCount, note: 'Access turned off', tone: 'rose' },
+          { icon: Building2, label: 'Total depts', value: canAccessDepartmentsTab ? enabledDepartmentCount : '--', note: canAccessDepartmentsTab ? 'Enabled departments' : 'Higher-plan module', tone: 'amber' },
+        ]} />
         ) : (
-        <div data-tour="organization-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Total Departments</p>
-            <p className="text-[15px] font-pmedium text-slate-900">{enabledDepartmentCount}</p>
-          </div>
-          <div className="p-2 rounded-2xl bg-slate-50 text-slate-600 shrink-0"><Building2 size={16}/></div>
-        </div>
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Managers Assigned</p>
-            <p className="text-[15px] font-pmedium text-slate-900">{departmentManagerCount}</p>
-          </div>
-          <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><UserCheck size={16}/></div>
-        </div>
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-rose-500">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-rose-600 uppercase tracking-widest mb-1">Need Manager</p>
-            <p className="text-[15px] font-pmedium text-slate-900">{departmentsNeedingManager}</p>
-          </div>
-          <div className="p-2 rounded-2xl bg-rose-50 text-rose-600 shrink-0"><Crown size={16}/></div>
-        </div>
-        <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500">
-          <div className="min-w-0">
-            <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Total Members</p>
-            <p className="text-[15px] font-pmedium text-slate-900">{departmentMemberCount}</p>
-          </div>
-          <div className="p-2 rounded-2xl bg-amber-50 text-amber-600 shrink-0"><Users size={16}/></div>
-        </div>
-      </div>
+        <MetricCardGrid tourId="organization-stats" cards={[
+          { icon: Building2, label: 'Total departments', value: enabledDepartmentCount, note: 'Enabled structure', tone: 'blue' },
+          { icon: UserCheck, label: 'Managers assigned', value: departmentManagerCount, note: 'Departments with managers', tone: 'emerald' },
+          { icon: Crown, label: 'Need manager', value: departmentsNeedingManager, note: 'Unassigned departments', tone: 'rose' },
+          { icon: Users, label: 'Total members', value: departmentMemberCount, note: 'Department assignments', tone: 'amber' },
+        ]} />
         )}
 
       
@@ -1738,6 +1716,29 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
       {/* ========================================== */}
       {activeTab === 'users' && (
         <>
+        <DataTable
+          tableTourId="organization-members-table"
+          searchTourId="organization-search"
+          columns={organizationMemberColumns}
+          rows={filteredTeamMembers}
+          rowKey={(member) => member.id}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search platform users..."
+          emptyText="No platform users match the selected filters."
+          emptyIcon={Shield}
+          stickyFirstColumn
+          filters={<div className="flex items-center gap-2"><div data-tour="organization-status-filters"><FilterSelect value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter users by status"><option value="all">All statuses</option><option value="invited">Invited</option><option value="registered">Registered</option><option value="pending">Pending</option><option value="joined">Joined</option><option value="disabled">Disabled</option></FilterSelect></div><div data-tour="organization-department-filter"><FilterSelect value={deptRoleFilter} onChange={(event) => setDeptRoleFilter(event.target.value)} aria-label="Filter users by department or role"><option value="all">All departments and roles</option>{filterDepartmentOptions.map((department) => <option key={department.id} value={`dept:${department.id}`}>{normalizeDepartmentLabel(department.name)}</option>)}<option value="role:owner">Founder</option><option value="role:super-admin">Super Admin</option>{!isBasicPlanWorkspace ? <><option value="role:admin">Admin</option><option value="role:manager">Manager</option><option value="role:employee">Employee</option></> : null}</FilterSelect></div></div>}
+          toolbarActions={<div className="flex items-center gap-2">{isBasicPlanWorkspace ? <span data-tour="organization-basic-user-limit" className="whitespace-nowrap text-[10px] uppercase tracking-widest text-slate-500">{activeSuperAdminCount}/{basicPlanAdditionalUserLimit} additional user</span> : null}<button data-tour="organization-add-user" onClick={handleOpenTeamMemberModal} disabled={!canAddUserOnCurrentPlan || isAllUnitsView} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"><Plus size={13} strokeWidth={3} />Add user</button></div>}
+          actions={isAllUnitsView ? undefined : (member) => {
+            const normalizedRole = normalizeRoleValue(member.role);
+            const isSelfMember = Boolean(member.userId) && String(member.userId) === currentUserId;
+            const isOwnerMember = normalizedRole === 'owner';
+            const isRoleActionDisabled = isSelfMember || isOwnerMember || isBasicPlanWorkspace || String(member.status || '') !== 'joined' || Boolean(member.accountDeleted) || !canChangeRoleByAccess;
+            return <div className="flex items-center justify-center gap-2"><button title="View details" onClick={() => setViewingMember(member)} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-400 transition hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB]"><Eye size={15} /></button><button title="Change role" disabled={isRoleActionDisabled} onClick={() => !isRoleActionDisabled && openRoleChangeModal(member)} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-400 transition hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] disabled:cursor-not-allowed disabled:opacity-40"><ArrowUpDown size={15} /></button>{(member.status === 'invited' || member.status === 'invite_sent') && canRemoveInvitedMemberByAccess ? <button title="Remove invited member" disabled={cancelInvitePendingMemberId === member.id} onClick={() => requestCancelInvite(member)} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50">{cancelInvitePendingMemberId === member.id ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}</button> : null}</div>;
+          }}
+        />
+        {showLegacyOrganizationTable && (
         <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
           {/* HEADER: status sub-tabs on left, search + filters + actions on right */}
           <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
@@ -1774,18 +1775,28 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                     className="pl-1 pr-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[9px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none"
                   >
                     <option value="all">All</option>
-                    <option disabled className="text-slate-300">-- DEPARTMENTS --</option>
-                    {departments.filter((department) => isDepartmentAllowedForPlan(workspacePlan, department.name)).map((department) => (
-                      <option key={department.id} value={`dept:${department.id}`}>
-                        {normalizeDepartmentLabel(department.name)}
-                      </option>
-                    ))}
+                    {/* Only show groups/roles the plan can actually have: Basic has
+                        no departments and only Founder + one Super Admin. */}
+                    {filterDepartmentOptions.length ? (
+                      <>
+                        <option disabled className="text-slate-300">-- DEPARTMENTS --</option>
+                        {filterDepartmentOptions.map((department) => (
+                          <option key={department.id} value={`dept:${department.id}`}>
+                            {normalizeDepartmentLabel(department.name)}
+                          </option>
+                        ))}
+                      </>
+                    ) : null}
                     <option disabled className="text-slate-300">--- ROLES ---</option>
                     <option value="role:owner">Founder</option>
                     <option value="role:super-admin">Super Admin</option>
-                    <option value="role:admin">Admin</option>
-                    <option value="role:manager">Manager</option>
-                    <option value="role:employee">Employee</option>
+                    {!isBasicPlanWorkspace ? (
+                      <>
+                        <option value="role:admin">Admin</option>
+                        <option value="role:manager">Manager</option>
+                        <option value="role:employee">Employee</option>
+                      </>
+                    ) : null}
                   </select>
                   <ChevronDown size={10} className="absolute right-1 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none" />
                 </div>
@@ -2035,6 +2046,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
             </table>
           </div>
         </div>
+        )}
         {shouldShowTransferredReferences ? (
         <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
           <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 bg-slate-50/50">
@@ -2567,7 +2579,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
         </div>
       )}
 
-        </div>
+        </PageShell>
       </PageFrame>
 
       {/* 3. Assign Manager Modal */}

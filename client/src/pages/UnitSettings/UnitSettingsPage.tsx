@@ -25,6 +25,11 @@ import {
   X,
 } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
+import DataTable, { type DataColumn } from "../../components/page/DataTable";
+import FilterSelect from "../../components/page/FilterSelect";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import PageShell from "../../components/page/PageShell";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import useAuth from "../../hooks/useAuth";
 import {
@@ -137,6 +142,8 @@ export default function WorkspaceSettingsPage() {
   const [mutatingWorkspaceId, setMutatingWorkspaceId] = useState("");
   const [deletingWorkspace, setDeletingWorkspace] = useState<WorkspaceItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [unitSearch, setUnitSearch] = useState("");
+  const [unitStatusFilter, setUnitStatusFilter] = useState("all");
   const [viewingWorkspace, setViewingWorkspace] = useState<WorkspaceItem | null>(null);
   const [editingWorkspace, setEditingWorkspace] = useState<WorkspaceItem | null>(null);
   const [editForm, setEditForm] = useState<EditUnitForm>(EMPTY_EDIT_FORM);
@@ -202,44 +209,58 @@ export default function WorkspaceSettingsPage() {
     ? accountPlan.charAt(0).toUpperCase() + accountPlan.slice(1)
     : "—";
 
-  // Summary cards (DESIGN.md: 4-col grid, white rounded-[2rem] with colored border-l-4 accents)
   const summaryCards = [
     {
       key: "total",
       icon: Layers,
       label: "Total Units",
       value: keptWorkspaceCount,
-      cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-slate-400",
-      iconClass: "bg-slate-50 text-slate-600",
-      labelClass: "text-slate-400",
+      note: "Units kept on this account",
+      tone: "slate" as const,
     },
     {
       key: "active",
       icon: Building2,
       label: "Active Unit",
       value: activeWorkspaceName,
-      cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500",
-      iconClass: "bg-blue-50 text-blue-600",
-      labelClass: "text-blue-600",
+      note: "Current session unit",
+      tone: "blue" as const,
     },
     {
       key: "remaining",
       icon: PanelsTopLeft,
       label: "Units Remaining",
       value: unitsRemainingValue,
-      cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500",
-      iconClass: "bg-amber-50 text-amber-600",
-      labelClass: "text-amber-600",
+      note: "Available on the current plan",
+      tone: "amber" as const,
     },
     {
       key: "plan",
       icon: CreditCard,
       label: "Plan",
       value: planLabel,
-      cardClass: "bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500",
-      iconClass: "bg-emerald-50 text-emerald-600",
-      labelClass: "text-emerald-600",
+      note: "Workspace subscription",
+      tone: "emerald" as const,
     },
+  ];
+
+  const displayedWorkspaceList = workspaceList.filter((workspace) => {
+    const query = unitSearch.trim().toLowerCase();
+    const matchesSearch = !query || [workspace.workspaceName, workspace.businessName, workspace.location, workspace.selectedPlan]
+      .some((value) => String(value || "").toLowerCase().includes(query));
+    const status = workspace.isDeleted ? "deleted" : workspace.isActiveWorkspace ? "current" : workspace.isDisabled ? "disabled" : "active";
+    return matchesSearch && (unitStatusFilter === "all" || unitStatusFilter === status);
+  });
+
+  const unitColumns: DataColumn<WorkspaceItem>[] = [
+    { key: "unit", header: "Unit", render: (workspace) => (
+      <div><div className="flex items-center gap-2"><span className="text-slate-950">{workspace.workspaceName}</span>{workspace.isMain ? <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[9px] uppercase tracking-widest text-[#2563EB]">Main</span> : null}</div>{workspace.businessName ? <p className="mt-0.5 text-[10px] text-slate-400">{workspace.businessName}</p> : null}</div>
+    ) },
+    { key: "status", header: "Status", render: (workspace) => workspace.isDeleted ? <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] uppercase tracking-widest text-rose-700">Deleted</span> : workspace.isActiveWorkspace ? <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] uppercase tracking-widest text-[#2563EB]"><CheckCircle2 className="h-3 w-3" />Current</span> : workspace.isDisabled ? <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] uppercase tracking-widest text-amber-700">Disabled</span> : <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] uppercase tracking-widest text-emerald-700">Active</span> },
+    { key: "plan", header: "Plan", render: (workspace) => <span className="capitalize">{workspace.selectedPlan || "—"}</span> },
+    { key: "location", header: "Location", render: (workspace) => <span className="inline-flex items-center gap-1 text-slate-500"><MapPin className="h-3 w-3" />{workspace.location || "—"}</span> },
+    { key: "employees", header: "Employees", render: (workspace) => workspace.metrics?.totalEmployees ?? 0 },
+    { key: "created", header: "Created", render: (workspace) => <span className="inline-flex items-center gap-1 text-slate-500"><CalendarDays className="h-3 w-3" />{workspace.createdAt ? new Date(workspace.createdAt).toLocaleDateString() : "—"}</span> },
   ];
 
   const openPasswordGate = () => {
@@ -484,35 +505,13 @@ export default function WorkspaceSettingsPage() {
         {isLoadingOverview ? (
           <CardsGridSkeleton />
         ) : (
-        <div className="flex flex-col gap-4 text-slate-700 font-sans">
+        <PageShell>
 
           {/* 1. HEADER */}
-          <div data-tour="unit-settings-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Unit & Profile
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Manage the founder-level unit flow. Create new unit branches securely and unlock unit management once you have more than one unit.
-              </p>
-            </div>
-          </div>
+          <ModuleHeader icon={Building2} title="Unit & Profile" subtitle="Create and manage branch units securely from one founder account." tourId="unit-settings-header" />
 
           {/* 2. STAT CARDS (4-col grid, border-l-4 accents per DESIGN.md) */}
-          <div data-tour="unit-settings-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {summaryCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div key={card.key} className={card.cardClass}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${card.labelClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900 truncate">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}><Icon size={16} /></div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid tourId="unit-settings-summary" cards={summaryCards} />
 
         <div className="space-y-4">
             <section className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
@@ -583,82 +582,21 @@ export default function WorkspaceSettingsPage() {
                 </div>
               </div>
 
-              <div className="p-3 sm:p-4 lg:p-5">
-                <div data-tour="unit-settings-linked-units" className="mb-3 flex items-center justify-between gap-3">
-                  <p className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Linked Units</p>
-                  <p className="text-[10px] font-pmedium text-slate-400">
-                    Switch, enable/disable or delete units. The main unit is protected.
-                  </p>
-                </div>
-                {workspaceList.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-slate-400 font-pmedium">
-                    No linked units found.
-                  </div>
-                ) : (
-                  <div data-tour="unit-settings-table" className="overflow-x-auto rounded-2xl border border-slate-100">
-                    <table className="w-full min-w-[760px] border-collapse text-left">
-                      <thead>
-                        <tr className="bg-slate-50 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                          <th className="px-4 py-3">Unit</th>
-                          <th className="px-4 py-3">Status</th>
-                          <th className="px-4 py-3">Plan</th>
-                          <th className="px-4 py-3">Location</th>
-                          <th className="px-4 py-3">Employees</th>
-                          <th className="px-4 py-3">Created</th>
-                          <th className="px-4 py-3 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {workspaceList.map((workspace) => (
-                          <tr key={workspace.id} className="text-[12px] font-pmedium text-slate-700 align-top">
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                <span className="text-slate-950">{workspace.workspaceName}</span>
-                                {workspace.isMain ? (
-                                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-[#2563EB]">
-                                    Main
-                                  </span>
-                                ) : null}
-                              </div>
-                              {workspace.businessName ? (
-                                <p className="mt-0.5 text-xs font-pmedium text-slate-400">{workspace.businessName}</p>
-                              ) : null}
-                            </td>
-                            <td className="px-4 py-3">
-                              {workspace.isDeleted ? (
-                                <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-rose-700">
-                                  Deleted
-                                </span>
-                              ) : workspace.isActiveWorkspace ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB]">
-                                  <CheckCircle2 className="h-3 w-3" />
-                                  Current
-                                </span>
-                              ) : workspace.isDisabled ? (
-                                <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-amber-700">
-                                  Disabled
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-emerald-700">
-                                  Active
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 capitalize">{workspace.selectedPlan || "—"}</td>
-                            <td className="px-4 py-3">
-                              <span className="inline-flex items-center gap-1 text-slate-500">
-                                <MapPin className="h-3 w-3" />
-                                {workspace.location || "—"}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">{workspace.metrics?.totalEmployees ?? 0}</td>
-                            <td className="px-4 py-3 text-slate-500">
-                              <span className="inline-flex items-center gap-1">
-                                <CalendarDays className="h-3 w-3" />
-                                {workspace.createdAt ? new Date(workspace.createdAt).toLocaleDateString() : "—"}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
+              <div data-tour="unit-settings-linked-units">
+                <DataTable
+                  tableTourId="unit-settings-table"
+                  searchTourId="unit-settings-search"
+                  columns={unitColumns}
+                  rows={displayedWorkspaceList}
+                  rowKey={(workspace) => workspace.id}
+                  searchValue={unitSearch}
+                  onSearchChange={setUnitSearch}
+                  searchPlaceholder="Search linked units..."
+                  emptyText="No linked units match the selected filters."
+                  emptyIcon={Building2}
+                  stickyFirstColumn
+                  filters={<FilterSelect value={unitStatusFilter} onChange={(event) => setUnitStatusFilter(event.target.value)} aria-label="Filter units by status"><option value="all">All statuses</option><option value="current">Current</option><option value="active">Active</option><option value="disabled">Disabled</option><option value="deleted">Deleted</option></FilterSelect>}
+                  actions={(workspace) => (
                               <div data-tour="unit-settings-row-actions" className="flex flex-wrap items-center justify-end gap-1.5">
                                 <button
                                   type="button"
@@ -760,17 +698,12 @@ export default function WorkspaceSettingsPage() {
                                   <span className="text-[10px] font-pmedium text-slate-400">Protected</span>
                                 ) : null}
                               </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                  )}
+                />
               </div>
             </section>
         </div>
-        </div>
+        </PageShell>
         )}
     </PageFrame>
     </div>

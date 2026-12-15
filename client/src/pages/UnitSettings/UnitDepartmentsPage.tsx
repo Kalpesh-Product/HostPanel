@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Briefcase, Shield } from "lucide-react";
 import PageFrame from "../../components/Pages/PageFrame";
+import MetricCardGrid from "../../components/page/MetricCardGrid";
+import ModuleHeader from "../../components/page/ModuleHeader";
+import PageShell from "../../components/page/PageShell";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { getWorkspaceManagementOverview } from "../../services/unit-management";
 
@@ -75,30 +78,12 @@ export default function UnitDepartmentsPage() {
         {isLoading ? (
           <div className="bg-white/80 rounded-2xl border border-slate-100 shadow-sm min-h-[400px] animate-pulse" />
         ) : (
-          <div className="flex flex-col gap-4 text-slate-700 font-sans">
-            <div data-tour="unit-departments-header" className="mb-1 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-              <div>
-                <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                  Departments
-                </h2>
-                <p className="text-xs font-pmedium text-slate-500 mt-1">
-                  Department structure and staffing compared across every linked unit.
-                </p>
-              </div>
-            </div>
+          <PageShell>
+            <ModuleHeader icon={Briefcase} title="Departments" subtitle="Department structure and staffing compared across every linked unit." tourId="unit-departments-header" />
 
-            <div data-tour="unit-departments-stats" className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              <div className="flex min-h-[96px] items-center gap-4 rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-sm">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-l-2 border-l-emerald-500 bg-emerald-50 text-emerald-700">
-                  <Briefcase size={18} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Total departments</p>
-                  <p className="mt-1 truncate text-[20px] font-pmedium leading-none text-slate-900">{totalDepartments}</p>
-                  <p className="mt-1.5 truncate text-[10px] text-slate-500">Combined organization structure</p>
-                </div>
-              </div>
-            </div>
+            <MetricCardGrid tourId="unit-departments-stats" columns={3} cards={[
+              { icon: Briefcase, label: "Total departments", value: totalDepartments, note: "Combined organization structure", tone: "emerald" },
+            ]} />
 
             <section data-tour="unit-departments-grid" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
               <div className="border-b border-slate-100 px-5 py-4">
@@ -153,7 +138,7 @@ export default function UnitDepartmentsPage() {
                 )}
               </div>
             </section>
-          </div>
+          </PageShell>
         )}
       </PageFrame>
     </div>

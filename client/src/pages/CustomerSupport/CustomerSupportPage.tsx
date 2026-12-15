@@ -51,6 +51,7 @@ import UnitScopeSelector, {
 
 type TicketStatus =
   | "Open"
+  | "Accepted"
   | "In Progress"
   | "Resolved"
   | "Closed"
@@ -106,6 +107,14 @@ type SupportTicketDraft = {
 };
 
 const SUPPORT_TICKETS_API = "/api/tickets/support-tickets";
+// Same limits the server enforces in supportTicketControllers.ts.
+const TITLE_MAX = 180;
+const DESCRIPTION_MAX = 3000;
+const PAGE_URL_MAX = 500;
+const isValidPageUrl = (value: string) =>
+  !value || value.startsWith("/") || /^https?:\/\/\S+$/i.test(value);
+const PAGE_URL_ERROR =
+  "Page URL must start with / or http(s):// — e.g. /extra-common-modules/assets.";
 const SUPPORT_DRAFT_KEY_PREFIX = "hostpanel_support_ticket_draft";
 const SUPPORT_DRAFT_DB_NAME = "hostpanel-support-ticket-drafts";
 const SUPPORT_DRAFT_DB_STORE = "attachments";
@@ -534,6 +543,10 @@ export default function CustomerSupportPage({
   const submitTicket = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!title.trim() || !description.trim()) return;
+    if (!isValidPageUrl(pageUrl.trim())) {
+      toast.error(PAGE_URL_ERROR);
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -621,6 +634,11 @@ export default function CustomerSupportPage({
   const submitEditTicket = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedTicket || !editTitle.trim() || !editDescription.trim()) return;
+    // An unchanged legacy URL stays editable (server skips it too).
+    if (editPageUrl.trim() !== (selectedTicket.pageUrl || "") && !isValidPageUrl(editPageUrl.trim())) {
+      toast.error(PAGE_URL_ERROR);
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -755,7 +773,9 @@ export default function CustomerSupportPage({
     }
   };
 
-  const totalRaised = supportData.raised.length + (draftTicket ? 1 : 0);
+  // Drafts live only in this browser and are not sent yet, so they stay out of
+  // the totals (matches the Customer Support dashboard).
+  const totalRaised = supportData.raised.length;
   const totalHistory = supportData.history.length;
   const shareOf = (value: number, total: number) =>
     total ? Math.round((value / total) * 100) : 0;
@@ -925,6 +945,7 @@ export default function CustomerSupportPage({
       {/* 4. DATA PANEL */}
       <DataTable
         tableTourId="cs-table"
+        searchTourId="cs-search"
         rows={filteredList}
         rowKey={(ticket) => ticket.id}
         pageSize={15}
@@ -944,7 +965,8 @@ export default function CustomerSupportPage({
                 {[
                   { value: "All", label: "All statuses" },
                   { value: "Draft", label: "Draft" },
-                  { value: "Open", label: "Raised" },
+                  { value: "Open", label: "Open" },
+                  { value: "Accepted", label: "Accepted" },
                   { value: "In Progress", label: "In Progress" },
                 ].map((option) => (
                   <option key={option.value} value={option.value}>
@@ -1078,20 +1100,20 @@ export default function CustomerSupportPage({
       />
 
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+        <div role="dialog" aria-modal="true" aria-labelledby="cs-raise-title" className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-lg h-[92vh] sm:h-auto sm:max-h-[95vh] rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
             <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 sm:hidden shrink-0"></div>
 
             <div className="p-5 sm:p-6 md:p-8 bg-white border-b border-slate-100 flex justify-between items-center shrink-0">
               <div>
-                <h2 className="text-lg sm:text-xl font-pmedium text-primary tracking-tight whitespace-nowrap">
+                <h2 id="cs-raise-title" className="text-lg sm:text-xl font-pmedium text-primary tracking-tight whitespace-nowrap">
                   Raise a Support Issue to WoNo Team
                 </h2>
                 <p className="text-[8px] sm:text-[9px] font-pmedium text-slate-500 uppercase tracking-widest mt-2">
                   This ticket will be sent to the WoNo Team for resolution.
                 </p>
               </div>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
                 className="w-10 h-10 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full flex items-center justify-center text-slate-500 hover:text-red-500 transition-all shadow-sm"
@@ -1125,6 +1147,7 @@ export default function CustomerSupportPage({
                     type="text"
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
+                    maxLength={TITLE_MAX}
                     placeholder="e.g. Platform Issue"
                     className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500"
                     required
@@ -1141,6 +1164,7 @@ export default function CustomerSupportPage({
                     id="issue-description"
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
+                    maxLength={DESCRIPTION_MAX}
                     rows={5}
                     placeholder="Describe the issue in detail"
                     className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] resize-none placeholder:text-slate-500"
@@ -1170,6 +1194,7 @@ export default function CustomerSupportPage({
                     type="text"
                     value={pageUrl}
                     onChange={(event) => setPageUrl(event.target.value)}
+                    maxLength={PAGE_URL_MAX}
                     placeholder="e.g. /extra-common-modules/assets"
                     className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500"
                   />
@@ -1266,7 +1291,7 @@ export default function CustomerSupportPage({
       )}
 
       {isDetailsModalOpen && selectedTicket ? (
-        <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
+        <div role="dialog" aria-modal="true" aria-labelledby="cs-view-title" className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
           <div
             className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
@@ -1278,7 +1303,7 @@ export default function CustomerSupportPage({
                   <AlertCircle size={18} />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-base lg:text-lg font-pmedium tracking-tight text-slate-800 truncate">
+                  <h2 id="cs-view-title" className="text-base lg:text-lg font-pmedium tracking-tight text-slate-800 truncate">
                     {selectedTicket.title || "Ticket Details"}
                   </h2>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
@@ -1291,7 +1316,7 @@ export default function CustomerSupportPage({
                   </div>
                 </div>
               </div>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => {
                   setIsDetailsModalOpen(false);
@@ -1370,7 +1395,7 @@ export default function CustomerSupportPage({
                     <p className="text-[9px] text-slate-500 uppercase font-pmedium tracking-widest mb-1">
                       Issue Title
                     </p>
-                    <p className="text-[12px] font-pmedium text-slate-900">
+                    <p className="text-[12px] font-pmedium text-slate-900 [overflow-wrap:anywhere]">
                       {selectedTicket.title || "—"}
                     </p>
                   </div>
@@ -1378,8 +1403,16 @@ export default function CustomerSupportPage({
                     <p className="text-[9px] text-slate-500 uppercase font-pmedium tracking-widest mb-1">
                       Issue Description / Follow Up
                     </p>
-                    <p className="text-[12px] font-pmedium text-slate-900 whitespace-pre-wrap max-h-24 overflow-y-auto">
+                    <p className="text-[12px] font-pmedium text-slate-900 whitespace-pre-wrap max-h-24 overflow-y-auto [overflow-wrap:anywhere]">
                       {selectedTicket.description || "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[9px] text-slate-500 uppercase font-pmedium tracking-widest mb-1">
+                      Page URL
+                    </p>
+                    <p className="text-[12px] font-pmedium text-slate-900 [overflow-wrap:anywhere]">
+                      {selectedTicket.pageUrl || "—"}
                     </p>
                   </div>
                   <div>
@@ -1472,20 +1505,20 @@ export default function CustomerSupportPage({
       ) : null}
 
       {isFollowUpModalOpen && selectedTicket && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+        <div role="dialog" aria-modal="true" aria-labelledby="cs-followup-title" className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-lg h-[92vh] sm:h-auto sm:max-h-[95vh] rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
             <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 sm:hidden shrink-0"></div>
 
             <div className="p-5 sm:p-6 md:p-8 bg-white border-b border-slate-100 flex justify-between items-center shrink-0">
               <div>
-                <h2 className="text-xl sm:text-2xl font-pmedium text-primary tracking-tight">
+                <h2 id="cs-followup-title" className="text-xl sm:text-2xl font-pmedium text-primary tracking-tight">
                   Follow Up Issue
                 </h2>
                 <p className="text-[10px] sm:text-[11px] font-pmedium text-slate-500 uppercase tracking-widest mt-2">
                   {selectedTicket.ticketId || "-"}
                 </p>
               </div>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => {
                   setIsFollowUpModalOpen(false);
@@ -1554,20 +1587,20 @@ export default function CustomerSupportPage({
       )}
 
       {isEditModalOpen && selectedTicket && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+        <div role="dialog" aria-modal="true" aria-labelledby="cs-edit-title" className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-lg h-[92vh] sm:h-auto sm:max-h-[95vh] rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
             <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 sm:hidden shrink-0"></div>
 
             <div className="p-5 sm:p-6 md:p-8 bg-white border-b border-slate-100 flex justify-between items-center shrink-0">
               <div>
-                <h2 className="text-xl sm:text-2xl font-pmedium text-primary tracking-tight">
+                <h2 id="cs-edit-title" className="text-xl sm:text-2xl font-pmedium text-primary tracking-tight">
                   Edit Support Issue
                 </h2>
                 <p className="text-[10px] sm:text-[11px] font-pmedium text-slate-500 uppercase tracking-widest mt-2">
                   {selectedTicket.ticketId || "-"}
                 </p>
               </div>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => {
                   setIsEditModalOpen(false);
@@ -1604,6 +1637,7 @@ export default function CustomerSupportPage({
                     type="text"
                     value={editTitle}
                     onChange={(event) => setEditTitle(event.target.value)}
+                    maxLength={TITLE_MAX}
                     placeholder="e.g. Platform Issue"
                     className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500"
                     required
@@ -1620,6 +1654,7 @@ export default function CustomerSupportPage({
                     id="edit-issue-description"
                     value={editDescription}
                     onChange={(event) => setEditDescription(event.target.value)}
+                    maxLength={DESCRIPTION_MAX}
                     rows={5}
                     placeholder="Describe the issue in detail"
                     className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] resize-none placeholder:text-slate-500"
@@ -1649,6 +1684,7 @@ export default function CustomerSupportPage({
                     type="text"
                     value={editPageUrl}
                     onChange={(event) => setEditPageUrl(event.target.value)}
+                    maxLength={PAGE_URL_MAX}
                     placeholder="e.g. /extra-common-modules/assets"
                     className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500"
                   />
