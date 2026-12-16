@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import PageShell from '@/components/page/PageShell';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import ListSearchInput from '@/components/page/ListSearchInput';
 import FilterSelect from '@/components/page/FilterSelect';
 import {
-  Calendar, Clock, MapPin, Search, Users, Building2, X, CheckCircle2, AlertCircle, Plus, Presentation, Monitor,
+  Calendar, Clock, MapPin, Users, Building2, X, CheckCircle2, AlertCircle, Plus, Presentation, Monitor,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CardsGridSkeleton } from '@/components/ui/Skeleton';
@@ -13,6 +14,7 @@ import { formatTime12h } from '@/utils/time';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getMeetingRoomBookings, createMeetingRoomBooking } from '@/services/meeting-room-bookings';
 import { getMyTenantCompany } from '@/services/tenant-companies';
+import { getTenantBookableRooms, type NormalizedRoom } from './tenantRooms';
 import { getResources } from '@/services/resources';
 import useBusinessHours from '@/hooks/useBusinessHours';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
@@ -28,81 +30,6 @@ function normalizeText(value: unknown): string {
 
 function normalizeSearchText(value: unknown): string {
   return normalizeText(value).toLowerCase();
-}
-
-function normalizeFloor(value: unknown): string {
-  return normalizeText(value);
-}
-
-function normalizeWing(value: unknown): string {
-  return normalizeText(value).toUpperCase();
-}
-
-interface NormalizedRoom {
-  recordId: string;
-  name: string;
-  type: string;
-  resourceCategory: string;
-  floor: string;
-  wing: string;
-  capacity: number;
-  credits: number;
-  pricePerHour: number;
-  pricePerDay: number;
-  status: string;
-  currentlyBooked: boolean;
-  assignmentLabel: string;
-  assignedTenantCompanyId: string;
-  assignedDepartmentId: string;
-  locationLabel: string;
-  description: string;
-}
-
-function normalizeResourceRoom(resource: Record<string, any>): NormalizedRoom | null {
-  const category = normalizeText(resource.resourceCategory || '').toLowerCase();
-  const type = normalizeText(resource.type || '').toLowerCase();
-
-  if (
-    category === 'open_desk' || category === 'cabin_desk' ||
-    type === 'desk' || type === 'cabin' ||
-    type.includes('desk') || type.includes('cabin')
-  ) return null;
-
-  const derivedType = category === 'conference_room' || type.includes('conference') || type.includes('board')
-    ? 'Conference Room'
-    : category === 'meeting_room' || type.includes('meeting')
-      ? 'Meeting Room'
-      : null;
-
-  if (!derivedType) return null;
-
-  return {
-    recordId: String(resource.recordId || resource._id || resource.id || resource.resourceCode || ''),
-    name: normalizeText(resource.name),
-    type: derivedType,
-    resourceCategory: category || (derivedType === 'Conference Room' ? 'conference_room' : 'meeting_room'),
-    floor: normalizeFloor(resource.floor),
-    wing: normalizeWing(resource.wing),
-    capacity: Number(resource.capacity || 0),
-    credits: Number(resource.credits || 0),
-    pricePerHour: Number(resource.pricePerHour || 0),
-    pricePerDay: Number(resource.pricePerDay || 0),
-    status: normalizeText(resource.status || 'Active'),
-    currentlyBooked: Boolean(resource.currentlyBooked),
-    assignmentLabel: normalizeText(resource.assignmentLabel || resource.assignedTenantCompanyName || resource.assignedDepartmentName || ''),
-    assignedTenantCompanyId: normalizeText(resource.assignedTenantCompanyId || ''),
-    assignedDepartmentId: normalizeText(resource.assignedDepartmentId || ''),
-    locationLabel: normalizeText(resource.locationLabel || [resource.floor, resource.wing].filter(Boolean).join(' ')),
-    description: normalizeText(resource.description || ''),
-  };
-}
-
-function isBookableRoom(room: NormalizedRoom): boolean {
-  const hasPricing = Number(room.pricePerHour || 0) > 0 || Number(room.pricePerDay || 0) > 0;
-  const hasCredits = Number(room.credits || 0) > 0;
-  return (room.type === 'Meeting Room' || room.type === 'Conference Room')
-    && normalizeSearchText(room.status) === 'active'
-    && hasPricing && hasCredits && !room.currentlyBooked;
 }
 
 function getRoomRateLabel(room: NormalizedRoom): string {
@@ -271,17 +198,7 @@ export default function TenantMeetingRoomBookingPage() {
           workspaceId ? getMeetingRoomBookings(workspaceId) : Promise.resolve({ bookings: [] }),
         ]);
         if (!isMounted) return;
-        const resourceRooms = Array.isArray(resourcesResponse?.data?.data?.resources) ? resourcesResponse.data.data.resources : [];
-        const normalized = resourceRooms
-          .map(normalizeResourceRoom)
-          .filter(Boolean)
-          .filter((room) => {
-            if (!isBookableRoom(room)) return false;
-            if (tenantCompanyId && room.assignedTenantCompanyId && room.assignedTenantCompanyId !== tenantCompanyId) return false;
-            if (tenantCompanyId && room.assignedDepartmentId) return false;
-            return true;
-          }) as NormalizedRoom[];
-        setRooms(normalized);
+        setRooms(getTenantBookableRooms(resourcesResponse?.data?.data?.resources, tenantCompanyId));
         setBookings(Array.isArray(bookingsResponse?.bookings) ? bookingsResponse.bookings : []);
         setErrorMessage('');
       } catch (error: any) {
@@ -656,44 +573,46 @@ export default function TenantMeetingRoomBookingPage() {
         <MetricCardGrid tourId="tenant-rooms-summary" columns={4} cards={metricCards} />
 
         <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white/80 shadow-sm backdrop-blur-md">
-          <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-            <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" data-tour="tenant-rooms-type-pills">
-              {ROOM_TYPE_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  onClick={() => setSelectedType(option)}
-                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
-                    selectedType === option ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-              <div data-tour="tenant-rooms-floor-filter">
-                <FilterSelect value={selectedFloor} onChange={(e) => setSelectedFloor(e.target.value)} aria-label="Filter by floor">
-                  <option value="all">All Floors</option>
-                  {availableFloors.map((floor) => <option key={floor} value={floor}>{floor}</option>)}
-                </FilterSelect>
-              </div>
-              <div data-tour="tenant-rooms-wing-filter">
-                <FilterSelect value={selectedWing} onChange={(e) => setSelectedWing(e.target.value)} aria-label="Filter by wing">
-                  <option value="all">All Wings</option>
-                  {availableWings.map((wing) => <option key={wing} value={wing}>{wing}</option>)}
-                </FilterSelect>
-              </div>
-              <div className="relative min-w-[180px] flex-1" data-tour="tenant-rooms-search">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input
-                  type="search"
-                  placeholder="Search rooms..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                />
-              </div>
+          <div className="flex flex-col items-stretch gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:p-4 lg:flex-row lg:items-center lg:p-5">
+            <ListSearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search rooms..."
+              tourId="tenant-rooms-search"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <FilterSelect
+                data-tour="tenant-rooms-type-filter"
+                aria-label="Filter by room type"
+                value={selectedType}
+                onChange={(e) => setSelectedType(e.target.value)}
+              >
+                {ROOM_TYPE_OPTIONS.map((option) => (
+                  <option key={option} value={option}>{option === 'All' ? 'All Room Types' : option}</option>
+                ))}
+              </FilterSelect>
+              <FilterSelect data-tour="tenant-rooms-floor-filter" value={selectedFloor} onChange={(e) => setSelectedFloor(e.target.value)} aria-label="Filter by floor">
+                <option value="all">All Floors</option>
+                {availableFloors.map((floor) => <option key={floor} value={floor}>{floor}</option>)}
+              </FilterSelect>
+              <FilterSelect data-tour="tenant-rooms-wing-filter" value={selectedWing} onChange={(e) => setSelectedWing(e.target.value)} aria-label="Filter by wing">
+                <option value="all">All Wings</option>
+                {availableWings.map((wing) => <option key={wing} value={wing}>{wing}</option>)}
+              </FilterSelect>
+              <button
+                type="button"
+                data-tour="tenant-rooms-clear-filters"
+                disabled={!searchQuery && selectedType === 'All' && selectedFloor === 'all' && selectedWing === 'all'}
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedType('All');
+                  setSelectedFloor('all');
+                  setSelectedWing('all');
+                }}
+                className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] disabled:opacity-50"
+              >
+                Clear Filters
+              </button>
             </div>
           </div>
 
@@ -744,7 +663,7 @@ export default function TenantMeetingRoomBookingPage() {
                             </div>
                           </div>
                           <div className="px-4 pb-4">
-                            <button onClick={() => handleOpenBooking(room)}
+                            <button data-tour="tenant-rooms-book-action" onClick={() => handleOpenBooking(room)}
                               className="w-full px-4 py-2.5 rounded-xl bg-[#2563EB] text-white font-pmedium text-[10px] uppercase tracking-widest hover:bg-primary/95 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                               <Plus size={12} strokeWidth={3} /> Book Room
                             </button>

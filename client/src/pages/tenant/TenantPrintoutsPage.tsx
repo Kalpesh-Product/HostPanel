@@ -266,21 +266,14 @@ export default function TenantPrintoutsPage() {
           icon={Printer}
           title="Printouts"
           subtitle="Send a document to the front desk to get it printed."
-          actions={
-            <button
-              data-tour="tenant-printouts-new-request"
-              onClick={() => setShowNewRequest(true)}
-              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] uppercase tracking-widest flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-            >
-              <Plus size={13} strokeWidth={3} /> New Request
-            </button>
-          }
         />
 
         <MetricCardGrid tourId="tenant-printouts-summary" columns={5} cards={metricCards} />
 
         <DataTable
+          stickyFirstColumn
           tableTourId="tenant-printouts-table"
+          rowActionsTourId="tenant-printouts-row-actions"
           rows={displayedRequests}
           rowKey={(request) => request._id}
           loading={loading}
@@ -302,6 +295,16 @@ export default function TenantPrintoutsPage() {
                 ))}
               </FilterSelect>
             </div>
+          }
+          toolbarActions={
+            <button
+              type="button"
+              data-tour="tenant-printouts-new-request"
+              onClick={() => setShowNewRequest(true)}
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            >
+              <Plus size={13} strokeWidth={3} /> New Request
+            </button>
           }
           columns={[
             { key: 'requestCode', header: 'Print ID', render: (request) => <span className="text-slate-500">{request.requestCode}</span> },

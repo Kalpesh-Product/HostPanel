@@ -11,7 +11,7 @@ import {
   Eye,
   HandCoins,
   History,
-  LayoutDashboard,
+  Activity,
   MapPin,
   Plus,
   Printer,
@@ -22,6 +22,9 @@ import {
   X,
 } from 'lucide-react';
 import { DashboardSkeleton } from '@/components/ui/Skeleton';
+import DashboardChartCard from '@/components/page/DashboardChartCard';
+import DashboardMasthead from '@/components/page/DashboardMasthead';
+import DashboardQuickActions from '@/pages/Dashboard/FrontendDashboard/dashboard/DashboardQuickActions';
 import PageShell from '@/components/page/PageShell';
 import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
 import ModuleGridSection from '@/components/page/ModuleGridSection';
@@ -29,6 +32,8 @@ import DonutChart from '@/pages/Dashboard/FrontendDashboard/dashboard/InsightDon
 import GroupedBarGraph from '@/components/graphs/GroupedBarGraph';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
+import { getTenantBookableRooms, type NormalizedRoom } from './tenantRooms';
+import { getLiveBookingStatus, isAcceptedInviteForUser, isFutureBooking, isMyBooking, matchesTenantBookingScope, toBookingSortKey } from './tenantBookingScope';
 import { getMeetingRoomBookings } from '@/services/meeting-room-bookings';
 import { getResources } from '@/services/resources';
 import { getMyTenantCompany, getMyTenantCompanyVisitorRequests, reviewMyTenantCompanyVisitorRequest } from '@/services/tenant-companies';
@@ -77,74 +82,9 @@ function formatBookingWindow(booking: Record<string, any>): string {
   return `${dateLabel} \u2022 ${startTime}${endTime ? ` - ${endTime}` : ''}`;
 }
 
-function toBookingSortKey(booking: Record<string, any>): number {
-  const dateValue = booking?.date || '';
-  const startTime = booking?.startTime || booking?.checkIn || '00:00';
-  const parsedValue = new Date(`${dateValue}T${startTime}:00`);
-  return Number.isNaN(parsedValue.getTime()) ? 0 : parsedValue.getTime();
-}
-
-function isFutureBooking(booking: Record<string, any>): boolean {
-  const sortKey = toBookingSortKey(booking);
-  if (!sortKey) return false;
-  const status = normalizeId(booking?.status);
-  return status !== 'cancelled' && status !== 'completed' && sortKey >= Date.now();
-}
-
 function isOpenTicket(ticket: Record<string, any>): boolean {
   const status = normalizeId(ticket?.status);
   return ['open', 'new', 'pending', 'in progress', 'assigned', 'progress'].includes(status);
-}
-
-function getInviteForUser(booking: Record<string, any>, currentUserId: string, currentUserEmail = ''): Record<string, any> | null {
-  const invites = Array.isArray(booking?.invites) ? booking.invites : [];
-  return invites.find((invite: Record<string, any>) =>
-    normalizeId(invite?.invitedUserId || '') === currentUserId ||
-    normalizeId(invite?.invitedEmail || '') === currentUserEmail
-  ) || null;
-}
-
-function isHostedByUser(booking: Record<string, any>, currentUserId: string, currentUserName: string): boolean {
-  return Boolean(
-    booking?.isMe ||
-    normalizeId(booking?.bookedByUserId || '') === currentUserId ||
-    normalizeId(booking?.bookedByName || '') === currentUserName,
-  );
-}
-
-function isPersonalBooking(booking: Record<string, any>, currentUserId: string, currentUserName: string, currentUserEmail = ''): boolean {
-  const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
-  return isHostedByUser(booking, currentUserId, currentUserName) || Boolean(invite && normalizeId(invite.status) === 'accepted');
-}
-
-function normalizeRoom(resource: Record<string, any>) {
-  const rawType = resource?.type || resource?.resourceType || resource?.category || resource?.resourceCategory || '';
-  const name = resource?.name || resource?.roomName || resource?.resourceName || '';
-  const floor = resource?.floor || resource?.locationFloor || resource?.metadata?.floor || '';
-  const wing = resource?.wing || resource?.locationWing || resource?.metadata?.wing || '';
-  const status = resource?.status || resource?.resourceStatus || (resource?.isActive === false ? 'Inactive' : 'Active');
-
-  return {
-    id: resource?.recordId || resource?.id || name,
-    name,
-    type: rawType,
-    floor,
-    wing,
-    status,
-    isBooked: Boolean(resource?.isBooked || resource?.occupied || resource?.currentlyBooked),
-    isActive: resource?.isActive !== false,
-    raw: resource,
-  };
-}
-
-function isMeetingRoomResource(resource: Record<string, any>): boolean {
-  const typeText = `${resource?.type || ''} ${resource?.resourceType || ''} ${resource?.category || ''} ${resource?.resourceCategory || ''} ${resource?.name || ''}`.toLowerCase();
-  return typeText.includes('meeting') || typeText.includes('conference');
-}
-
-function isAvailableRoom(resource: Record<string, any>): boolean {
-  const status = normalizeId(resource?.status || resource?.resourceStatus || 'active');
-  return isMeetingRoomResource(resource) && resource?.isActive !== false && !resource?.isBooked && status !== 'inactive' && status !== 'disabled';
 }
 
 function formatClockTime(value: string | null | undefined): string {
@@ -171,26 +111,23 @@ function getCurrentUserName(user: Record<string, any>): string {
   return normalizeId(user?.fullName || user?.name || user?.email || '');
 }
 
-function isEmployeeRaisedTicket(ticket: Record<string, any>): boolean {
-  const submittedBy = normalizeId(ticket?.submittedBy || '');
-  return Boolean(submittedBy) && !submittedBy.includes('manager');
-}
-
 export default function TenantDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [, setIsRefreshing] = useState(false);
   const [, setLoadError] = useState('');
   const [bookings, setBookings] = useState<Record<string, any>[]>([]);
   const [tickets, setTickets] = useState<Record<string, any>[]>([]);
-  const [rooms, setRooms] = useState<Record<string, any>[]>([]);
+  const [rooms, setRooms] = useState<NormalizedRoom[]>([]);
   const [tenantCompanies, setTenantCompanies] = useState<Record<string, any>[]>([]);
   const [tenantSummary, setTenantSummary] = useState<Record<string, any> | null>(null);
 
   const currentUser = useMemo(() => getStoredUser() || {}, []);
   const userRole = getStoredTenantRole() || 'tenant-employee';
-  const canManageTenant = isTenantAdminRole(userRole) || isTenantManagerRole(userRole);
-  const canViewWorkspaceSummary = isTenantAdminRole(userRole);
-  const workspaceId = currentUser?.primaryWorkspace || '';
+  const isTenantAdmin = isTenantAdminRole(userRole);
+  const isTenantManager = isTenantManagerRole(userRole);
+  const canManageTenant = isTenantAdmin || isTenantManager;
+  const currentDepartment = normalizeId(currentUser?.tenantDepartment || currentUser?.department || currentUser?.workspaceMembership?.tenantDepartment || currentUser?.workspaceMembership?.department);
+  const workspaceId = normalizeText(currentUser?.primaryWorkspace || currentUser?.workspaceMembership?.workspaceId || currentUser?.workspaceId);
 
   const tenantCompanyName =
     currentUser?.tenantCompanyName ||
@@ -239,25 +176,20 @@ export default function TenantDashboardPage() {
     || null;
 
   const visibleBookings = useMemo(() => {
-    const tenantScopeBookings = bookings.filter((booking) => {
-      const isTenantBooking = normalizeId(booking?.bookingType) === 'tenant';
-      const bookingCompanyId = normalizeId(booking?.bookedByTenantCompanyId || '');
-      const bookingCompanyName = normalizeId(booking?.bookedByTenantCompanyName || booking?.clientCompany || '');
-      const mine = isPersonalBooking(booking, currentUserId, currentUserName, currentUser?.email || '');
-      return isTenantBooking && (
-        (tenantCompanyId && bookingCompanyId === tenantCompanyId) ||
-        (normalizedTenantCompanyName && bookingCompanyName === normalizedTenantCompanyName) ||
-        mine
-      );
-    });
-    if (canManageTenant) return tenantScopeBookings;
-    return tenantScopeBookings.filter((booking) => isPersonalBooking(booking, currentUserId, currentUserName, currentUser?.email || ''));
-  }, [bookings, canManageTenant, currentUser, currentUserId, currentUserName, normalizedTenantCompanyName, tenantCompanyId]);
+    const email = normalizeId(currentUser?.email);
+    return bookings.filter((booking) =>
+      matchesTenantBookingScope(booking, tenantCompanyId, normalizedTenantCompanyName, currentUserId, currentUserName, email) &&
+      (isTenantAdmin || (isTenantManager && currentDepartment && normalizeId(booking.department || booking.departmentName) === currentDepartment) ||
+        isMyBooking(booking, currentUserId, currentUserName, email) || isAcceptedInviteForUser(booking, currentUserId, email)),
+    );
+  }, [bookings, currentDepartment, currentUser, currentUserId, currentUserName, isTenantAdmin, isTenantManager, normalizedTenantCompanyName, tenantCompanyId]);
 
-  const upcomingBookings = useMemo(
-    () => visibleBookings.filter(isFutureBooking).sort((left, right) => toBookingSortKey(left) - toBookingSortKey(right)).slice(0, 4),
+  const scheduledBookings = useMemo(
+    () => visibleBookings.filter(isFutureBooking).sort((left, right) => toBookingSortKey(left) - toBookingSortKey(right)),
     [visibleBookings],
   );
+  const upcomingBookingCount = scheduledBookings.length;
+  const upcomingBookings = scheduledBookings.slice(0, 4);
 
   const visibleTickets = useMemo(() => {
     const tenantScopeTickets = tickets.filter((ticket) => {
@@ -272,7 +204,7 @@ export default function TenantDashboardPage() {
         normalizeId(ticket?.submittedBy || '') === currentUserName ||
         normalizeId(ticket?.assignedTo || '') === currentUserName,
       );
-      return matchesCompany && (canManageTenant ? isEmployeeRaisedTicket(ticket) : mine);
+      return mine || (matchesCompany && (isTenantAdmin || (isTenantManager && currentDepartment && normalizeId(ticket.submittedByDept) === currentDepartment)));
     });
     if (canManageTenant) return tenantScopeTickets;
     if (tenantScopeTickets.length > 0) return tenantScopeTickets;
@@ -282,10 +214,10 @@ export default function TenantDashboardPage() {
       const assignedTo = normalizeId(ticket?.assignedTo || '');
       return requesterId === currentUserId || submittedBy === currentUserName || assignedTo === currentUserName;
     }).slice(0, 4);
-  }, [canManageTenant, currentUserId, currentUserName, normalizedTenantCompanyName, tenantCompanyId, tickets]);
+  }, [canManageTenant, currentDepartment, currentUserId, currentUserName, isTenantAdmin, isTenantManager, normalizedTenantCompanyName, tenantCompanyId, tickets]);
 
   const openTicketCount = visibleTickets.filter(isOpenTicket).length;
-  const availableRooms = rooms.filter(isAvailableRoom);
+  const availableRooms = rooms;
   const availableRoomsCount = availableRooms.length;
   const employeeCount = companyEmployees.length || Number(currentCompany?.employeesCount || 0);
   const bookingCount = visibleBookings.length;
@@ -377,11 +309,18 @@ export default function TenantDashboardPage() {
       setLoadError('');
 
       try {
+        const companyRequest = getMyTenantCompany();
+        const bookingsRequest = workspaceId
+          ? getMeetingRoomBookings(workspaceId)
+          : companyRequest.then((response) => {
+              const companyWorkspaceId = normalizeText(response?.data?.tenant?.workspaceId);
+              return companyWorkspaceId ? getMeetingRoomBookings(companyWorkspaceId) : [];
+            });
         const [bookingsResult, ticketsResult, resourcesResult, companiesResult] = await Promise.allSettled([
-          workspaceId ? getMeetingRoomBookings(workspaceId) : Promise.reject('No workspace'),
+          bookingsRequest,
           getTickets({ page: 1, limit: 20 }),
           getResources(),
-          getMyTenantCompany(),
+          companyRequest,
         ]);
         const bookingPayload = bookingsResult.status === 'fulfilled' ? bookingsResult.value : null;
         const ticketPayload = ticketsResult.status === 'fulfilled' ? ticketsResult.value : null;
@@ -390,7 +329,7 @@ export default function TenantDashboardPage() {
         if (!active) return;
         setBookings(extractList(bookingPayload, ['bookings', 'items']));
         setTickets(extractList(ticketPayload, ['tickets', 'items']));
-        setRooms(extractList(resourcePayload, ['resources', 'items']).map(normalizeRoom));
+        setRooms(getTenantBookableRooms(extractList(resourcePayload, ['resources', 'items']), tenantCompanyId));
         const companyArray = companiesPayload ? [companiesPayload] : [];
         setTenantCompanies(companyArray);
         setTenantSummary(null);
@@ -408,7 +347,7 @@ export default function TenantDashboardPage() {
 
     loadDashboard();
     return () => { active = false; };
-  }, [workspaceId]);
+  }, [tenantCompanyId, workspaceId]);
 
   useEffect(() => {
     if (canManageTenant && companyCreditsRemaining <= LOW_CREDIT_WARNING_THRESHOLD) {
@@ -429,7 +368,6 @@ export default function TenantDashboardPage() {
 
   if (isLoading) return <DashboardSkeleton />;
 
-  const share = (value: number) => (bookingCount ? Math.round((value / bookingCount) * 100) : 0);
   const metricCards: MetricCard[] = [
     {
       label: 'Available Rooms',
@@ -442,10 +380,10 @@ export default function TenantDashboardPage() {
     },
     {
       label: 'Upcoming Bookings',
-      value: upcomingBookings.length,
+      value: upcomingBookingCount,
       note: 'Scheduled meetings ahead',
-      badge: upcomingBookings.length ? 'Scheduled' : 'None',
-      progress: bookingCount ? Math.round((upcomingBookings.length / bookingCount) * 100) : 0,
+      badge: upcomingBookingCount ? 'Scheduled' : 'None',
+      progress: bookingCount ? Math.round((upcomingBookingCount / bookingCount) * 100) : 0,
       icon: CalendarCheck,
       tone: 'violet',
     },
@@ -472,10 +410,10 @@ export default function TenantDashboardPage() {
   const statusBreakdown = (() => {
     const buckets = new Map<string, number>();
     visibleBookings.forEach((booking) => {
-      const label = normalizeText(booking?.bookingStatus || booking?.status || 'Booked') || 'Booked';
+      const label = getLiveBookingStatus(booking);
       buckets.set(label, (buckets.get(label) || 0) + 1);
     });
-    return [...buckets.entries()];
+    return [...buckets.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   })();
 
   const monthlyActivity = (() => {
@@ -503,6 +441,7 @@ export default function TenantDashboardPage() {
     {
       icon: <Calendar size={19} />,
       title: 'Meeting Room Booking',
+      meta: `${availableRoomsCount} available`,
       route: '/dashboard/tenant/meeting-room-booking/dashboard',
       description: 'Browse rooms by floor and wing and reserve a slot.',
       color: '#2563EB',
@@ -510,6 +449,7 @@ export default function TenantDashboardPage() {
     {
       icon: <History size={19} />,
       title: 'Booking History',
+      meta: `${bookingCount} bookings`,
       route: '/dashboard/tenant/booking-history/dashboard',
       description: 'Track bookings, handle invites, and manage meetings.',
       color: '#7C3AED',
@@ -524,6 +464,7 @@ export default function TenantDashboardPage() {
     {
       icon: <Ticket size={19} />,
       title: 'Tickets',
+      meta: `${openTicketCount} open`,
       route: '/dashboard/tenant/tickets/dashboard',
       description: 'Raise and follow support tickets.',
       color: '#F59E0B',
@@ -531,6 +472,7 @@ export default function TenantDashboardPage() {
     {
       icon: <HandCoins size={19} />,
       title: 'Buy Credits',
+      meta: canManageTenant ? `${companyCreditsRemaining} credits left` : undefined,
       route: '/dashboard/tenant/buy-credits/dashboard',
       description: canManageTenant
         ? 'Request additional meeting-room credits.'
@@ -555,48 +497,38 @@ export default function TenantDashboardPage() {
   return (
     <>
       <PageShell>
-        <section data-tour="tenant-dash-header" className="relative overflow-hidden rounded-[1.75rem] border border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-white p-5 shadow-[0_12px_34px_rgba(37,99,235,0.08)] sm:p-6">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-100/70" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 right-40 h-56 w-56 rounded-full bg-blue-50/70" />
-          <div className="relative flex items-start gap-4">
-            <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB] ring-1 ring-blue-100 sm:flex"><LayoutDashboard size={21} /></div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[9px] font-pmedium uppercase tracking-[0.22em] text-[#2563EB]">Tenant dashboard</p>
-                <span className="rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm">{roleLabel}</span>
-              </div>
-              <h1 className="mt-2 text-xl font-pmedium text-[#1E3D73] sm:text-2xl">Welcome, {currentUser.fullName || currentUser.name || tenantCompanyName} 👋</h1>
-              <p className="mt-1 text-xs font-pmedium text-slate-500 sm:text-sm">{new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                <span className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider text-blue-700">{tenantCompanyName}</span>
-                <span className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider text-blue-700">{companyPlan}</span>
-              </div>
+        <DashboardMasthead
+          tourId="tenant-dash-header"
+          label="Tenant dashboard"
+          badge={roleLabel}
+          greeting={`Welcome, ${currentUser.fullName || currentUser.name || tenantCompanyName}`}
+          detail={new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}
+          context={
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <span className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider text-blue-700">{tenantCompanyName}</span>
+              <span className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wider text-blue-700">{companyPlan}</span>
             </div>
-          </div>
-        </section>
+          }
+        />
 
         <section data-tour="tenant-dash-summary" className="rounded-[1.75rem] border border-blue-100 bg-[#F8FAFD] p-5 shadow-[0_12px_34px_rgba(30,61,115,0.06)] sm:p-6">
-          <p className="text-[9px] font-pmedium uppercase tracking-[0.2em] text-[#2563EB]">Live company</p>
-          <h2 className="mt-1 text-lg font-pmedium text-[#1E3D73]">Tenant Pulse</h2>
-          <p className="mt-1 mb-5 text-xs text-slate-500">The rooms, reservations, support requests and credits that matter today.</p>
+          <div className="mb-5 flex items-center gap-3">
+            <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#1E3D73] text-white shadow-sm">
+              <Activity size={18} />
+            </div>
+            <h2 className="text-lg font-pmedium text-[#1E3D73]">Tenant Pulse</h2>
+          </div>
           <MetricCardGrid columns={4} cards={metricCards} />
         </section>
 
-        <section data-tour="tenant-dash-actions" className="rounded-[1.75rem] border border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-white p-5 shadow-[0_12px_34px_rgba(37,99,235,0.08)] sm:p-6">
-          <p className="text-[9px] font-pmedium uppercase tracking-[0.2em] text-[#2563EB]">Jump back in</p>
-          <h2 className="mt-1 mb-4 text-lg font-pmedium text-[#1E3D73]">Quick Actions</h2>
-          <div className="flex flex-wrap items-center gap-2">
-          <Link to="/dashboard/tenant/meeting-room-booking" className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200/60 px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] active:scale-95">
-            <Calendar size={14} /> Book Room
-          </Link>
-          <Link to="/dashboard/tenant/tickets" className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200/60 px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition-all hover:border-amber-200 hover:bg-amber-50 hover:text-amber-600 active:scale-95">
-            <Ticket size={14} /> Raise Ticket
-          </Link>
-          <Link to="/dashboard/tenant/booking-history" className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200/60 px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition-all hover:border-violet-200 hover:bg-violet-50 hover:text-violet-600 active:scale-95">
-            <History size={14} /> Booking History
-          </Link>
-          </div>
-        </section>
+        <DashboardQuickActions
+          tourId="tenant-dash-actions"
+          items={[
+            { icon: Calendar, label: 'Book Room', description: 'Find a room and reserve a time.', route: '/dashboard/tenant/meeting-room-booking' },
+            { icon: Ticket, label: 'Raise Ticket', description: 'Open Support Tickets to raise an issue.', route: '/dashboard/tenant/tickets' },
+            { icon: History, label: 'Booking History', description: 'Review bookings and invitations.', route: '/dashboard/tenant/booking-history' },
+          ]}
+        />
 
         {/* ── Rent due banner (1st - 11th of every month) ── */}
         {(() => {
@@ -607,7 +539,7 @@ export default function TenantDashboardPage() {
           const year = today.getFullYear();
           const daysLeft = 11 - dayOfMonth;
           return (
-            <Link to="/dashboard/tenant/rent-payments" className="block rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 transition-all hover:shadow-md hover:border-amber-300 group">
+            <Link to="/dashboard/tenant/rent-payments" data-tour="tenant-dash-rent-due" className="block rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 transition-all hover:shadow-md hover:border-amber-300 group">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 group-hover:bg-amber-200 transition-colors">
@@ -626,21 +558,21 @@ export default function TenantDashboardPage() {
           );
         })()}
 
-        <div className="rounded-[1.75rem] border border-blue-100 bg-white p-5 shadow-[0_12px_34px_rgba(30,61,115,0.06)] sm:p-6"><ModuleGridSection
+        <ModuleGridSection
           tourId="tenant-dash-modules"
           title="Tenant modules"
           description="Everything available in your tenant workspace. Locked cards need a manager or admin role."
+          columns={3}
           items={moduleItems}
-        /></div>
+        />
 
         {/* ── Charts ── */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <section data-tour="tenant-dash-activity" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="border-b border-slate-100 px-5 py-4">
-              <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Bookings Activity</h2>
-              <p className="mt-1 text-[11px] text-slate-500">Bookings scheduled over the last six months.</p>
-            </div>
-            <div className="p-5">
+          <DashboardChartCard
+            tourId="tenant-dash-activity"
+            title="Bookings Activity"
+            description="Reservations by scheduled month over the last six months."
+          >
               <GroupedBarGraph
                 options={{
                   chart: { toolbar: { show: false }, fontFamily: 'Poppins-SemiBold' },
@@ -654,30 +586,27 @@ export default function TenantDashboardPage() {
                 }}
                 series={[{ name: 'Bookings', data: monthlyActivity.map((month) => month.count) }]}
               />
-            </div>
-          </section>
+          </DashboardChartCard>
 
-          <section data-tour="tenant-dash-status" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="border-b border-slate-100 px-5 py-4">
-              <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Booking Status</h2>
-              <p className="mt-1 text-[11px] text-slate-500">Every visible booking grouped by its current status.</p>
-            </div>
-            <div className="p-5">
+          <DashboardChartCard
+            tourId="tenant-dash-status"
+            title="Booking Status"
+            description="All visible bookings grouped by their current status."
+          >
               {statusBreakdown.length ? (
                 <DonutChart
                   centerLabel="Bookings"
                   labels={statusBreakdown.map(([label]) => label)}
                   series={statusBreakdown.map(([, value]) => value)}
-                  colors={['#2563EB', '#10B981', '#F59E0B', '#EF4444', '#7C3AED', '#64748B'].slice(0, statusBreakdown.length)}
-                  tooltipValue={statusBreakdown.map(([, value]) => `${value} bookings`)}
+                  tooltipValue={statusBreakdown.map(([, value]) => `${value} booking${value === 1 ? "" : "s"}`)}
+                  wrapLabels
                 />
               ) : (
                 <div className="flex h-[280px] items-center justify-center text-center text-[11px] font-pmedium text-slate-500">
                   No booking data is available yet.
                 </div>
               )}
-            </div>
-          </section>
+          </DashboardChartCard>
         </div>
 
         {/* ── Upcoming Bookings + Room Pool ── */}
@@ -685,7 +614,7 @@ export default function TenantDashboardPage() {
           <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col min-h-[320px] xl:col-span-2" data-tour="tenant-dash-upcoming">
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
               <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
-                {canManageTenant ? 'Company Upcoming Bookings' : 'My Upcoming Bookings'}
+                {isTenantAdmin ? 'Company Upcoming Bookings' : isTenantManager ? 'Department & My Upcoming Bookings' : 'My Upcoming Bookings'}
               </h2>
               <Link to="/dashboard/tenant/booking-history" className="flex items-center gap-1 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:underline">
                 View All <ChevronRight size={13} />
@@ -725,7 +654,7 @@ export default function TenantDashboardPage() {
                         <p className="text-[12px] font-pmedium text-slate-700">{booking.bookedByName || companyContact}</p>
                       </div>
                       <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider text-blue-700">
-                        {normalizeText(booking.status || booking.bookingStatus || 'Booked')}
+                        {getLiveBookingStatus(booking)}
                       </span>
                     </div>
                   </div>
@@ -750,7 +679,7 @@ export default function TenantDashboardPage() {
 
             <div className="flex-1 space-y-3 overflow-y-auto">
               {availableRooms.slice(0, 5).map((room) => (
-                <div key={room.id || room.name} className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 flex items-start justify-between gap-3 transition-colors hover:bg-slate-50">
+                <div key={room.recordId || room.name} className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 flex items-start justify-between gap-3 transition-colors hover:bg-slate-50">
                   <div className="min-w-0">
                     <p className="text-[12px] font-pmedium text-slate-900 truncate">{room.name || 'Meeting room'}</p>
                     <p className="mt-1 text-[9px] font-pmedium uppercase tracking-widest text-slate-400">
@@ -981,7 +910,7 @@ export default function TenantDashboardPage() {
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
           <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 flex flex-col min-h-[360px]" data-tour="tenant-dash-tickets">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{canManageTenant ? 'Company Tickets' : 'My Tickets'}</h2>
+              <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{isTenantAdmin ? 'Company Tickets' : isTenantManager ? 'Department & My Tickets' : 'My Tickets'}</h2>
               <Link to="/dashboard/tenant/tickets" className="text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:underline">View All</Link>
             </div>
 
@@ -1107,7 +1036,7 @@ export default function TenantDashboardPage() {
                 <span className="font-pmedium">Tenant credits remaining</span>
                 <span className={`font-pmedium ${isCreditLow ? 'text-red-600' : 'text-slate-900'}`}>{companyCreditsRemaining}</span>
               </div>
-              {tenantSummary && canViewWorkspaceSummary && (
+              {tenantSummary && isTenantAdmin && (
                 <div className="rounded-xl bg-slate-50/70 px-4 py-3">
                   <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Unit Summary</p>
                   <p className="mt-1 text-[12px] font-pmedium text-slate-800">

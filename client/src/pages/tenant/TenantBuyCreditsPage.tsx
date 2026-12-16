@@ -16,6 +16,7 @@ import { CardsGridSkeleton } from '@/components/ui/Skeleton';
 import PageShell from '@/components/page/PageShell';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import FilterSelect from '@/components/page/FilterSelect';
 import DataTable from '@/components/page/DataTable';
 import WebsiteFormField from '@/components/WebsiteFormField';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
@@ -97,6 +98,8 @@ export default function TenantBuyCreditsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [creditRequests, setCreditRequests] = useState<CreditRequest[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [companyCreditsAllocated, setCompanyCreditsAllocated] = useState(0);
   const [companyCreditsRemaining, setCompanyCreditsRemaining] = useState(0);
   const [creditRate, setCreditRate] = useState(DEFAULT_CREDIT_RATE);
@@ -268,6 +271,14 @@ export default function TenantBuyCreditsPage() {
 
   const creditUsagePercent = companyCreditsAllocated > 0 ? Math.min(100, Math.round(((companyCreditsAllocated - companyCreditsRemaining) / companyCreditsAllocated) * 100)) : 0;
   const isCreditLow = companyCreditsRemaining <= MIN_CREDIT_REQUEST / 5;
+  const creditStatuses = [...new Set(creditRequests.map((request) => getStatusLabel(request.status)))].sort();
+  const searchTerm = normalizeId(searchQuery);
+  const displayedRequests = creditRequests.filter((request) => {
+    const status = getStatusLabel(request.status);
+    return (!statusFilter || status === statusFilter) &&
+      [request.requestedCredits, request.requestedReason, status, request.id].some((value) => normalizeId(value).includes(searchTerm));
+  });
+
   const payingRequest = payingRequestId ? creditRequests.find((request) => request.id === payingRequestId) || null : null;
 
   const metricCards: MetricCard[] = [
@@ -308,17 +319,6 @@ export default function TenantBuyCreditsPage() {
           icon={CreditCard}
           title="Buy Credits"
           subtitle={`Request additional meeting-room credits for ${tenantCompanyName}.`}
-          actions={
-            canManageTenant ? (
-              <button
-                onClick={openCreateModal}
-                data-tour="tenant-credits-new-request"
-                className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] uppercase tracking-widest flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-              >
-                <Plus size={13} strokeWidth={3} /> New Credit Request
-              </button>
-            ) : undefined
-          }
         />
 
         {!canManageTenant && (
@@ -350,17 +350,46 @@ export default function TenantBuyCreditsPage() {
         <MetricCardGrid tourId="tenant-credits-summary" columns={3} cards={metricCards} />
 
         <DataTable
+          stickyFirstColumn
           tableTourId="tenant-credits-table"
-          rows={creditRequests}
+          rowActionsTourId="tenant-credits-row-actions"
+          rows={displayedRequests}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search credit requests..."
+          searchTourId="tenant-credits-search"
+          filters={
+            <FilterSelect
+              data-tour="tenant-credits-status-filter"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter credit requests by status"
+            >
+              <option value="">All Statuses</option>
+              {creditStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+            </FilterSelect>
+          }
           rowKey={(request) => request.id}
           loading={false}
-          emptyText={canManageTenant ? 'No credit requests yet. Create a new request to purchase additional credits.' : 'No credit requests yet. Contact your tenant manager to request more credits.'}
+          emptyText={searchTerm || statusFilter ? 'No credit requests match your search and filters.' : canManageTenant ? 'No credit requests yet. Create a new request to purchase additional credits.' : 'No credit requests yet. Contact your tenant manager to request more credits.'}
           emptyIcon={CreditCard}
+          toolbarActions={
+            canManageTenant ? (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                data-tour="tenant-credits-new-request"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              >
+                <Plus size={13} strokeWidth={3} /> New Credit Request
+              </button>
+            ) : undefined
+          }
           columns={[
             {
               key: 'request',
               header: 'Request',
-              className: 'max-w-[280px] whitespace-normal',
+              className: 'w-44 max-w-44 whitespace-normal',
               render: (request) => (
                 <>
                   <span className="text-[13px] font-pmedium text-slate-900 block">{Number(request.requestedCredits || 0)} CR request</span>

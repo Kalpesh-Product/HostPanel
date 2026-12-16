@@ -249,7 +249,7 @@ const TenantSidebar = ({ onCloseDrawer }: TenantSidebarProps) => {
         <div className="px-4 pt-3">
           <div className="border-t border-black/10 pt-2">
             {!collapsed ? (
-              <p className="font-['Poppins'] text-xs font-semibold uppercase tracking-wide text-black/80">Tenant</p>
+              <p className="font-['Poppins'] text-xs font-semibold uppercase tracking-wide text-black/80"></p>
             ) : (
               <div className="space-y-1">
                 <div className="text-[10px] font-pbold tracking-wide text-black/80 uppercase text-center">

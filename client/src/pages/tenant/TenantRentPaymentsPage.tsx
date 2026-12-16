@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
-  CalendarCheck,
+  RefreshCw,
   CheckCircle2,
   Clock,
   Eye,
@@ -18,6 +18,7 @@ import PageShell from '@/components/page/PageShell';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
 import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import WebsiteFormField from '@/components/WebsiteFormField';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
@@ -286,6 +287,7 @@ export default function TenantRentPaymentsPage() {
             <button
               key={tab.key}
               type="button"
+              aria-pressed={activeTab === tab.key}
               onClick={() => { setActiveTab(tab.key); setStatusFilter('All'); setSearchQuery(''); }}
               className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
                 activeTab === tab.key
@@ -301,7 +303,9 @@ export default function TenantRentPaymentsPage() {
         <MetricCardGrid tourId="tenant-rent-summary" columns={4} cards={metricCards} />
 
         <DataTable
+          stickyFirstColumn
           tableTourId="tenant-rent-table"
+          rowActionsTourId="tenant-rent-row-actions"
           rows={filteredRecords}
           rowKey={(rent) => rent.id}
           loading={false}
@@ -312,28 +316,26 @@ export default function TenantRentPaymentsPage() {
           searchPlaceholder="Search period, date or status..."
           searchTourId="tenant-rent-search"
           filters={
-            <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" data-tour="tenant-rent-status-filters">
-              {(activeTab === 'payments' ? ['All', 'Due', 'Proof Submitted', 'Overdue'] : ['All']).map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                    statusFilter === status
-                      ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                      : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                  }`}
-                >
-                  {status}
-                </button>
-              ))}
-            </div>
+            activeTab === 'payments' ? (
+              <FilterSelect
+                data-tour="tenant-rent-status-filters"
+                aria-label="Filter rent payments by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                {['All', 'Due', 'Proof Submitted', 'Overdue'].map((status) => <option key={status} value={status}>{status}</option>)}
+              </FilterSelect>
+            ) : null
           }
           toolbarActions={
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-slate-100/70 text-[11px] sm:text-[12px] font-pmedium text-slate-600 whitespace-nowrap">
-              <CalendarCheck size={13} className="text-slate-400" />
-              {new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })}
-            </span>
+            <button
+              type="button"
+              onClick={() => void loadRent()}
+              data-tour="tenant-rent-refresh"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB]"
+            >
+              <RefreshCw size={13} /> Refresh
+            </button>
           }
           columns={[
             {

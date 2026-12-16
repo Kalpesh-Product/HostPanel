@@ -19,6 +19,7 @@ import PageShell from '@/components/page/PageShell';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
 import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import WebsiteFormField from '@/components/WebsiteFormField';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
@@ -343,15 +344,6 @@ export default function TenantTicketsPage() {
           icon={Ticket}
           title="Tickets"
           subtitle={`Raise and track support tickets for ${tenantCompanyName}.`}
-          actions={
-            <button
-              onClick={openCreateModal}
-              data-tour="tenant-tickets-raise-btn"
-              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap uppercase tracking-widest"
-            >
-              <Plus size={13} strokeWidth={3} /> Raise Ticket
-            </button>
-          }
         />
 
         {errorMessage && (
@@ -365,6 +357,8 @@ export default function TenantTicketsPage() {
           {mainTabs.map((tab) => (
             <button
               key={tab.key}
+              type="button"
+              aria-pressed={activeTab === tab.key}
               onClick={() => switchMainTab(tab.key)}
               className={`flex-1 min-w-[120px] rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all whitespace-nowrap cursor-pointer ${
                 activeTab === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
@@ -383,7 +377,9 @@ export default function TenantTicketsPage() {
         <MetricCardGrid tourId="tenant-tickets-summary" columns={4} cards={metricCards} />
 
         <DataTable
+          stickyFirstColumn
           tableTourId="tenant-tickets-table"
+          rowActionsTourId="tenant-tickets-row-actions"
           rows={visibleTickets}
           rowKey={(ticket) => ticket.recordId || ticket.id}
           loading={false}
@@ -394,25 +390,30 @@ export default function TenantTicketsPage() {
           searchPlaceholder="Search tickets..."
           searchTourId="tenant-tickets-search"
           filters={
-            <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" data-tour="tenant-tickets-status-filters">
-              {STATUS_PILLS.map((pill) => (
-                <button
-                  key={pill.key}
-                  onClick={() => setFilterStatus(pill.key)}
-                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
-                    filterStatus === pill.key ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
+            <FilterSelect
+              data-tour="tenant-tickets-status-filters"
+              aria-label="Filter tickets by status"
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+            >
+              {STATUS_PILLS.map((pill) => <option key={pill.key} value={pill.key}>{pill.label}</option>)}
+            </FilterSelect>
+          }
+          toolbarActions={
+            <button
+              type="button"
+              onClick={openCreateModal}
+              data-tour="tenant-tickets-raise-btn"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            >
+              <Plus size={13} strokeWidth={3} /> Raise Ticket
+            </button>
           }
           columns={[
             {
               key: 'details',
               header: 'Ticket Details',
-              className: 'max-w-[320px] whitespace-normal align-top',
+              className: 'w-48 max-w-48 whitespace-normal align-top',
               render: (ticket) => (
                 <div>
                   <span className="text-[10px] font-pmedium text-slate-500 mb-1 inline-block">{ticket.id}</span>

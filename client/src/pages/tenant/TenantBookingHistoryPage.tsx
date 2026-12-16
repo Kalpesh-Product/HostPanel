@@ -18,7 +18,9 @@ import PageShell from '@/components/page/PageShell';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
 import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import WebsiteFormField from '@/components/WebsiteFormField';
+import { getInviteForUser, getLiveBookingStatus, isAcceptedInviteForUser, isFutureBooking, isMyBooking, isPastBooking, matchesTenantBookingScope, toBookingSortKey } from './tenantBookingScope';
 import { formatTime12h } from '@/utils/time';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
@@ -130,76 +132,6 @@ function formatBookingWindow(booking: Record<string, any>): string {
   return `${dl} ${st}${et ? ` - ${et}` : ''}`;
 }
 
-function toBookingSortKey(booking: Record<string, any>): number {
-  const dv = booking?.date || '';
-  const st = booking?.startTime || booking?.checkIn || '00:00';
-  const pv = new Date(`${dv}T${st}:00`);
-  return Number.isNaN(pv.getTime()) ? 0 : pv.getTime();
-}
-
-function isFutureBooking(booking: Record<string, any>): boolean {
-  const sk = toBookingSortKey(booking);
-  if (!sk) return false;
-  const s = normalizeId(booking?.status || booking?.bookingStatus);
-  return s !== 'cancelled' && s !== 'completed' && sk >= Date.now();
-}
-
-function isPastBooking(booking: Record<string, any>): boolean {
-  const sk = toBookingSortKey(booking);
-  const s = normalizeId(booking?.status || booking?.bookingStatus);
-  return s === 'cancelled' || s === 'completed' || (sk > 0 && sk < Date.now());
-}
-
-function isMyBooking(booking: Record<string, any>, currentUserId: string, currentUserName: string, currentUserEmail = ''): boolean {
-  const bName = normalizeId(booking?.bookedByName || '').replace(/\s*\((manager|employee|owner)\)\s*$/i, '');
-  const uName = normalizeId(currentUserName || '').replace(/\s*\((manager|employee|owner)\)\s*$/i, '');
-  return Boolean(
-    booking?.isMe ||
-    normalizeId(booking?.bookedByUserId || '') === currentUserId ||
-    bName === uName ||
-    normalizeId(booking?.bookedByEmail || '') === currentUserEmail,
-  );
-}
-
-function isAcceptedInviteForUser(booking: Record<string, any>, currentUserId: string, currentUserEmail = ''): boolean {
-  const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
-  return Boolean(invite && normalizeId(invite.status) === 'accepted');
-}
-
-function getInviteForUser(booking: Record<string, any>, currentUserId: string, currentUserEmail = ''): Record<string, any> | null {
-  const invites = Array.isArray(booking?.invites) ? booking.invites : [];
-  return invites.find((i: Record<string, any>) =>
-    normalizeId(i?.invitedUserId || '') === currentUserId ||
-    normalizeId(i?.invitedEmail || '') === currentUserEmail
-  ) || null;
-}
-
-function matchesTenantBookingScope(booking: Record<string, any>, tenantCompanyId: string, tenantCompanyName: string, currentUserId: string, currentUserName: string, currentUserEmail: string): boolean {
-  if (normalizeId(booking?.bookingType) !== 'tenant') return false;
-  const bcId = normalizeId(booking?.bookedByTenantCompanyId || booking?.roomAssignedTenantCompanyId || '');
-  const bcName = normalizeId(booking?.bookedByTenantCompanyName || booking?.roomAssignedTenantCompanyName || booking?.clientCompany || '');
-  const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
-  return Boolean(
-    (tenantCompanyId && bcId === tenantCompanyId) ||
-    (tenantCompanyName && bcName === tenantCompanyName) ||
-    isMyBooking(booking, currentUserId, currentUserName, currentUserEmail) ||
-    Boolean(invite && normalizeId(invite.status) === 'accepted'),
-  );
-}
-
-function getLiveBookingStatus(booking: Record<string, any>): string {
-  const status = normalizeId(booking?.status || booking?.bookingStatus);
-  if (status === 'cancelled') return 'Cancelled';
-  if (status === 'completed') return 'Completed';
-  const startSortKey = toBookingSortKey(booking);
-  if (!startSortKey) return status === 'reschedules' ? 'Reschedules' : 'Booked';
-  const endDate = new Date(`${booking?.date || ''}T${booking?.endTime || booking?.checkOut || '23:59'}:00`);
-  if (!Number.isNaN(endDate.getTime()) && Date.now() >= endDate.getTime()) return 'Completed';
-  const startDate = new Date(`${booking?.date || ''}T${booking?.startTime || booking?.checkIn || ''}:00`);
-  if (!Number.isNaN(startDate.getTime()) && Date.now() >= startDate.getTime()) return 'In Progress';
-  return 'Booked';
-}
-
 function getStatusBadge(status: string) {
   return <span className={statusPillClass(status)}>{normalizeText(status) || 'Booked'}</span>;
 }
@@ -274,6 +206,7 @@ export default function TenantBookingHistoryPage() {
   const [bookings, setBookings] = useState<Record<string, any>[]>([]);
   const [mainTab, setMainTab] = useState(isTenantAdmin ? 'company' : isTenantManager ? 'department' : 'my');
   const [subTab, setSubTab] = useState('upcoming');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedBooking, setSelectedBooking] = useState<Record<string, any> | null>(null);
   const [cancelModal, setCancelModal] = useState<Record<string, any> | null>(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -391,6 +324,12 @@ export default function TenantBookingHistoryPage() {
       return true;
     }).sort((a, b) => toBookingSortKey(b) - toBookingSortKey(a));
   }, [activeScope, subTab]);
+
+  const query = normalizeId(searchQuery);
+  const matchingBookings = query ? visibleBookings.filter((booking) =>
+    [booking.roomName, booking.bookingCode, booking.bookedByName, booking.clientCompany, booking.date]
+      .some((value) => normalizeId(value).includes(query)),
+  ) : visibleBookings;
 
   const pendingInviteCount = inviteBookings.filter((b) => {
     const invite = getInviteForUser(b, currentUserId, currentUserEmail);
@@ -684,16 +623,6 @@ export default function TenantBookingHistoryPage() {
           icon={History}
           title="Booking History"
           subtitle="Track bookings, handle invites, and keep your tenant meetings in one place."
-          actions={
-            <button
-              onClick={() => void handleRefresh()}
-              disabled={isLoading}
-              data-tour="tenant-history-refresh"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200/60 px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] disabled:opacity-60"
-            >
-              <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} /> Refresh
-            </button>
-          }
         />
 
         {errorMessage && (
@@ -712,6 +641,8 @@ export default function TenantBookingHistoryPage() {
           {visibleMainTabs.map((tab) => (
             <button
               key={tab.key}
+              type="button"
+              aria-pressed={mainTab === tab.key}
               onClick={() => switchMainTab(tab.key)}
               className={`flex-1 min-w-[120px] rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
                 mainTab === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
@@ -728,35 +659,50 @@ export default function TenantBookingHistoryPage() {
         <MetricCardGrid tourId="tenant-history-summary" columns={4} cards={metricCards} />
 
         <DataTable
+          stickyFirstColumn
           tableTourId="tenant-history-table"
-          rows={visibleBookings}
+          rowActionsTourId="tenant-history-row-actions"
+          rows={matchingBookings}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search by room, booking code, host or date..."
+          searchTourId="tenant-history-search"
           rowKey={(booking) => booking.recordId || booking.id}
           loading={false}
           emptyText="No bookings match this filter."
           emptyIcon={Calendar}
           filters={
-            <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" data-tour="tenant-history-subtabs">
+            <FilterSelect
+              data-tour="tenant-history-subtabs"
+              aria-label="Filter bookings by time"
+              value={subTab}
+              onChange={(e) => setSubTab(e.target.value)}
+            >
               {SUB_TABS.map((pill) => (
-                <button
-                  key={pill.key}
-                  onClick={() => setSubTab(pill.key)}
-                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
-                    subTab === pill.key ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                  }`}
-                >
-                  {pill.label} {pill.key === 'upcoming' ? upcomingCount : pill.key === 'past' ? pastCount : cancelledCount}
-                </button>
+                <option key={pill.key} value={pill.key}>
+                  {pill.label} ({pill.key === 'upcoming' ? upcomingCount : pill.key === 'past' ? pastCount : cancelledCount})
+                </option>
               ))}
-            </div>
+            </FilterSelect>
           }
           toolbarActions={
-            <Link
-              to="/dashboard/tenant/meeting-room-booking"
-              data-tour="tenant-history-book-btn"
-              className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] uppercase tracking-widest flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
-            >
-              <Calendar size={13} strokeWidth={3} /> Book Room
-            </Link>
+            <>
+              <button type="button"
+                onClick={() => void handleRefresh()}
+                disabled={isLoading}
+                data-tour="tenant-history-refresh"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white border border-slate-200/60 px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] disabled:opacity-60"
+              >
+                <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} /> Refresh
+              </button>
+              <Link
+                to="/dashboard/tenant/meeting-room-booking"
+                data-tour="tenant-history-book-btn"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              >
+                <Calendar size={13} strokeWidth={3} /> Book Room
+              </Link>
+            </>
           }
           columns={[
             {
