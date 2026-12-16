@@ -11,7 +11,7 @@ import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { readInviteOnboardingState } from "../../utils/inviteOnboarding";
 import { getCountryBillingDefaults } from "../../lib/workspaceBilling";
 import { inferWorkspaceTimeZone } from "../../lib/workspaceLocalization";
-import { getCities, getStates } from "../../utils/locationApi";
+import { getCities, getStates, INVALID_CURRENCY_CODES } from "../../utils/locationApi";
 
 interface CountryTimeZoneOption {
   zoneName: string;
@@ -247,7 +247,11 @@ const CreateWorkspacePage: React.FC = () => {
     ).values(),
   );
   const currencyOptions = Array.from(
-    new Set(countries.map((item) => item.currency).filter(Boolean)),
+    new Set(
+      countries
+        .map((item) => item.currency)
+        .filter((code) => Boolean(code) && !INVALID_CURRENCY_CODES.has(code)),
+    ),
   ).sort((a, b) => a.localeCompare(b));
   const hasLockedInviteCountry = Boolean(normalizedInviteCountry);
   const hasLockedInviteState = Boolean(

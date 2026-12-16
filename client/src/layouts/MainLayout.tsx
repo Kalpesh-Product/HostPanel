@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { useEffect, useRef, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Drawer, IconButton, useMediaQuery } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
 import Sidebar from "../components/Sidebar";
@@ -164,6 +164,10 @@ const MainLayoutContent = () => {
       document.removeEventListener("submit", onSubmit, true);
     };
   }, [auth?.impersonation]);
+
+  if (hasTenantRole && !isTenantRoute) {
+    return <Navigate to="/dashboard/tenant" replace />;
+  }
 
   return (
     <div

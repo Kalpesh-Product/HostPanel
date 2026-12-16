@@ -26,6 +26,7 @@ import {
   BarChart3,
 } from "lucide-react";
 import { MetricTile, RecentItem } from "./DashboardShared";
+import DashboardQuickActions from "./DashboardQuickActions";
 import type { QuickLinkItem } from "./DashboardShared";
 import InsightDonutChart from "./InsightDonutChart";
 import BarGraph from "../../../../components/graphs/BarGraph";
@@ -264,38 +265,6 @@ const WorkspaceProgress = ({
         })}
       </div>
     </section>
-  );
-};
-
-const BasicQuickAction = ({
-  icon: Icon,
-  label,
-  description,
-  route,
-}: QuickLinkItem) => {
-  const navigate = useNavigate();
-  return (
-    <button
-      type="button"
-      onClick={() => navigate(route)}
-      className="group flex min-w-0 items-center gap-3 rounded-2xl border border-blue-100 bg-white p-3.5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
-    >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB] font-pmedium transition group-hover:bg-[#2563EB] group-hover:text-white">
-        <Icon size={17} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[12px] font-pmedium text-[#1E3D73]">
-          {label}
-        </p>
-        <p className="mt-0.5 truncate text-[10px] font-pmedium text-slate-500">
-          {description}
-        </p>
-      </div>
-      <ArrowRight
-        size={13}
-        className="shrink-0 text-blue-300 transition group-hover:translate-x-0.5 group-hover:text-[#2563EB]"
-      />
-    </button>
   );
 };
 
@@ -738,28 +707,12 @@ const BasicDashboard = ({
       )}
 
       {quickLinks.length > 0 && (
-        <section
-          data-tour="dashboard-quick-links"
-          className="relative overflow-hidden rounded-[1.75rem] border border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-white p-5 shadow-[0_12px_34px_rgba(37,99,235,0.08)] sm:p-6"
-        >
-          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-100/70" />
-          <div className="relative mb-5">
-            <p className="text-[9px] font-pmedium uppercase tracking-[0.2em] text-[#2563EB]">
-              Jump back in
-            </p>
-            <h3 className="mt-1 text-lg font-pmedium text-[#1E3D73]">
-              Quick Actions
-            </h3>
-            <p className="mt-1 text-xs font-pmedium text-slate-500">
-              Open the tools included in your unit.
-            </p>
-          </div>
-          <div className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {quickLinks.map((ql) => (
-              <BasicQuickAction key={ql.route} {...ql} />
-            ))}
-          </div>
-        </section>
+        <DashboardQuickActions
+          tourId="dashboard-quick-links"
+          eyebrow="Jump back in"
+          description="Open the tools included in your unit."
+          items={quickLinks}
+        />
       )}
 
       {/* Operational activity stays visible; empty states provide the next action. */}

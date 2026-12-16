@@ -13,9 +13,14 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import PageFrame from '@/components/Pages/PageFrame';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import WebsiteFormField from '@/components/WebsiteFormField';
+import { getInviteForUser, getLiveBookingStatus, isAcceptedInviteForUser, isFutureBooking, isMyBooking, isPastBooking, matchesTenantBookingScope, toBookingSortKey } from './tenantBookingScope';
 import { formatTime12h } from '@/utils/time';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
@@ -127,76 +132,6 @@ function formatBookingWindow(booking: Record<string, any>): string {
   return `${dl} ${st}${et ? ` - ${et}` : ''}`;
 }
 
-function toBookingSortKey(booking: Record<string, any>): number {
-  const dv = booking?.date || '';
-  const st = booking?.startTime || booking?.checkIn || '00:00';
-  const pv = new Date(`${dv}T${st}:00`);
-  return Number.isNaN(pv.getTime()) ? 0 : pv.getTime();
-}
-
-function isFutureBooking(booking: Record<string, any>): boolean {
-  const sk = toBookingSortKey(booking);
-  if (!sk) return false;
-  const s = normalizeId(booking?.status || booking?.bookingStatus);
-  return s !== 'cancelled' && s !== 'completed' && sk >= Date.now();
-}
-
-function isPastBooking(booking: Record<string, any>): boolean {
-  const sk = toBookingSortKey(booking);
-  const s = normalizeId(booking?.status || booking?.bookingStatus);
-  return s === 'cancelled' || s === 'completed' || (sk > 0 && sk < Date.now());
-}
-
-function isMyBooking(booking: Record<string, any>, currentUserId: string, currentUserName: string, currentUserEmail = ''): boolean {
-  const bName = normalizeId(booking?.bookedByName || '').replace(/\s*\((manager|employee|owner)\)\s*$/i, '');
-  const uName = normalizeId(currentUserName || '').replace(/\s*\((manager|employee|owner)\)\s*$/i, '');
-  return Boolean(
-    booking?.isMe ||
-    normalizeId(booking?.bookedByUserId || '') === currentUserId ||
-    bName === uName ||
-    normalizeId(booking?.bookedByEmail || '') === currentUserEmail,
-  );
-}
-
-function isAcceptedInviteForUser(booking: Record<string, any>, currentUserId: string, currentUserEmail = ''): boolean {
-  const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
-  return Boolean(invite && normalizeId(invite.status) === 'accepted');
-}
-
-function getInviteForUser(booking: Record<string, any>, currentUserId: string, currentUserEmail = ''): Record<string, any> | null {
-  const invites = Array.isArray(booking?.invites) ? booking.invites : [];
-  return invites.find((i: Record<string, any>) =>
-    normalizeId(i?.invitedUserId || '') === currentUserId ||
-    normalizeId(i?.invitedEmail || '') === currentUserEmail
-  ) || null;
-}
-
-function matchesTenantBookingScope(booking: Record<string, any>, tenantCompanyId: string, tenantCompanyName: string, currentUserId: string, currentUserName: string, currentUserEmail: string): boolean {
-  if (normalizeId(booking?.bookingType) !== 'tenant') return false;
-  const bcId = normalizeId(booking?.bookedByTenantCompanyId || booking?.roomAssignedTenantCompanyId || '');
-  const bcName = normalizeId(booking?.bookedByTenantCompanyName || booking?.roomAssignedTenantCompanyName || booking?.clientCompany || '');
-  const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
-  return Boolean(
-    (tenantCompanyId && bcId === tenantCompanyId) ||
-    (tenantCompanyName && bcName === tenantCompanyName) ||
-    isMyBooking(booking, currentUserId, currentUserName, currentUserEmail) ||
-    Boolean(invite && normalizeId(invite.status) === 'accepted'),
-  );
-}
-
-function getLiveBookingStatus(booking: Record<string, any>): string {
-  const status = normalizeId(booking?.status || booking?.bookingStatus);
-  if (status === 'cancelled') return 'Cancelled';
-  if (status === 'completed') return 'Completed';
-  const startSortKey = toBookingSortKey(booking);
-  if (!startSortKey) return status === 'reschedules' ? 'Reschedules' : 'Booked';
-  const endDate = new Date(`${booking?.date || ''}T${booking?.endTime || booking?.checkOut || '23:59'}:00`);
-  if (!Number.isNaN(endDate.getTime()) && Date.now() >= endDate.getTime()) return 'Completed';
-  const startDate = new Date(`${booking?.date || ''}T${booking?.startTime || booking?.checkIn || ''}:00`);
-  if (!Number.isNaN(startDate.getTime()) && Date.now() >= startDate.getTime()) return 'In Progress';
-  return 'Booked';
-}
-
 function getStatusBadge(status: string) {
   return <span className={statusPillClass(status)}>{normalizeText(status) || 'Booked'}</span>;
 }
@@ -271,6 +206,7 @@ export default function TenantBookingHistoryPage() {
   const [bookings, setBookings] = useState<Record<string, any>[]>([]);
   const [mainTab, setMainTab] = useState(isTenantAdmin ? 'company' : isTenantManager ? 'department' : 'my');
   const [subTab, setSubTab] = useState('upcoming');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedBooking, setSelectedBooking] = useState<Record<string, any> | null>(null);
   const [cancelModal, setCancelModal] = useState<Record<string, any> | null>(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -388,6 +324,12 @@ export default function TenantBookingHistoryPage() {
       return true;
     }).sort((a, b) => toBookingSortKey(b) - toBookingSortKey(a));
   }, [activeScope, subTab]);
+
+  const query = normalizeId(searchQuery);
+  const matchingBookings = query ? visibleBookings.filter((booking) =>
+    [booking.roomName, booking.bookingCode, booking.bookedByName, booking.clientCompany, booking.date]
+      .some((value) => normalizeId(value).includes(query)),
+  ) : visibleBookings;
 
   const pendingInviteCount = inviteBookings.filter((b) => {
     const invite = getInviteForUser(b, currentUserId, currentUserEmail);
@@ -664,214 +606,225 @@ export default function TenantBookingHistoryPage() {
   if (isLoading) return <TablePageSkeleton />;
 
   const visibleMainTabs = isTenantAdmin ? [ADMIN_TAB, ...MAIN_TABS] : isTenantManager ? [MANAGER_TAB, ...MAIN_TABS] : MAIN_TABS;
+  const totalScoped = upcomingCount + pastCount + cancelledCount;
+
+  const metricCards: MetricCard[] = [
+    { label: 'Upcoming', value: upcomingCount, note: 'Reservations still ahead', badge: upcomingCount ? 'Scheduled' : 'None', progress: totalScoped ? Math.round((upcomingCount / totalScoped) * 100) : 0, icon: Calendar, tone: 'blue' },
+    { label: 'Past Meetings', value: pastCount, note: 'Completed meetings in scope', badge: `${totalScoped ? Math.round((pastCount / totalScoped) * 100) : 0}% done`, progress: totalScoped ? Math.round((pastCount / totalScoped) * 100) : 0, icon: History, tone: 'violet' },
+    { label: 'Cancelled', value: cancelledCount, note: 'Bookings that were cancelled', badge: cancelledCount ? 'Cancelled' : 'None', progress: totalScoped ? Math.round((cancelledCount / totalScoped) * 100) : 0, icon: XCircle, tone: 'rose' },
+    { label: 'Pending Invites', value: pendingInviteCount, note: 'Invites waiting for your reply', badge: pendingInviteCount ? 'Action needed' : 'Clear', progress: inviteBookings.length ? Math.round((pendingInviteCount / inviteBookings.length) * 100) : 0, icon: Send, tone: 'amber' },
+  ];
 
   return (
-    <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="tenant-history-header"
+          icon={History}
+          title="Booking History"
+          subtitle="Track bookings, handle invites, and keep your tenant meetings in one place."
+        />
 
-          {/* ── Header ── */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h1 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Booking History
-              </h1>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Track bookings, handle invites, and keep your tenant meetings in one place.
-              </p>
-            </div>
-            <button onClick={() => void handleRefresh()} disabled={isLoading} data-tour="tenant-history-refresh"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200/60 px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] disabled:opacity-60">
-              <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} /> Refresh
+        {errorMessage && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+            {errorMessage}
+          </div>
+        )}
+        {noticeMessage && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12px] font-pmedium text-emerald-700">
+            {noticeMessage}
+          </div>
+        )}
+
+        {/* ── Main Pill Tabs ── */}
+        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" data-tour="tenant-history-tabs">
+          {visibleMainTabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={mainTab === tab.key}
+              onClick={() => switchMainTab(tab.key)}
+              className={`flex-1 min-w-[120px] rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                mainTab === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+              {tab.key === 'invites' && pendingInviteCount > 0 && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded-md text-[9px] leading-none border bg-red-50 text-red-600 border-red-100">{pendingInviteCount}</span>
+              )}
             </button>
-          </div>
+          ))}
+        </div>
 
-          {errorMessage && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
-              {errorMessage}
-            </div>
-          )}
-          {noticeMessage && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12px] font-pmedium text-emerald-700">
-              {noticeMessage}
-            </div>
-          )}
+        <MetricCardGrid tourId="tenant-history-summary" columns={4} cards={metricCards} />
 
-          {/* ── Main Pill Tabs ── */}
-          <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm" data-tour="tenant-history-tabs">
-            {visibleMainTabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => switchMainTab(tab.key)}
-                className={`flex-1 min-w-[120px] rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
-                  mainTab === tab.key ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+        <DataTable
+          stickyFirstColumn
+          tableTourId="tenant-history-table"
+          rowActionsTourId="tenant-history-row-actions"
+          rows={matchingBookings}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search by room, booking code, host or date..."
+          searchTourId="tenant-history-search"
+          rowKey={(booking) => booking.recordId || booking.id}
+          loading={false}
+          emptyText="No bookings match this filter."
+          emptyIcon={Calendar}
+          filters={
+            <FilterSelect
+              data-tour="tenant-history-subtabs"
+              aria-label="Filter bookings by time"
+              value={subTab}
+              onChange={(e) => setSubTab(e.target.value)}
+            >
+              {SUB_TABS.map((pill) => (
+                <option key={pill.key} value={pill.key}>
+                  {pill.label} ({pill.key === 'upcoming' ? upcomingCount : pill.key === 'past' ? pastCount : cancelledCount})
+                </option>
+              ))}
+            </FilterSelect>
+          }
+          toolbarActions={
+            <>
+              <button type="button"
+                onClick={() => void handleRefresh()}
+                disabled={isLoading}
+                data-tour="tenant-history-refresh"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white border border-slate-200/60 px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] disabled:opacity-60"
               >
-                {tab.label}
-                {tab.key === 'invites' && pendingInviteCount > 0 && (
-                  <span className={`ml-1.5 px-1.5 py-0.5 rounded-md text-[9px] leading-none border ${mainTab === 'invites' ? 'bg-red-50 text-red-600 border-red-100' : 'bg-red-50 text-red-600 border-red-100'}`}>{pendingInviteCount}</span>
-                )}
+                <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} /> Refresh
               </button>
-            ))}
-          </div>
-
-          {/* ── Stat Cards ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0" data-tour="tenant-history-summary">
-            {[
-              { label: 'Upcoming', value: upcomingCount, borderClass: 'border-l-4 border-l-blue-500', iconClass: 'bg-blue-50 text-blue-600', icon: <Calendar size={16} /> },
-              { label: 'Past Meetings', value: pastCount, borderClass: 'border-l-4 border-l-violet-500', iconClass: 'bg-violet-50 text-violet-600', icon: <History size={16} /> },
-              { label: 'Cancelled', value: cancelledCount, borderClass: 'border-l-4 border-l-red-500', iconClass: 'bg-red-50 text-red-600', icon: <XCircle size={16} /> },
-              { label: 'Pending Invites', value: pendingInviteCount, borderClass: 'border-l-4 border-l-amber-500', iconClass: 'bg-amber-50 text-amber-600', icon: <Send size={16} /> },
-            ].map((card) => (
-              <div key={card.label} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass}`}>
-                <div className="min-w-0">
-                  <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.iconClass.split(' ').find((cls) => cls.startsWith('text-')) || 'text-slate-400'}`}>{card.label}</p>
-                  <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                </div>
-                <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>{card.icon}</div>
-              </div>
-            ))}
-          </div>
-
-          {/* ── Data Panel ── */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-
-            {/* Panel header row: sub-tabs → book button */}
-            <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5" data-tour="tenant-history-subtabs">
-              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {SUB_TABS.map((pill) => (
-                  <button
-                    key={pill.key}
-                    onClick={() => setSubTab(pill.key)}
-                    className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] sm:text-[12px] font-pmedium transition-all ${
-                      subTab === pill.key ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200' : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {pill.label} {pill.key === 'upcoming' ? upcomingCount : pill.key === 'past' ? pastCount : cancelledCount}
-                  </button>
-                ))}
-              </div>
-              <Link to="/dashboard/tenant/meeting-room-booking" className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] uppercase tracking-widest flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap">
+              <Link
+                to="/dashboard/tenant/meeting-room-booking"
+                data-tour="tenant-history-book-btn"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              >
                 <Calendar size={13} strokeWidth={3} /> Book Room
               </Link>
-            </div>
-
-            {/* Table */}
-            <div className="overflow-x-auto flex-1 bg-white/20" data-tour="tenant-history-table">
-              <table className="w-full min-w-[1080px] text-left font-pmedium">
-                <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                  <tr>
-                    <th className="px-5 py-4">Meeting</th>
-                    <th className="px-5 py-4">Host / Company</th>
-                    <th className="px-5 py-4">Schedule</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {visibleBookings.map((booking) => {
-                    const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
-                    const bookingStatus = getLiveBookingStatus(booking);
-                    const isBooker = isMyBooking(booking, currentUserId, currentUserName, currentUserEmail);
-                    const isAcceptedInvite = isAcceptedInviteForUser(booking, currentUserId, currentUserEmail);
-                    const inviteStatus = invite?.status || booking?.currentInviteStatus || '';
-                    const inviteDisplayStatus = normalizeId(bookingStatus) === 'cancelled' ? 'cancelled' : normalizeId(inviteStatus);
-                    const areInviteActionsDisabled = inviteDisplayStatus === 'cancelled' || inviteDisplayStatus !== 'pending';
-                    const canManageAll = (isTenantAdmin && mainTab === 'company') || (isTenantManager && mainTab === 'department');
-                    const canRescheduleOrCancel = (isBooker || canManageAll) && normalizeId(bookingStatus) === 'booked';
-                    const canExtendBooking = (isBooker || isAcceptedInvite || canManageAll) && normalizeId(bookingStatus) === 'in progress';
-
-                    return (
-                      <tr key={booking.recordId || booking.id} className="transition-colors hover:bg-slate-50/50 group">
-                        <td className="px-5 py-4 align-top">
-                          <div className="flex items-start gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><MapPin size={16} /></div>
-                            <div className="min-w-0">
-                              <p className="text-[13px] font-pmedium text-slate-900 truncate">{booking.roomName}</p>
-                              {/* <p className="mt-0.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">{booking.bookingCode || booking.id}</p> */}
-                              <p className="mt-0.5 text-[11px] font-pregular text-slate-500 capitalize">{booking.bookingType || 'Tenant'}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="flex items-center gap-2 font-pmedium text-slate-900 text-[12px]">
-                            <Users size={14} className="text-slate-400 shrink-0" />
-                            <span className="truncate">{booking.bookedByName || 'Unknown host'}</span>
-                          </div>
-                          <p className="mt-0.5 text-[10px] font-pmedium text-slate-400 truncate">{booking.clientCompany || tenantCompanyName}</p>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {inviteDisplayStatus === 'pending' && <span className={statusPillClass('pending')}>Pending Invite</span>}
-                            {inviteDisplayStatus === 'accepted' && <span className={statusPillClass('accepted')}>Accepted Invite</span>}
-                            {inviteDisplayStatus === 'cancelled' && <span className={statusPillClass('cancelled')}>Cancelled Invite</span>}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top whitespace-nowrap">
-                          <p className="text-[12px] font-pmedium text-slate-700">{formatDateLabel(booking.date)}</p>
-                          <p className="mt-1 flex items-center gap-1.5 text-[11px] font-pmedium text-slate-500">
-                            <Clock size={11} /> {formatTime12h(booking.checkIn || booking.startTime || '')} - {formatTime12h(booking.checkOut || booking.endTime || '')}
-                          </p>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          {getStatusBadge(bookingStatus)}
-                          {inviteDisplayStatus && inviteDisplayStatus !== 'pending' && (
-                            <div className="mt-1.5">
-                              {getInviteBadge(inviteDisplayStatus)}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="flex flex-wrap justify-center gap-1.5">
-                            <button onClick={() => setSelectedBooking(booking)} title="View details" aria-label={`View booking ${booking.bookingCode || booking.id}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700">
-                              <Eye size={14} />
-                            </button>
-                            {inviteDisplayStatus === 'pending' && (
-                              <>
-                                <button disabled={isSaving || areInviteActionsDisabled} onClick={() => void handleAcceptInvite(booking)} title="Accept invite"
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60">
-                                  <CheckCircle2 size={14} />
-                                </button>
-                                <button disabled={isSaving || areInviteActionsDisabled} onClick={() => openDeclineModal(booking)} title="Decline invite"
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-red-100 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60">
-                                  <XCircle size={14} />
-                                </button>
-                              </>
-                            )}
-                            {canRescheduleOrCancel && (
-                              <>
-                                <button disabled={isSaving} onClick={() => openRescheduleModal(booking)} title="Reschedule"
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-700 border border-blue-200 transition-colors hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60">
-                                  <Edit2 size={14} />
-                                </button>
-                                <button disabled={isSaving} onClick={() => openCancelModal(booking)} title="Cancel booking"
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-red-200 text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60">
-                                  <XCircle size={14} />
-                                </button>
-                              </>
-                            )}
-                            {canExtendBooking && (
-                              <button disabled={isSaving} onClick={() => openExtendModal(booking)} title="Extend meeting"
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-700 border border-violet-200 transition-colors hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60">
-                                <RefreshCw size={14} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {visibleBookings.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="py-16 text-center font-pmedium text-slate-400">
-                        No bookings match this filter.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+          columns={[
+            {
+              key: 'meeting',
+              header: 'Meeting',
+              render: (booking) => (
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><MapPin size={16} /></div>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-pmedium text-slate-900 truncate">{booking.roomName}</p>
+                    <p className="mt-0.5 text-[11px] font-pregular text-slate-500 capitalize">{booking.bookingType || 'Tenant'}</p>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: 'host',
+              header: 'Host / Company',
+              render: (booking) => {
+                const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
+                const bookingStatus = getLiveBookingStatus(booking);
+                const inviteStatus = invite?.status || booking?.currentInviteStatus || '';
+                const inviteDisplayStatus = normalizeId(bookingStatus) === 'cancelled' ? 'cancelled' : normalizeId(inviteStatus);
+                return (
+                  <>
+                    <div className="flex items-center gap-2 font-pmedium text-slate-900 text-[12px]">
+                      <Users size={14} className="text-slate-400 shrink-0" />
+                      <span className="truncate">{booking.bookedByName || 'Unknown host'}</span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] font-pmedium text-slate-400 truncate">{booking.clientCompany || tenantCompanyName}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {inviteDisplayStatus === 'pending' && <span className={statusPillClass('pending')}>Pending Invite</span>}
+                      {inviteDisplayStatus === 'accepted' && <span className={statusPillClass('accepted')}>Accepted Invite</span>}
+                      {inviteDisplayStatus === 'cancelled' && <span className={statusPillClass('cancelled')}>Cancelled Invite</span>}
+                    </div>
+                  </>
+                );
+              },
+            },
+            {
+              key: 'schedule',
+              header: 'Schedule',
+              render: (booking) => (
+                <>
+                  <p className="text-[12px] font-pmedium text-slate-700">{formatDateLabel(booking.date)}</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-[11px] font-pmedium text-slate-500">
+                    <Clock size={11} /> {formatTime12h(booking.checkIn || booking.startTime || '')} - {formatTime12h(booking.checkOut || booking.endTime || '')}
+                  </p>
+                </>
+              ),
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              render: (booking) => {
+                const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
+                const bookingStatus = getLiveBookingStatus(booking);
+                const inviteStatus = invite?.status || booking?.currentInviteStatus || '';
+                const inviteDisplayStatus = normalizeId(bookingStatus) === 'cancelled' ? 'cancelled' : normalizeId(inviteStatus);
+                return (
+                  <>
+                    {getStatusBadge(bookingStatus)}
+                    {inviteDisplayStatus && inviteDisplayStatus !== 'pending' && (
+                      <div className="mt-1.5">{getInviteBadge(inviteDisplayStatus)}</div>
+                    )}
+                  </>
+                );
+              },
+            },
+          ]}
+          actions={(booking) => {
+            const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
+            const bookingStatus = getLiveBookingStatus(booking);
+            const isBooker = isMyBooking(booking, currentUserId, currentUserName, currentUserEmail);
+            const isAcceptedInvite = isAcceptedInviteForUser(booking, currentUserId, currentUserEmail);
+            const inviteStatus = invite?.status || booking?.currentInviteStatus || '';
+            const inviteDisplayStatus = normalizeId(bookingStatus) === 'cancelled' ? 'cancelled' : normalizeId(inviteStatus);
+            const areInviteActionsDisabled = inviteDisplayStatus === 'cancelled' || inviteDisplayStatus !== 'pending';
+            const canManageAll = (isTenantAdmin && mainTab === 'company') || (isTenantManager && mainTab === 'department');
+            const canRescheduleOrCancel = (isBooker || canManageAll) && normalizeId(bookingStatus) === 'booked';
+            const canExtendBooking = (isBooker || isAcceptedInvite || canManageAll) && normalizeId(bookingStatus) === 'in progress';
+            return (
+              <>
+                <button onClick={() => setSelectedBooking(booking)} title="View details" aria-label={`View booking ${booking.bookingCode || booking.id}`}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700">
+                  <Eye size={14} />
+                </button>
+                {inviteDisplayStatus === 'pending' && (
+                  <>
+                    <button disabled={isSaving || areInviteActionsDisabled} onClick={() => void handleAcceptInvite(booking)} title="Accept invite"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60">
+                      <CheckCircle2 size={14} />
+                    </button>
+                    <button disabled={isSaving || areInviteActionsDisabled} onClick={() => openDeclineModal(booking)} title="Decline invite"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-red-100 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60">
+                      <XCircle size={14} />
+                    </button>
+                  </>
+                )}
+                {canRescheduleOrCancel && (
+                  <>
+                    <button disabled={isSaving} onClick={() => openRescheduleModal(booking)} title="Reschedule"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-700 border border-blue-200 transition-colors hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60">
+                      <Edit2 size={14} />
+                    </button>
+                    <button disabled={isSaving} onClick={() => openCancelModal(booking)} title="Cancel booking"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-red-200 text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60">
+                      <XCircle size={14} />
+                    </button>
+                  </>
+                )}
+                {canExtendBooking && (
+                  <button disabled={isSaving} onClick={() => openExtendModal(booking)} title="Extend meeting"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-700 border border-violet-200 transition-colors hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60">
+                    <RefreshCw size={14} />
+                  </button>
+                )}
+              </>
+            );
+          }}
+        />
+      </PageShell>
 
         {/* ── Booking detail modal ── */}
         {selectedBooking && (
@@ -1324,7 +1277,6 @@ export default function TenantBookingHistoryPage() {
             </form>
           </div>
         )}
-      </PageFrame>
-    </div>
+    </>
   );
 }

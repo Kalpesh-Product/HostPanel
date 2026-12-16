@@ -1,21 +1,24 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
-  CalendarCheck,
+  RefreshCw,
   CheckCircle2,
   Clock,
   Eye,
   FileText,
   Paperclip,
   ReceiptIndianRupee,
-  Search,
   Wallet,
   X,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
-import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
+import FilterSelect from '@/components/page/FilterSelect';
 import WebsiteFormField from '@/components/WebsiteFormField';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
@@ -239,223 +242,183 @@ export default function TenantRentPaymentsPage() {
     return records;
   }, [rentRecords, activeTab, statusFilter, searchQuery]);
 
-  if (isLoading) return <TablePageSkeleton rows={5} columns={6} />;
+  if (isLoading) return <TablePageSkeleton />;
+
+  const metricCards: MetricCard[] = [
+    { label: 'Outstanding', value: formatCurrency(summary.outstandingAmount), note: 'Total rent still to be paid', badge: summary.due ? `${summary.due} due` : 'Clear', progress: 100, icon: Wallet, tone: 'slate' },
+    { label: 'Due', value: String(summary.due), note: 'Payments awaiting your proof', badge: summary.due ? 'Action needed' : 'None', progress: rentRecords.length ? Math.round((summary.due / rentRecords.length) * 100) : 0, icon: Clock, tone: 'amber' },
+    { label: 'Proof Submitted', value: String(summary.proofSubmitted), note: 'Awaiting finance verification', badge: summary.proofSubmitted ? 'In review' : 'None', progress: rentRecords.length ? Math.round((summary.proofSubmitted / rentRecords.length) * 100) : 0, icon: FileText, tone: 'cyan' },
+    { label: 'Paid', value: String(summary.paid), note: 'Verified and settled rent', badge: `${rentRecords.length ? Math.round((summary.paid / rentRecords.length) * 100) : 0}% paid`, progress: rentRecords.length ? Math.round((summary.paid / rentRecords.length) * 100) : 0, icon: CheckCircle2, tone: 'emerald' },
+  ];
+
+  const emptyRentMessage = activeTab === 'history'
+    ? 'No paid rent records yet.'
+    : rentRecords.filter((r) => r.status !== 'Paid').length === 0
+      ? 'All rent is paid. Great job!'
+      : 'No records match your current filters.';
 
   return (
-    <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="tenant-rent-header"
+          icon={ReceiptIndianRupee}
+          title="Rent Payments"
+          subtitle={
+            company?.companyName
+              ? `${company.companyName}${company.tenantCode ? ` · ${company.tenantCode}` : ''}${company.rentDueDay ? ` · Rent is due on day ${company.rentDueDay} of every month` : ' · Monthly rent schedule'}`
+              : 'Your workspace rent'
+          }
+        />
 
-          {/* ── Header ── */}
-          <div className="mb-3 flex flex-col md:flex-row md:items-end justify-between gap-3 shrink-0">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                 Rent Payments
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {company?.companyName ? `${company.companyName}${company.tenantCode ? ` · ${company.tenantCode}` : ''}` : 'Your workspace rent'}
-                {company?.rentDueDay ? ` · Rent is due on day ${company.rentDueDay} of every month` : ' · Monthly rent schedule'}
-              </p>
-            </div>
+        {errorMessage && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 flex items-center justify-between gap-4">
+            <span>{errorMessage}</span>
+            <button type="button" onClick={() => void loadRent()} className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-[10px] uppercase tracking-wider">Retry</button>
           </div>
+        )}
 
-          {errorMessage && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 flex items-center justify-between gap-4">
-              <span>{errorMessage}</span>
-              <button type="button" onClick={() => void loadRent()} className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-[10px] uppercase tracking-wider">Retry</button>
+        {/* ── Tab Pills ── */}
+        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" data-tour="tenant-rent-tabs">
+          {[
+            { key: 'payments' as const, label: 'Rent Payments' },
+            { key: 'history' as const, label: 'Rent History' },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={activeTab === tab.key}
+              onClick={() => { setActiveTab(tab.key); setStatusFilter('All'); setSearchQuery(''); }}
+              className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                activeTab === tab.key
+                  ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <MetricCardGrid tourId="tenant-rent-summary" columns={4} cards={metricCards} />
+
+        <DataTable
+          stickyFirstColumn
+          tableTourId="tenant-rent-table"
+          rowActionsTourId="tenant-rent-row-actions"
+          rows={filteredRecords}
+          rowKey={(rent) => rent.id}
+          loading={false}
+          emptyText={emptyRentMessage}
+          emptyIcon={ReceiptIndianRupee}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search period, date or status..."
+          searchTourId="tenant-rent-search"
+          filters={
+            activeTab === 'payments' ? (
+              <FilterSelect
+                data-tour="tenant-rent-status-filters"
+                aria-label="Filter rent payments by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                {['All', 'Due', 'Proof Submitted', 'Overdue'].map((status) => <option key={status} value={status}>{status}</option>)}
+              </FilterSelect>
+            ) : null
+          }
+          toolbarActions={
+            <button
+              type="button"
+              onClick={() => void loadRent()}
+              data-tour="tenant-rent-refresh"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB]"
+            >
+              <RefreshCw size={13} /> Refresh
+            </button>
+          }
+          columns={[
+            {
+              key: 'period',
+              header: 'Period',
+              render: (rent) => (
+                <>
+                  <p className="font-pmedium text-primary text-sm">{rent.periodLabel || rent.periodKey}</p>
+                  {rent.paymentWindowLabel && (
+                    <p className="text-[10px] font-pmedium text-slate-400 mt-0.5">{rent.paymentWindowLabel}</p>
+                  )}
+                </>
+              ),
+            },
+            {
+              key: 'dueDate',
+              header: 'Due Date',
+              render: (rent) => <p className="text-xs font-pmedium text-slate-700">{rent.dueDateLabel || '-'}</p>,
+            },
+            {
+              key: 'amount',
+              header: 'Amount',
+              render: (rent) => (
+                <>
+                  <p className="font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(rent.amount || 0)}</p>
+                  {rent.status !== 'Paid' && typeof rent.remaining === 'number' && rent.remaining < rent.amount && (
+                    <p className="text-[10px] font-pmedium text-rose-500 mt-0.5">Remaining: {formatCurrency(rent.remaining)}</p>
+                  )}
+                </>
+              ),
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              render: (rent) => (
+                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider border ${getRentBadgeClass(rent.isOverdue ? 'Overdue' : rent.status)}`}>
+                  {rent.isOverdue ? 'Overdue' : rent.status}
+                </span>
+              ),
+            },
+            {
+              key: 'proof',
+              header: 'Proof',
+              render: (rent) => rent.paymentProof?.fileUrl ? (
+                <a href={rent.paymentProof.fileUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-pmedium text-blue-600 hover:text-blue-800 inline-flex items-center gap-1">
+                  <FileText size={11} /> View
+                </a>
+              ) : (
+                <span className="text-[10px] font-pmedium text-slate-400 uppercase">Not Submitted</span>
+              ),
+            },
+          ]}
+          actions={(rent) => (
+            <div className="flex items-center justify-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setViewingRecord(rent)}
+                className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-blue-50 hover:text-blue-700 rounded-lg transition-all"
+                title="View details"
+              >
+                <Eye size={13} strokeWidth={2.5} />
+              </button>
+              {activeTab === 'payments' && rent.status !== 'Paid' && (rent.status === 'Due' || rent.status === 'Proof Submitted') && rent.canSubmitProof !== false && (
+                <button
+                  type="button"
+                  onClick={() => openPaying(rent)}
+                  className="px-3 py-1.5 bg-[#2563EB] text-white rounded-lg text-[10px] font-pmedium uppercase tracking-wider shadow-sm hover:bg-primary/95 transition-all inline-flex items-center gap-1"
+                >
+                  <Wallet size={10} /> {rent.status === 'Proof Submitted' ? 'Add Payment' : rent.isOverdue ? 'Pay Overdue' : 'Pay Rent'}
+                </button>
+              )}
+              {activeTab === 'payments' && rent.status !== 'Paid' && rent.canSubmitProof === false && (
+                <span
+                  className="text-[10px] font-pmedium text-slate-400 uppercase inline-flex items-center gap-1 justify-center"
+                  title={rent.paymentWindowLabel ? `Payment window: ${rent.paymentWindowLabel}` : 'Payment window unavailable'}
+                >
+                  <XCircle size={11} /> Outside Window
+                </span>
+              )}
             </div>
           )}
-
-          {/* ── Tab Pills ── */}
-          <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
-            {[
-              { key: 'payments' as const, label: 'Rent Payments' },
-              { key: 'history' as const, label: 'Rent History' },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => { setActiveTab(tab.key); setStatusFilter('All'); setSearchQuery(''); }}
-                className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
-                  activeTab === tab.key
-                    ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* ── Stat Cards ── */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              { key: 'outstanding', label: 'Outstanding', value: formatCurrency(summary.outstandingAmount), isCurrency: true, icon: Wallet, borderClass: '', iconClass: 'bg-slate-50 text-slate-600', labelClass: 'text-slate-400' },
-              { key: 'due', label: 'Due', value: String(summary.due), icon: Clock, borderClass: 'border-l-4 border-l-amber-500', iconClass: 'bg-amber-50 text-amber-600', labelClass: 'text-amber-600' },
-              { key: 'proof', label: 'Proof Submitted', value: String(summary.proofSubmitted), icon: FileText, borderClass: 'border-l-4 border-l-blue-500', iconClass: 'bg-blue-50 text-blue-600', labelClass: 'text-blue-600' },
-              { key: 'paid', label: 'Paid', value: String(summary.paid), icon: CheckCircle2, borderClass: 'border-l-4 border-l-emerald-500', iconClass: 'bg-emerald-50 text-emerald-600', labelClass: 'text-emerald-600' },
-            ].map((card) => {
-              const Icon = card.icon;
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${card.labelClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className={`text-[15px] font-pmedium ${card.isCurrency ? 'text-blue-600' : 'text-slate-900'}`}>{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* ── Data Panel ── */}
-          <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden flex flex-col flex-1 min-h-[400px]">
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 shrink-0 bg-slate-50/50">
-              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {(activeTab === 'payments'
-                  ? ['All', 'Due', 'Proof Submitted', 'Overdue']
-                  : ['All']
-                ).map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === status
-                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-200'
-                        : 'bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700'
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex w-full xl:w-auto items-center gap-3">
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-slate-100/70 text-[11px] sm:text-[12px] font-pmedium text-slate-600 whitespace-nowrap">
-                  <CalendarCheck size={13} className="text-slate-400" />
-                  {new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' })}
-                </span>
-                <div className="relative min-w-[180px] flex-1">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    type="text"
-                    placeholder="Search period, date or status..."
-                    className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left min-w-[700px]">
-                <thead className="bg-white text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100">
-                  <tr>
-                    <th className="px-3.5 py-2 w-[50px] text-center">Sr No</th>
-                    <th className="px-3.5 py-2 min-w-[180px]">Period</th>
-                    <th className="px-3.5 py-2 hidden sm:table-cell">Due Date</th>
-                    <th className="px-3.5 py-2">Amount</th>
-                    <th className="px-3.5 py-2 text-center">Status</th>
-                    <th className="px-3.5 py-2 hidden md:table-cell">Proof</th>
-                    <th className="px-3.5 py-2 text-center w-[160px]">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {filteredRecords.length > 0 ? filteredRecords.map((rent, idx) => (
-                    <Fragment key={rent.recordId || rent.id}>
-                      <tr className="hover:bg-blue-50/30 transition-all group">
-                        <td className="px-3.5 py-2 text-center text-[11px] font-pmedium text-slate-400">
-                          {idx + 1}
-                        </td>
-                        <td className="px-3.5 py-2">
-                          <div className="flex items-center gap-2">
-                            {/* <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-                              <CalendarCheck size={14} className="text-slate-500" />
-                            </div> */}
-                            <div>
-                              <p className="font-pmedium text-primary text-sm">{rent.periodLabel || rent.periodKey}</p>
-                              {rent.paymentWindowLabel && (
-                                <p className="text-[10px] font-pmedium text-slate-400 mt-0.5">{rent.paymentWindowLabel}</p>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-3.5 py-2 hidden sm:table-cell">
-                          <p className="text-xs font-pmedium text-slate-700">{rent.dueDateLabel || '-'}</p>
-                        </td>
-                        <td className="px-3.5 py-2">
-                          <p className="font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(rent.amount || 0)}</p>
-                          {rent.status !== 'Paid' && typeof rent.remaining === 'number' && rent.remaining < rent.amount && (
-                            <p className="text-[10px] font-pmedium text-rose-500 mt-0.5">Remaining: {formatCurrency(rent.remaining)}</p>
-                          )}
-                        </td>
-                        <td className="px-3.5 py-2 text-center">
-                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider border ${getRentBadgeClass(rent.isOverdue ? 'Overdue' : rent.status)}`}>
-                            {rent.isOverdue ? 'Overdue' : rent.status}
-                          </span>
-                        </td>
-                        <td className="px-3.5 py-2 hidden md:table-cell">
-                          {rent.paymentProof?.fileUrl ? (
-                            <a href={rent.paymentProof.fileUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-pmedium text-blue-600 hover:text-blue-800 inline-flex items-center gap-1">
-                              <FileText size={11} /> View
-                            </a>
-                          ) : (
-                            <span className="text-[10px] font-pmedium text-slate-400 uppercase">Not Submitted</span>
-                          )}
-                        </td>
-                        <td className="px-3.5 py-2 text-center">
-                          <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setViewingRecord(rent)}
-                              className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-blue-50 hover:text-blue-700 rounded-lg transition-all"
-                              title="View details"
-                            >
-                              <Eye size={13} strokeWidth={2.5} />
-                            </button>
-                            {activeTab === 'payments' && rent.status !== 'Paid' && (rent.status === 'Due' || rent.status === 'Proof Submitted') && rent.canSubmitProof !== false && (
-                              <button
-                                type="button"
-                                onClick={() => openPaying(rent)}
-                                className="px-3 py-1.5 bg-[#2563EB] text-white rounded-lg text-[10px] font-pmedium uppercase tracking-wider shadow-sm hover:bg-primary/95 transition-all inline-flex items-center gap-1"
-                              >
-                                <Wallet size={10} /> {rent.status === 'Proof Submitted' ? 'Add Payment' : rent.isOverdue ? 'Pay Overdue' : 'Pay Rent'}
-                              </button>
-                            )}
-                            {activeTab === 'payments' && rent.status !== 'Paid' && rent.canSubmitProof === false && (
-                              <span
-                                className="text-[10px] font-pmedium text-slate-400 uppercase inline-flex items-center gap-1 justify-center"
-                                title={rent.paymentWindowLabel ? `Payment window: ${rent.paymentWindowLabel}` : 'Payment window unavailable'}
-                              >
-                                <XCircle size={11} /> Outside Window
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    </Fragment>
-                  )) : (
-                    <tr>
-                      <td colSpan={7} className="text-center py-20 text-slate-400 font-pmedium bg-slate-50/50">
-                        {activeTab === 'history'
-                          ? 'No paid rent records yet.'
-                          : rentRecords.filter((r) => r.status !== 'Paid').length === 0
-                            ? 'All rent is paid. Great job!'
-                            : 'No records match your current filters.'}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-        </div>
-      </PageFrame>
+        />
+      </PageShell>
 
       {/* ── Pay Rent Modal ── */}
       {payingRecord && (
@@ -632,7 +595,7 @@ export default function TenantRentPaymentsPage() {
                     <div key={payment.id} className="flex items-center justify-between gap-3 text-[11px] border-b border-slate-100 pb-1.5 last:border-0 last:pb-0">
                       <div>
                         <span className="font-pmedium text-slate-800">{formatCurrency(payment.amount || 0)}</span>
-                        {(payment.taxAmount ?? 0) > 0 && <span className="ml-2 text-[9px] text-slate-400">+{formatCurrency(payment.taxAmount)} {payment.taxLabel || 'Tax'}</span>}
+                        {(payment.taxAmount ?? 0) > 0 && <span className="ml-2 text-[9px] text-slate-400">+{formatCurrency(payment.taxAmount ?? 0)} {payment.taxLabel || 'Tax'}</span>}
                         <span className={`ml-2 px-2 py-0.5 rounded-md text-[8px] font-pmedium uppercase tracking-wider border ${getRentBadgeClass(payment.status === 'Submitted' ? 'Proof Submitted' : payment.status === 'Verified' ? 'Paid' : 'Due')}`}>
                           {payment.status}
                         </span>
@@ -660,6 +623,6 @@ export default function TenantRentPaymentsPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

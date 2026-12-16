@@ -22,6 +22,24 @@ export const showSuccessAlert = (message: string) =>
     },
   });
 
+// Blocks interaction with a spinner until closeLoadingAlert() is called.
+// Pair with closeLoadingAlert() in a finally block so it never gets stuck open.
+export const showLoadingAlert = (message: string) =>
+  Swal.fire({
+    ...baseOptions,
+    title: message,
+    allowOutsideClick: false,
+    allowEscapeKey: false,
+    showConfirmButton: false,
+    customClass: {
+      popup: "swal2-popup--rounded",
+      title: "swal2-title--serif",
+    },
+    didOpen: () => Swal.showLoading(),
+  });
+
+export const closeLoadingAlert = () => Swal.close();
+
 export const showErrorAlert = (message: string) =>
   Swal.fire({
     ...baseOptions,
@@ -39,5 +57,7 @@ export const showErrorAlert = (message: string) =>
 
 export default {
   showSuccessAlert,
+  showLoadingAlert,
+  closeLoadingAlert,
   showErrorAlert,
 };

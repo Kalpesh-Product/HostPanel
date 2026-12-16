@@ -206,6 +206,7 @@ import PrintoutsDashboard from "../pages/Printouts/PrintoutsDashboard";
 import PrintoutManagementPage from "../pages/Administration/Printouts/PrintoutManagementPage";
 import PrintoutManagementDashboard from "../pages/Administration/Printouts/PrintoutManagementDashboard";
 import TenantDashboardPage from "../pages/tenant/TenantDashboardPage";
+import TenantModuleDashboardPage from "../pages/tenant/TenantModuleDashboardPage";
 import TenantMeetingRoomBookingPage from "../pages/tenant/TenantMeetingRoomBookingPage";
 import TenantPrintoutsPage from "../pages/tenant/TenantPrintoutsPage";
 import TenantBookingHistoryPage from "../pages/tenant/TenantBookingHistoryPage";
@@ -626,6 +627,7 @@ export const routes = createBrowserRouter([
                     path: "tenant",
                     children: [
                       { index: true, element: <TenantDashboardPage /> },
+                      { path: ":moduleId/dashboard", element: <TenantModuleDashboardPage /> },
                       {
                         path: "meeting-room-booking",
                         element: <TenantMeetingRoomBookingPage />,

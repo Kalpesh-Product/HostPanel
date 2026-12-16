@@ -1,5 +1,10 @@
 import { Country, State, City } from "country-state-city";
 
+// country-state-city invents a currency code for countries with no real
+// national currency (Antarctica -> "AAD") instead of leaving it blank. Not a
+// real ISO 4217 code, so it gets filtered out of every currency picker.
+export const INVALID_CURRENCY_CODES = new Set(["AAD"]);
+
 type ApiResponse<T> = {
   error?: boolean;
   msg?: string;

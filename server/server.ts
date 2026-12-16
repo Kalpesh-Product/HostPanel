@@ -213,7 +213,21 @@ app.use("/api/v1/virtual-offices", verifyJwt, blockWriteIfImpersonating, virtual
 app.use("/api/reports", verifyJwt, blockWriteIfImpersonating, reportRoutes);
 app.use("/api/analytics", verifyJwt, blockWriteIfImpersonating, analyticsRoutes);
 
+// MongoDB/Atlas caps how many collections a cluster can hold (500 on the free
+// tier). When that cap is hit, any endpoint that tries to create a new
+// collection fails. Return a clear message instead of the raw database text.
+const isCollectionLimitError = (err: any) => {
+  const message = String(err?.message || "");
+  return /cannot create a new collection/i.test(message) || /already using \d+ collections/i.test(message);
+};
+const COLLECTION_LIMIT_MESSAGE =
+  "The database has reached its collection limit, so this record cannot be saved yet. Ask the workspace administrator to remove unused collections or upgrade the database plan.";
+
 app.use((err, req, res, next) => {
+  if (isCollectionLimitError(err)) {
+    return res.status(503).json({ message: COLLECTION_LIMIT_MESSAGE });
+  }
+
   if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
     return res.status(413).json({
       message:
@@ -233,6 +247,11 @@ app.use((err, req, res, next) => {
 
 app.use((err, req, res, next) => {
   const statusCode = err?.statusCode || err?.status || 500;
+  if (isCollectionLimitError(err)) {
+    console.error("Database collection limit reached:", err?.message || err);
+    if (res.headersSent) return next(err);
+    return res.status(503).json({ message: COLLECTION_LIMIT_MESSAGE });
+  }
   if (statusCode >= 500) {
     console.error("Unhandled API error:", err?.stack || err?.message || err);
   }

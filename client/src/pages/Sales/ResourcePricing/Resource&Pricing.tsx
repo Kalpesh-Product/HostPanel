@@ -1782,6 +1782,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
     );
   }
 
+  const hasNightlyResources = scopedResources.some((item: any) => isNightlyCategory(item.resourceCategory));
   const resourceColumns: DataColumn<any>[] = isNightlyScope
     ? [
         { key: 'name', header: 'Resource', render: (item) => item.name },
@@ -1811,8 +1812,11 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
         { key: 'floor', header: 'Floor', render: (item) => item.floor || '--' },
         { key: 'wing', header: 'Wing', render: (item) => item.wing || '--' },
         { key: 'capacity', header: 'Capacity', render: (item) => `${item.capacity} Pax` },
-        { key: 'hourly', header: 'Hourly', render: (item) => (item.pricePerHour > 0 ? formatCurrency(item.pricePerHour) : item.pricing || '--') },
-        { key: 'daily', header: 'Daily', render: (item) => (item.pricePerDay > 0 ? formatCurrency(item.pricePerDay) : item.pricing || '--') },
+        { key: 'hourly', header: 'Hourly', render: (item) => (isNightlyCategory(item.resourceCategory) ? '--' : item.pricePerHour > 0 ? formatCurrency(item.pricePerHour) : '--') },
+        { key: 'daily', header: 'Daily', render: (item) => (isNightlyCategory(item.resourceCategory) ? '--' : item.pricePerDay > 0 ? formatCurrency(item.pricePerDay) : '--') },
+        ...(hasNightlyResources
+          ? [{ key: 'perNight', header: 'Per Night', render: (item) => (isNightlyCategory(item.resourceCategory) && item.pricePerNight > 0 ? formatCurrency(item.pricePerNight) : '--') }]
+          : []),
         { key: 'credits', header: 'Credits', className: 'text-center', render: (item) => getResourceCreditValue(item) },
         { key: 'status', header: 'Status', className: 'text-center', render: (item) => statusBadge(item.status) },
       ];
@@ -1981,7 +1985,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
           searchValue={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={`Search ${activeTab === 'resource' ? 'resources' : 'packages'}...`}
-          emptyText={activeTab === 'resource' ? 'No resources found. Add resources from Resource Management first, then price them here.' : 'No packages found yet. Create a package to make it available for tenant companies.'}
+          emptyText={activeTab === 'resource' ? 'No resources found. Use Add Resource to create your first resource.' : 'No packages found yet. Create a package to make it available for tenant companies.'}
           filters={
             <div data-tour="resource-pricing-status-filters" className="flex flex-wrap items-center gap-2">
               <select
@@ -2081,7 +2085,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
         />
 
         {isHoursModalOpen ? (
-          <div className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+          <div role="dialog" aria-modal="true" aria-labelledby="resource-hours-title" className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
             <div
               onClick={(e) => e.stopPropagation()}
               className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md rounded-t-[32px] sm:rounded-[32px] shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300"
@@ -2089,12 +2093,12 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
               <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 sm:hidden shrink-0"></div>
               <div className="p-5 sm:p-6 bg-white border-b border-slate-100 flex justify-between items-center shrink-0">
                 <div className="min-w-0">
-                  <h2 className="text-lg font-pmedium text-primary tracking-tight">Booking Hours</h2>
+                  <h2 id="resource-hours-title" className="text-lg font-pmedium text-primary tracking-tight">Booking Hours</h2>
                   <p className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest mt-2">
                     Applies to meeting room, walk-in and tenant bookings.
                   </p>
                 </div>
-                <button type="button" onClick={() => setIsHoursModalOpen(false)} className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-all">
+                <button type="button" aria-label="Close" onClick={() => setIsHoursModalOpen(false)} className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-all">
                   <X size={16} />
                 </button>
               </div>
@@ -2136,7 +2140,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
         ) : null}
 
         {isModalOpen ? (
-          <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+          <div role="dialog" aria-modal="true" aria-labelledby="resource-modal-title" className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
             <div
               onClick={(e) => e.stopPropagation()}
               className={`bg-white/95 backdrop-blur-xl w-full h-[92vh] sm:h-auto sm:max-h-[95vh] rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300 ${modalKind === 'package' && (isViewingPackage ? viewPackageCategory === 'Tenant' : packageForm.category === 'Tenant') ? 'sm:max-w-5xl' : 'sm:max-w-2xl'}`}
@@ -2146,7 +2150,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
               {/* Header */}
               <div className="p-5 sm:p-6 md:p-8 bg-white border-b border-slate-100 flex justify-between items-center shrink-0">
                 <div className="min-w-0">
-                  <h2 className="text-lg sm:text-xl font-pmedium text-primary tracking-tight truncate">
+                  <h2 id="resource-modal-title" className="text-lg sm:text-xl font-pmedium text-primary tracking-tight truncate">
                     {modalKind === 'resource' ? (modalMode === 'add' ? 'Add New Resource' : isViewingResource ? 'View Resource Details' : 'Edit Resource Pricing & Credits') : isViewingPackage ? 'View Package Details' : `${modalMode === 'add' ? 'Add New' : 'Edit'} Package`}
                   </h2>
                   <p className="text-[9px] sm:text-[10px] font-pmedium text-slate-500 uppercase tracking-widest mt-2 truncate">
@@ -2154,7 +2158,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button type="button" onClick={closeModal} className="w-10 h-10 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full flex items-center justify-center text-slate-500 hover:text-red-500 transition-all shadow-sm"><X size={18} strokeWidth={2.5} /></button>
+                  <button type="button" aria-label="Close" onClick={closeModal} className="w-10 h-10 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full flex items-center justify-center text-slate-500 hover:text-red-500 transition-all shadow-sm"><X size={18} strokeWidth={2.5} /></button>
                 </div>
               </div>
 
@@ -2442,23 +2446,11 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div className="space-y-1">
                           <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{isPerPersonPricingCategory(addResourceForm.resourceCategory) ? `Price Per Hour Per Person (${currencySymbol})` : `Price Per Hour (${currencySymbol})`}</label>
-                          <input type="number" min="0" step="0.01" required placeholder="e.g. 100" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500" value={addResourceForm.pricePerHour} onChange={(e) => setAddResourceForm((current) => {
-                            const nextHour = e.target.value;
-                            if (nextHour === '') return { ...current, pricePerHour: '', pricePerDay: '' };
-                            const hourly = Number(nextHour);
-                            if (!Number.isFinite(hourly) || hourly < 0) return { ...current, pricePerHour: nextHour };
-                            return { ...current, pricePerHour: nextHour, pricePerDay: formatAutoPriceValue(hourly * bookingSpanHours) };
-                          })} />
+                          <input type="number" min="0" step="0.01" required placeholder="e.g. 100" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500" value={addResourceForm.pricePerHour} onChange={(e) => setAddResourceForm((current) => ({ ...current, pricePerHour: e.target.value }))} />
                         </div>
                         <div className="space-y-1">
                           <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{isPerPersonPricingCategory(addResourceForm.resourceCategory) ? `Price Per Day Per Person (${currencySymbol})` : `Price Per Day (${currencySymbol})`}</label>
-                          <input type="number" min="0" step="0.01" required placeholder="e.g. 1000" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500" value={addResourceForm.pricePerDay} onChange={(e) => setAddResourceForm((current) => {
-                            const nextDay = e.target.value;
-                            if (nextDay === '') return { ...current, pricePerDay: '', pricePerHour: '' };
-                            const daily = Number(nextDay);
-                            if (!Number.isFinite(daily) || daily < 0) return { ...current, pricePerDay: nextDay };
-                            return { ...current, pricePerDay: nextDay, pricePerHour: formatAutoPriceValue(daily / bookingSpanHours) };
-                          })} />
+                          <input type="number" min="0" step="0.01" required placeholder="e.g. 1000" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500" value={addResourceForm.pricePerDay} onChange={(e) => setAddResourceForm((current) => ({ ...current, pricePerDay: e.target.value }))} />
                         </div>
                         <div className="space-y-1">
                           <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{isDeskCategory(addResourceForm.resourceCategory) ? 'Credits Per Seat' : 'Credits Per Hour'}</label>
@@ -2707,23 +2699,11 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div className="space-y-1">
                           <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{isPerPersonPricingCategory(resourceForm.resourceCategory) ? `Price Per Hour Per Person (${currencySymbol})` : `Price Per Hour (${currencySymbol})`}</label>
-                          <input type="number" min="0" step="0.01" disabled={isViewingResource} className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-60" value={resourceForm.pricePerHour} onChange={(e) => setResourceForm((current) => {
-                            const nextHour = e.target.value;
-                            if (nextHour === '') return { ...current, pricePerHour: '', pricePerDay: '' };
-                            const hourly = Number(nextHour);
-                            if (!Number.isFinite(hourly) || hourly < 0) return { ...current, pricePerHour: nextHour };
-                            return { ...current, pricePerHour: nextHour, pricePerDay: formatAutoPriceValue(hourly * bookingSpanHours) };
-                          })} />
+                          <input type="number" min="0" step="0.01" disabled={isViewingResource} className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-60" value={resourceForm.pricePerHour} onChange={(e) => setResourceForm((current) => ({ ...current, pricePerHour: e.target.value }))} />
                         </div>
                         <div className="space-y-1">
                           <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{isPerPersonPricingCategory(resourceForm.resourceCategory) ? `Price Per Day Per Person (${currencySymbol})` : `Price Per Day (${currencySymbol})`}</label>
-                          <input type="number" min="0" step="0.01" disabled={isViewingResource} className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-60" value={resourceForm.pricePerDay} onChange={(e) => setResourceForm((current) => {
-                            const nextDay = e.target.value;
-                            if (nextDay === '') return { ...current, pricePerDay: '', pricePerHour: '' };
-                            const daily = Number(nextDay);
-                            if (!Number.isFinite(daily) || daily < 0) return { ...current, pricePerDay: nextDay };
-                            return { ...current, pricePerDay: nextDay, pricePerHour: formatAutoPriceValue(daily / bookingSpanHours) };
-                          })} />
+                          <input type="number" min="0" step="0.01" disabled={isViewingResource} className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-60" value={resourceForm.pricePerDay} onChange={(e) => setResourceForm((current) => ({ ...current, pricePerDay: e.target.value }))} />
                         </div>
                         <div className="space-y-1">
                           <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{isDeskCategory(resourceForm.resourceCategory) ? 'Credits Per Seat' : 'Credits Per Hour'}</label>

@@ -3,9 +3,10 @@
  * Picks the correct plan-tier dashboard and wires up the upgrade-plan modal.
  */
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, LayoutDashboard } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import DashboardMasthead from "@/components/page/DashboardMasthead";
 import PageFrame from "../../../components/Pages/PageFrame";
 import useAuth from "../../../hooks/useAuth";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
@@ -221,6 +222,8 @@ const CompanySettingsDashboard = () => {
     );
   }
 
+  const planLabel = access.plan === "custom" ? "Custom" : access.plan === "professional" ? "Professional" : "Basic";
+
   return (
     <div
       className={
@@ -238,48 +241,23 @@ const CompanySettingsDashboard = () => {
       >
       {/* Every founder plan dashboard shares the same masthead system. */}
       {isPlanDashboardHome ? (
-        <section
-          data-tour="dashboard-greeting"
-          className="relative overflow-hidden rounded-[1.75rem] border border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-white p-5 shadow-[0_12px_34px_rgba(37,99,235,0.08)] sm:p-6"
-        >
-          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-blue-100/70" />
-          <div className="pointer-events-none absolute -bottom-24 right-40 h-56 w-56 rounded-full bg-blue-50/70" />
-          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-start gap-4">
-              <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB] ring-1 ring-blue-100 sm:flex">
-                <LayoutDashboard size={21} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-[9px] font-pmedium uppercase tracking-[0.22em] text-[#2563EB]">
-                    {access.plan === "custom"
-                      ? "Custom Unit dashboard"
-                      : access.plan === "professional"
-                        ? "Professional Unit dashboard"
-                        : "Basic Unit dashboard"}
-                  </p>
-                  <span className="rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm">
-                    {access.plan === "custom"
-                      ? "Custom Plan"
-                      : access.plan === "professional"
-                        ? "Professional Plan"
-                        : "Basic Plan"}
-                  </span>
-                </div>
-                <h2 className="mt-2 text-xl font-pmedium text-[#1E3D73] sm:text-2xl">
-                  {greeting} 👋
-                </h2>
-                <p className="mt-1 text-xs font-pmedium text-slate-500 sm:text-sm">
-                  {todayLabel}
-                  <WorkspaceClock
-                    timezone={workspacePreferences.timezone}
-                    location={workspacePreferences.location}
-                  />
-                </p>
-              </div>
-            </div>
-
-            {professionalPlanDaysLeft != null && (
+        <DashboardMasthead
+          tourId="dashboard-greeting"
+          label={`${planLabel} Unit dashboard`}
+          badge={`${planLabel} Plan`}
+          greeting={greeting}
+          heading="h2"
+          detail={
+            <>
+              {todayLabel}
+              <WorkspaceClock
+                timezone={workspacePreferences.timezone}
+                location={workspacePreferences.location}
+              />
+            </>
+          }
+          action={
+            professionalPlanDaysLeft != null && (
               <div className="flex w-fit shrink-0 items-center gap-3 rounded-2xl border border-blue-100 bg-white/90 px-4 py-3 shadow-sm backdrop-blur-sm">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB]">
                   <CalendarClock size={18} />
@@ -305,12 +283,12 @@ const CompanySettingsDashboard = () => {
                   }}
                   className="ml-1 rounded-full bg-[#2563EB] px-3.5 py-2 text-[9px] font-pmedium uppercase tracking-widest text-white transition-colors hover:bg-[#1E3D73]"
                 >
-                  Renew
+                  {planSummary?.isTrialing ? "Manage plan" : "Renew"}
                 </button>
               </div>
-            )}
-          </div>
-        </section>
+            )
+          }
+        />
       ) : (
         <PageFrame>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

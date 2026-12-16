@@ -16,6 +16,7 @@ export type DayPassAvailability = {
   isSoldOut: boolean;
   resourceId: string | null;
   resourceName: string;
+  businessHours?: { start: string; end: string; is24Hours: boolean };
   pricePerDay: number;
 };
 

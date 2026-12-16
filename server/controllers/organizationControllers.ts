@@ -19,7 +19,26 @@ import {
   COMMON_MODULE_IDS,
   EXTRA_COMMON_MODULE_IDS,
   getDefaultDepartmentModuleIds,
+  getEffectiveEnabledModuleIds,
+  getWorkspaceVerticalKeys,
 } from "../config/workspaceModuleCatalog.js";
+
+// Same union getWorkspaceModuleAccessMap uses: the workspace's own stored
+// enabledModuleIds plus the current plan's defaults (e.g. org_tab_departments
+// on Professional). Reading workspace.enabledModuleIds alone goes stale right
+// after a plan upgrade/trial start, since that raw field is only updated by
+// whatever wrote it last, not by the plan change itself.
+const effectiveWorkspaceEnabledModuleIds = (workspace) => {
+  const storedIds = Array.isArray(workspace?.enabledModuleIds) ? workspace.enabledModuleIds : [];
+  return Array.from(new Set([
+    ...storedIds,
+    ...getEffectiveEnabledModuleIds({
+      selectedPlan: workspace?.selectedPlan || "basic",
+      existingEnabledModuleIds: storedIds,
+      verticalKeys: getWorkspaceVerticalKeys(workspace?.businessTypes),
+    }),
+  ]));
+};
 import {
   ORGANIZATION_MEMBER_GRANT_ALIASES,
   ORGANIZATION_PERMISSION_KEYS,
@@ -676,7 +695,7 @@ const isCustomPlan = (workspace: any) =>
 const DEFAULT_DEPARTMENT_NAMES = new Set(
   DEFAULT_DEPARTMENTS.map((department) => department.name.trim().toLowerCase()),
 );
-const PROFESSIONAL_DEPARTMENT_NAMES = new Set(["sales", "technology"]);
+const PROFESSIONAL_DEPARTMENT_NAMES = new Set(["sales", "technology", "administration"]);
 const isCustomDepartmentName = (departmentName: unknown) => {
   const normalizedName = String(departmentName || "").trim().toLowerCase();
   return Boolean(normalizedName) && !DEFAULT_DEPARTMENT_NAMES.has(normalizedName);
@@ -1023,7 +1042,7 @@ const buildOrganizationOverviewForWorkspace = async (req, workspace) => {
           workspace: {
             id: toId(workspace._id),
             selectedPlan: workspace.selectedPlan || "basic",
-            enabledModuleIds: Array.isArray(workspace.enabledModuleIds) ? workspace.enabledModuleIds : [],
+            enabledModuleIds: effectiveWorkspaceEnabledModuleIds(workspace),
           },
           departments: restrictedDepts.map((d: any) => ({
             id: toId(d._id),
@@ -1327,15 +1346,11 @@ const buildOrganizationOverviewForWorkspace = async (req, workspace) => {
         workspace: {
           id: toId(workspace._id),
           selectedPlan: workspace.selectedPlan || "basic",
-          enabledModuleIds: Array.isArray(workspace.enabledModuleIds)
-            ? workspace.enabledModuleIds
-            : [],
+          enabledModuleIds: effectiveWorkspaceEnabledModuleIds(workspace),
           modules: Array.isArray(workspace.modules) ? workspace.modules : [],
           moduleMap: buildWorkspaceModuleCatalog({
             selectedPlan: workspace.selectedPlan || "basic",
-            enabledModuleIds: Array.isArray(workspace.enabledModuleIds)
-              ? workspace.enabledModuleIds
-              : [],
+            enabledModuleIds: effectiveWorkspaceEnabledModuleIds(workspace),
             customDepartments: departments
               .filter((department) => isCustomDepartmentName(department.name))
               .map((department) => ({
@@ -1960,7 +1975,7 @@ export const toggleOrganizationMemberStatus = async (req, res, next) => {
 
     await member.save();
     if (member.isActive === false) {
-      await HostUser.findByIdAndUpdate(member.user, { refreshToken: "" }).exec();
+      await HostUser.findByIdAndUpdate(member.user, { refreshToken: "", refreshTokens: [] }).exec();
     }
 
     await ensureEmployeeProfileForMember({
@@ -3471,7 +3486,7 @@ export const removeOrganizationMemberWorkspaceAccess = async (req, res, next) =>
     // Force the user out of their current session — they may be logged into
     // the unit access that was just removed. They'll need to log in again,
     // at which point they land in whatever unit access remains.
-    await HostUser.findByIdAndUpdate(sourceMembership.user, { refreshToken: "" }).exec();
+    await HostUser.findByIdAndUpdate(sourceMembership.user, { refreshToken: "", refreshTokens: [] }).exec();
 
     await EmployeeProfile.updateOne(
       {

@@ -57,6 +57,8 @@ export const getMyCalendar = async (
         }).sort({ start: 1 }).lean().exec();
 
         const bookingEvents = bookings.filter((booking: any) => {
+            // Cancelled bookings must not appear as live calendar items.
+            if (String(booking.status || "").toLowerCase() === "cancelled") return false;
             const currentInvite = (booking.invites || []).find(
                 (invite: any) => String(invite.invitedUserId || "") === String(req.user),
             );

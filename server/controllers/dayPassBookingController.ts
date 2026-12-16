@@ -3,6 +3,7 @@ import { DayPassBooking } from "../models/DayPassBooking.js";
 import { Resource } from "../models/Resource.js";
 import { TenantCompany } from "../models/TenantCompany.js";
 import VisitorLog from "../models/VisitorLog.js";
+import Workspace from "../models/Workspace.js";
 
 // Same workspace resolution the rest of the controllers use — the JWT
 // middleware stamps the caller's active workspace membership on the request.
@@ -15,6 +16,7 @@ const workspaceIdFor = (req: any) => req.workspaceMembership?.workspace || "";
 // (no hourly slot); a pass covers the workspace's standard business day.
 
 const DEFAULT_PRICE_PER_DAY = 500;
+const DEFAULT_BUSINESS_HOURS = { start: "09:00", end: "22:00", is24Hours: false };
 // Half-Day Pass pricing — a fixed fraction of the day rate, not a negotiable
 // amount: the front desk toggles the pass type, the math stays server-side.
 const HALF_DAY_RATE_PERCENT = 0.6;
@@ -91,6 +93,20 @@ export const resolveDayPassAvailability = async (workspaceId: string, dateInput:
   const defaultResource = openDeskResources[0] || null;
   if (!defaultResource) return null;
 
+  // The full-day pass window mirrors the unit's business hours — the same
+  // hours the daily desk price is derived from.
+  const workspace = await Workspace.findById(workspaceId)
+    .select("preferences.businessHours")
+    .lean()
+    .exec();
+  const rawHours = (workspace as any)?.preferences?.businessHours;
+  const is24Hours = Boolean(rawHours?.is24Hours);
+  const businessHours = {
+    start: is24Hours ? "00:00" : (rawHours?.start || DEFAULT_BUSINESS_HOURS.start),
+    end: is24Hours ? "23:59" : (rawHours?.end || DEFAULT_BUSINESS_HOURS.end),
+    is24Hours,
+  };
+
   // 2. Desks locked long-term by active monthly TenantCompany members.
   const tenantCompanies = await TenantCompany.find({
     workspaceId,
@@ -127,6 +143,7 @@ export const resolveDayPassAvailability = async (workspaceId: string, dateInput:
     isSoldOut: availableCount <= 0,
     resourceId: defaultResource._id,
     resourceName: defaultResource.name || "Open Desk Area",
+    businessHours,
     pricePerDay:
       Number(defaultResource.pricePerDay) > 0
         ? Number(defaultResource.pricePerDay)
@@ -144,7 +161,10 @@ export const getDayPassAvailability = async (req: Request, res: Response, next: 
     }
     const availability = await resolveDayPassAvailability(workspaceId, req.query?.date || new Date());
     if (!availability) {
-      return res.status(404).json({
+      // No Open Desk configured is an expected empty state, not an error.
+      // Return 200 with zero availability so the dashboard shows empty stock
+      // instead of logging a 404 in the console.
+      return res.status(200).json({
         message: "No active Open Desk resource is configured for this workspace — add one before issuing day passes",
         totalCapacity: 0,
         tenantAssignedDesks: 0,
@@ -155,6 +175,7 @@ export const getDayPassAvailability = async (req: Request, res: Response, next: 
         isSoldOut: true,
         resourceId: null,
         resourceName: "Open Desk Area",
+        businessHours: DEFAULT_BUSINESS_HOURS,
         pricePerDay: 0,
       });
     }

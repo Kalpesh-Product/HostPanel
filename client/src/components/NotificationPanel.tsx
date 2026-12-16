@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { useState, useRef, useEffect, useCallback } from "react";
+import useAuth from "../hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -151,6 +152,7 @@ export function NotificationPanel({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const navigate = useNavigate();
+  const { auth } = useAuth();
 
   const stableOnClose = useCallback(() => {
     onClose?.();
@@ -222,7 +224,23 @@ export function NotificationPanel({
     stableOnClose();
 
     if (notification.targetUrl) {
-      navigate(notification.targetUrl);
+      const target = notification.targetUrl;
+      if (auth?.user?.tenantRole) {
+        const tenantPages = {
+          printout_request: "printouts",
+          meeting_room_booking: "booking-history",
+          ticket: "tickets",
+          rent: "rent-payments",
+        };
+        const legacyPage = target.includes("printout") ? "printouts"
+          : target.includes("ticket") ? "tickets"
+          : target.includes("meeting") || target.includes("booking") ? "booking-history"
+          : target.includes("rent") ? "rent-payments" : "";
+        const safeTarget = /^\/dashboard\/tenant(?:\/|$)/.test(target);
+        navigate(safeTarget ? target : `/dashboard/tenant${(tenantPages[notification.entityType] || legacyPage) ? "/" + (tenantPages[notification.entityType] || legacyPage) : ""}`);
+      } else {
+        navigate(target);
+      }
     }
   }
 

@@ -40,12 +40,12 @@ const CUSTOM_PAGE_TOURS: CustomTourRoute[] = [
   },
   {
     id: "custom-calendar-dashboard",
-    version: 1,
+    version: 2,
     title: "Calendar dashboard",
     description: "Your Calendar card opens this overview of everything scheduled in the workspace. This tour covers the schedule totals, the month view opened from here, and each breakdown below.",
     introSelector: '[data-tour="calendar-dashboard-banner"]',
     steps: [
-      { selector: '[data-tour="calendar-dashboard-stats"]', title: "Schedule totals", description: "Eight totals summarize the calendar items you can see: total schedule, today, the next seven days, invites awaiting your response, bookings, tasks, tickets, and collaborative items with attendees." },
+      { selector: '[data-tour="calendar-dashboard-stats"]', title: "Schedule totals", description: "Totals summarize the calendar items you can see: total schedule, today, the next seven days, invites awaiting your response, bookings, tickets, and collaborative items with attendees. The Tasks card shows only when the Tasks module is enabled for the workspace." },
       { selector: '[data-tour="calendar-dashboard-modules"]', title: "Open the monthly calendar", description: "The Calendar card opens the full month view, where events can be filtered, opened for their details, and created on any future date." },
       { selector: '[data-tour="calendar-dashboard-trend"]', title: "Schedule trend", description: "How many calendar items were recorded in each of the last six months, so a filling schedule is easy to spot." },
       { selector: '[data-tour="calendar-dashboard-event-mix"]', title: "Event mix", description: "The visible calendar items grouped by their source — bookings, tasks, tickets, leave, holidays, company events, and personal events." },
@@ -56,11 +56,12 @@ const CUSTOM_PAGE_TOURS: CustomTourRoute[] = [
   },
   {
     id: "custom-calendar",
-    version: 2,
+    version: 3,
     title: "Calendar",
     description: "The monthly calendar unifies bookings, tickets, tasks, leave, company events, holidays and the events you create. This tour covers the summary cards, navigation, filters, the month grid, and the upcoming list.",
     introSelector: '[data-tour="calendar-header"]',
     steps: [
+      { selector: '[data-tour="calendar-add-event"]', title: "Add event", description: "Add event opens the New Event form for today. You can also select any future day in the month grid to create an event for that day." },
       { selector: '[data-tour="calendar-summary"]', title: "Calendar summary", description: "Five cards count what is on the calendar — Holidays, Bookings, Tasks, Tickets and Events — for everything your access and the workspace plan include." },
       { selector: '[data-tour="calendar-month-nav"]', title: "Move between months", description: "Step through months with the arrows, or pick a month and year from the dropdowns. Today returns straight to the current month." },
       { selector: '[data-tour="calendar-search"]', title: "Search events", description: "Filter the visible events by title, description, location, room, department, status, priority, or the people involved." },

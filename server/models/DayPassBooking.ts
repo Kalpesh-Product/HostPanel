@@ -24,7 +24,7 @@ export interface IDayPassBooking extends Document {
     company: string;
 
     // Calendar date only — no hourly slot. Day passes cover the workspace's
-    // standard full-day business hours (09:00 AM – 07:00 PM) by definition.
+    // own business hours (see Workspace.preferences.businessHours).
     date: Date;
 
     passType: "Full-Day" | "Half-Day";
@@ -77,7 +77,7 @@ const dayPassBookingSchema = new Schema<IDayPassBooking>(
         },
 
         guestName: { type: String, required: true, trim: true, maxlength: 160 },
-        guestEmail: { type: String, required: true, lowercase: true, trim: true },
+        guestEmail: { type: String, default: "", lowercase: true, trim: true },
         guestPhone: { type: String, default: "", trim: true, maxlength: 40 },
         company: { type: String, default: "", trim: true, maxlength: 160 },
 

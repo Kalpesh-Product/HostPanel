@@ -254,15 +254,22 @@ export default function TechWorkspaceDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const showFinance =
+    !access.isLoading && access.hasModule("finance-management");
+  const showAttendance = !access.isLoading && access.hasModule("attendance");
 
   useEffect(() => {
+    if (access.isLoading) return;
+
     let cancelled = false;
     setLoading(true);
     setError("");
     Promise.allSettled([
       getWebsiteLeads({ limit: 250 }),
       axiosPrivate.get("/api/review", { params: { reviewScope: "website" } }),
-      getDepartmentFinanceData(DEFAULT_FISCAL_YEAR, "Technology"),
+      showFinance
+        ? getDepartmentFinanceData(DEFAULT_FISCAL_YEAR, "Technology")
+        : Promise.resolve(null),
     ]).then((results) => {
       if (cancelled) return;
       const get = (index: number) =>
@@ -285,7 +292,7 @@ export default function TechWorkspaceDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [refresh]);
+  }, [access.isLoading, refresh, showFinance]);
 
   const modules = useMemo(() => {
     if (access.isLoading) return [...MODULES];
@@ -387,7 +394,8 @@ export default function TechWorkspaceDashboardPage() {
       const item = new Date(now.getFullYear(), now.getMonth() - 11 + offset, 1);
       return {
         key: `${item.getFullYear()}-${item.getMonth()}`,
-        label: item.toLocaleDateString("en-IN", { month: "short" }),
+        // en-US gives "Sep"; en-IN prints "Sept" and breaks the axis alignment.
+        label: item.toLocaleDateString("en-US", { month: "short" }),
         value: 0,
       };
     });
@@ -445,6 +453,15 @@ export default function TechWorkspaceDashboardPage() {
     ...chartBase,
     xaxis: { categories: monthlyLeads.map((row) => row.label) },
     colors: ["#2563EB"],
+    yaxis: {
+      min: 0,
+      max: Math.max(
+        5,
+        Math.ceil(Math.max(0, ...monthlyLeads.map((row) => row.value)) / 5) * 5,
+      ),
+      tickAmount: 5,
+      decimalsInFloat: 0,
+    },
   };
   const share = (value: number, total: number) =>
     total ? Math.round((value / total) * 100) : 0;
@@ -512,15 +529,19 @@ export default function TechWorkspaceDashboardPage() {
       icon: Star,
       tone: "amber",
     },
-    {
-      label: "Actual spent",
-      value: money(budget.actual),
-      note: `${money(budget.remaining)} budget remaining`,
-      badge: "Technology",
-      progress: share(budget.actual, budget.projected),
-      icon: CircleGauge,
-      tone: "rose",
-    },
+    ...(showFinance
+      ? [
+          {
+            label: "Actual spent",
+            value: money(budget.actual),
+            note: `${money(budget.remaining)} budget remaining`,
+            badge: "Technology",
+            progress: share(budget.actual, budget.projected),
+            icon: CircleGauge,
+            tone: "rose" as const,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -566,10 +587,15 @@ export default function TechWorkspaceDashboardPage() {
               </h1>
               <p className="max-w-md text-[11px] font-pmedium leading-5 text-slate-500">
                 Live website delivery, digital lead conversion, review
-                moderation, and technology spending.
+                moderation{showFinance ? ", and technology spending" : ""}.
               </p>
               <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Website", "Leads", "Reviews", "Budget"].map((item) => (
+                {[
+                  "Website",
+                  "Leads",
+                  "Reviews",
+                  ...(showFinance ? ["Budget"] : []),
+                ].map((item) => (
                   <span
                     key={item}
                     className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
@@ -607,27 +633,34 @@ export default function TechWorkspaceDashboardPage() {
           </div>
         )}
         {!loading ? (
-          <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <TeamLiveStatusCard
-              department="tech"
-              viewAllRoute="/common-modules/attendance"
-            />
+          <section
+            data-tour="tech-dept-team-visitors"
+            className={`mb-6 grid grid-cols-1 gap-4 ${showAttendance ? "xl:grid-cols-2" : ""}`}
+          >
+            {showAttendance ? (
+              <TeamLiveStatusCard
+                department="tech"
+                viewAllRoute="/common-modules/attendance"
+              />
+            ) : null}
             <DepartmentVisitorsCard department="tech" title="Tech Visitors" />
           </section>
         ) : null}
 
         {!loading ? (
-          <section className="mb-6">
+          <section data-tour="tech-dept-overview" className="mb-6">
             <div className="mb-3">
               <h2 className="text-sm font-pmedium text-slate-900">
                 Tech operations overview
               </h2>
               <p className="mt-1 text-[10px] text-slate-500">
-                Website demand, customer feedback, and Technology budget
-                position.
+                Website demand and customer feedback
+                {showFinance ? ", with the Technology budget position" : ""}.
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <div
+              className={`grid grid-cols-1 gap-4 ${showFinance ? "xl:grid-cols-3" : "xl:grid-cols-2"}`}
+            >
               <Summary
                 title="Lead pipeline"
                 icon={<NotebookText size={18} />}
@@ -673,16 +706,21 @@ export default function TechWorkspaceDashboardPage() {
                   },
                 ]}
               />
-              <Summary
-                title="Technology budget"
-                icon={<CircleGauge size={18} />}
-                rows={[
-                  { label: "Projected budget", value: money(budget.projected) },
-                  { label: "Actual spent", value: money(budget.actual) },
-                  { label: "Remaining", value: money(budget.remaining) },
-                  { label: "Financial year", value: DEFAULT_FISCAL_YEAR },
-                ]}
-              />
+              {showFinance ? (
+                <Summary
+                  title="Technology budget"
+                  icon={<CircleGauge size={18} />}
+                  rows={[
+                    {
+                      label: "Projected budget",
+                      value: money(budget.projected),
+                    },
+                    { label: "Actual spent", value: money(budget.actual) },
+                    { label: "Remaining", value: money(budget.remaining) },
+                    { label: "Financial year", value: DEFAULT_FISCAL_YEAR },
+                  ]}
+                />
+              ) : null}
             </div>
           </section>
         ) : null}
@@ -726,258 +764,276 @@ export default function TechWorkspaceDashboardPage() {
 
         {!loading && !access.isLoading ? (
           <>
-            <div className="mb-4">
-              <Panel
-                title="Technology Budget: Projected vs Actual Spent"
-                subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plan for Technology.`}
-                action={
-                  <Link
-                    to="/extra-common-modules/finance-management"
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-[9px] uppercase tracking-[0.06em] text-slate-600 hover:text-blue-700"
-                  >
-                    Finance Management
-                  </Link>
-                }
-              >
-                {budget.rows.length ? (
+            {showFinance ? (
+              <div data-tour="tech-dept-budget" className="mb-4">
+                <Panel
+                  title="Technology Budget: Projected vs Actual Spent"
+                  subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plan for Technology.`}
+                  action={
+                    <Link
+                      to="/extra-common-modules/finance-management"
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-[9px] uppercase tracking-[0.06em] text-slate-600 hover:text-blue-700"
+                    >
+                      Finance Management
+                    </Link>
+                  }
+                >
+                  {budget.rows.length ? (
+                    <GroupedBarGraph
+                      options={budgetOptions}
+                      series={[
+                        {
+                          name: "Projected budget",
+                          data: budget.rows.map((row) => row.projected),
+                        },
+                        {
+                          name: "Actual spent",
+                          data: budget.rows.map((row) => row.actual),
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <Empty>
+                      No approved Technology monthly budget is available for{" "}
+                      {DEFAULT_FISCAL_YEAR}.
+                    </Empty>
+                  )}
+                </Panel>
+              </div>
+            ) : null}
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              <div data-tour="tech-dept-lead-trend">
+                <Panel
+                  title="Monthly Website Lead Trend"
+                  subtitle="Website enquiries captured during the last 12 calendar months."
+                >
                   <GroupedBarGraph
-                    options={budgetOptions}
+                    options={leadOptions}
                     series={[
                       {
-                        name: "Projected budget",
-                        data: budget.rows.map((row) => row.projected),
-                      },
-                      {
-                        name: "Actual spent",
-                        data: budget.rows.map((row) => row.actual),
+                        name: "Website leads",
+                        data: monthlyLeads.map((row) => row.value),
                       },
                     ]}
                   />
-                ) : (
-                  <Empty>
-                    No approved Technology monthly budget is available for{" "}
-                    {DEFAULT_FISCAL_YEAR}.
-                  </Empty>
-                )}
-              </Panel>
-            </div>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-              <Panel
-                title="Monthly Website Lead Trend"
-                subtitle="Website enquiries captured during the last 12 calendar months."
-              >
-                <GroupedBarGraph
-                  options={leadOptions}
-                  series={[
-                    {
-                      name: "Website leads",
-                      data: monthlyLeads.map((row) => row.value),
-                    },
-                  ]}
-                />
-              </Panel>
-              <Panel
-                title="Lead Pipeline Status"
-                subtitle="Website leads grouped by current workflow stage."
-              >
-                {leadStatuses.length ? (
-                  <InsightDonutChart
-                    centerLabel="Leads"
-                    labels={leadStatuses.map(([name]) => name)}
-                    series={leadStatuses.map(([, value]) => value)}
-                    colors={COLORS.slice(0, leadStatuses.length)}
-                    tooltipValue={leadStatuses.map(
-                      ([, value]) => `${value} leads`,
-                    )}
-                    wrapLabels
-                  />
-                ) : (
-                  <Empty>No website lead status data is available.</Empty>
-                )}
-              </Panel>
+                </Panel>
+              </div>
+              <div data-tour="tech-dept-lead-pipeline">
+                <Panel
+                  title="Lead Pipeline Status"
+                  subtitle="Website leads grouped by current workflow stage."
+                >
+                  {leadStatuses.length ? (
+                    <InsightDonutChart
+                      centerLabel="Leads"
+                      labels={leadStatuses.map(([name]) => name)}
+                      series={leadStatuses.map(([, value]) => value)}
+                      colors={COLORS.slice(0, leadStatuses.length)}
+                      tooltipValue={leadStatuses.map(
+                        ([, value]) => `${value} leads`,
+                      )}
+                      wrapLabels
+                    />
+                  ) : (
+                    <Empty>No website lead status data is available.</Empty>
+                  )}
+                </Panel>
+              </div>
             </div>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <Panel
-                title="Website Review Status"
-                subtitle="Customer reviews grouped by moderation state."
-              >
-                {reviewStatuses.length ? (
-                  <InsightDonutChart
-                    centerLabel="Reviews"
-                    labels={reviewStatuses.map(([name]) => name)}
-                    series={reviewStatuses.map(([, value]) => value)}
-                    colors={COLORS.slice(0, reviewStatuses.length)}
-                    tooltipValue={reviewStatuses.map(
-                      ([, value]) => `${value} reviews`,
-                    )}
-                    wrapLabels
-                  />
-                ) : (
-                  <Empty>No website review data is available.</Empty>
-                )}
-              </Panel>
-              <Panel
-                title="Digital Operations Snapshot"
-                subtitle="Immediate operating signals for the Tech team."
-              >
-                <div className="divide-y divide-slate-100">
-                  {[
-                    {
-                      icon: Globe2,
-                      name: "Active digital modules",
-                      value: modules.length,
-                      style: "bg-blue-50 text-blue-700",
-                    },
-                    {
-                      icon: Target,
-                      name: "Lead conversion rate",
-                      value: `${stats.conversion}%`,
-                      style: "bg-emerald-50 text-emerald-700",
-                    },
-                    {
-                      icon: Eye,
-                      name: "Reviews awaiting moderation",
-                      value: stats.pendingReviews,
-                      style: "bg-amber-50 text-amber-700",
-                    },
-                    {
-                      icon: CircleGauge,
-                      name: "Technology budget remaining",
-                      value: money(budget.remaining),
-                      style: "bg-violet-50 text-violet-700",
-                    },
-                  ].map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <div
-                        key={item.name}
-                        className="flex items-center justify-between gap-4 py-3.5"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${item.style}`}
-                          >
-                            <Icon size={16} />
-                          </span>
-                          <span className="truncate text-[11px] text-slate-600">
-                            {item.name}
+              <div data-tour="tech-dept-review-status">
+                <Panel
+                  title="Website Review Status"
+                  subtitle="Customer reviews grouped by moderation state."
+                >
+                  {reviewStatuses.length ? (
+                    <InsightDonutChart
+                      centerLabel="Reviews"
+                      labels={reviewStatuses.map(([name]) => name)}
+                      series={reviewStatuses.map(([, value]) => value)}
+                      colors={COLORS.slice(0, reviewStatuses.length)}
+                      tooltipValue={reviewStatuses.map(
+                        ([, value]) => `${value} reviews`,
+                      )}
+                      wrapLabels
+                    />
+                  ) : (
+                    <Empty>No website review data is available.</Empty>
+                  )}
+                </Panel>
+              </div>
+              <div data-tour="tech-dept-snapshot">
+                <Panel
+                  title="Digital Operations Snapshot"
+                  subtitle="Immediate operating signals for the Tech team."
+                >
+                  <div className="divide-y divide-slate-100">
+                    {[
+                      {
+                        icon: Globe2,
+                        name: "Active digital modules",
+                        value: modules.length,
+                        style: "bg-blue-50 text-blue-700",
+                      },
+                      {
+                        icon: Target,
+                        name: "Lead conversion rate",
+                        value: `${stats.conversion}%`,
+                        style: "bg-emerald-50 text-emerald-700",
+                      },
+                      {
+                        icon: Eye,
+                        name: "Reviews awaiting moderation",
+                        value: stats.pendingReviews,
+                        style: "bg-amber-50 text-amber-700",
+                      },
+                      ...(showFinance
+                        ? [
+                            {
+                              icon: CircleGauge,
+                              name: "Technology budget remaining",
+                              value: money(budget.remaining),
+                              style: "bg-violet-50 text-violet-700",
+                            },
+                          ]
+                        : []),
+                    ].map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <div
+                          key={item.name}
+                          className="flex items-center justify-between gap-4 py-3.5"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${item.style}`}
+                            >
+                              <Icon size={16} />
+                            </span>
+                            <span className="truncate text-[11px] text-slate-600">
+                              {item.name}
+                            </span>
+                          </div>
+                          <span className="text-[14px] text-slate-900">
+                            {item.value}
                           </span>
                         </div>
-                        <span className="text-[14px] text-slate-900">
-                          {item.value}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </Panel>
+                      );
+                    })}
+                  </div>
+                </Panel>
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <Panel
-                title="Recent Website Leads"
-                subtitle="Latest enquiries and their current follow-up state."
-                bodyClassName=""
-              >
-                <RecordsTable
-                  rows={recentLeads}
-                  empty="No website leads are available yet."
-                  columns={[
-                    {
-                      label: "Lead",
-                      width: "32%",
-                      render: (row) => (
-                        <div className="min-w-0">
-                          <p className="truncate text-slate-900">
-                            {row.name ||
-                              row.fullName ||
-                              row.customerName ||
-                              "Unnamed lead"}
-                          </p>
-                          <p className="truncate text-[9px] text-slate-400">
-                            {row.email || row.phone || "No contact"}
-                          </p>
-                        </div>
-                      ),
-                    },
-                    {
-                      label: "Source",
-                      width: "22%",
-                      render: (row) =>
-                        title(
-                          row.source || row.sourceType || row.formName,
-                          "Website",
+              <div data-tour="tech-dept-recent-leads">
+                <Panel
+                  title="Recent Website Leads"
+                  subtitle="Latest enquiries and their current follow-up state."
+                  bodyClassName=""
+                >
+                  <RecordsTable
+                    rows={recentLeads}
+                    empty="No website leads are available yet."
+                    columns={[
+                      {
+                        label: "Lead",
+                        width: "32%",
+                        render: (row) => (
+                          <div className="min-w-0">
+                            <p className="truncate text-slate-900">
+                              {row.name ||
+                                row.fullName ||
+                                row.customerName ||
+                                "Unnamed lead"}
+                            </p>
+                            <p className="truncate text-[9px] text-slate-400">
+                              {row.email || row.phone || "No contact"}
+                            </p>
+                          </div>
                         ),
-                    },
-                    {
-                      label: "Received",
-                      width: "23%",
-                      render: (row) =>
-                        date(row.createdAt || row.submittedAt || row.date),
-                    },
-                    {
-                      label: "Status",
-                      width: "23%",
-                      render: (row) => (
-                        <span
-                          className={`inline-flex max-w-full truncate rounded-full px-2 py-1 text-[9px] ${tone(leadStatus(row))}`}
-                        >
-                          {title(leadStatus(row))}
-                        </span>
-                      ),
-                    },
-                  ]}
-                />
-              </Panel>
-              <Panel
-                title="Recent Website Reviews"
-                subtitle="Latest feedback submitted for moderation or publishing."
-                bodyClassName=""
-              >
-                <RecordsTable
-                  rows={recentReviews}
-                  empty="No website reviews are available yet."
-                  columns={[
-                    {
-                      label: "Reviewer",
-                      width: "30%",
-                      render: (row) => (
-                        <div className="min-w-0">
-                          <p className="truncate text-slate-900">
-                            {row.name || row.customerName || "Anonymous"}
-                          </p>
-                          <p className="truncate text-[9px] text-slate-400">
-                            {row.email || "Website review"}
-                          </p>
-                        </div>
-                      ),
-                    },
-                    {
-                      label: "Rating",
-                      width: "18%",
-                      render: (row) =>
-                        row.rating || row.stars
-                          ? `${number(row.rating || row.stars)} / 5`
-                          : "—",
-                    },
-                    {
-                      label: "Received",
-                      width: "27%",
-                      render: (row) => date(row.createdAt || row.date),
-                    },
-                    {
-                      label: "Status",
-                      width: "25%",
-                      render: (row) => (
-                        <span
-                          className={`inline-flex max-w-full truncate rounded-full px-2 py-1 text-[9px] ${tone(reviewStatus(row))}`}
-                        >
-                          {title(reviewStatus(row))}
-                        </span>
-                      ),
-                    },
-                  ]}
-                />
-              </Panel>
+                      },
+                      {
+                        label: "Source",
+                        width: "22%",
+                        render: (row) =>
+                          title(
+                            row.source || row.sourceType || row.formName,
+                            "Website",
+                          ),
+                      },
+                      {
+                        label: "Received",
+                        width: "23%",
+                        render: (row) =>
+                          date(row.createdAt || row.submittedAt || row.date),
+                      },
+                      {
+                        label: "Status",
+                        width: "23%",
+                        render: (row) => (
+                          <span
+                            className={`inline-flex max-w-full truncate rounded-full px-2 py-1 text-[9px] ${tone(leadStatus(row))}`}
+                          >
+                            {title(leadStatus(row))}
+                          </span>
+                        ),
+                      },
+                    ]}
+                  />
+                </Panel>
+              </div>
+              <div data-tour="tech-dept-recent-reviews">
+                <Panel
+                  title="Recent Website Reviews"
+                  subtitle="Latest feedback submitted for moderation or publishing."
+                  bodyClassName=""
+                >
+                  <RecordsTable
+                    rows={recentReviews}
+                    empty="No website reviews are available yet."
+                    columns={[
+                      {
+                        label: "Reviewer",
+                        width: "30%",
+                        render: (row) => (
+                          <div className="min-w-0">
+                            <p className="truncate text-slate-900">
+                              {row.name || row.customerName || "Anonymous"}
+                            </p>
+                            <p className="truncate text-[9px] text-slate-400">
+                              {row.email || "Website review"}
+                            </p>
+                          </div>
+                        ),
+                      },
+                      {
+                        label: "Rating",
+                        width: "18%",
+                        render: (row) =>
+                          row.rating || row.stars
+                            ? `${number(row.rating || row.stars)} / 5`
+                            : "—",
+                      },
+                      {
+                        label: "Received",
+                        width: "27%",
+                        render: (row) => date(row.createdAt || row.date),
+                      },
+                      {
+                        label: "Status",
+                        width: "25%",
+                        render: (row) => (
+                          <span
+                            className={`inline-flex max-w-full truncate rounded-full px-2 py-1 text-[9px] ${tone(reviewStatus(row))}`}
+                          >
+                            {title(reviewStatus(row))}
+                          </span>
+                        ),
+                      },
+                    ]}
+                  />
+                </Panel>
+              </div>
             </div>
           </>
         ) : null}

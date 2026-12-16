@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Search, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
+import ListSearchInput from "./ListSearchInput";
 
 export type DataColumn<Row> = {
   key: string;
@@ -35,6 +36,7 @@ const DataTable = <Row,>({
   paginate = !compact,
   pageSize: initialPageSize = 8,
   tableTourId,
+  rowActionsTourId,
   stickyFirstColumn = false,
 }: {
   columns: DataColumn<Row>[];
@@ -58,6 +60,8 @@ const DataTable = <Row,>({
   pageSize?: number;
   /** Optional data-tour hook placed on the <table> element itself. */
   tableTourId?: string;
+  /** Optional guide target on the actions cell of each visible record. */
+  rowActionsTourId?: string;
   /** Keeps the row identifier visible while wide tables scroll horizontally. */
   stickyFirstColumn?: boolean;
 }) => {
@@ -98,17 +102,12 @@ const DataTable = <Row,>({
       {onSearchChange || filters || toolbarActions ? (
         <div className="flex flex-col items-stretch gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:p-4 lg:p-5">
           {onSearchChange ? (
-            <div className="relative min-w-[180px] flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input
-                type="search"
-                value={searchValue || ""}
-                onChange={(event) => onSearchChange(event.target.value)}
-                data-tour={searchTourId}
-                placeholder={searchPlaceholder}
-                className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none placeholder:text-slate-400 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-              />
-            </div>
+            <ListSearchInput
+              value={searchValue ?? ""}
+              onChange={onSearchChange}
+              placeholder={searchPlaceholder}
+              tourId={searchTourId}
+            />
           ) : (
             <div className="flex-1" />
           )}
@@ -173,6 +172,7 @@ const DataTable = <Row,>({
                   ))}
                   {actions ? (
                     <td
+                      data-tour={rowActionsTourId}
                       className="sticky right-0 z-10 border-l border-slate-100 bg-white px-5 py-4 text-center shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.25)] group-hover:bg-slate-50"
                       onClick={onRowClick ? (event) => event.stopPropagation() : undefined}
                     >

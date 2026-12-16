@@ -10,6 +10,7 @@ import { WalletCards } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import GroupedBarGraph from "@/components/graphs/GroupedBarGraph";
 import { DEFAULT_FISCAL_YEAR } from "@/features/finance/utils/fiscalYear";
+import useDashboardAccess from "@/hooks/useDashboardAccess";
 import { getDepartmentFinanceData } from "@/services/finance";
 import { ActivityPanel, EmptyState } from "./DashboardShared";
 
@@ -48,8 +49,16 @@ export default function DepartmentBudgetPanel({
   const [finance, setFinance] = useState<Record<string, any> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
+  // Finance Management isn't on every plan (e.g. Professional) — skip the
+  // panel entirely rather than show a budget chart that will always be empty.
+  const { hasModule } = useDashboardAccess();
+  const financeEnabled = hasModule("finance-management");
 
   useEffect(() => {
+    if (!financeEnabled) {
+      setIsLoading(false);
+      return;
+    }
     let isMounted = true;
     setIsLoading(true);
     setFinance(null);
@@ -69,7 +78,7 @@ export default function DepartmentBudgetPanel({
     return () => {
       isMounted = false;
     };
-  }, [department]);
+  }, [department, financeEnabled]);
 
   const budget = useMemo(() => {
     const rows: BudgetRow[] = list(finance?.monthlyPlan).map((month, index) => {
@@ -127,6 +136,8 @@ export default function DepartmentBudgetPanel({
     ],
     [budget.rows],
   );
+
+  if (!financeEnabled) return null;
 
   return (
     <ActivityPanel

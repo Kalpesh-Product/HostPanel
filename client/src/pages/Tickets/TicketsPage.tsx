@@ -7,6 +7,7 @@ import {
   Download, Loader2, UserPlus, Save, Pencil, Trash2, Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import useWorkspaceDateFormat from '../../hooks/useWorkspaceDateFormat';
 import PageShell from '../../components/page/PageShell';
 import ModuleHeader from '../../components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard } from '../../components/page/MetricCardGrid';
@@ -376,6 +377,7 @@ function formatLocalInputDate(value) {
 }
 
 export function TicketsPage() {
+  const formatDate = useWorkspaceDateFormat();
   const [isInitialLoading, setIsInitialLoading] = useState(false);
   const location = useLocation();
 
@@ -833,6 +835,13 @@ export function TicketsPage() {
   const [showIssuePicker, setShowIssuePicker] = useState(false);
   const [attachmentFiles, setAttachmentFiles] = useState<File[]>([]);
   const [attachmentError, setAttachmentError] = useState('');
+  const [createFormError, setCreateFormError] = useState('');
+  const [createFormErrors, setCreateFormErrors] = useState({
+    department: false,
+    assetId: false,
+    title: false,
+    description: false,
+  });
 
   function resetCreateForm() {
     setTicketForm(initialForm);
@@ -843,6 +852,13 @@ export function TicketsPage() {
     setIsCustomIssue(false);
     setCustomIssueTitle('');
     setShowIssuePicker(false);
+    setCreateFormError('');
+    setCreateFormErrors({
+      department: false,
+      assetId: false,
+      title: false,
+      description: false,
+    });
   }
 
   const draftStorageKey = useMemo(getTicketDraftKey, []);
@@ -1429,11 +1445,7 @@ export function TicketsPage() {
       return '-';
     }
 
-    return date.toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
+    return formatDate(date, '-');
   }
 
   function formatUpdatedLabel(value) {
@@ -1593,6 +1605,8 @@ export function TicketsPage() {
     // Selecting an issue closes the dropdown, leaving just the title visible.
     // The user adds the detailed description below.
     setShowIssuePicker(false);
+    setCreateFormError('');
+    setCreateFormErrors((current) => ({ ...current, title: false }));
     setTicketForm((current) => ({
       ...current,
       title: issue.title || current.title,
@@ -1605,6 +1619,8 @@ export function TicketsPage() {
     setSelectedIssueId('');
     setIsCustomIssue(true);
     setShowIssuePicker(true);
+    setCreateFormError('');
+    setCreateFormErrors((current) => ({ ...current, title: false }));
   }
 
   function selectSavedOrContinue() {
@@ -2117,31 +2133,36 @@ export function TicketsPage() {
   const handleCreateTicket = async (e) => {
     e.preventDefault();
 
-    if (!ticketForm.department) {
-      setErrorMessage('Please choose a target department.');
-      return;
-    }
-
     const requiresAssetSnapshot = requiresAssetSnapshotDepartment(ticketForm.department);
     const selectedAsset = requiresAssetSnapshot
       ? assetOptions.find((asset) => String(asset.recordId || asset.id || asset.assetCode || '') === String(ticketForm.assetId || '')) || null
       : null;
-    if (requiresAssetSnapshot && !selectedAsset) {
-      setErrorMessage('Please select an asset for this ticket.');
-      return;
-    }
 
-    if (!ticketForm.title.trim()) {
-      setErrorMessage('Please choose or enter an issue.');
-      return;
-    }
-    if (!ticketForm.description.trim()) {
-      setErrorMessage('Please add an issue description.');
+    const nextFormErrors = {
+      department: !ticketForm.department,
+      assetId: requiresAssetSnapshot && !selectedAsset,
+      title: !ticketForm.title.trim(),
+      description: !ticketForm.description.trim(),
+    };
+    const firstError = nextFormErrors.department
+      ? 'Please choose a target department.'
+      : nextFormErrors.assetId
+        ? 'Please select an asset for this ticket.'
+        : nextFormErrors.title
+          ? 'Please choose or enter an issue.'
+          : nextFormErrors.description
+            ? 'Please add an issue description.'
+            : '';
+
+    setCreateFormErrors(nextFormErrors);
+    setCreateFormError(firstError);
+    if (firstError) {
       return;
     }
 
     setIsSaving(true);
     setErrorMessage('');
+    setCreateFormError('');
 
     // If a custom issue was typed, persist it into the catalog (best effort —
     // the ticket still gets created even if saving the issue fails).
@@ -2198,8 +2219,9 @@ export function TicketsPage() {
       setIsCreateModalOpen(false);
       clearDraft();
       resetCreateForm();
+      toast.success('Ticket raised successfully.');
     } catch (error) {
-      setErrorMessage(error?.response?.data?.message || 'Unable to create the ticket. Please try again.');
+      setCreateFormError(error?.response?.data?.message || 'Unable to create the ticket. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -2796,22 +2818,28 @@ export function TicketsPage() {
         {/* MODAL 1: RAISE NEW TICKET */}
         {/* ======================================================= */}
         {isCreateModalOpen && (
-          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+          <div role="dialog" aria-modal="true" aria-labelledby="tickets-raise-title" className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
             <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-2xl h-[92vh] sm:h-auto sm:max-h-[95vh] rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
               <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 sm:hidden shrink-0"></div>
 
               <div className="p-5 sm:p-6 md:p-8 bg-white border-b border-slate-100 flex justify-between items-center shrink-0">
                 <div>
-                  <h2 className="text-xl sm:text-2xl font-pmedium text-primary flex items-center gap-2">
+                  <h2 id="tickets-raise-title" className="text-xl sm:text-2xl font-pmedium text-primary flex items-center gap-2">
                    
                     Raise a Ticket
                   </h2>
                   <p className="text-[10px] sm:text-[11px] font-pmedium text-slate-500 uppercase tracking-widest mt-2">Request technical or facility assistance</p>
                 </div>
-                <button onClick={() => { setIsCreateModalOpen(false); resetCreateForm(); }} className="w-10 h-10 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full flex items-center justify-center text-slate-500 hover:text-red-500 transition-all shadow-sm"><X size={18} strokeWidth={2.5} /></button>
+                <button aria-label="Close" onClick={() => { setIsCreateModalOpen(false); resetCreateForm(); }} className="w-10 h-10 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full flex items-center justify-center text-slate-500 hover:text-red-500 transition-all shadow-sm"><X size={18} strokeWidth={2.5} /></button>
               </div>
 
-              <form onSubmit={handleCreateTicket} className="p-3 sm:p-4 overflow-y-auto flex-1 space-y-4 [&::-webkit-scrollbar]:hidden bg-slate-50/30">
+              <form noValidate onSubmit={handleCreateTicket} className="p-3 sm:p-4 overflow-y-auto flex-1 space-y-4 [&::-webkit-scrollbar]:hidden bg-slate-50/30">
+                {createFormError ? (
+                  <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-[11px] font-pmedium text-red-700">
+                    <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                    <span>{createFormError}</span>
+                  </div>
+                ) : null}
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
                   <h4 className="flex items-center gap-2.5 border-b border-slate-200/80 pb-2">
                     <span className="p-1.5 rounded-lg bg-blue-100 text-blue-700 shrink-0"><Building2 size={16} /></span>
@@ -2819,7 +2847,7 @@ export function TicketsPage() {
                   </h4>
                   <div className="flex flex-col gap-1">
                     <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Target Department <span className="text-red-400">*</span></label>
-                    <select required className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer" value={ticketForm.department} onChange={e => {
+                    <select aria-invalid={createFormErrors.department} required className={`w-full px-3 py-2 bg-white border rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer ${createFormErrors.department ? 'border-red-400 ring-2 ring-red-100' : 'border-slate-200/60'}`} value={ticketForm.department} onChange={e => {
                       const nextDepartment = e.target.value;
 
                       setTicketForm({
@@ -2834,6 +2862,8 @@ export function TicketsPage() {
                       setIsCustomIssue(false);
                       setCustomIssueTitle('');
                       setShowIssuePicker(Boolean(nextDepartment));
+                      setCreateFormError('');
+                      setCreateFormErrors((current) => ({ ...current, department: false, assetId: false, title: false }));
                     }}>
                       <option value="">Select Dept</option>
                       {ticketCreateDepartments.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
@@ -2844,7 +2874,8 @@ export function TicketsPage() {
                       <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Related Asset <span className="text-red-400">*</span></label>
                       <select
                         required
-                        className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer"
+                        aria-invalid={createFormErrors.assetId}
+                        className={`w-full px-3 py-2 bg-white border rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] cursor-pointer ${createFormErrors.assetId ? 'border-red-400 ring-2 ring-red-100' : 'border-slate-200/60'}`}
                         value={ticketForm.assetId}
                         onChange={(e) => {
                           const nextAssetId = e.target.value;
@@ -2852,6 +2883,8 @@ export function TicketsPage() {
                             ...ticketForm,
                             assetId: nextAssetId,
                           });
+                          setCreateFormError('');
+                          setCreateFormErrors((current) => ({ ...current, assetId: false }));
                         }}
                       >
                         <option value="">Select Asset</option>
@@ -2898,7 +2931,7 @@ export function TicketsPage() {
                           </button>
                         </div>
                       ) : (
-                        <div className="rounded-2xl border border-blue-100 bg-white shadow-sm overflow-hidden">
+                        <div className={`rounded-2xl border bg-white shadow-sm overflow-hidden ${createFormErrors.title ? 'border-red-400 ring-2 ring-red-100' : 'border-blue-100'}`}>
                           <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 bg-blue-50/40">
                             <div>
                               <p className="text-[10px] font-pmedium text-blue-700 uppercase tracking-widest">
@@ -2929,6 +2962,8 @@ export function TicketsPage() {
                                   onChange={(e) => {
                                     setCustomIssueTitle(e.target.value);
                                     setTicketForm({ ...ticketForm, title: e.target.value });
+                                    setCreateFormError('');
+                                    setCreateFormErrors((current) => ({ ...current, title: false }));
                                   }}
                                 />
                                 <p className="text-[10px] font-medium text-slate-400 mt-1.5">This issue will be saved for future tickets in {ticketForm.department}.</p>
@@ -2999,7 +3034,11 @@ export function TicketsPage() {
 
                 <div className="flex flex-col gap-1">
                   <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Detailed Description</label>
-                  <textarea required rows={4} placeholder="Provide issue details..." className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] resize-none placeholder:text-slate-500" value={ticketForm.description} onChange={e => setTicketForm({ ...ticketForm, description: e.target.value })} />
+                  <textarea aria-invalid={createFormErrors.description} required rows={4} placeholder="Provide issue details..." className={`w-full px-3 py-2 bg-white border rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] resize-none placeholder:text-slate-500 ${createFormErrors.description ? 'border-red-400 ring-2 ring-red-100' : 'border-slate-200/60'}`} value={ticketForm.description} onChange={e => {
+                    setTicketForm({ ...ticketForm, description: e.target.value });
+                    setCreateFormError('');
+                    setCreateFormErrors((current) => ({ ...current, description: false }));
+                  }} />
                 </div>
                 </div>
 
@@ -3032,7 +3071,7 @@ export function TicketsPage() {
         {/* MODAL 2: VIEW & UPDATE TICKET */}
         {/* ======================================================= */}
         {viewingTicket && (
-          <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
+          <div role="dialog" aria-modal="true" aria-labelledby="tickets-view-title" className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
             <div
               className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
               onClick={(e) => e.stopPropagation()}
@@ -3044,7 +3083,7 @@ export function TicketsPage() {
                     <AlertCircle size={18} />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-base lg:text-lg font-pmedium tracking-tight text-slate-800 truncate">{viewingTicket.title}</h2>
+                    <h2 id="tickets-view-title" className="text-base lg:text-lg font-pmedium tracking-tight text-slate-800 truncate">{viewingTicket.title}</h2>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <span className="font-pmedium text-[10px] text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">{viewingTicket.id}</span>
                       {getPriorityBadge(viewingTicket.priority)}
@@ -3052,7 +3091,7 @@ export function TicketsPage() {
                     </div>
                   </div>
                 </div>
-                <button onClick={() => { setViewingTicket(null); setShowResolvePrompt(false); }} className="w-8 h-8 bg-white border border-slate-200 rounded-xl flex items-center justify-center text-slate-400 shadow-sm hover:text-slate-700 hover:bg-slate-50 transition-colors shrink-0"><X size={16} /></button>
+                <button aria-label="Close" onClick={() => { setViewingTicket(null); setShowResolvePrompt(false); }} className="w-8 h-8 bg-white border border-slate-200 rounded-xl flex items-center justify-center text-slate-400 shadow-sm hover:text-slate-700 hover:bg-slate-50 transition-colors shrink-0"><X size={16} /></button>
               </div>
 
               <div className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1 bg-white">

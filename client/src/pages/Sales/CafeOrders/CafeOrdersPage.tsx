@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Armchair,
@@ -432,7 +432,15 @@ function LiveTablesTab({
               <Loader2 size={16} className="animate-spin" /> Loading tables...
             </div>
           ) : tables.length === 0 ? (
-            <p className="p-10 text-center text-sm font-pmedium text-slate-400">No tables yet. Add tables in Cafe Management first.</p>
+            <div className="flex flex-col items-center gap-3 p-10 text-center">
+              <p className="text-sm font-pmedium text-slate-400">No tables yet. Add tables in Cafe Management first.</p>
+              <Link
+                to="/key-apps/cafe-management/tables-menu"
+                className="inline-flex h-10 items-center rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white transition hover:bg-blue-700"
+              >
+                Open Cafe Management
+              </Link>
+            </div>
           ) : filtered.length === 0 ? (
             <p className="p-10 text-center text-sm font-pmedium text-slate-400">No tables match these filters.</p>
           ) : (
@@ -770,6 +778,8 @@ function OrderDialog({
     if (!order) return;
     const numericDiscount = Number(discountValue || 0);
     if (!Number.isFinite(numericDiscount) || numericDiscount < 0) return toast.error("Enter a valid discount.");
+    if (discountType === "percentage" && numericDiscount > 100) return toast.error("Percentage discount cannot exceed 100%.");
+    if (discountType === "fixed" && numericDiscount > (order.subtotal || 0)) return toast.error("Discount cannot be more than the subtotal.");
     const printWindow = window.open("", "_blank", "width=420,height=720");
     setBusy(true);
     try {
@@ -795,10 +805,11 @@ function OrderDialog({
     }
   };
 
+  const safeDiscountValue = Math.max(0, Number(discountValue || 0) || 0);
   const previewDiscount = discountType === "percentage"
-    ? Math.min(order?.subtotal || 0, (order?.subtotal || 0) * Math.min(100, Number(discountValue || 0)) / 100)
+    ? Math.min(order?.subtotal || 0, (order?.subtotal || 0) * Math.min(100, safeDiscountValue) / 100)
     : discountType === "fixed"
-      ? Math.min(order?.subtotal || 0, Number(discountValue || 0))
+      ? Math.min(order?.subtotal || 0, safeDiscountValue)
       : 0;
   const previewTax = Math.max(0, (order?.subtotal || 0) - previewDiscount) * (order?.taxPercent || 0) / 100;
   const previewAdvanceDeduction = Math.min(order?.advanceDeduction || 0, Math.max(0, (order?.subtotal || 0) - previewDiscount) + previewTax);
@@ -1159,7 +1170,7 @@ function OrderDialog({
                 </div>
                 <div>
                   <label className={LABEL}>{discountType === "percentage" ? "Discount percentage" : "Discount amount"}</label>
-                  <input className={FIELD} type="number" min="0" max={discountType === "percentage" ? 100 : undefined} disabled={discountType === "none"} value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} />
+                  <input className={FIELD} type="number" min="0" max={discountType === "percentage" ? 100 : undefined} disabled={discountType === "none"} value={discountValue} onChange={(event) => setDiscountValue(Number(event.target.value) < 0 ? "0" : event.target.value)} />
                 </div>
                 <div>
                   <label className={LABEL}>Payment method</label>

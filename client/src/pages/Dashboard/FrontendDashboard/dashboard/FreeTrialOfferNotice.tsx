@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowRight, Gift, Sparkles, Zap } from "lucide-react";
 import useAxiosPrivate from "../../../../hooks/useAxiosPrivate";
+import StartTrialConfirmModal from "../../../../components/StartTrialConfirmModal";
 
 type FreeTrialOfferNoticeProps = {
   onUpgradeClick: () => void;
@@ -17,6 +18,7 @@ const FreeTrialOfferNotice = ({
 }: FreeTrialOfferNoticeProps) => {
   const axiosPrivate = useAxiosPrivate();
   const [isStarting, setIsStarting] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
   const { data: offer } = useQuery({
     queryKey: ["dashboard-free-trial-offer"],
@@ -134,7 +136,7 @@ const FreeTrialOfferNotice = ({
               </button>
               <button
                 type="button"
-                onClick={handleStartTrial}
+                onClick={() => setIsConfirmOpen(true)}
                 disabled={isStarting}
                 className="group inline-flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-lg transition hover:bg-blue-50 disabled:opacity-60"
               >
@@ -146,6 +148,14 @@ const FreeTrialOfferNotice = ({
               </button>
             </div>
           </div>
+
+          <StartTrialConfirmModal
+            open={isConfirmOpen}
+            durationDays={days}
+            isStarting={isStarting}
+            onConfirm={handleStartTrial}
+            onLater={() => !isStarting && setIsConfirmOpen(false)}
+          />
         </div>
       ) : (
         <button

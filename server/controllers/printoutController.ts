@@ -146,6 +146,24 @@ const notifyAdministrationOfNewRequest = async (
     }
 };
 
+const MAX_PRINTOUT_COPIES = 999;
+
+// Turn raw Mongoose validation text (for example "PrintoutRequest validation
+// failed: copies: Path `copies` (99999) is more than maximum allowed value
+// (999)") into a message a person can read.
+const friendlyPrintoutError = (error: any): string => {
+    const name = String(error?.name || "");
+    const raw = String(error?.message || "");
+    if (name === "ValidationError" || /validation failed/i.test(raw)) {
+        const copiesError = error?.errors?.copies;
+        if (copiesError || /copies/i.test(raw)) {
+            return `Copies must be between 1 and ${MAX_PRINTOUT_COPIES}.`;
+        }
+        return "Some request details are not valid. Please check the form and try again.";
+    }
+    return raw || "Failed to submit printout request";
+};
+
 export const createPrintoutRequest = async (req: Request, res: Response): Promise<void> => {
     try {
         const ownerId = (req as any).user;
@@ -161,6 +179,15 @@ export const createPrintoutRequest = async (req: Request, res: Response): Promis
 
         if (!req.body?.title || !String(req.body.title).trim()) {
             res.status(400).json({ success: false, message: "A document title/description is required" });
+            return;
+        }
+
+        const requestedCopies = Math.trunc(Number(req.body?.copies ?? 1));
+        if (Number.isFinite(requestedCopies) && (requestedCopies < 1 || requestedCopies > MAX_PRINTOUT_COPIES)) {
+            res.status(400).json({
+                success: false,
+                message: `Copies must be between 1 and ${MAX_PRINTOUT_COPIES}.`,
+            });
             return;
         }
 
@@ -254,7 +281,7 @@ export const createPrintoutRequest = async (req: Request, res: Response): Promis
             data: savedRequest,
         });
     } catch (error: any) {
-        res.status(400).json({ success: false, message: error.message || "Failed to submit printout request" });
+        res.status(400).json({ success: false, message: friendlyPrintoutError(error) });
     }
 };
 
@@ -349,10 +376,21 @@ export const updatePrintoutRequest = async (req: Request, res: Response): Promis
             return;
         }
 
+        if (requestedEdits.includes("copies")) {
+            const requestedCopies = Math.trunc(Number(req.body?.copies ?? 1));
+            if (!Number.isFinite(requestedCopies) || requestedCopies < 1 || requestedCopies > MAX_PRINTOUT_COPIES) {
+                res.status(400).json({
+                    success: false,
+                    message: `Copies must be between 1 and ${MAX_PRINTOUT_COPIES}.`,
+                });
+                return;
+            }
+        }
+
         for (const field of requestedEdits) {
             if (field === "title") updateSet.title = String(req.body.title || "").trim();
             else if (field === "notes") updateSet.notes = String(req.body.notes || "").trim();
-            else if (field === "copies") updateSet.copies = Math.max(1, Number(req.body.copies) || 1);
+            else if (field === "copies") updateSet.copies = Math.min(MAX_PRINTOUT_COPIES, Math.max(1, Math.trunc(Number(req.body.copies) || 1)));
             else if (field === "colorMode") updateSet.colorMode = req.body.colorMode === "Color" ? "Color" : "Black & White";
             else if (field === "paperSize") updateSet.paperSize = String(req.body.paperSize || "A4").trim() || "A4";
             else if (field === "doubleSided") updateSet.doubleSided = Boolean(req.body.doubleSided === true || req.body.doubleSided === "true");
@@ -430,6 +468,7 @@ export const updatePrintoutRequest = async (req: Request, res: Response): Promis
 
         res.status(200).json({ success: true, message: "Printout request updated", data: updatedRequest });
     } catch (error: any) {
-        res.status(500).json({ success: false, message: error.message });
+        const isValidation = error?.name === "ValidationError" || /validation failed/i.test(String(error?.message || ""));
+        res.status(isValidation ? 400 : 500).json({ success: false, message: friendlyPrintoutError(error) });
     }
 };

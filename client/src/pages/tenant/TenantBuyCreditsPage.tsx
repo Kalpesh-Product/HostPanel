@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CardsGridSkeleton } from '@/components/ui/Skeleton';
-import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
+import FilterSelect from '@/components/page/FilterSelect';
+import DataTable from '@/components/page/DataTable';
 import WebsiteFormField from '@/components/WebsiteFormField';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
@@ -94,6 +98,8 @@ export default function TenantBuyCreditsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [creditRequests, setCreditRequests] = useState<CreditRequest[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [companyCreditsAllocated, setCompanyCreditsAllocated] = useState(0);
   const [companyCreditsRemaining, setCompanyCreditsRemaining] = useState(0);
   const [creditRate, setCreditRate] = useState(DEFAULT_CREDIT_RATE);
@@ -265,222 +271,267 @@ export default function TenantBuyCreditsPage() {
 
   const creditUsagePercent = companyCreditsAllocated > 0 ? Math.min(100, Math.round(((companyCreditsAllocated - companyCreditsRemaining) / companyCreditsAllocated) * 100)) : 0;
   const isCreditLow = companyCreditsRemaining <= MIN_CREDIT_REQUEST / 5;
+  const creditStatuses = [...new Set(creditRequests.map((request) => getStatusLabel(request.status)))].sort();
+  const searchTerm = normalizeId(searchQuery);
+  const displayedRequests = creditRequests.filter((request) => {
+    const status = getStatusLabel(request.status);
+    return (!statusFilter || status === statusFilter) &&
+      [request.requestedCredits, request.requestedReason, status, request.id].some((value) => normalizeId(value).includes(searchTerm));
+  });
+
+  const payingRequest = payingRequestId ? creditRequests.find((request) => request.id === payingRequestId) || null : null;
+
+  const metricCards: MetricCard[] = [
+    {
+      label: 'Remaining Credits',
+      value: companyCreditsRemaining.toFixed(0),
+      note: 'Available for your company',
+      badge: isCreditLow ? 'Low balance' : 'Healthy',
+      progress: companyCreditsAllocated > 0 ? Math.max(0, 100 - creditUsagePercent) : 0,
+      icon: Wallet,
+      tone: isCreditLow ? 'rose' : 'emerald',
+    },
+    {
+      label: 'Total Allocated',
+      value: companyCreditsAllocated.toFixed(0),
+      note: 'Monthly credit allocation',
+      badge: `${creditUsagePercent}% used`,
+      progress: 100,
+      icon: CreditCard,
+      tone: 'blue',
+    },
+    {
+      label: 'Total Requests',
+      value: creditRequests.length,
+      note: 'Credit requests raised so far',
+      badge: `${creditRequests.filter((request) => normalizeId(request.status) === 'pending_sales_approval').length} pending`,
+      progress: 100,
+      icon: History,
+      tone: 'violet',
+    },
+  ];
 
   return (
-    <div className="min-h-full text-[#0F172A] font-pmedium text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
+    <>
+      <PageShell>
+        <ModuleHeader
+          tourId="tenant-credits-header"
+          icon={CreditCard}
+          title="Buy Credits"
+          subtitle={`Request additional meeting-room credits for ${tenantCompanyName}.`}
+        />
 
-          {/* ── Header ── */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h1 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                Buy Credits
-              </h1>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Request additional meeting-room credits for {tenantCompanyName}.
-              </p>
-            </div>
+        {!canManageTenant && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-pmedium text-amber-800">
+            Only tenant managers and admins can request credits. Contact your company manager for assistance.
           </div>
+        )}
 
-          {!canManageTenant && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-pmedium text-amber-800">
-              Only tenant managers and admins can request credits. Contact your company manager for assistance.
-            </div>
-          )}
-
-          {errorMessage && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
-              {errorMessage}
-            </div>
-          )}
-
-          {/* ── Stat Cards ── */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3 shrink-0" data-tour="tenant-credits-summary">
-            <div className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 ${isCreditLow ? 'border-l-red-500' : 'border-l-emerald-500'}`}>
-              <div className="min-w-0">
-                <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${isCreditLow ? 'text-red-600' : 'text-emerald-600'}`}>Remaining Credits</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{companyCreditsRemaining.toFixed(0)}</p>
-              </div>
-              <div className={`p-2 rounded-2xl shrink-0 ${isCreditLow ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'}`}><Wallet size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest mb-1 text-blue-600">Total Allocated</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{companyCreditsAllocated.toFixed(0)}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><CreditCard size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-violet-500">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium uppercase tracking-widest mb-1 text-violet-600">Total Requests</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{creditRequests.length}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-violet-50 text-violet-600 shrink-0"><History size={16} /></div>
-            </div>
+        {errorMessage && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+            {errorMessage}
           </div>
+        )}
 
-          {/* ── Data Panel ── */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+        <div className="flex flex-wrap items-center gap-1.5" data-tour="tenant-credits-pricing">
+          <span className="rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB]">
+            Pricing: 1 CR = {currencySymbol}{creditRate}
+          </span>
+          <span className="rounded-lg border border-amber-100 bg-amber-50/50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-amber-600">
+            Minimum: {MIN_CREDIT_REQUEST} CR
+          </span>
+          {companyCreditsAllocated > 0 && (
+            <span className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
+              {creditUsagePercent}% used
+            </span>
+          )}
+        </div>
 
-            {/* Panel header row: pricing info → usage */}
-            <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5" data-tour="tenant-credits-pricing">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="rounded-lg bg-white border border-blue-100 bg-blue-50/50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB]">Pricing: 1 CR = {currencySymbol}{creditRate}</span>
-                <span className="rounded-lg bg-white border border-amber-100 bg-amber-50/50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-amber-600">Minimum: {MIN_CREDIT_REQUEST} CR</span>
-                {companyCreditsAllocated > 0 && (
-                  <span className="rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">{creditUsagePercent}% used</span>
+        <MetricCardGrid tourId="tenant-credits-summary" columns={3} cards={metricCards} />
+
+        <DataTable
+          stickyFirstColumn
+          tableTourId="tenant-credits-table"
+          rowActionsTourId="tenant-credits-row-actions"
+          rows={displayedRequests}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search credit requests..."
+          searchTourId="tenant-credits-search"
+          filters={
+            <FilterSelect
+              data-tour="tenant-credits-status-filter"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter credit requests by status"
+            >
+              <option value="">All Statuses</option>
+              {creditStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+            </FilterSelect>
+          }
+          rowKey={(request) => request.id}
+          loading={false}
+          emptyText={searchTerm || statusFilter ? 'No credit requests match your search and filters.' : canManageTenant ? 'No credit requests yet. Create a new request to purchase additional credits.' : 'No credit requests yet. Contact your tenant manager to request more credits.'}
+          emptyIcon={CreditCard}
+          toolbarActions={
+            canManageTenant ? (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                data-tour="tenant-credits-new-request"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-primary/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              >
+                <Plus size={13} strokeWidth={3} /> New Credit Request
+              </button>
+            ) : undefined
+          }
+          columns={[
+            {
+              key: 'request',
+              header: 'Request',
+              className: 'w-44 max-w-44 whitespace-normal',
+              render: (request) => (
+                <>
+                  <span className="text-[13px] font-pmedium text-slate-900 block">{Number(request.requestedCredits || 0)} CR request</span>
+                  {request.requestedReason && (
+                    <p className="mt-1 text-[11px] font-pregular text-slate-500 line-clamp-2">{request.requestedReason}</p>
+                  )}
+                </>
+              ),
+            },
+            {
+              key: 'amount',
+              header: 'Amount',
+              render: (request) => (
+                <>
+                  <p className="text-[13px] font-pmedium text-slate-900">{formatCurrency(request.totalAmount)}</p>
+                  {Number(request.totalAmount || 0) > 0 && (
+                    <p className="mt-1 text-[10px] font-pmedium text-slate-400">
+                      {Number(request.requestedCredits || 0)} CR × {currencySymbol}{Number(request.ratePerCredit || creditRate)}
+                    </p>
+                  )}
+                </>
+              ),
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              render: (request) => {
+                const reqStatus = normalizeId(request.status);
+                const needsPayment = reqStatus === 'approved_awaiting_payment';
+                const isPaid = ['completed', 'credits_added', 'payment_confirmed', 'invoice_generated', 'payment_submitted'].includes(reqStatus);
+                const isRejected = reqStatus === 'rejected' || reqStatus === 'payment_failed' || reqStatus === 'payment_rejected';
+                return (
+                  <span className={`${statusPillClass(isRejected ? 'rejected' : isPaid ? 'completed' : needsPayment ? 'awaiting payment' : 'pending approval')}`}>
+                    {getStatusLabel(request.status)}
+                  </span>
+                );
+              },
+            },
+            {
+              key: 'createdAt',
+              header: 'Requested On',
+              render: (request) => (
+                <span className="flex items-center gap-1.5 text-[11px] font-pmedium text-slate-600 whitespace-nowrap">
+                  <Clock size={11} /> {formatDate(request.createdAt || request.requestedAt || '')}
+                </span>
+              ),
+            },
+          ]}
+          actions={(request) => {
+            const reqStatus = normalizeId(request.status);
+            const needsPayment = reqStatus === 'approved_awaiting_payment';
+            const awaitingAction = reqStatus === 'pending_sales_approval';
+            const showInvoice = (reqStatus === 'completed' || reqStatus === 'credits_added' || reqStatus === 'invoice_generated') && request.invoiceFileUrl;
+            return (
+              <div className="flex justify-center gap-1.5">
+                {needsPayment && (
+                  <button
+                    disabled={isSubmitting}
+                    onClick={() => startPaying(request)}
+                    className="bg-[#2563EB] text-white px-3.5 py-2 rounded-xl font-pmedium text-[10px] uppercase tracking-widest shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Upload Proof
+                  </button>
+                )}
+                {awaitingAction && (
+                  <span className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 py-2">Awaiting sales approval</span>
+                )}
+                {showInvoice && (
+                  <button
+                    disabled={isSubmitting}
+                    onClick={() => window.open(request.invoiceFileUrl, '_blank')}
+                    title="View invoice"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <ExternalLink size={14} />
+                  </button>
                 )}
               </div>
-              {canManageTenant && (
-                <button onClick={openCreateModal} data-tour="tenant-credits-new-request"
-                  className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] uppercase tracking-widest flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap">
-                  <Plus size={13} strokeWidth={3} /> New Credit Request
-                </button>
+            );
+          }}
+        />
+      </PageShell>
+
+      {/* ── Payment proof modal ── */}
+      {payingRequest && (
+        <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-3" onClick={() => { if (!isSubmitting) cancelPaying(); }}>
+          <div className="bg-white rounded-t-[2rem] sm:rounded-[2rem] max-w-lg w-full shadow-2xl overflow-hidden flex flex-col border border-white/70 max-h-[92vh]" onClick={(e) => e.stopPropagation()}>
+            <div className="p-5 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center shadow-sm shrink-0 bg-[#2563EB] text-white">
+                  <Paperclip size={16} />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-pmedium text-slate-800 truncate">Submit Payment Proof</h2>
+                  <p className="text-[10px] font-pmedium text-slate-500 mt-0.5 truncate">
+                    {formatCurrency(payingRequest.totalAmount)} due for {Number(payingRequest.requestedCredits || 0)} CR
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={cancelPaying} disabled={isSubmitting} className="w-8 h-8 bg-white border border-slate-200 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 overflow-y-auto">
+              <input ref={fileInputRef} type="file" accept="image/*,application/pdf" className="hidden"
+                onChange={(e) => { validateAndSelectFile(e.target.files?.[0]); e.target.value = ''; }} />
+              <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}
+                className="w-full cursor-pointer border-2 border-dashed border-slate-200 rounded-2xl p-4 flex flex-col items-center justify-center bg-white hover:border-[#2563EB] hover:bg-slate-50 transition-colors">
+                <div className="w-10 h-10 bg-blue-50 rounded-full shadow-sm flex items-center justify-center mb-2">
+                  <Paperclip className="text-[#2563EB]" size={16} />
+                </div>
+                <p className="text-[12px] font-pmedium text-[#0F172A]">{paymentProofFile ? paymentProofFile.name : 'Upload payment screenshot or PDF'}</p>
+                <p className="text-[10px] font-pmedium text-slate-400 mt-0.5">PNG, JPG or PDF up to 5MB</p>
+              </button>
+
+              <WebsiteFormField
+                label="Transaction ID (Optional)"
+                maxLength={80}
+                placeholder="e.g. UPI reference / bank txn id"
+                value={transactionId}
+                onChange={(e) => setTransactionId(e.target.value)}
+              />
+
+              {paymentError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[11px] font-pmedium text-red-600 flex items-start gap-1.5">
+                  <XCircle size={13} className="mt-0.5 shrink-0" /> {paymentError}
+                </div>
               )}
             </div>
-
-            {/* Request history table */}
-            <div className="overflow-x-auto flex-1 bg-white/20" data-tour="tenant-credits-table">
-              <table className="w-full min-w-[900px] text-left font-pmedium">
-                <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                  <tr>
-                    <th className="px-5 py-4">Request</th>
-                    <th className="px-5 py-4">Amount</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4">Requested On</th>
-                    <th className="px-5 py-4 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {creditRequests.length === 0 ? (
-                    <tr>
-                      <td colSpan={5}>
-                        <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-                          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-50 border border-slate-100 text-slate-400">
-                            <CreditCard size={22} />
-                          </div>
-                          <p className="font-pmedium text-slate-700">No credit requests yet</p>
-                          <p className="mt-1 text-[12px] font-pregular text-slate-400">
-                            {canManageTenant ? 'Create a new request to purchase additional credits for your company.' : 'Contact your tenant manager to request more credits.'}
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : creditRequests.map((request) => {
-                    const reqStatus = normalizeId(request.status);
-                    const needsPayment = reqStatus === 'approved_awaiting_payment';
-                    const awaitingAction = reqStatus === 'pending_sales_approval';
-                    const isPaid = ['completed', 'credits_added', 'payment_confirmed', 'invoice_generated', 'payment_submitted'].includes(reqStatus);
-                    const isRejected = reqStatus === 'rejected' || reqStatus === 'payment_failed' || reqStatus === 'payment_rejected';
-                    const showInvoice = (reqStatus === 'completed' || reqStatus === 'credits_added' || reqStatus === 'invoice_generated') && request.invoiceFileUrl;
-                    const isPaying = payingRequestId === request.id;
-                    return (
-                      <Fragment key={request.id}>
-                        <tr className="transition-colors hover:bg-slate-50/50 group align-top">
-                          <td className="px-5 py-4 max-w-[280px]">
-                            <span className="text-[13px] font-pmedium text-slate-900 block">{Number(request.requestedCredits || 0)} CR request</span>
-                            {request.requestedReason && <p className="mt-1 text-[11px] font-pregular text-slate-500 line-clamp-2">{request.requestedReason}</p>}
-                            {isRejected && (
-                              <span className="mt-1.5 inline-flex"><span className={statusPillClass('rejected')}>{getStatusLabel(request.status)}</span></span>
-                            )}
-                          </td>
-                          <td className="px-5 py-4 whitespace-nowrap">
-                            <p className="text-[13px] font-pmedium text-slate-900">{formatCurrency(request.totalAmount)}</p>
-                            {Number(request.totalAmount || 0) > 0 && (
-                              <p className="mt-1 text-[10px] font-pmedium text-slate-400">{Number(request.requestedCredits || 0)} CR × {currencySymbol}{Number(request.ratePerCredit || creditRate)}</p>
-                            )}
-                          </td>
-                          <td className="px-5 py-4 whitespace-nowrap">
-                            <span className={`${statusPillClass(isRejected ? 'rejected' : isPaid ? 'completed' : needsPayment ? 'awaiting payment' : 'pending approval')}`}>
-                              {getStatusLabel(request.status)}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 whitespace-nowrap">
-                            <span className="flex items-center gap-1.5 text-[11px] font-pmedium text-slate-600">
-                              <Clock size={11} /> {formatDate(request.createdAt || request.requestedAt || '')}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex justify-center gap-1.5">
-                              {needsPayment && !isPaying && (
-                                <button disabled={isSubmitting} onClick={() => startPaying(request)}
-                                  className="bg-[#2563EB] text-white px-3.5 py-2 rounded-xl font-pmedium text-[10px] uppercase tracking-widest shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60">
-                                  Upload Proof
-                                </button>
-                              )}
-                              {awaitingAction && (
-                                <span className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 py-2">Awaiting sales approval</span>
-                              )}
-                              {showInvoice && (
-                                <button disabled={isSubmitting} onClick={() => window.open(request.invoiceFileUrl, '_blank')} title="View invoice"
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
-                                  <ExternalLink size={14} />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                        {isPaying && (
-                          <tr>
-                            <td colSpan={5} className="px-5 pb-5">
-                              <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 space-y-4">
-                                <div className="flex items-start justify-between gap-3">
-                                  <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center shrink-0"><Paperclip size={13} /></div>
-                                    <div>
-                                      <p className="text-[12px] font-pmedium text-slate-900">Submit Payment Proof</p>
-                                      <p className="text-[10px] font-pregular text-slate-500">{formatCurrency(request.totalAmount)} due for {Number(request.requestedCredits || 0)} CR.</p>
-                                    </div>
-                                  </div>
-                                  <button data-readonly-write type="button" onClick={cancelPaying} disabled={isSubmitting} className="w-7 h-7 bg-white border border-slate-200 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors shrink-0"><X size={13} /></button>
-                                </div>
-
-                                <input ref={fileInputRef} type="file" accept="image/*,application/pdf" className="hidden"
-                                  onChange={(e) => { validateAndSelectFile(e.target.files?.[0]); e.target.value = ''; }} />
-                                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}
-                                  className="w-full cursor-pointer border-2 border-dashed border-slate-200 rounded-2xl p-4 flex flex-col items-center justify-center bg-white hover:border-[#2563EB] hover:bg-slate-50 transition-colors">
-                                  <div className="w-10 h-10 bg-blue-50 rounded-full shadow-sm flex items-center justify-center mb-2">
-                                    <Paperclip className="text-[#2563EB]" size={16} />
-                                  </div>
-                                  <p className="text-[12px] font-pmedium text-[#0F172A]">{paymentProofFile ? paymentProofFile.name : 'Upload payment screenshot or PDF'}</p>
-                                  <p className="text-[10px] font-pmedium text-slate-400 mt-0.5">PNG, JPG or PDF up to 5MB</p>
-                                </button>
-
-                                <WebsiteFormField
-                                  label="Transaction ID (Optional)"
-                                  maxLength={80}
-                                  placeholder="e.g. UPI reference / bank txn id"
-                                  value={transactionId}
-                                  onChange={(e) => setTransactionId(e.target.value)}
-                                />
-
-                                {paymentError && (
-                                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[11px] font-pmedium text-red-600 flex items-start gap-1.5">
-                                    <XCircle size={13} className="mt-0.5 shrink-0" /> {paymentError}
-                                  </div>
-                                )}
-
-                                <div className="flex justify-end gap-2">
-                                  <button type="button" disabled={isSubmitting} onClick={cancelPaying}
-                                    className="px-4 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-2xl font-pmedium hover:bg-slate-50 transition-all text-[10px] uppercase tracking-widest disabled:opacity-60">Cancel</button>
-                                  <button type="button" disabled={isSubmitting || !paymentProofFile} onClick={() => void handlePayRequest(request)}
-                                    className="px-4 py-2.5 bg-[#2563EB] text-white rounded-2xl font-pmedium text-[10px] uppercase tracking-widest shadow-sm hover:bg-primary/95 active:scale-95 transition-all disabled:cursor-not-allowed disabled:opacity-70 flex items-center gap-1.5">
-                                    {isSubmitting ? 'Submitting...' : 'Submit Proof'} {!isSubmitting && <CheckCircle2 size={13} />}
-                                  </button>
-                                </div>
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="p-5 border-t border-slate-100 bg-white flex flex-col-reverse sm:flex-row justify-end gap-2">
+              <button type="button" disabled={isSubmitting} onClick={cancelPaying}
+                className="px-4 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-2xl font-pmedium hover:bg-slate-50 transition-all text-[10px] uppercase tracking-widest disabled:opacity-60">
+                Cancel
+              </button>
+              <button type="button" disabled={isSubmitting || !paymentProofFile} onClick={() => void handlePayRequest(payingRequest)}
+                className="px-4 py-2.5 bg-[#2563EB] text-white rounded-2xl font-pmedium text-[10px] uppercase tracking-widest shadow-sm hover:bg-primary/95 active:scale-95 transition-all disabled:cursor-not-allowed disabled:opacity-70 flex items-center justify-center gap-1.5">
+                {isSubmitting ? 'Submitting...' : 'Submit Proof'} {!isSubmitting && <CheckCircle2 size={13} />}
+              </button>
             </div>
           </div>
         </div>
+      )}
 
         {/* ── New credit request modal ── */}
         {showNewRequestForm && (
@@ -561,7 +612,6 @@ export default function TenantBuyCreditsPage() {
             </form>
           </div>
         )}
-      </PageFrame>
-    </div>
+    </>
   );
 }

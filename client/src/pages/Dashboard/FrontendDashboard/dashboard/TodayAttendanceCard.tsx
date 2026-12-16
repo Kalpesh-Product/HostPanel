@@ -590,6 +590,11 @@ const TodayAttendanceCard = ({
     </div>
   );
 
+  // Attendance isn't on every plan (e.g. Professional) — several callers
+  // (department manager dashboards) render this directly with variant="hero"
+  // and skip the DashboardAttendanceCard wrapper's own plan check above.
+  if (!access.hasModule("attendance")) return null;
+
   return (
     <>
       {isHero ? (

@@ -583,7 +583,15 @@ export const login = async (req, res, next) => {
       user.inviteStatus === "invite_sent" || user.inviteStatus === "registered"
         ? { inviteStatus: "joined", joinedAt: new Date() }
         : {};
-    await HostUser.findOneAndUpdate({ email }, { refreshToken, ...inviteStatusUpdate }).lean().exec();
+    await HostUser.findOneAndUpdate(
+      { email },
+      {
+        $set: { refreshToken, ...inviteStatusUpdate },
+        // Keep each session's token so another login of the same account does
+        // not sign out tabs that are already open.
+        $push: { refreshTokens: { $each: [refreshToken], $slice: -20 } },
+      },
+    ).lean().exec();
 
     if (inviteStatusUpdate.inviteStatus) {
       // Keep WorkspaceMember.status in sync
@@ -669,7 +677,9 @@ export const logout = async (req, res, next) => {
     if (!refreshToken) {
       return res.sendStatus(201);
     }
-    const user = await HostUser.findOne({ refreshToken }).lean().exec();
+    const user = await HostUser.findOne({
+      $or: [{ refreshTokens: refreshToken }, { refreshToken }],
+    }).lean().exec();
     if (!user) {
       res.clearCookie("clientCookie", {
         httpOnly: true,
@@ -679,9 +689,10 @@ export const logout = async (req, res, next) => {
       return res.sendStatus(201);
     }
 
-    await HostUser.findOneAndUpdate({ refreshToken }, { refreshToken: "" })
-      .lean()
-      .exec();
+    await HostUser.updateOne(
+      { _id: user._id },
+      { $pull: { refreshTokens: refreshToken }, $set: { refreshToken: "" } },
+    ).exec();
 
     // Fire-and-forget: record the sign out without delaying the response.
     void logAuthEvent({ user, action: "Sign Out", req });
@@ -1823,7 +1834,13 @@ export const registerTenantEmployee = async (req, res, next) => {
     // Find existing user or create new one
     let user = await HostUser.findOne({ email: normalizeInviteEmail(email) }).exec();
     if (!user) {
-      const fallbackCompany = await Company.findOne({}).lean().exec();
+      const hostOwner = await HostUser.findById(company.ownerId).select("company").lean().exec();
+      const fallbackCompany = hostOwner?.company
+        ? await Company.findById(hostOwner.company).lean().exec()
+        : null;
+      if (!fallbackCompany) {
+        return res.status(409).json({ message: "The host company for this tenant could not be resolved. Contact your host administrator." });
+      }
       const fallbackCompanyId = fallbackCompany
         ? `${fallbackCompany.companyId}-dev-${Date.now().toString().slice(-6)}`
         : `tenant-dev-${Date.now().toString().slice(-6)}`;

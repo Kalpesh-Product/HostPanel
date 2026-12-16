@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Bed, Building2, Eye, History, Home, UtensilsCrossed, X } from 'lucide-react';
+import { Bed, Building2, Eye, History, Home, Ticket, UtensilsCrossed, X } from 'lucide-react';
 import PageShell from '@/components/page/PageShell';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard, type MetricTone } from '@/components/page/MetricCardGrid';
@@ -16,10 +16,11 @@ import { getStoredUser } from '@/lib/auth-session';
 import { getMeetingRoomBookings } from '@/services/meeting-room-bookings';
 import { getRoomBookings } from '@/services/roomStays';
 import { getCafeOrders } from '@/services/cafe';
+import { getDayPassBookings } from '@/services/day-passes';
 
 type HistoryRow = {
   id: string;
-  vertical: 'Meeting Rooms' | 'Hostel' | 'Co-living' | 'Cafe';
+  vertical: 'Meeting Rooms' | 'Hostel' | 'Co-living' | 'Cafe' | 'Day Pass';
   title: string;
   date: string;
   status: string;
@@ -31,6 +32,7 @@ const VERTICAL_ICON: Record<HistoryRow['vertical'], typeof Building2> = {
   Hostel: Bed,
   'Co-living': Home,
   Cafe: UtensilsCrossed,
+  'Day Pass': Ticket,
 };
 
 const VERTICAL_TONE: Record<HistoryRow['vertical'], MetricTone> = {
@@ -38,6 +40,7 @@ const VERTICAL_TONE: Record<HistoryRow['vertical'], MetricTone> = {
   Hostel: 'cyan',
   'Co-living': 'violet',
   Cafe: 'amber',
+  'Day Pass': 'emerald',
 };
 
 function unwrapList<T>(response: any): T[] {
@@ -61,7 +64,7 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 export default function AllBookingHistoryPage() {
-  const { hasModuleAccess } = useModuleAccessMap();
+  const { hasModuleAccess, workspacePlan } = useModuleAccessMap();
   const workspacePreferences = useWorkspacePreferences();
   const [isLoading, setIsLoading] = useState(true);
   const [rows, setRows] = useState<HistoryRow[]>([]);
@@ -78,6 +81,9 @@ export default function AllBookingHistoryPage() {
   const showHostel = hasModuleAccess('hostel-booking');
   const showCoLiving = hasModuleAccess('room-booking');
   const showCafe = hasModuleAccess('cafe-orders');
+  // Day Pass is locked on Basic (same gate VisitorManagement uses), not a
+  // separate moduleId.
+  const showDayPass = workspacePlan !== 'basic';
 
   useEffect(() => {
     let cancelled = false;
@@ -102,14 +108,17 @@ export default function AllBookingHistoryPage() {
       showHostel ? getRoomBookings({ scope: 'history', roomType: 'Dorm', ...scoped }) : Promise.resolve(null),
       showCoLiving ? getRoomBookings({ scope: 'history', roomType: 'Room', ...scoped }) : Promise.resolve(null),
       showCafe ? getCafeOrders({ scope: 'history', ...scoped }) : Promise.resolve(null),
-    ]).then(([meetingResult, hostelResult, coLivingResult, cafeResult]) => {
+      // shortcut: day-pass-bookings has no unitScope param yet, so this always
+      // reads the current workspace even when a founder picks another unit.
+      showDayPass ? getDayPassBookings({}) : Promise.resolve(null),
+    ]).then(([meetingResult, hostelResult, coLivingResult, cafeResult, dayPassResult]) => {
       if (cancelled) return;
       const combined: HistoryRow[] = [];
 
       if (meetingResult.status === 'fulfilled' && meetingResult.value) {
         const bookings: any[] = (meetingResult.value as any)?.bookings ?? [];
         bookings
-          .filter((b) => new Date(b.end || b.date || 0).getTime() < now || ['completed', 'cancelled'].includes(String(b.status || '').toLowerCase()))
+          .filter((b) => String(b.status || '').toLowerCase() !== 'cancelled' && (new Date(b.end || b.date || 0).getTime() < now || String(b.status || '').toLowerCase() === 'completed'))
           .forEach((b) => combined.push({
             id: String(b._id || b.id),
             vertical: 'Meeting Rooms',
@@ -134,18 +143,26 @@ export default function AllBookingHistoryPage() {
           id: String(row._id), vertical: 'Cafe', title: row.customerName || row.tableLabel || `Order #${row.orderNumber}`, date: row.paidAt || row.billedAt || row.createdAt || '', status: row.status || 'Paid', total: Number(row.total || 0),
         }));
       }
+      if (showDayPass && dayPassResult.status === 'fulfilled' && dayPassResult.value) {
+        const passes: any[] = (dayPassResult.value as any)?.bookings ?? [];
+        passes
+          .filter((p) => p.paymentStatus === 'Paid' || p.status === 'Completed')
+          .forEach((p) => combined.push({
+            id: String(p._id), vertical: 'Day Pass', title: p.guestName || p.bookingCode || 'Guest', date: p.checkedOutAt || p.date || p.createdAt || '', status: p.status || 'Paid', total: Number(p.totalAmount || 0),
+          }));
+      }
 
       combined.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
       setRows(combined);
       setIsLoading(false);
     });
     return () => { cancelled = true; };
-  }, [showHostel, showCoLiving, showCafe, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
+  }, [showHostel, showCoLiving, showCafe, showDayPass, unitScope, isFounder, accessibleUnits.length, activeUnitId]);
 
   const formatCurrency = (value: unknown) =>
     formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 0 });
 
-  const verticalOptions = ['All', 'Meeting Rooms', ...(showHostel ? ['Hostel'] : []), ...(showCoLiving ? ['Co-living'] : []), ...(showCafe ? ['Cafe'] : [])];
+  const verticalOptions = ['All', 'Meeting Rooms', ...(showHostel ? ['Hostel'] : []), ...(showCoLiving ? ['Co-living'] : []), ...(showCafe ? ['Cafe'] : []), ...(showDayPass ? ['Day Pass'] : [])];
 
   const displayedRows = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
