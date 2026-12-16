@@ -1554,6 +1554,8 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                     const cafeCoverCharge = cafePolicy?.type === "cover_charge"
                       ? (Number(cafePolicy.coverChargeAmount) || 0) * (cafePolicy.chargeBasis === "per_person" ? cafePartySize : 1)
                       : 0;
+                    const cafePlatformFee = Math.round(cafeCoverCharge * 7) / 100;
+                    const cafeTotalPayable = Math.round((cafeCoverCharge + cafePlatformFee) * 100) / 100;
                     // DP- codes mark Coworking Day Passes — their modal shows a
                     // day-pass register link instead of the meeting-room one.
                     const isDayPassBooking = /^DP-/i.test(String(selectedLead.bookingCode || ""));
@@ -1607,14 +1609,14 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                             <button type="button" onClick={openAccept} disabled={isBusy}
                               title={isCafeInquiry
                                 ? cafeCoverCharge > 0
-                                  ? `Accepts the lead and emails the guest a ${formatMoney(cafeCoverCharge, "INR")} cover-charge payment link.`
+                                  ? `Accepts the lead and emails ${formatMoney(cafeTotalPayable, "INR")} including a 7% WONO platform fee (${formatMoney(cafePlatformFee, "INR")}).`
                                   : "Accepts the lead and creates the table reservation — no payment is collected."
                                 : undefined}
                               className={`${baseButton} bg-[#2563EB] text-white hover:bg-blue-700 focus-visible:ring-[#2563EB]/40 disabled:opacity-60`}
                             >{isCafeInquiry && cafeCoverCharge <= 0
                               ? <><CheckCircle2 size={14} /> Accept &amp; reserve table</>
                               : isCafeInquiry
-                                ? <><CheckCircle2 size={14} /> Accept &amp; send {formatMoney(cafeCoverCharge, "INR")} link</>
+                                ? <><CheckCircle2 size={14} /> Accept &amp; send {formatMoney(cafeTotalPayable, "INR")} link</>
                                 : <><CheckCircle2 size={14} /> Accept</>}</button>
                           </>
                         )}

@@ -666,7 +666,7 @@ const runFinalizeLeadBooking = async (lead, { roomId, bodyStart, bodyEnd, bodyAt
         bookingCode: lead.bookingCode,
         service: "Cafe Table Reservation",
         currency: lead.paymentCurrency || "INR",
-        amount: Number(reservation.depositPaid) || 0,
+        amount: Number(lead.paymentTotalAmount) || Number(reservation.depositPaid) || 0,
         details: [
           { label: "Guest name", value: lead.fullName || "" },
           { label: "Date & time", value: formatBookingDateTime(reservation.reservationAt || reservationAt) },
@@ -2796,6 +2796,7 @@ export const updateLeads = async (req, res, next) => {
           const coverAmount = round2(
             cafePolicy.chargeBasis === "per_person" ? coverChargeAmount * partySize : coverChargeAmount,
           );
+          const cafePayment = applyFees(coverAmount);
           let cafePaymentLinkUrl = "";
           let cafeEmailSent = false;
           try {
@@ -2810,7 +2811,13 @@ export const updateLeads = async (req, res, next) => {
                 serviceType: "cafe",
                 startDate: reservationAt,
                 noOfPeople: partySize,
-                amount: coverAmount,
+                amount: cafePayment.total,
+                subtotalAmount: coverAmount,
+                baseAmount: cafePayment.base,
+                platformFeePercent: cafePayment.platformFeePercent,
+                platformFeeAmount: cafePayment.platformFeeAmount,
+                stripeFeePercent: cafePayment.stripeFeePercent,
+                stripeFeeAmount: cafePayment.stripeFeeAmount,
                 currency: "INR",
                 unitRate: coverChargeAmount,
                 description: "Cafe table reservation — advance cover charge",
@@ -2844,7 +2851,12 @@ export const updateLeads = async (req, res, next) => {
           localLead.paymentStatusUpdatedAt = new Date();
           localLead.paymentCurrency = "INR";
           localLead.paymentBaseAmount = coverAmount;
-          localLead.paymentTotalAmount = coverAmount;
+          localLead.paymentSubtotalAmount = coverAmount;
+          localLead.paymentPlatformFeePercent = cafePayment.platformFeePercent;
+          localLead.paymentPlatformFeeAmount = cafePayment.platformFeeAmount;
+          localLead.paymentStripeFeePercent = cafePayment.stripeFeePercent;
+          localLead.paymentStripeFeeAmount = cafePayment.stripeFeeAmount;
+          localLead.paymentTotalAmount = cafePayment.total;
           await localLead.save();
           // No confirmation email here: the reservation (and its CR- code) is
           // only created once the webhook finalizes the payment. The guest's
@@ -2855,7 +2867,7 @@ export const updateLeads = async (req, res, next) => {
           await syncHostPanelStatusToNomads(leadId, hostWorkspaceId, "Accepted");
           return res.status(200).json({
             message: cafeEmailSent
-              ? `Lead accepted — advance cover charge ${coverAmount.toFixed(2)} payment link emailed to ${localLead.email}.`
+              ? `Lead accepted - total payable INR ${cafePayment.total.toFixed(2)} including ${cafePayment.platformFeePercent}% platform fee. Payment link emailed to ${localLead.email}.`
               : `Lead accepted — payment link created but the email failed. Share it manually: ${cafePaymentLinkUrl}`,
             lead: {
               _id: String(localLead._id),
@@ -2863,7 +2875,7 @@ export const updateLeads = async (req, res, next) => {
               ...leadPaymentSummary(localLead),
               ...readLeadMeta(localLead),
             },
-            payment: { paymentLinkUrl: cafePaymentLinkUrl, total: coverAmount, currency: "INR" },
+            payment: { ...cafePayment, paymentLinkUrl: cafePaymentLinkUrl, currency: "INR" },
           });
         }
 

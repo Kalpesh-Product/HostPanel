@@ -52,10 +52,10 @@ const Header = ({
   const [departmentName, setDepartmentName] = useState<string>("");
   const storedUser = getStoredUser();
 
-  const headerLogoUrl =
-    auth?.user?.logo?.url ||
-    auth?.user?.logo ||
-    WoNoLogo;
+  const brandingLogo = auth?.user?.tenantRole
+    ? auth?.user?.tenantCompanyLogo
+    : auth?.user?.logo;
+  const headerLogoUrl = (typeof brandingLogo === "string" ? brandingLogo : brandingLogo?.url) || WoNoLogo;
 
   const { mutate: updateRead } = useMutation({
     mutationKey: ["updateRead"],
@@ -267,7 +267,7 @@ const Header = ({
           <div>
             <div className={`flex justify-between items-center h-full transition-all duration-100 ${isSidebarOpen ? "w-60 gap-16" : "w-16 gap-0"}`}>
               <img
-                onClick={() => navigate("/company-settings")}
+                onClick={() => navigate(auth?.user?.tenantRole ? "/dashboard/tenant" : "/company-settings")}
                 className={`h-12 object-contain cursor-pointer transition-all duration-100 ${isSidebarOpen ? "max-w-[70%]" : "max-w-[36px] mx-auto"}`}
                 src={headerLogoUrl}
                 alt="logo"
