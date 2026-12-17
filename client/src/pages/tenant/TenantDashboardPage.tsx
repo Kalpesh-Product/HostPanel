@@ -224,7 +224,6 @@ export default function TenantDashboardPage() {
   const creditUsagePercent = companyCreditsDisplay > 0 ? Math.min(100, Math.round((companyCreditsUsed / companyCreditsDisplay) * 100)) : 0;
   const isCreditLow = companyCreditsRemaining <= LOW_CREDIT_WARNING_THRESHOLD;
 
-  const [showCreditAlert, setShowCreditAlert] = useState(false);
 
   const [visitorRequests, setVisitorRequests] = useState<Record<string, any>[]>([]);
   const [visitorRequestsLoading, setVisitorRequestsLoading] = useState(false);
@@ -348,23 +347,6 @@ export default function TenantDashboardPage() {
     loadDashboard();
     return () => { active = false; };
   }, [tenantCompanyId, workspaceId]);
-
-  useEffect(() => {
-    if (canManageTenant && companyCreditsRemaining <= LOW_CREDIT_WARNING_THRESHOLD) {
-      const alertKey = `tenant-credit-alert:${tenantCompanyId || tenantCompanyName}:${companyCreditsRemaining}`;
-      if (sessionStorage.getItem(alertKey) !== 'dismissed') {
-        setShowCreditAlert(true);
-      }
-    } else {
-      setShowCreditAlert(false);
-    }
-  }, [canManageTenant, companyCreditsRemaining, tenantCompanyId, tenantCompanyName]);
-
-  const dismissCreditAlert = () => {
-    const alertKey = `tenant-credit-alert:${tenantCompanyId || tenantCompanyName}:${companyCreditsRemaining}`;
-    sessionStorage.setItem(alertKey, 'dismissed');
-    setShowCreditAlert(false);
-  };
 
   if (isLoading) return <DashboardSkeleton />;
 
@@ -1061,44 +1043,6 @@ export default function TenantDashboardPage() {
           </div>
         </div>
       </PageShell>
-
-      {/* Credits alert modal */}
-      {showCreditAlert && (
-        <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
-          <div className="bg-white rounded-[2rem] max-w-md w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70" onClick={(e) => e.stopPropagation()}>
-            <div className="p-5 sm:p-6 border-b border-slate-100 bg-amber-50/40 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-full flex items-center justify-center shadow-sm shrink-0 bg-amber-500 text-white">
-                  <CreditCard size={18} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-amber-600">Credits alert</p>
-                  <h2 className="text-base lg:text-lg font-pmedium tracking-tight text-slate-800">Credits are low / exhausted.</h2>
-                </div>
-              </div>
-              <button onClick={dismissCreditAlert} className="w-8 h-8 bg-white border border-slate-200 rounded-xl flex items-center justify-center text-slate-400 shadow-sm hover:text-slate-700 hover:bg-slate-50 transition-colors shrink-0"><X size={16} /></button>
-            </div>
-
-            <div className="p-5 sm:p-6 space-y-5 bg-white">
-              <div className="bg-slate-50/60 p-4 rounded-2xl border border-slate-100">
-                <p className="text-[12px] font-pmedium leading-relaxed text-slate-600">
-                  Buy new credits for this month. Your current tenant balance is{' '}
-                  <span className="font-pmedium text-slate-900">{companyCreditsRemaining} credits</span>.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-5 sm:p-6 border-t border-slate-100 bg-white flex justify-end gap-2">
-              <button type="button" onClick={dismissCreditAlert} className="w-full sm:w-auto px-4 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-2xl font-pmedium hover:bg-slate-50 transition-all text-[10px] uppercase tracking-widest">
-                Later
-              </button>
-              <Link to="/dashboard/tenant/buy-credits" className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] uppercase tracking-widest shadow-sm hover:bg-primary/95 active:scale-95 transition-all">
-                Buy new credits <ChevronRight size={13} strokeWidth={3} />
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

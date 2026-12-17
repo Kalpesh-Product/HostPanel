@@ -1598,19 +1598,38 @@ export const respondToInvite = async (req: AuthenticatedRequest, res: Response, 
         const id = getValidObjectId(req.params.id);
         const status = req.body.status === "declined" ? "rejected" : req.body.status;
         if (!id || !["accepted", "rejected"].includes(status)) return res.status(400).json({ message: "A valid booking and response are required" });
-        const booking: any = await MeetingRoomBooking.findOne({ _id: id, workspaceId: workspaceIdFor(req), "invites.invitedUserId": req.user });
-        if (!booking) return res.status(404).json({ message: "Invite not found" });
-        const invite = booking.invites.find((item: any) => String(item.invitedUserId) === String(req.user));
-        invite.status = status;
-        invite.responseReason = req.body.reason || "";
-        invite.respondedAt = new Date();
-        await booking.save();
+        const workspaceId = workspaceIdFor(req);
+        const inviteMatch = { _id: id, workspaceId, "invites.invitedUserId": req.user };
+        const now = new Date();
+        const booking = await MeetingRoomBooking.findOneAndUpdate(
+            {
+                _id: id,
+                workspaceId,
+                end: { $gt: now },
+                status: { $nin: ["completed", "cancelled"] },
+                invites: { $elemMatch: { invitedUserId: req.user, status: "pending" } },
+            },
+            {
+                $set: {
+                    "invites.$.status": status,
+                    "invites.$.responseReason": req.body.reason || "",
+                    "invites.$.respondedAt": now,
+                },
+            },
+            { new: true, runValidators: true },
+        );
+        if (!booking) {
+            if (!await MeetingRoomBooking.exists(inviteMatch)) {
+                return res.status(404).json({ message: "Invite not found" });
+            }
+            return res.status(409).json({ message: "This invite can no longer be answered. The meeting may have ended or the invite already has a response." });
+        }
 
         // Notify booking owner of invite response
         if (booking.ownerId && String(booking.ownerId) !== String(req.user)) {
             const responderName = (await HostUser.findById(req.user).select("name").lean())?.name || "Someone";
             createNotification({
-                workspaceId: workspaceIdFor(req),
+                workspaceId,
                 recipientUserId: String(booking.ownerId),
                 actorUserId: req.user,
                 type: "meeting_invite_response",

@@ -70,6 +70,7 @@ const verifyJwt = (req, res, next) => {
             .lean()
             .exec();
           if (company?.workspaceId) {
+            req.tenantEmployeeId = tenantEmp._id;
             req.workspaceMembership = {
               workspace: String(company.workspaceId),
               role: "member",

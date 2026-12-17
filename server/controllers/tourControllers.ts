@@ -1,25 +1,20 @@
 // @ts-nocheck
 import WorkspaceMember from "../models/WorkspaceMember.js";
+import TenantEmployee from "../models/TenantEmployee.js";
 
 // Mongoose Map keys cannot contain dots or dollar-prefixed path segments.
 const TOUR_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]{0,119}$/;
 const TOUR_STATUSES = new Set(["completed", "skipped"]);
 
-const getActiveMemberships = (req) => {
-  if (!req.user) return null;
-
-  return WorkspaceMember.find({
-    user: req.user,
-    isActive: true,
-  });
-};
+const getProgressStore = (req) => req.tenantEmployeeId
+  ? { model: TenantEmployee, filter: { _id: req.tenantEmployeeId, status: "Active" } }
+  : { model: WorkspaceMember, filter: { user: req.user, isActive: true } };
 
 export const getTourProgress = async (req, res, next) => {
   try {
-    const membershipsQuery = getActiveMemberships(req);
-    const memberships = membershipsQuery
-      ? await membershipsQuery.select("tourProgress").exec()
-      : [];
+    if (!req.user) return res.sendStatus(401);
+    const { model, filter } = getProgressStore(req);
+    const memberships = await model.find(filter).select("tourProgress").exec();
     if (!memberships.length) {
       return res.status(404).json({ message: "Active workspace memberships not found." });
     }
@@ -55,6 +50,7 @@ export const getTourProgress = async (req, res, next) => {
 
 export const saveTourProgress = async (req, res, next) => {
   try {
+    if (!req.user) return res.sendStatus(401);
     const tourKey = String(req.params?.tourKey || "").trim().toLowerCase();
     const version = Number(req.body?.version);
     const status = String(req.body?.status || "").trim().toLowerCase();
@@ -74,8 +70,9 @@ export const saveTourProgress = async (req, res, next) => {
       status,
       updatedAt: new Date(),
     };
-    const updateResult = await WorkspaceMember.updateMany(
-      { user: req.user, isActive: true },
+    const { model, filter } = getProgressStore(req);
+    const updateResult = await model.updateMany(
+      filter,
       { $set: { [`tourProgress.${tourKey}`]: progressEntry } },
     );
     if (!updateResult.matchedCount) {

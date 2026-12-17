@@ -236,7 +236,7 @@ const MainLayoutContent = () => {
         <div className="w-full min-w-0">
           <main className="w-full bg-[#F7F8FA] p-3 flex flex-col gap-2">
             <div className="p-4 rounded-xl bg-white" data-tour="breadcrumb">
-              <BreadCrumbComponent />
+              <BreadCrumbComponent hasTenantRole={hasTenantRole} />
             </div>
             <div
               id="scrollable-content"

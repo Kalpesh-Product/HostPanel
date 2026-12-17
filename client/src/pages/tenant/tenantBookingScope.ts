@@ -7,6 +7,10 @@ function normalizeId(value: unknown): string {
 }
 
 export function toBookingSortKey(booking: Record<string, any>): number {
+  if (booking.start) {
+    const start = new Date(booking.start).getTime();
+    if (Number.isFinite(start)) return start;
+  }
   const dv = booking?.date || '';
   const st = booking?.startTime || booking?.checkIn || '00:00';
   const pv = new Date(`${dv}T${st}:00`);
@@ -21,9 +25,8 @@ export function isFutureBooking(booking: Record<string, any>): boolean {
 }
 
 export function isPastBooking(booking: Record<string, any>): boolean {
-  const sk = toBookingSortKey(booking);
   const s = normalizeId(booking?.status || booking?.bookingStatus);
-  return s === 'cancelled' || s === 'completed' || (sk > 0 && sk < Date.now());
+  return s === 'cancelled' || s === 'completed' || getBookingEndTimestamp(booking) <= Date.now();
 }
 
 export function isMyBooking(booking: Record<string, any>, currentUserId: string, currentUserName: string, currentUserEmail = ''): boolean {
@@ -50,6 +53,18 @@ export function getInviteForUser(booking: Record<string, any>, currentUserId: st
   ) || null;
 }
 
+export function getBookingEndTimestamp(booking: Record<string, any>): number {
+  if (booking.end) return new Date(booking.end).getTime();
+  const date = booking.endDate || booking.date;
+  const time = booking.endTime || booking.checkOut;
+  return date && time ? new Date(`${date}T${time}`).getTime() : NaN;
+}
+
+export function isInviteResponseOpen(booking: Record<string, any>, now = Date.now()): boolean {
+  const status = normalizeId(booking.status || booking.bookingStatus);
+  return status !== 'cancelled' && status !== 'completed' && getBookingEndTimestamp(booking) > now;
+}
+
 export function matchesTenantBookingScope(booking: Record<string, any>, tenantCompanyId: string, tenantCompanyName: string, currentUserId: string, currentUserName: string, currentUserEmail: string): boolean {
   if (normalizeId(booking?.bookingType) !== 'tenant') return false;
   const bcId = normalizeId(booking?.bookedByTenantCompanyId || booking?.roomAssignedTenantCompanyId || '');
@@ -69,9 +84,9 @@ export function getLiveBookingStatus(booking: Record<string, any>): string {
   if (status === 'completed') return 'Completed';
   const startSortKey = toBookingSortKey(booking);
   if (!startSortKey) return status === 'reschedules' ? 'Reschedules' : 'Booked';
-  const endDate = new Date(`${booking?.date || ''}T${booking?.endTime || booking?.checkOut || '23:59'}:00`);
-  if (!Number.isNaN(endDate.getTime()) && Date.now() >= endDate.getTime()) return 'Completed';
-  const startDate = new Date(`${booking?.date || ''}T${booking?.startTime || booking?.checkIn || ''}:00`);
+  const end = getBookingEndTimestamp(booking);
+  if (Date.now() >= end) return 'Completed';
+  const startDate = booking.start ? new Date(booking.start) : new Date(startSortKey);
   if (!Number.isNaN(startDate.getTime()) && Date.now() >= startDate.getTime()) return 'In Progress';
   return 'Booked';
 }
