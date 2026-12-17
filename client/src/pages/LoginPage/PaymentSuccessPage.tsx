@@ -20,6 +20,11 @@ type PaymentStatus = {
   changeType: string;
   amount: number;
   currency: string;
+  // Set only when Stripe's Adaptive Pricing localized this charge — what
+  // the customer actually saw and paid, vs. amount/currency above (our own
+  // fixed USD integration price).
+  presentmentAmount: number | null;
+  presentmentCurrency: string | null;
   paidAt: string | null;
   periodEnd: string | null;
   hostedInvoiceUrl: string | null;
@@ -49,6 +54,16 @@ const formatAmount = (amount: number, currency: string) => {
   } catch {
     return `$${amount}`;
   }
+};
+
+// Prefer what Stripe's Adaptive Pricing actually localized the charge to —
+// shown alongside the USD integration amount so the two never look
+// unexplained next to each other.
+const formatPaidAmount = (payment: PaymentStatus) => {
+  const usd = formatAmount(payment.amount, payment.currency);
+  if (!payment.presentmentAmount || !payment.presentmentCurrency) return usd;
+  const localized = formatAmount(payment.presentmentAmount, payment.presentmentCurrency);
+  return localized === usd ? usd : `${localized} (${usd})`;
 };
 
 // Stripe's payment-link redirect lands here (see the master panel's
@@ -132,7 +147,7 @@ export default function PaymentSuccessPage() {
         ["Company", payment.companyName || "--"],
         ["Plan", payment.planLabel],
         ["Billing", payment.billingCycle === "annual" ? "Annual" : "Monthly"],
-        ["Amount paid", formatAmount(payment.amount, payment.currency)],
+        ["Amount paid", formatPaidAmount(payment)],
         ["Paid on", formatDate(payment.paidAt)],
         ["Valid until", formatDate(payment.periodEnd)],
       ]

@@ -49,6 +49,16 @@ const formatAmount = (amount?: number | string | null, currency = "USD") => {
   }).format(numeric);
 };
 
+// Stripe's Adaptive Pricing can localize what the customer actually paid —
+// prefer that over our own fixed USD record, which is still shown
+// alongside it so the two never look unexplained next to each other.
+const formatInvoiceAmount = (invoice: any) => {
+  const usd = formatAmount(invoice?.amount, invoice?.currency || "USD");
+  if (!invoice?.presentmentAmount || !invoice?.presentmentCurrency) return usd;
+  const localized = formatAmount(invoice.presentmentAmount, invoice.presentmentCurrency.toUpperCase());
+  return localized === usd ? usd : `${localized} (${usd})`;
+};
+
 // Same visual order the Sidebar shows its sections in — mirrors the
 // server's PLAN_BILLING_SECTION_ORDER (planBillingControllers.ts), which
 // in turn mirrors workspaceModuleCatalog.ts's MODULE_GROUPS array order.
@@ -268,7 +278,7 @@ const PlanBillingTab = ({
     {
       key: "amount",
       header: "Amount",
-      render: (invoice) => formatAmount(invoice.amount, invoice.currency || "USD"),
+      render: (invoice) => formatInvoiceAmount(invoice),
     },
     {
       key: "paidOn",
@@ -596,7 +606,7 @@ const PlanBillingTab = ({
             <div className="grid grid-cols-2 gap-3 p-5">
               {[
                 ["Plan", PLAN_LABELS[selectedInvoice.plan] || selectedInvoice.plan || "Plan Payment"],
-                ["Amount", formatAmount(selectedInvoice.amount, selectedInvoice.currency || "USD")],
+                ["Amount", formatInvoiceAmount(selectedInvoice)],
                 ["Paid On", formatDate(selectedInvoice.paidAt || selectedInvoice.createdAt)],
                 ["Status", selectedInvoice.status || "Paid"],
               ].map(([label, value]) => (
