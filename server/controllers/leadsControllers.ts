@@ -822,7 +822,7 @@ const runFinalizeLeadBooking = async (lead, { roomId, bodyStart, bodyEnd, bodyAt
         bookingCode: booking.bookingCode,
         service: room.type === "Dorm" ? "Hostel Bed" : "Co-living Room",
         currency: booking.currency || lead.paymentCurrency || "INR",
-        amount: Number(booking.total || baseAmount) || 0,
+        amount: Number(lead.paymentTotalAmount) || Number(booking.total || baseAmount) || 0,
         details: [
           { label: "Space", value: booking.roomName || room.name },
           { label: "Check-in", value: formatBookingDateTime(booking.checkIn || checkIn) },
@@ -911,7 +911,7 @@ const runFinalizeLeadBooking = async (lead, { roomId, bodyStart, bodyEnd, bodyAt
         bookingCode: dayPass.bookingCode,
         service: "Day Pass",
         currency: dayPass.currency || lead.paymentCurrency || "INR",
-        amount: Number(dayPass.totalAmount || baseAmount) || 0,
+        amount: Number(lead.paymentTotalAmount) || Number(dayPass.totalAmount || baseAmount) || 0,
         details: [
           { label: "Date", value: formatBookingDateTime(dayPass.date || startDate) },
           { label: "Pass type", value: dayPass.passType || "Full-Day" },
@@ -983,7 +983,7 @@ const runFinalizeLeadBooking = async (lead, { roomId, bodyStart, bodyEnd, bodyAt
       bookingCode: booking.bookingCode,
       service: "Meeting Room",
       currency: booking.currency || lead.paymentCurrency || "INR",
-      amount: Number(booking.totalAmount || baseAmount) || 0,
+      amount: Number(lead.paymentTotalAmount) || Number(booking.totalAmount || baseAmount) || 0,
       details: [
         { label: "Room", value: booking.roomName || room.name },
         { label: "Schedule", value: `${formatBookingDateTime(booking.start || startDate)} — ${formatBookingDateTime(booking.end || endDate)}` },
@@ -2972,6 +2972,7 @@ export const updateLeads = async (req, res, next) => {
           sendLeadBookingConfirmedEmail(localLead, {
             bookingCode: localLead.bookingCode,
             service: "Tour Visit",
+            paid: false,
             details: [
               { label: "Visit date", value: formatBookingDateTime(acceptedTourAt || visitor.visitDate) },
               { label: "Visit time", value: sanitizeValue(tourMeta.timeSlot || tourMeta.startTime) || "As scheduled" },
