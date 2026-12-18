@@ -671,7 +671,6 @@ const tenantBlockMixOptions = [
   { value: 'open', label: 'Open Desk Blocks' },
   { value: 'cabin', label: 'Cabin Desk Blocks' },
 ];
-const TENANT_BILLING_MONTH_DAYS = 30;
 
 function resolveTenantDeskRate(companyValue = 0, packageValue = 0) {
   const companyRate = Math.round(Number(companyValue || 0));
@@ -862,7 +861,8 @@ function calculateTenantBillingSummary(form = {}) {
   const ratePerCabinDesk = resolveTenantDeskRate(companyDetails.ratePerCabinDesk, packageDetails.ratePerCabinDesk);
   const ratePerOpenDesk = resolveTenantDeskRate(companyDetails.ratePerOpenDesk, packageDetails.ratePerOpenDesk);
   const dailyRent = Math.max(0, (cabinDesks * ratePerCabinDesk) + (openDesks * ratePerOpenDesk));
-  const monthlyRent = dailyRent * TENANT_BILLING_MONTH_DAYS;
+  // Desk rates are entered as monthly rates, not daily — do not multiply by days in month.
+  const monthlyRent = dailyRent;
   const totalContractAmount = monthlyRent * durationMonths;
 
   // Security deposit can be driven either by percentage (of total contract
@@ -1383,7 +1383,7 @@ export default function TenantCompaniesPage() {
     const openDesks = toNumber(companyDetails.openDesks || packageDetails.openDesks || 0);
     const ratePerCabinDesk = resolveTenantDeskRate(companyDetails.ratePerCabinDesk, packageDetails.ratePerCabinDesk);
     const ratePerOpenDesk = resolveTenantDeskRate(companyDetails.ratePerOpenDesk, packageDetails.ratePerOpenDesk);
-    const monthlyRent = Math.max(0, ((cabinDesks * ratePerCabinDesk) + (openDesks * ratePerOpenDesk)) * TENANT_BILLING_MONTH_DAYS);
+    const monthlyRent = Math.max(0, (cabinDesks * ratePerCabinDesk) + (openDesks * ratePerOpenDesk));
     const contractMonths = Math.max(1, toNumber(durationMonths || 1));
     const totalContractAmount = monthlyRent * contractMonths;
     return Math.round(totalContractAmount * 0.1);
@@ -2105,7 +2105,7 @@ export default function TenantCompaniesPage() {
   const reactivateMonthlyRentPreview = (
     Number(reactivateForm.cabinDesks || 0) * Number(reactivateForm.ratePerCabinDesk || 0)
     + Number(reactivateForm.openDesks || 0) * Number(reactivateForm.ratePerOpenDesk || 0)
-  ) * 30;
+  );
 
   const handleDeactivateTenant = async () => {
     if (!deactivateTarget || isDeactivating) return;
@@ -2486,7 +2486,7 @@ export default function TenantCompaniesPage() {
     const ratePerOpenDesk = resolveTenantDeskRate(companyDetails.ratePerOpenDesk, packageDetails.ratePerOpenDesk);
     const ratePerCabinDesk = resolveTenantDeskRate(companyDetails.ratePerCabinDesk, packageDetails.ratePerCabinDesk);
     const dailyRent = Math.max(0, (openDeskCount * ratePerOpenDesk) + (cabinDeskCount * ratePerCabinDesk));
-    const monthlyRent = dailyRent * TENANT_BILLING_MONTH_DAYS;
+    const monthlyRent = dailyRent;
     const durationMonths = Math.max(1, toNumber(
       tenantForDisplay.billingDetails?.contractDurationMonths
       || tenantForDisplay.contractDurationMonths

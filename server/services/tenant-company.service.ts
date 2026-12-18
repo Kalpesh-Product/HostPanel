@@ -2031,12 +2031,18 @@ export async function assignTenantCompanyAdminForCurrentUser(userId, tenantCompa
 
   if (targetEmployee.role !== "Admin") {
     // The previous Admin's department ("All") means nothing to a demoted
-    // Employee — clear it rather than leaving a stale value behind.
-    await TenantEmployee.updateMany(
-      { tenantCompanyId: company._id, role: "Admin", id: { $ne: input.employeeId } },
-      { $set: { role: "Employee", department: "", tenantRole: getTenantRoleKey("Employee") } }
-    );
+    // Employee — restore the department they had before becoming Admin.
+    const previousAdmins = await TenantEmployee.find({
+      tenantCompanyId: company._id, role: "Admin", id: { $ne: input.employeeId },
+    });
+    await Promise.all(previousAdmins.map((emp) =>
+      TenantEmployee.updateOne(
+        { _id: emp._id },
+        { $set: { role: "Employee", department: emp.departmentBeforeAdmin || "", tenantRole: getTenantRoleKey("Employee") } }
+      )
+    ));
 
+    targetEmployee.departmentBeforeAdmin = targetEmployee.department;
     targetEmployee.department = "All";
     targetEmployee.role = "Admin";
     targetEmployee.tenantRole = getTenantRoleKey("Admin");

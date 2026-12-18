@@ -155,21 +155,24 @@ function getDeskLabels(prefix: string, count: number) {
 }
 
 // ---------------------------------------------------------------------------
-// TenantBillingDetails – computes billing from desk counts × rates
+// TenantBillingDetails – shows the tenant's actual stored billing figures,
+// falling back to a desk-count estimate only when billingDetails is missing.
 // ---------------------------------------------------------------------------
 function TenantBillingDetails({ tenant }) {
+  const billing = tenant?.billingDetails || {};
   const cd = tenant?.companyDetails || {};
   const pd = tenant?.packageDetails || {};
   const od = Number(cd.openDesks || pd.openDesks || 0);
   const cbd = Number(cd.cabinDesks || pd.cabinDesks || 0);
   const rod = Number(cd.ratePerOpenDesk || pd.ratePerOpenDesk || 0);
   const rcd = Number(cd.ratePerCabinDesk || pd.ratePerCabinDesk || 0);
-  const dailyRent = Math.max(0, (od * rod) + (cbd * rcd));
-  const monthlyRent = dailyRent * 30;
+  // Desk rates are entered as monthly rates, not daily — do not multiply by days in month.
+  const deskRent = Math.max(0, (od * rod) + (cbd * rcd));
+  const monthlyRent = Number(billing.monthlyRent) > 0 ? Number(billing.monthlyRent) : deskRent;
   const dur = Math.max(1, Number(tenant.contractDurationMonths || pd.durationMonths || 1));
-  const totalAmt = monthlyRent * dur;
-  const secDep = Math.round(totalAmt * 0.25);
-  const depStatus = tenant.billingDetails?.securityDepositPaidStatus || 'Pending';
+  const totalAmt = Number(billing.totalContractAmount) > 0 ? Number(billing.totalContractAmount) : monthlyRent * dur;
+  const secDep = Number(billing.securityDepositAmount) > 0 ? Number(billing.securityDepositAmount) : Math.round(totalAmt * 0.25);
+  const depStatus = billing.securityDepositPaidStatus || 'Pending';
   return (
     <div className="grid grid-cols-2 gap-4">
       <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Monthly Rent</p><p className="text-xs font-pmedium text-slate-900 mt-1">{monthlyRent > 0 ? `${fmt(monthlyRent)}` : 'N/A'}</p></div>

@@ -707,7 +707,8 @@ function deriveAnnualIncrementAmount(companyDetails: Record<string, unknown> = {
   const openDesks = toNumber(companyDetails.openDesks || packageDetails.openDesks || 0);
   const ratePerCabinDesk = resolveTenantDeskRate(toNumber(companyDetails.ratePerCabinDesk), toNumber(packageDetails.ratePerCabinDesk));
   const ratePerOpenDesk = resolveTenantDeskRate(toNumber(companyDetails.ratePerOpenDesk), toNumber(packageDetails.ratePerOpenDesk));
-  const monthlyRent = Math.max(0, (cabinDesks * ratePerCabinDesk) + (openDesks * ratePerOpenDesk)) * 30;
+  // Desk rates are entered as monthly rates, not daily — do not multiply by days in month.
+  const monthlyRent = Math.max(0, (cabinDesks * ratePerCabinDesk) + (openDesks * ratePerOpenDesk));
   const contractMonths = Math.max(1, toNumber(durationMonths || 1));
   const totalContractAmount = monthlyRent * contractMonths;
   return Math.round(totalContractAmount * 0.1);
@@ -751,7 +752,8 @@ function normalizeTenantCompany(company: Record<string, unknown> = {}, packageLo
   const resolvedRatePerCabinDesk = resolveTenantDeskRate(toNumber((companyDetails as Record<string, unknown>).ratePerCabinDesk), toNumber((packageDetails as Record<string, unknown>).ratePerCabinDesk), toNumber((packageSource as Record<string, unknown>).ratePerCabinDesk));
   const resolvedOpenDesks = Number((companyDetails as Record<string, unknown>).openDesks || (packageDetails as Record<string, unknown>).openDesks || (packageSource as Record<string, unknown>).openDesks || 0);
   const resolvedCabinDesks = Number((companyDetails as Record<string, unknown>).cabinDesks || (packageDetails as Record<string, unknown>).cabinDesks || (packageSource as Record<string, unknown>).cabinDesks || 0);
-  const derivedMonthlyRent = Math.max(0, (resolvedOpenDesks * resolvedRatePerOpenDesk) + (resolvedCabinDesks * resolvedRatePerCabinDesk)) * 30;
+  // Desk rates are entered as monthly rates, not daily — do not multiply by days in month.
+  const derivedMonthlyRent = Math.max(0, (resolvedOpenDesks * resolvedRatePerOpenDesk) + (resolvedCabinDesks * resolvedRatePerCabinDesk));
   const billingContractDurationMonths = Number(
     (billingDetails as Record<string, unknown>).contractDurationMonths
       || company.contractDurationMonths

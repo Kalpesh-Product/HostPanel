@@ -9,6 +9,9 @@ export interface ITenantEmployee extends Document {
   email: string;
   phone: string;
   department: string;
+  // The department this employee had before being made company Admin (whose
+  // own department is always "All") — restored when they're later demoted.
+  departmentBeforeAdmin?: string;
   designation: string;
   userId?: mongoose.Types.ObjectId | null;
   inviteId?: mongoose.Types.ObjectId | null;
@@ -53,6 +56,7 @@ const tenantEmployeeSchema = new Schema<ITenantEmployee>(
     email: { type: String, default: "", trim: true, lowercase: true, maxlength: 160, index: true },
     phone: { type: String, default: "", trim: true, maxlength: 40 },
     department: { type: String, default: "", trim: true, maxlength: 120, index: true },
+    departmentBeforeAdmin: { type: String, default: "", trim: true, maxlength: 120 },
     designation: { type: String, default: "", trim: true, maxlength: 120 },
     userId: { type: Schema.Types.ObjectId, ref: "HostUser", default: null, index: true },
     inviteId: { type: Schema.Types.ObjectId, ref: "MemberInvite", default: null, index: true },
