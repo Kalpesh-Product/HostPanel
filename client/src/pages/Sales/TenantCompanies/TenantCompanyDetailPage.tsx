@@ -544,6 +544,8 @@ export default function TenantCompanyDetailPage() {
                       <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Total Seats</p><p className="text-xs font-pmedium text-slate-900 mt-1">{(tenant.spaceAssigned?.totalSeats || tenant.packageDetails?.totalSeats || 0)}</p></div>
                       <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Open Desks</p><p className="text-xs font-pmedium text-slate-900 mt-1">{tenant.spaceAssigned?.openDesks || tenant.companyDetails?.openDesks || tenant.packageDetails?.openDesks || 0}</p></div>
                       <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Cabin Desks</p><p className="text-xs font-pmedium text-slate-900 mt-1">{tenant.spaceAssigned?.cabinDesks || tenant.companyDetails?.cabinDesks || tenant.packageDetails?.cabinDesks || 0}</p></div>
+                      <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Rate Per Open Desk</p><p className="text-xs font-pmedium text-slate-900 mt-1">{fmt(tenant.companyDetails?.ratePerOpenDesk || tenant.packageDetails?.ratePerOpenDesk || 0)}</p></div>
+                      <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Rate Per Cabin Desk</p><p className="text-xs font-pmedium text-slate-900 mt-1">{fmt(tenant.companyDetails?.ratePerCabinDesk || tenant.packageDetails?.ratePerCabinDesk || 0)}</p></div>
                     </div>
                   </div>
 
