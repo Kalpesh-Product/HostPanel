@@ -2814,13 +2814,13 @@ export function TasksPage() {
                       <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
                     </div>
                   )}
-                  <ReportExportButton onClick={() => setShowExportModal(true)} />
+                  <ReportExportButton data-tour="tasks-page-export" onClick={() => setShowExportModal(true)} />
                 </div>
               }
             />
 
             {errorMessage ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">
+              <div data-tour="tasks-page-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">
                 {errorMessage}
               </div>
             ) : null}
@@ -2899,6 +2899,7 @@ export function TasksPage() {
             {/* 4. DATA PANEL */}
             <DataTable
               tableTourId="tasks-page-table"
+              rowActionsTourId="tasks-page-row-actions"
               rows={displayedTasks}
               rowKey={(task) => String(task.id || task._id || task.title)}
               paginate={false}
@@ -3074,6 +3075,7 @@ export function TasksPage() {
                 </p>
                 <button
                   type="button"
+                  data-tour="tasks-page-load-more"
                   onClick={handleLoadMoreTasks}
                   disabled={isLoadingMore}
                   className="rounded-xl border border-blue-100 bg-blue-50 px-5 py-2.5 text-[12px] font-pmedium uppercase tracking-wider text-[#2563EB] shadow-sm transition-all hover:border-blue-200 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"

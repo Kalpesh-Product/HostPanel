@@ -1861,7 +1861,7 @@ export function LeaveRequestsPage() {
       />
 
             {errorMessage ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">
+              <div data-tour="leaves-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">
                 {errorMessage}
               </div>
             ) : null}
@@ -1947,6 +1947,7 @@ export function LeaveRequestsPage() {
 
       <DataTable
         tableTourId="leaves-table"
+        rowActionsTourId="leaves-row-actions"
         searchTourId="leaves-search"
         rows={filteredData}
         rowKey={(item) =>

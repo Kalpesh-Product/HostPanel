@@ -385,7 +385,7 @@ export default function TasksWorkspaceDashboard() {
       </div>
 
       {loadError && !isLoading ? (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+        <div data-tour="tasks-dashboard-load-error" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
           <AlertTriangle size={16} /> {loadError}
         </div>
       ) : null}

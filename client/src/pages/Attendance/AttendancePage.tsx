@@ -1312,7 +1312,7 @@ export function AttendancePage() {
           ) : null}
 
           {isClockDisabledByConfig ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-pmedium text-amber-700 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <div data-tour="attendance-config-banner" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-pmedium text-amber-700 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
               <div className="flex items-center gap-2">
                 <AlertTriangle size={14} />
                 {attendanceLockMessage}
@@ -1337,7 +1337,7 @@ export function AttendancePage() {
           isOnLeaveToday &&
           !isTodayInProgress &&
           !isTodayCompleted ? (
-            <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-[12px] font-pmedium text-sky-700 flex items-center gap-2">
+            <div data-tour="attendance-leave-banner" className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-[12px] font-pmedium text-sky-700 flex items-center gap-2">
               <AlertTriangle size={14} />
               You're on approved leave today, so clock-in is disabled. It'll be
               recorded as a paid leave day automatically.
@@ -1348,7 +1348,7 @@ export function AttendancePage() {
           isHolidayToday &&
           !isTodayInProgress &&
           !isTodayCompleted ? (
-            <div className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-[12px] font-pmedium text-violet-700 flex items-center gap-2">
+            <div data-tour="attendance-holiday-banner" className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-[12px] font-pmedium text-violet-700 flex items-center gap-2">
               <AlertTriangle size={14} />
               {holidayLabel}
               {todayRecord?.activeHoliday?.name
@@ -1359,7 +1359,7 @@ export function AttendancePage() {
           ) : null}
 
           {!isClockDisabledByConfig && hasUnresolvedClockOut ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-pmedium text-rose-700 flex items-center gap-2">
+            <div data-tour="attendance-missed-clock-out-banner" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-pmedium text-rose-700 flex items-center gap-2">
               <AlertTriangle size={14} />
               You have a missed clock-out from a previous day. Use the Clock
               Out button above to submit the correct time before clocking in
@@ -1445,6 +1445,7 @@ export function AttendancePage() {
           {activeTab === "my-attendance" && (
             <DataTable
               tableTourId="attendance-table"
+              rowActionsTourId="attendance-row-actions"
               searchTourId="attendance-search"
               columns={myAttendanceColumns}
               rows={visibleMyRecords}
@@ -1523,6 +1524,7 @@ export function AttendancePage() {
           {activeTab === "team-attendance" && (
             <DataTable
               tableTourId="attendance-table"
+              rowActionsTourId="attendance-row-actions"
               searchTourId="attendance-search"
               columns={teamAttendanceColumns}
               rows={filteredTeamRecords}
@@ -1587,6 +1589,7 @@ export function AttendancePage() {
           {activeTab === "corrections" && (
             <DataTable
               tableTourId="attendance-table"
+              rowActionsTourId="attendance-row-actions"
               searchTourId="attendance-search"
               columns={correctionColumns}
               rows={correctionRecords}
