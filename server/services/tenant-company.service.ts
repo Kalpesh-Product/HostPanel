@@ -1106,7 +1106,27 @@ export async function createTenantCompanyForCurrentUser(userId, input) {
     ? buildContractEndDate(contractStart, contractDurationMonths)
     : null;
   const status = contractEnd ? deriveTenantStatus(contractEnd) : "Pending Space Assignment";
-  const creditsAllocated = Math.max(0, Number(input.creditsAllocated || 0));
+
+  // Desk counts/rates and credits-per-seat are always submitted (manual form
+  // and bulk upload alike), but only the manual form pre-computes the derived
+  // monthlyRent/totalContractAmount/securityDepositAmount/credit totals and
+  // sends them explicitly — bulk upload does not. Derive them here too, so a
+  // bulk-uploaded tenant isn't silently created with Rs.0 rent and 0 credits.
+  const cabinDesks = Math.max(0, Number(input.companyDetails?.cabinDesks || 0));
+  const ratePerCabinDesk = Math.max(0, Number(input.companyDetails?.ratePerCabinDesk || 0));
+  const openDesks = Math.max(0, Number(input.companyDetails?.openDesks || 0));
+  const ratePerOpenDesk = Math.max(0, Number(input.companyDetails?.ratePerOpenDesk || 0));
+  // Desk rates are entered as monthly rates, not daily — do not multiply by days in month.
+  const deskMonthlyRent = Math.max(0, cabinDesks * ratePerCabinDesk + openDesks * ratePerOpenDesk);
+  const monthlyRent = Math.max(0, Number(input.billingDetails?.monthlyRent || 0)) || deskMonthlyRent;
+  const totalContractAmount = Math.max(0, Number(input.billingDetails?.totalContractAmount || 0)) || (monthlyRent * contractDurationMonths);
+  const securityDepositPercent = Math.min(100, Math.max(0, Number(input.billingDetails?.securityDepositPercent ?? 25)));
+  const securityDepositAmount = Math.max(0, Number(input.billingDetails?.securityDepositAmount || 0)) || Math.round(totalContractAmount * (securityDepositPercent / 100));
+
+  const creditsPerSeat = Math.max(0, Number(input.packageDetails?.creditsPerSeat || 0));
+  const derivedMonthlyTotalCredits = Math.max(0, creditsPerSeat * (openDesks + cabinDesks));
+  const monthlyTotalCredits = Math.max(0, Number(input.packageDetails?.monthlyTotalCredits || 0)) || derivedMonthlyTotalCredits;
+  const creditsAllocated = Math.max(0, Number(input.creditsAllocated || 0)) || monthlyTotalCredits;
 
   const pricingPackageId = input.pricingPackageId && input.pricingPackageId !== '__custom__'
     ? new mongoose.Types.ObjectId(String(input.pricingPackageId))
@@ -1143,10 +1163,10 @@ export async function createTenantCompanyForCurrentUser(userId, input) {
       unitNo: normalizeText(input.companyDetails?.unitNo || ""),
       floor: normalizeText(input.companyDetails?.floor || ""),
       wing: normalizeText(input.companyDetails?.wing || ""),
-      cabinDesks: Math.max(0, Number(input.companyDetails?.cabinDesks || 0)),
-      ratePerCabinDesk: Math.max(0, Number(input.companyDetails?.ratePerCabinDesk || 0)),
-      openDesks: Math.max(0, Number(input.companyDetails?.openDesks || 0)),
-      ratePerOpenDesk: Math.max(0, Number(input.companyDetails?.ratePerOpenDesk || 0)),
+      cabinDesks,
+      ratePerCabinDesk,
+      openDesks,
+      ratePerOpenDesk,
     },
     agreementDetails: {
       annualIncrement: Math.max(0, Number(input.agreementDetails?.annualIncrement || 0)),
@@ -1163,10 +1183,10 @@ export async function createTenantCompanyForCurrentUser(userId, input) {
     },
     billingDetails: {
       contractDurationMonths: Math.max(0, Number(input.billingDetails?.contractDurationMonths || contractDurationMonths)),
-      monthlyRent: Math.max(0, Number(input.billingDetails?.monthlyRent || 0)),
-      totalContractAmount: Math.max(0, Number(input.billingDetails?.totalContractAmount || 0)),
-      securityDepositAmount: Math.max(0, Number(input.billingDetails?.securityDepositAmount || 0)),
-      securityDepositPercent: Math.min(100, Math.max(0, Number(input.billingDetails?.securityDepositPercent ?? 25))),
+      monthlyRent,
+      totalContractAmount,
+      securityDepositAmount,
+      securityDepositPercent,
       securityDepositPaidStatus: normalizeText(input.billingDetails?.securityDepositPaidStatus || "Pending") === "Paid" ? "Paid" : "Pending",
       rentDueDate: validRentDueDate,
       rentDueDay: Math.min(31, Math.max(1, Math.round(
@@ -1191,8 +1211,8 @@ export async function createTenantCompanyForCurrentUser(userId, input) {
       ratePerOpenDesk: Math.max(0, Number(input.packageDetails?.ratePerOpenDesk || 0)),
       ratePerCabinDesk: Math.max(0, Number(input.packageDetails?.ratePerCabinDesk || 0)),
       seatTypeVariants: Array.isArray(input.packageDetails?.seatTypeVariants) ? input.packageDetails.seatTypeVariants : [],
-      creditsPerSeat: Math.max(0, Number(input.packageDetails?.creditsPerSeat || 0)),
-      monthlyTotalCredits: Math.max(0, Number(input.packageDetails?.monthlyTotalCredits || 0)),
+      creditsPerSeat,
+      monthlyTotalCredits,
       creditResetCycle: normalizeText(input.packageDetails?.creditResetCycle || "Monthly") || "Monthly",
       creditUsageTracking: normalizeText(input.packageDetails?.creditUsageTracking || ""),
       locationMappings: Array.isArray(input.packageDetails?.locationMappings)
@@ -1210,7 +1230,7 @@ export async function createTenantCompanyForCurrentUser(userId, input) {
         : [],
     },
     creditConfiguration: {
-      monthlyTotalCredits: Math.max(0, Number(input.creditConfiguration?.monthlyTotalCredits || 0)),
+      monthlyTotalCredits: Math.max(0, Number(input.creditConfiguration?.monthlyTotalCredits || 0)) || monthlyTotalCredits,
       creditResetCycle: normalizeText(input.creditConfiguration?.creditResetCycle || "Monthly") || "Monthly",
       creditUsageTracking: normalizeText(input.creditConfiguration?.creditUsageTracking || ""),
       ratePerCredit: Math.max(0, Number(input.creditConfiguration?.ratePerCredit ?? 10)) || 10,
@@ -2031,12 +2051,18 @@ export async function assignTenantCompanyAdminForCurrentUser(userId, tenantCompa
 
   if (targetEmployee.role !== "Admin") {
     // The previous Admin's department ("All") means nothing to a demoted
-    // Employee — clear it rather than leaving a stale value behind.
-    await TenantEmployee.updateMany(
-      { tenantCompanyId: company._id, role: "Admin", id: { $ne: input.employeeId } },
-      { $set: { role: "Employee", department: "", tenantRole: getTenantRoleKey("Employee") } }
-    );
+    // Employee — restore the department they had before becoming Admin.
+    const previousAdmins = await TenantEmployee.find({
+      tenantCompanyId: company._id, role: "Admin", id: { $ne: input.employeeId },
+    });
+    await Promise.all(previousAdmins.map((emp) =>
+      TenantEmployee.updateOne(
+        { _id: emp._id },
+        { $set: { role: "Employee", department: emp.departmentBeforeAdmin || "", tenantRole: getTenantRoleKey("Employee") } }
+      )
+    ));
 
+    targetEmployee.departmentBeforeAdmin = targetEmployee.department;
     targetEmployee.department = "All";
     targetEmployee.role = "Admin";
     targetEmployee.tenantRole = getTenantRoleKey("Admin");

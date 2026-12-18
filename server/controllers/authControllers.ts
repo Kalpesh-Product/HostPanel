@@ -482,7 +482,7 @@ export const login = async (req, res, next) => {
     if (!email || !password)
       return res.status(400).json({ message: "Invalid data" });
 
-    const emailRegex = /^[a-zA-Z0-9_.±]+@[a-zA-Z0-9-]+.[a-zA-Z0-9-.]+$/;
+    const emailRegex = /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+.[a-zA-Z0-9-.]+$/;
     if (!emailRegex.test(email))
       return res.status(400).json({ message: "invalid data" });
 

@@ -87,8 +87,9 @@ function resolveBaseTenantMonthlyRent(company: any) {
   const openDesks = Math.max(0, safeNumber(details.openDesks ?? pkg.openDesks));
   const ratePerCabinDesk = Math.max(0, safeNumber(details.ratePerCabinDesk ?? pkg.ratePerCabinDesk));
   const ratePerOpenDesk = Math.max(0, safeNumber(details.ratePerOpenDesk ?? pkg.ratePerOpenDesk));
-  const dailyRent = Math.max(0, cabinDesks * ratePerCabinDesk + openDesks * ratePerOpenDesk);
-  return dailyRent > 0 ? dailyRent * 30 : Math.max(0, safeNumber(billing.monthlyRent));
+  // Desk rates are entered as monthly rates, not daily — do not multiply by days in month.
+  const deskRent = Math.max(0, cabinDesks * ratePerCabinDesk + openDesks * ratePerOpenDesk);
+  return deskRent > 0 ? deskRent : Math.max(0, safeNumber(billing.monthlyRent));
 }
 
 // Number of full 12-month periods elapsed since the contract started, as of
