@@ -86,6 +86,31 @@ const getUserDisplayName = (user: any, fallback = "") => {
     return String(user?.name || composed || user?.email || fallback || "User").trim();
 };
 
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const buildTicketReadScope = async (req: Request): Promise<Record<string, unknown>> => {
+    const { tenantEmployeeId, user, workspaceMembership } = req as any;
+    if (!tenantEmployeeId) return buildTicketScopeFilter(req);
+
+    const employee = await TenantEmployee.findOne({ _id: tenantEmployeeId, status: "Active" })
+        .select("tenantCompanyId role tenantRole department").lean();
+    if (!employee?.tenantCompanyId) return { _id: null };
+
+    const scope = { workspaceId: workspaceMembership.workspace, tenantCompanyId: employee.tenantCompanyId };
+    const role = String(employee.tenantRole || employee.role).toLowerCase().replace(/[\s_-]+/g, "");
+    if (["tenantadmin", "tenantadministrator", "admin"].includes(role)) return scope;
+
+    const visible: Record<string, unknown>[] = [
+        { requesterUserId: user },
+        { requesterUserId: null, ownerId: user },
+    ];
+    const department = String(employee.department || "").trim();
+    if (department && ["tenantmanager", "manager"].includes(role)) {
+        visible.push({ submittedByDept: new RegExp("^" + escapeRegex(department) + "$", "i") });
+    }
+    return { ...scope, $or: visible };
+};
+
 const buildTicketScopeFilter = async (req: Request) => {
     const requestWorkspaceId = (req as any).workspaceMembership?.workspace;
     if (requestWorkspaceId) {
@@ -190,7 +215,7 @@ export const createTicket = async (req: Request, res: Response): Promise<void> =
             requesterUserId: ownerId,
             submittedBy: isTenantRequester ? requesterName : payload.submittedBy,
             submittedByDept: isTenantRequester
-                ? payload.submittedByDept || "tenant-company-employee"
+                ? tenantContext.employee?.department || payload.submittedByDept || "tenant-company-employee"
                 : payload.submittedByDept,
             department: targetDepartment,
             assignedTo: payload.assignedTo || `${targetDepartment} Queue`,
@@ -300,14 +325,15 @@ export const createTicket = async (req: Request, res: Response): Promise<void> =
 export const getTickets = async (req: Request, res: Response): Promise<void> => {
     try {
         const { status, department, assigneeUserId, tenantCompanyId } = req.query;
-        const filter: any = await buildTicketScopeFilter(req);
+        const filter: any = await buildTicketReadScope(req);
+        const isTenantRequest = Boolean((req as any).tenantEmployeeId);
 
-        if ((req as any).workspaceMembership?.workspace) {
+        if (!isTenantRequest && (req as any).workspaceMembership?.workspace) {
             const workspaceIds = await resolveWorkspaceScopeIds(req);
             filter.workspaceId = { $in: workspaceIds };
         }
 
-        if (tenantCompanyId && mongoose.Types.ObjectId.isValid(String(tenantCompanyId))) {
+        if (!isTenantRequest && tenantCompanyId && mongoose.Types.ObjectId.isValid(String(tenantCompanyId))) {
             filter.tenantCompanyId = new mongoose.Types.ObjectId(String(tenantCompanyId));
         }
 
@@ -359,7 +385,7 @@ export const getTickets = async (req: Request, res: Response): Promise<void> => 
 // Get a single ticket by ID
 export const getTicketById = async (req: Request, res: Response): Promise<void> => {
     try {
-        const scopeFilter = await buildTicketScopeFilter(req);
+        const scopeFilter = await buildTicketReadScope(req);
         const queryFilter = { _id: req.params.id, ...scopeFilter };
 
         const ticket = await Ticket.findOne(queryFilter).populate("ownerId assigneeUserId assetId");
@@ -533,9 +559,10 @@ export const getIssueSuggestions = async (req: Request, res: Response): Promise<
         if (q) {
             const queryStr = String(q).trim().toLowerCase();
             if (queryStr !== "") {
+                const literalQuery = escapeRegex(queryStr);
                 filter.$or = filter.$or || [];
                 filter.$or.push(
-                    { normalizedTitle: { $regex: queryStr, $options: "i" } },
+                    { normalizedTitle: { $regex: literalQuery, $options: "i" } },
                     { keywords: { $in: [queryStr] } }
                 );
             }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
 import PageShell from '@/components/page/PageShell';
 import ModuleHeader from '@/components/page/ModuleHeader';
 import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
@@ -152,6 +153,7 @@ interface InviteeOption {
 }
 
 export default function TenantMeetingRoomBookingPage() {
+  const navigate = useNavigate();
   const currentUser = getStoredUser() || {};
   const tenantCompanyName = currentUser?.tenantCompanyName || currentUser?.workspaceMembership?.tenantCompanyName || getStoredTenantCompanyName() || 'Tenant Workspace';
   const tenantCompanyId = String(currentUser?.tenantCompanyId || currentUser?.workspaceMembership?.tenantCompanyId || getStoredTenantCompanyId() || '').trim();
@@ -461,7 +463,7 @@ export default function TenantMeetingRoomBookingPage() {
 
   const handleSubmitBooking = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedRoom) return;
+    if (!selectedRoom || isSubmitting) return;
 
     const todayVal = getWorkspaceDateKey(new Date(), workspacePreferences.timezone);
     const currentTimeVal = getWorkspaceTime(new Date(), workspacePreferences.timezone);
@@ -503,6 +505,7 @@ export default function TenantMeetingRoomBookingPage() {
 
     setFieldErrors(errors);
     setBookingError(blockingError);
+    if (blockingError) toast.error(blockingError, { position: 'bottom-right' });
     if (Object.keys(errors).length > 0 || blockingError) return;
 
     setIsSubmitting(true);
@@ -524,15 +527,14 @@ export default function TenantMeetingRoomBookingPage() {
         requirements: bookingForm.requirements,
       });
 
-      toast.success(`${selectedRoom.name} booked for ${formatTime12h(bookingForm.startTime)}.`);
-      handleCloseBooking();
-      if (workspaceId) {
-        getMeetingRoomBookings(workspaceId).then((res) => {
-          setBookings(Array.isArray(res?.bookings) ? res.bookings : []);
-        }).catch(() => {});
-      }
+      toast.success(`${selectedRoom.name} booked for ${formatTime12h(bookingForm.startTime)}.`, { position: 'bottom-right' });
+      navigate('/dashboard/tenant/booking-history', {
+        state: { openMyBookings: true, suppressPageTourAutoStart: true },
+      });
     } catch (error: any) {
-      setBookingError(error.message || 'Unable to create booking.');
+      const message = error?.response?.data?.message || error?.message || 'Unable to create booking.';
+      setBookingError(message);
+      toast.error(message, { position: 'bottom-right' });
     } finally {
       setIsSubmitting(false);
     }

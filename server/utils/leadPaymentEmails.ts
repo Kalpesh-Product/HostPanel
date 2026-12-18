@@ -111,6 +111,9 @@ const serviceLabel = (lead, meta) => {
     meta.inquiryType || meta.roomType || meta.roomName || lead.productType || "",
   ).toLowerCase();
   if (bookingType.includes("meeting")) return "Meeting Room";
+  if (/hostel|dorm/.test(bookingType)) return "Hostel";
+  if (/co.?living/.test(bookingType)) return "Co-living";
+  if (/day.?pass/.test(bookingType)) return "Day Pass";
   const raw = String(meta.vertical || lead.vertical || "").toLowerCase();
   if (raw.includes("meeting")) return "Meeting Room";
   if (raw) return raw.replace(/\b\w/g, (c) => c.toUpperCase());
@@ -143,7 +146,7 @@ const buildBookingAcceptedHtml = (lead, payment) => {
     ["Date", escapeHtml(humanDate(meta.startDate || meta.checkIn || meta.bookingDate || meta.preferredDate) || "N/A")],
     timeLabel ? ["Time", escapeHtml(timeLabel)] : null,
     ["Duration", escapeHtml(durationLabel(payment.hours, meta) || "N/A")],
-    ["Hourly rate", `${escapeHtml(fmtMoney(payment.rate, currency))} / hour`],
+    ["Rate", `${escapeHtml(fmtMoney(payment.rate, currency))} / ${["Hostel", "Co-living"].includes(serviceLabel(lead, meta)) ? "night" : serviceLabel(lead, meta) === "Day Pass" ? "pass" : "hour"}`],
     ["Booking subtotal", escapeHtml(fmtMoney(payment.base, currency))],
     ["Platform fee", `${payment.platformFeePercent ?? 7}% &mdash; ${escapeHtml(fmtMoney(payment.platformFeeAmount, currency))}`],
     ["Booking status", "Awaiting Payment"],

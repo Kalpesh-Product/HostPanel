@@ -1,5 +1,5 @@
 import { Breadcrumbs, Link, Typography } from "@mui/material";
-import { matchPath, useLocation, useNavigate } from "react-router-dom";
+import { Link as RouterLink, matchPath, useLocation, useNavigate } from "react-router-dom";
 
 type Crumb = {
   label: string;
@@ -21,10 +21,33 @@ const SECTION_LABELS = {
   founderCore: "Core Modules",
   addOns: "Add-Ons",
   departmentAccesses: "Department Accesses",
-  tenantPortal: "Tenant Portal",
   profile: "Profile",
   general: "General",
 } as const;
+
+const TENANT_PANEL_PATH = "/dashboard/tenant";
+const TENANT_PANEL_CRUMB: Crumb = { label: "Tenant Panel", path: TENANT_PANEL_PATH };
+const TENANT_BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
+  { pattern: TENANT_PANEL_PATH, crumbs: [TENANT_PANEL_CRUMB, { label: "Dashboard" }] },
+  ...[
+    ["meeting-room-booking", "Meeting Rooms", "Browse & Book Rooms"],
+    ["booking-history", "Booking History", "All Bookings"],
+    ["printouts", "Printouts", "Printout Requests"],
+    ["tickets", "Tickets", "Support Tickets"],
+    ["buy-credits", "Buy Credits", "Credit Requests"],
+    ["rent-payments", "Rent Payments", "Payments & History"],
+  ].flatMap(([slug, moduleLabel, pageLabel]) => {
+    const pagePath = `${TENANT_PANEL_PATH}/${slug}`;
+    const modulePath = `${pagePath}/dashboard`;
+    return [
+      { pattern: modulePath, crumbs: [TENANT_PANEL_CRUMB, { label: moduleLabel }] },
+      {
+        pattern: pagePath,
+        crumbs: [TENANT_PANEL_CRUMB, { label: moduleLabel, path: modulePath }, { label: pageLabel }],
+      },
+    ];
+  }),
+];
 
 const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
   {
@@ -2704,48 +2727,6 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
     ],
   },
   {
-    pattern: "/dashboard/tenant",
-    crumbs: [
-      { label: SECTION_LABELS.tenantPortal, path: "/dashboard/tenant" },
-      { label: "Dashboard" },
-    ],
-  },
-  {
-    pattern: "/dashboard/tenant/meeting-room-booking",
-    crumbs: [
-      { label: SECTION_LABELS.tenantPortal, path: "/dashboard/tenant" },
-      { label: "Meeting Room Booking" },
-    ],
-  },
-  {
-    pattern: "/dashboard/tenant/booking-history",
-    crumbs: [
-      { label: SECTION_LABELS.tenantPortal, path: "/dashboard/tenant" },
-      { label: "Booking History" },
-    ],
-  },
-  {
-    pattern: "/dashboard/tenant/buy-credits",
-    crumbs: [
-      { label: SECTION_LABELS.tenantPortal, path: "/dashboard/tenant" },
-      { label: "Buy Credits" },
-    ],
-  },
-  {
-    pattern: "/dashboard/tenant/rent-payments",
-    crumbs: [
-      { label: SECTION_LABELS.tenantPortal, path: "/dashboard/tenant" },
-      { label: "Rent Payments" },
-    ],
-  },
-  {
-    pattern: "/dashboard/tenant/tickets",
-    crumbs: [
-      { label: SECTION_LABELS.tenantPortal, path: "/dashboard/tenant" },
-      { label: "Tickets" },
-    ],
-  },
-  {
     pattern: "/profile",
     crumbs: [{ label: SECTION_LABELS.profile }],
   },
@@ -2828,12 +2809,11 @@ const buildFallbackCrumbs = (pathname: string): Crumb[] => {
   }));
 };
 
-const BreadCrumbComponent = () => {
+const BreadCrumbComponent = ({ hasTenantRole = false }: { hasTenantRole?: boolean }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
   const searchParams = new URLSearchParams(location.search);
-  const queryParamEntries = Array.from(searchParams.entries());
 
   const matchedConfig = BREADCRUMB_MATCHERS.find((matcher) => {
     const end = matcher.end !== false;
@@ -2850,9 +2830,16 @@ const BreadCrumbComponent = () => {
     return true;
   });
 
+  const tenantModuleCrumbs = TENANT_BREADCRUMB_MATCHERS.find(({ pattern }) =>
+    matchPath(pattern, location.pathname),
+  )?.crumbs;
+  const isTenantProfile = hasTenantRole && matchPath({ path: "/profile", end: false }, location.pathname);
+  const tenantBreadcrumbs = tenantModuleCrumbs ??
+    (isTenantProfile && matchedConfig ? [TENANT_PANEL_CRUMB, ...matchedConfig.crumbs] : undefined);
+  const queryParamEntries = tenantBreadcrumbs ? [] : Array.from(searchParams.entries());
   const routeState = (location.state as Record<string, unknown>) || {};
   let breadcrumbs =
-    matchedConfig?.crumbs || buildFallbackCrumbs(location.pathname);
+    tenantBreadcrumbs ?? matchedConfig?.crumbs ?? buildFallbackCrumbs(location.pathname);
   const dynamicDepartmentLabel = String(
     routeState.departmentLabel || "",
   ).trim();
@@ -3089,6 +3076,7 @@ const BreadCrumbComponent = () => {
   // instead of the module's home-section trail. Not on the Add-Ons page
   // itself, where that would duplicate its own crumb.
   if (
+    !tenantBreadcrumbs &&
     routeState.fromSection === "add-ons" &&
     breadcrumbs.length > 0 &&
     location.pathname !== "/module-sections/add-ons"
@@ -3155,10 +3143,17 @@ const BreadCrumbComponent = () => {
   }
 
   const breadcrumbsToRender = breadcrumbs.map((crumb, index) => {
-    const isLast = index === breadcrumbs.length - 1 || !crumb.path;
+    const isCurrent = index === breadcrumbs.length - 1;
+    if (tenantBreadcrumbs && !isCurrent && crumb.path) {
+      return (
+        <Link key={crumb.path} component={RouterLink} to={crumb.path} underline="hover" color="inherit">
+          {crumb.label}
+        </Link>
+      );
+    }
 
-    return isLast ? (
-      <Typography key={`${crumb.label}-${index}`} color="text.primary">
+    return isCurrent || !crumb.path ? (
+      <Typography key={`${crumb.label}-${index}`} color="text.primary" aria-current={tenantBreadcrumbs && isCurrent ? "page" : undefined}>
         {crumb.label}
       </Typography>
     ) : (
@@ -3205,7 +3200,7 @@ const BreadCrumbComponent = () => {
     );
   });
 
-  if (modeParam === "add") {
+  if (!tenantBreadcrumbs && modeParam === "add") {
     breadcrumbsToRender.push(
       <Typography key="mode-add" color="text.primary">
         Add Employee

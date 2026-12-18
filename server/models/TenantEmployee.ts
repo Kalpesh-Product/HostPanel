@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from "mongoose";
+import { tourProgressSchema } from "./schemas/tourProgressSchema.js";
 
 export interface ITenantEmployee extends Document {
   tenantCompanyId: mongoose.Types.ObjectId;
@@ -23,6 +24,7 @@ export interface ITenantEmployee extends Document {
   tenantCompanyName: string;
   role: "Admin" | "Employee" | "Manager";
   status: "Active" | "Inactive";
+  tourProgress?: Map<string, { version: number; status: "completed" | "skipped"; updatedAt: Date }>;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -66,6 +68,7 @@ const tenantEmployeeSchema = new Schema<ITenantEmployee>(
     tenantCompanyName: { type: String, default: "", trim: true, maxlength: 160 },
     role: { type: String, default: "Employee", trim: true, enum: ["Admin", "Employee", "Manager"] },
     status: { type: String, default: "Active", trim: true, enum: ["Active", "Inactive"] },
+    tourProgress: { type: Map, of: tourProgressSchema, default: {}, select: false },
   },
   { timestamps: true }
 );

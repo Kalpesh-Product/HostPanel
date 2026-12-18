@@ -355,6 +355,21 @@ function getCompanyBadgeLabel(ticket = {}) {
   return String(ticket.tenantCompanyName || ticket.companyName || ticket.submittedByCompanyName || ticket.requestedByCompanyName || '').trim();
 }
 
+function matchesTicketSearch(ticket: {
+  title?: string;
+  id?: string;
+  submittedBy?: string;
+  submittedByDept?: string;
+  department?: string;
+  assignedTo?: string;
+}, query: string, includeTenantDetails: boolean) {
+  const fields = [ticket.title, ticket.id, ticket.submittedBy];
+  if (includeTenantDetails) {
+    fields.push(getCompanyBadgeLabel(ticket), ticket.submittedByDept, ticket.department, ticket.assignedTo);
+  }
+  return fields.some((value) => String(value || '').toLowerCase().includes(query));
+}
+
 function getSubmittedByBadgeClass(value = '') {
   if (getSubmittedByBadgeLabel(value)) {
     return 'bg-violet-50 text-violet-700 border-violet-100';
@@ -2011,6 +2026,7 @@ export function TicketsPage() {
   }, [savedDraft, displayUserName, currentUserId]);
 
   const displayedTickets = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     const filtered = tickets.filter((t) => {
       const submittedByMe = (() => {
         return isMyRaisedTicket(t);
@@ -2045,9 +2061,7 @@ export function TicketsPage() {
 
       const matchesStatus = statusFilter === 'All' ? true : t.status === statusFilter;
 
-      const matchesSearch = t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.submittedBy.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesSearch = matchesTicketSearch(t, query, activeTab === 'tenant_company_tickets');
 
       return matchesTab && matchesDept && matchesStatus && matchesSearch;
     });
@@ -2646,7 +2660,7 @@ export function TicketsPage() {
                   searchValue={searchQuery}
                   onSearchChange={setSearchQuery}
                   searchTourId="tickets-search"
-                  searchPlaceholder="Search tickets..."
+                  searchPlaceholder={activeTab === 'tenant_company_tickets' ? 'Search tickets, tenants or departments...' : 'Search tickets...'}
                   filters={
                     <div
                       data-tour="tickets-search-filter"
@@ -2733,13 +2747,23 @@ export function TicketsPage() {
                     },
                     {
                       key: 'title',
-                      header: 'Ticket Type',
+                      header: activeTab === 'tenant_company_tickets' ? 'Issue' : 'Ticket Type',
                       render: (ticket) => (
                         <div className="max-w-[260px] truncate text-[13px] font-pmedium text-[#0F172A]" title={ticket.title}>
                           {ticket.title}
                         </div>
                       ),
                     },
+                    ...(activeTab === 'tenant_company_tickets' ? [
+                      {
+                        key: 'tenantCompany',
+                        header: 'Tenant Company',
+                        render: (ticket) => {
+                          const name = getCompanyBadgeLabel(ticket);
+                          return <span className="block max-w-56 truncate text-slate-900" title={name}>{name || '—'}</span>;
+                        },
+                      },
+                    ] : []),
                     {
                       key: 'department',
                       header: 'Raised To',
@@ -2748,7 +2772,9 @@ export function TicketsPage() {
                     {
                       key: 'submittedBy',
                       header: 'Raised By',
-                      render: (ticket) => (
+                      render: (ticket) => activeTab === 'tenant_company_tickets' ? (
+                        ticket.submittedBy || ticket.requestedBy || '—'
+                      ) : (
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span>{formatPersonLabel(ticket.submittedBy, ticket.submittedByDept)}</span>
                           {getSubmittedByBadgeLabel(ticket.submittedByDept) ? (
@@ -2764,6 +2790,26 @@ export function TicketsPage() {
                         </div>
                       ),
                     },
+                    ...(activeTab === 'tenant_company_tickets' ? [
+                      {
+                        key: 'requesterDepartment',
+                        header: 'Requester Department',
+                        render: (ticket) => getSubmittedByBadgeLabel(ticket.submittedByDept) ? '—' : ticket.submittedByDept || '—',
+                      },
+                      {
+                        key: 'priority',
+                        header: 'Priority',
+                        render: (ticket) => getPriorityBadge(ticket.priority || '') || '—',
+                      },
+                      {
+                        key: 'assignedTo',
+                        header: 'Assigned To',
+                        render: (ticket) => {
+                          const name = String(ticket.assignedTo || '').trim();
+                          return name && (ticket.assigneeUserId || !/queue$/i.test(name)) ? name : '—';
+                        },
+                      },
+                    ] : []),
                     {
                       key: 'created',
                       header: 'Raised On',

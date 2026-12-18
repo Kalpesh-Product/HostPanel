@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
-  Printer, Plus, X, Paperclip, Clock, Pencil, Eye, XCircle as CancelIcon,
+  Printer, Plus, X, Paperclip, Pencil, Eye, XCircle as CancelIcon,
   ListChecks, Hourglass, XCircle, CheckCircle2, AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -271,7 +271,6 @@ export default function TenantPrintoutsPage() {
         <MetricCardGrid tourId="tenant-printouts-summary" columns={5} cards={metricCards} />
 
         <DataTable
-          stickyFirstColumn
           tableTourId="tenant-printouts-table"
           rowActionsTourId="tenant-printouts-row-actions"
           rows={displayedRequests}
@@ -307,27 +306,28 @@ export default function TenantPrintoutsPage() {
             </button>
           }
           columns={[
-            { key: 'requestCode', header: 'Print ID', render: (request) => <span className="text-slate-500">{request.requestCode}</span> },
-            { key: 'title', header: 'Request', render: (request) => <span className="text-[#0F172A]">{request.title}</span> },
-            { key: 'copies', header: 'Copies', render: (request) => request.copies },
-            { key: 'priority', header: 'Priority', render: (request) => request.priority },
-            { key: 'attachments', header: 'Attachments', render: (request) => renderAttachments(request.attachments) },
+            { key: 'requestCode', header: 'Print ID', render: (request) => request.requestCode || '—' },
             {
-              key: 'status',
-              header: 'Status',
-              render: (request) => (
-                <>
-                  <span className={statusPillClass(request.status)}>{request.status}</span>
-                  {statusFootnote(request)}
-                </>
-              ),
+              key: 'title',
+              header: 'Request',
+              render: (request) => <span className="block max-w-[260px] truncate text-slate-900" title={request.title}>{request.title || '—'}</span>,
             },
+            { key: 'copies', header: 'Copies', className: 'text-right tabular-nums', render: (request) => request.copies },
+            { key: 'paperSize', header: 'Paper Size', render: (request) => request.paperSize || '—' },
+            { key: 'colorMode', header: 'Color', render: (request) => request.colorMode || '—' },
+            { key: 'sides', header: 'Sides', render: (request) => typeof request.doubleSided === 'boolean' ? (request.doubleSided ? 'Double-sided' : 'Single-sided') : '—' },
+            { key: 'priority', header: 'Priority', render: (request) => request.priority },
+            {
+              key: 'attachments',
+              header: 'Attachments',
+              className: 'text-right tabular-nums',
+              render: (request) => request.attachments?.length || '—',
+            },
+            { key: 'status', header: 'Status', render: (request) => <span className={statusPillClass(request.status)}>{request.status}</span> },
             {
               key: 'createdAt',
               header: 'Submitted',
-              render: (request) => (
-                <span className="flex items-center gap-1 text-[11px] text-slate-500"><Clock size={11} className="text-slate-400" /> {humanDate(request.createdAt)}</span>
-              ),
+              render: (request) => request.createdAt ? humanDate(request.createdAt) : '—',
             },
           ]}
           actions={(request) => rowActions(request)}

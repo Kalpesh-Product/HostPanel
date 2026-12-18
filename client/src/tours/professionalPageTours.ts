@@ -159,7 +159,7 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-tickets",
-    version: 5,
+    version: 6,
     title: "Tickets",
     description: "Raise, route, accept, track, and resolve workspace tickets. The view you open decides what this page lists — Company, Department, Assigned Department, Tenant Company, My Assigned, or My Raised — and the heading names the view you are in. Export beside it downloads the current view.",
     recordsDescription: "The ticket list shows each issue with the department it was raised to, who raised it, its status, and the actions your role allows.",
@@ -170,7 +170,7 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
       { selector: '[data-tour="tickets-status-filter"]', title: "Filter by status", description: "The status menu keeps every ticket in the view by default. Raised shows new tickets nobody has accepted, In Progress shows work under way, Resolved shows completed work, and Closed shows archived tickets. Draft appears only in views where you can keep a draft." },
       { selector: '[data-tour="tickets-search-filter"]', title: "Search and department filter", description: "The status and department menus both sit here: the department menu limits the list to one queue — IT, Maintenance, or any other department you can see — and the search box beside them finds a ticket by its ticket ID, title, or the person who raised it." },
       { selector: '[data-tour="tickets-raise-btn"]', title: "Raise a ticket", description: "Appears in the views where you can report an issue. Pick the target department, choose one of its saved issues or add a custom issue, describe the problem, and attach files. Save Draft keeps it for later; Submit Ticket sends it to that department queue. IT and Maintenance tickets also ask for the related asset." },
-      { selector: '[data-tour="tickets-list"]', title: "Ticket list", description: "Each row shows the ticket ID, issue, the department it was raised to, who raised it with their department or tenant company, when it was raised, and its status. The pager under the table moves through longer queues, and the action column holds the eye for details or, on a draft, edit and delete.", side: "top" },
+      { selector: '[data-tour="tickets-list"]', title: "Ticket list", description: "Review the issue, who raised it, its queue, submission date, and status. The Tenant Company Tickets view separates the company, requester department, priority, and assignee into their own columns. Scroll sideways for more columns. Actions stay on the right.", side: "top" },
       { text: "View details", title: "Open a ticket", description: "The eye action opens the full record — description, attachments, who raised it, acceptance and assignment — plus the actions your role allows: accept a department ticket, assign it to a member, resolve it with a resolution note, raise a follow-up, or close it. Draft rows offer edit and delete instead.", side: "left" },
     ],
     matches: exact("/common-modules/tickets/list"),

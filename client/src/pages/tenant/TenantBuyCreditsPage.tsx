@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
-  Clock,
   CreditCard,
   ExternalLink,
   History,
@@ -350,7 +349,6 @@ export default function TenantBuyCreditsPage() {
         <MetricCardGrid tourId="tenant-credits-summary" columns={3} cards={metricCards} />
 
         <DataTable
-          stickyFirstColumn
           tableTourId="tenant-credits-table"
           rowActionsTourId="tenant-credits-row-actions"
           rows={displayedRequests}
@@ -387,31 +385,33 @@ export default function TenantBuyCreditsPage() {
           }
           columns={[
             {
-              key: 'request',
-              header: 'Request',
-              className: 'w-44 max-w-44 whitespace-normal',
-              render: (request) => (
-                <>
-                  <span className="text-[13px] font-pmedium text-slate-900 block">{Number(request.requestedCredits || 0)} CR request</span>
-                  {request.requestedReason && (
-                    <p className="mt-1 text-[11px] font-pregular text-slate-500 line-clamp-2">{request.requestedReason}</p>
-                  )}
-                </>
-              ),
+              key: 'requestedCredits',
+              header: 'Credits Requested',
+              className: 'text-right tabular-nums',
+              render: (request) => request.requestedCredits ?? '—',
+            },
+            {
+              key: 'approvedCredits',
+              header: 'Credits Approved',
+              className: 'text-right tabular-nums',
+              render: (request) => request.approvedCredits > 0 ? request.approvedCredits : '—',
+            },
+            {
+              key: 'ratePerCredit',
+              header: 'Rate per Credit',
+              className: 'text-right tabular-nums',
+              render: (request) => request.ratePerCredit > 0 ? formatWorkspaceCurrency(request.ratePerCredit, workspacePreferences.currency) : '—',
             },
             {
               key: 'amount',
-              header: 'Amount',
-              render: (request) => (
-                <>
-                  <p className="text-[13px] font-pmedium text-slate-900">{formatCurrency(request.totalAmount)}</p>
-                  {Number(request.totalAmount || 0) > 0 && (
-                    <p className="mt-1 text-[10px] font-pmedium text-slate-400">
-                      {Number(request.requestedCredits || 0)} CR × {currencySymbol}{Number(request.ratePerCredit || creditRate)}
-                    </p>
-                  )}
-                </>
-              ),
+              header: 'Total Amount',
+              className: 'text-right tabular-nums',
+              render: (request) => <span className="text-slate-900">{typeof request.totalAmount === 'number' ? formatWorkspaceCurrency(request.totalAmount, workspacePreferences.currency) : '—'}</span>,
+            },
+            {
+              key: 'reason',
+              header: 'Reason',
+              render: (request) => <p className="min-w-36 max-w-60 whitespace-normal [overflow-wrap:anywhere]">{request.requestedReason || '—'}</p>,
             },
             {
               key: 'status',
@@ -431,18 +431,14 @@ export default function TenantBuyCreditsPage() {
             {
               key: 'createdAt',
               header: 'Requested On',
-              render: (request) => (
-                <span className="flex items-center gap-1.5 text-[11px] font-pmedium text-slate-600 whitespace-nowrap">
-                  <Clock size={11} /> {formatDate(request.createdAt || request.requestedAt || '')}
-                </span>
-              ),
+              render: (request) => formatDate(request.createdAt || request.requestedAt || ''),
             },
           ]}
           actions={(request) => {
             const reqStatus = normalizeId(request.status);
             const needsPayment = reqStatus === 'approved_awaiting_payment';
-            const awaitingAction = reqStatus === 'pending_sales_approval';
             const showInvoice = (reqStatus === 'completed' || reqStatus === 'credits_added' || reqStatus === 'invoice_generated') && request.invoiceFileUrl;
+            if (!needsPayment && !showInvoice) return <span className="font-pmedium text-slate-500">—</span>;
             return (
               <div className="flex justify-center gap-1.5">
                 {needsPayment && (
@@ -453,9 +449,6 @@ export default function TenantBuyCreditsPage() {
                   >
                     Upload Proof
                   </button>
-                )}
-                {awaitingAction && (
-                  <span className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 py-2">Awaiting sales approval</span>
                 )}
                 {showInvoice && (
                   <button

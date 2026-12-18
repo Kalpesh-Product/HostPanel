@@ -1,5 +1,6 @@
 // @ts-nocheck
 import mongoose from "mongoose";
+import { tourProgressSchema } from "./schemas/tourProgressSchema.js";
 
 const workspaceMemberSchema = new mongoose.Schema(
   {
@@ -41,18 +42,7 @@ const workspaceMemberSchema = new mongoose.Schema(
     },
     tourProgress: {
       type: Map,
-      of: new mongoose.Schema(
-        {
-          version: { type: Number, required: true, min: 1 },
-          status: {
-            type: String,
-            enum: ["completed", "skipped"],
-            required: true,
-          },
-          updatedAt: { type: Date, default: Date.now },
-        },
-        { _id: false },
-      ),
+      of: tourProgressSchema,
       default: {},
     },
     transferHistory: {

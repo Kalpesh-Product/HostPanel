@@ -303,7 +303,6 @@ export default function TenantRentPaymentsPage() {
         <MetricCardGrid tourId="tenant-rent-summary" columns={4} cards={metricCards} />
 
         <DataTable
-          stickyFirstColumn
           tableTourId="tenant-rent-table"
           rowActionsTourId="tenant-rent-row-actions"
           rows={filteredRecords}
@@ -327,45 +326,38 @@ export default function TenantRentPaymentsPage() {
               </FilterSelect>
             ) : null
           }
-          toolbarActions={
-            <button
-              type="button"
-              onClick={() => void loadRent()}
-              data-tour="tenant-rent-refresh"
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB]"
-            >
-              <RefreshCw size={13} /> Refresh
-            </button>
-          }
+          
           columns={[
             {
               key: 'period',
               header: 'Period',
-              render: (rent) => (
-                <>
-                  <p className="font-pmedium text-primary text-sm">{rent.periodLabel || rent.periodKey}</p>
-                  {rent.paymentWindowLabel && (
-                    <p className="text-[10px] font-pmedium text-slate-400 mt-0.5">{rent.paymentWindowLabel}</p>
-                  )}
-                </>
-              ),
+              render: (rent) => <span className="text-slate-900">{rent.periodLabel || rent.periodKey || '—'}</span>,
             },
             {
               key: 'dueDate',
               header: 'Due Date',
-              render: (rent) => <p className="text-xs font-pmedium text-slate-700">{rent.dueDateLabel || '-'}</p>,
+              render: (rent) => rent.dueDateLabel || '—',
+            },
+            {
+              key: 'paymentWindow',
+              header: 'Payment Window',
+              render: (rent) => {
+                const outsideWindow = activeTab === 'payments' && rent.status !== 'Paid' && rent.canSubmitProof === false;
+                if (!outsideWindow) return rent.paymentWindowLabel || '—';
+                return <span title={rent.paymentWindowLabel || undefined}>Payment unavailable</span>;
+              },
             },
             {
               key: 'amount',
-              header: 'Amount',
-              render: (rent) => (
-                <>
-                  <p className="font-pmedium text-slate-900 text-xs sm:text-sm">{formatCurrency(rent.amount || 0)}</p>
-                  {rent.status !== 'Paid' && typeof rent.remaining === 'number' && rent.remaining < rent.amount && (
-                    <p className="text-[10px] font-pmedium text-rose-500 mt-0.5">Remaining: {formatCurrency(rent.remaining)}</p>
-                  )}
-                </>
-              ),
+              header: 'Rent Amount',
+              className: 'text-right tabular-nums',
+              render: (rent) => formatWorkspaceCurrency(rent.amount, workspacePreferences.currency),
+            },
+            {
+              key: 'balance',
+              header: 'Balance Due',
+              className: 'text-right tabular-nums',
+              render: (rent) => <span className="text-slate-900">{formatWorkspaceCurrency(rent.status === 'Paid' ? 0 : rent.remaining ?? rent.amount, workspacePreferences.currency)}</span>,
             },
             {
               key: 'status',
@@ -378,13 +370,13 @@ export default function TenantRentPaymentsPage() {
             },
             {
               key: 'proof',
-              header: 'Proof',
+              header: 'Payment Proof',
               render: (rent) => rent.paymentProof?.fileUrl ? (
-                <a href={rent.paymentProof.fileUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-pmedium text-blue-600 hover:text-blue-800 inline-flex items-center gap-1">
-                  <FileText size={11} /> View
+                <a href={rent.paymentProof.fileUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline">
+                  View Proof
                 </a>
               ) : (
-                <span className="text-[10px] font-pmedium text-slate-400 uppercase">Not Submitted</span>
+                '—'
               ),
             },
           ]}
@@ -402,18 +394,10 @@ export default function TenantRentPaymentsPage() {
                 <button
                   type="button"
                   onClick={() => openPaying(rent)}
-                  className="px-3 py-1.5 bg-[#2563EB] text-white rounded-lg text-[10px] font-pmedium uppercase tracking-wider shadow-sm hover:bg-primary/95 transition-all inline-flex items-center gap-1"
+                  className="px-3 py-1.5 bg-[#2563EB] text-white rounded-lg text-[10px] font-pmedium uppercase tracking-wider shadow-sm hover:bg-primary/95 transition-all inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <Wallet size={10} /> {rent.status === 'Proof Submitted' ? 'Add Payment' : rent.isOverdue ? 'Pay Overdue' : 'Pay Rent'}
                 </button>
-              )}
-              {activeTab === 'payments' && rent.status !== 'Paid' && rent.canSubmitProof === false && (
-                <span
-                  className="text-[10px] font-pmedium text-slate-400 uppercase inline-flex items-center gap-1 justify-center"
-                  title={rent.paymentWindowLabel ? `Payment window: ${rent.paymentWindowLabel}` : 'Payment window unavailable'}
-                >
-                  <XCircle size={11} /> Outside Window
-                </span>
               )}
             </div>
           )}

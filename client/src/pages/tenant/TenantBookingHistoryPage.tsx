@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { toast } from 'sonner';
 import {
   Calendar,
   CheckCircle2,
@@ -20,7 +21,7 @@ import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGri
 import DataTable from '@/components/page/DataTable';
 import FilterSelect from '@/components/page/FilterSelect';
 import WebsiteFormField from '@/components/WebsiteFormField';
-import { getInviteForUser, getLiveBookingStatus, isAcceptedInviteForUser, isFutureBooking, isMyBooking, isPastBooking, matchesTenantBookingScope, toBookingSortKey } from './tenantBookingScope';
+import { getBookingEndTimestamp, getInviteForUser, getLiveBookingStatus, isAcceptedInviteForUser, isFutureBooking, isInviteResponseOpen, isMyBooking, isPastBooking, matchesTenantBookingScope, toBookingSortKey } from './tenantBookingScope';
 import { formatTime12h } from '@/utils/time';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
@@ -42,6 +43,7 @@ const ADMIN_TAB = { key: 'company', label: 'Company Bookings' };
 const MANAGER_TAB = { key: 'department', label: 'Department Bookings' };
 
 const SUB_TABS = [
+  { key: 'all', label: 'All' },
   { key: 'upcoming', label: 'Upcoming' },
   { key: 'past', label: 'Past' },
   { key: 'cancelled', label: 'Cancelled' },
@@ -185,11 +187,11 @@ function parseWingFromLocation(location: string): string {
 }
 
 export default function TenantBookingHistoryPage() {
+  const { state } = useLocation();
   const currentUser = getStoredUser() || {};
   const userRole = currentUser?.tenantRole || getStoredTenantRole() || 'tenant-employee';
   const isTenantAdmin = isTenantAdminRole(userRole);
   const isTenantManager = isTenantManagerRole(userRole);
-  const canManageTenant = isTenantAdmin || isTenantManager;
   const currentUserDepartment = normalizeId(currentUser?.tenantDepartment || currentUser?.department || currentUser?.workspaceMembership?.tenantDepartment || currentUser?.workspaceMembership?.department || '');
   const currentUserId = getCurrentUserId(currentUser);
   const currentUserName = getCurrentUserName(currentUser);
@@ -202,10 +204,10 @@ export default function TenantBookingHistoryPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [noticeMessage, setNoticeMessage] = useState('');
   const [bookings, setBookings] = useState<Record<string, any>[]>([]);
-  const [mainTab, setMainTab] = useState(isTenantAdmin ? 'company' : isTenantManager ? 'department' : 'my');
-  const [subTab, setSubTab] = useState('upcoming');
+  const [mainTab, setMainTab] = useState(state?.openMyBookings ? 'my' : isTenantAdmin ? 'company' : isTenantManager ? 'department' : 'my');
+  const [subTab, setSubTab] = useState('all');
+  const [inviteClock, setInviteClock] = useState(Date.now);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBooking, setSelectedBooking] = useState<Record<string, any> | null>(null);
   const [cancelModal, setCancelModal] = useState<Record<string, any> | null>(null);
@@ -269,13 +271,6 @@ export default function TenantBookingHistoryPage() {
 
   useEffect(() => { loadBookings(); }, []);
 
-  // Auto-clear notice after 4 seconds
-  useEffect(() => {
-    if (!noticeMessage) return;
-    const t = setTimeout(() => setNoticeMessage(''), 4000);
-    return () => clearTimeout(t);
-  }, [noticeMessage]);
-
   // Periodic refresh for real-time updates
   useEffect(() => {
     if (!workspaceId) return;
@@ -314,6 +309,18 @@ export default function TenantBookingHistoryPage() {
     [currentUserEmail, currentUserId, tenantBookings],
   );
 
+  useEffect(() => {
+    const now = Date.now();
+    const nextEnd = inviteBookings.reduce((next, booking) => {
+      const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
+      if (normalizeId(invite?.status) !== 'pending' || !isInviteResponseOpen(booking, now)) return next;
+      return Math.min(next, getBookingEndTimestamp(booking));
+    }, Infinity);
+    if (nextEnd === Infinity) return;
+    const timer = window.setTimeout(() => setInviteClock(Date.now()), Math.min(nextEnd - now, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [currentUserEmail, currentUserId, inviteBookings, inviteClock]);
+
   const activeScope = mainTab === 'company' ? companyBookings : mainTab === 'department' ? departmentBookings : mainTab === 'invites' ? inviteBookings : myBookings;
 
   const visibleBookings = useMemo(() => {
@@ -335,6 +342,9 @@ export default function TenantBookingHistoryPage() {
     const invite = getInviteForUser(b, currentUserId, currentUserEmail);
     return invite && normalizeId(invite.status) === 'pending';
   }).length;
+  const hasReplyableInvites = inviteBookings.some((booking) =>
+    normalizeId(getInviteForUser(booking, currentUserId, currentUserEmail)?.status) === 'pending' && isInviteResponseOpen(booking),
+  );
   const upcomingCount = activeScope.filter(isFutureBooking).length;
   const pastCount = activeScope.filter((b) => isPastBooking(b) && normalizeId(b?.status || b?.bookingStatus) !== 'cancelled').length;
   const cancelledCount = activeScope.filter((b) => normalizeId(b?.status || b?.bookingStatus) === 'cancelled').length;
@@ -425,17 +435,6 @@ export default function TenantBookingHistoryPage() {
     return buildTimeOptions(baseMin || businessHours.start, businessHours.end);
   }, [rescheduleForm.date, rescheduleForm.startTime, roundedCurrentTimeValue, todayValue, businessHours.start, businessHours.end, businessHours.endMinutes]);
 
-  useEffect(() => {
-    if (mainTab === 'invites' && inviteBookings.length > 0) return;
-    if (mainTab === 'company' && companyBookings.length > 0) return;
-    if (mainTab === 'department' && departmentBookings.length > 0) return;
-    const hasUpcoming = activeScope.some(isFutureBooking);
-    const hasPast = activeScope.some(isPastBooking);
-    const nextSubTab = hasUpcoming ? 'upcoming' : hasPast ? 'past' : 'upcoming';
-    if (visibleBookings.length === 0 && activeScope.length > 0) setSubTab(nextSubTab);
-    if (!canManageTenant && myBookings.length === 0 && tenantBookings.length > 0) setMainTab('my');
-  }, [activeScope, canManageTenant, companyBookings.length, departmentBookings.length, inviteBookings.length, mainTab, myBookings.length, tenantBookings.length, visibleBookings.length]);
-
   const loadRescheduleInvitees = async (booking: Record<string, any>) => {
     setIsRescheduleInviteesLoading(true);
     try {
@@ -469,19 +468,28 @@ export default function TenantBookingHistoryPage() {
 
   const handleRefresh = async () => { await loadBookings(); };
 
-  const switchMainTab = (tab: string) => { setMainTab(tab); setSubTab('upcoming'); };
+  const switchMainTab = (tab: string) => { setMainTab(tab); setSubTab('all'); };
+
+  const reportActionError = (message: string) => {
+    setActionError(message);
+    toast.error(message, { position: 'bottom-right' });
+  };
 
   const handleAcceptInvite = async (booking: Record<string, any>) => {
-    if (!booking?.recordId) return;
+    if (!booking?.recordId || isSaving) return;
+    if (!isInviteResponseOpen(booking)) {
+      reportActionError('This meeting has ended or was cancelled. The invitation is still pending.');
+      return;
+    }
     setIsSaving(true); setActionError('');
     try {
       await respondToMeetingRoomInvite(booking.recordId, { status: 'accepted' });
-      setNoticeMessage('Invite accepted.');
+      toast.success('Invite accepted.', { position: 'bottom-right' });
       setSelectedBooking(null);
       await loadBookings();
-      setMainTab('my'); setSubTab('upcoming');
+      switchMainTab('my');
     } catch (error: any) {
-      setActionError(error?.message || 'Unable to accept the invite.');
+      reportActionError(error?.response?.data?.message || error?.message || 'Unable to accept the invite.');
     } finally { setIsSaving(false); }
   };
 
@@ -493,16 +501,20 @@ export default function TenantBookingHistoryPage() {
   };
 
   const handleRejectInvite = async () => {
-    if (!declineModal?.recordId) return;
+    if (!declineModal?.recordId || isSaving) return;
+    if (!isInviteResponseOpen(declineModal)) {
+      reportActionError('This meeting has ended or was cancelled. The invitation is still pending.');
+      return;
+    }
     setIsSaving(true); setActionError('');
     try {
       await respondToMeetingRoomInvite(declineModal.recordId, { status: 'declined', reason: declineReason.trim() });
-      setNoticeMessage('Invite declined.');
+      toast.success('Invite declined.', { position: 'bottom-right' });
       setDeclineModal(null); setDeclineReason('');
       await loadBookings();
-      setMainTab('invites'); setSubTab('upcoming');
+      switchMainTab('invites');
     } catch (error: any) {
-      setActionError(error?.message || 'Unable to decline the invite.');
+      reportActionError(error?.response?.data?.message || error?.message || 'Unable to decline the invite.');
     } finally { setIsSaving(false); }
   };
 
@@ -542,11 +554,11 @@ export default function TenantBookingHistoryPage() {
     setIsSaving(true); setActionError('');
     try {
       await cancelBooking(cancelModal.recordId, cancelReason.trim() || 'Cancelled by user');
-      setNoticeMessage('Booking cancelled. Credits will be refunded.');
+      toast.success('Booking cancelled. Credits will be refunded.', { position: 'bottom-right' });
       setCancelModal(null); setCancelReason('');
       await loadBookings();
     } catch (error: any) {
-      setActionError(error?.message || 'Unable to cancel this booking.');
+      reportActionError(error?.response?.data?.message || error?.message || 'Unable to cancel this booking.');
     } finally { setIsSaving(false); }
   };
 
@@ -560,7 +572,7 @@ export default function TenantBookingHistoryPage() {
     if (!rescheduleForm.endTime) errors.endTime = 'Select an end time.';
     setRescheduleFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
-    if (!rescheduleAvailability.available) { setActionError(rescheduleAvailability.reason); return; }
+    if (!rescheduleAvailability.available) { reportActionError(rescheduleAvailability.reason); return; }
     void (async () => {
       setIsSaving(true); setActionError('');
       try {
@@ -570,11 +582,11 @@ export default function TenantBookingHistoryPage() {
           scheduleChangeType: 'rescheduled',
           inviteeUserIds: rescheduleInviteeIds,
         });
-        setNoticeMessage('Booking rescheduled.');
+        toast.success('Booking rescheduled.', { position: 'bottom-right' });
         closeRescheduleModal();
         await loadBookings();
       } catch (error: any) {
-        setActionError(error?.message || 'Unable to reschedule.');
+        reportActionError(error?.response?.data?.message || error?.message || 'Unable to reschedule.');
       } finally { setIsSaving(false); }
     })();
   };
@@ -582,7 +594,7 @@ export default function TenantBookingHistoryPage() {
   const handleExtendBooking = async (event: FormEvent) => {
     event.preventDefault();
     if (!extendModal?.recordId) return;
-    if (!extendAvailability.available) { setActionError(extendAvailability.reason); return; }
+    if (!extendAvailability.available) { reportActionError(extendAvailability.reason); return; }
     const extra = Number(extendMinutes || 0);
     const extendDate = extendModal?.date || '';
     const currentEndStr = extendModal?.endTime || extendModal?.checkOut || '';
@@ -595,11 +607,11 @@ export default function TenantBookingHistoryPage() {
         end: nextEndISO,
         scheduleChangeType: 'extended',
       });
-      setNoticeMessage('Booking extended.');
+      toast.success('Booking extended.', { position: 'bottom-right' });
       closeExtendModal();
       await loadBookings();
     } catch (error: any) {
-      setActionError(error?.message || 'Unable to extend.');
+      reportActionError(error?.response?.data?.message || error?.message || 'Unable to extend.');
     } finally { setIsSaving(false); }
   };
 
@@ -612,7 +624,7 @@ export default function TenantBookingHistoryPage() {
     { label: 'Upcoming', value: upcomingCount, note: 'Reservations still ahead', badge: upcomingCount ? 'Scheduled' : 'None', progress: totalScoped ? Math.round((upcomingCount / totalScoped) * 100) : 0, icon: Calendar, tone: 'blue' },
     { label: 'Past Meetings', value: pastCount, note: 'Completed meetings in scope', badge: `${totalScoped ? Math.round((pastCount / totalScoped) * 100) : 0}% done`, progress: totalScoped ? Math.round((pastCount / totalScoped) * 100) : 0, icon: History, tone: 'violet' },
     { label: 'Cancelled', value: cancelledCount, note: 'Bookings that were cancelled', badge: cancelledCount ? 'Cancelled' : 'None', progress: totalScoped ? Math.round((cancelledCount / totalScoped) * 100) : 0, icon: XCircle, tone: 'rose' },
-    { label: 'Pending Invites', value: pendingInviteCount, note: 'Invites waiting for your reply', badge: pendingInviteCount ? 'Action needed' : 'Clear', progress: inviteBookings.length ? Math.round((pendingInviteCount / inviteBookings.length) * 100) : 0, icon: Send, tone: 'amber' },
+    { label: 'Pending Invites', value: pendingInviteCount, note: 'Invites without a response', badge: hasReplyableInvites ? 'Action needed' : pendingInviteCount ? 'Replies closed' : 'Clear', progress: inviteBookings.length ? Math.round((pendingInviteCount / inviteBookings.length) * 100) : 0, icon: Send, tone: 'amber' },
   ];
 
   return (
@@ -630,11 +642,6 @@ export default function TenantBookingHistoryPage() {
             {errorMessage}
           </div>
         )}
-        {noticeMessage && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12px] font-pmedium text-emerald-700">
-            {noticeMessage}
-          </div>
-        )}
 
         {/* ── Main Pill Tabs ── */}
         <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" data-tour="tenant-history-tabs">
@@ -649,9 +656,6 @@ export default function TenantBookingHistoryPage() {
               }`}
             >
               {tab.label}
-              {tab.key === 'invites' && pendingInviteCount > 0 && (
-                <span className="ml-1.5 px-1.5 py-0.5 rounded-md text-[9px] leading-none border bg-red-50 text-red-600 border-red-100">{pendingInviteCount}</span>
-              )}
             </button>
           ))}
         </div>
@@ -659,7 +663,6 @@ export default function TenantBookingHistoryPage() {
         <MetricCardGrid tourId="tenant-history-summary" columns={4} cards={metricCards} />
 
         <DataTable
-          stickyFirstColumn
           tableTourId="tenant-history-table"
           rowActionsTourId="tenant-history-row-actions"
           rows={matchingBookings}
@@ -680,21 +683,14 @@ export default function TenantBookingHistoryPage() {
             >
               {SUB_TABS.map((pill) => (
                 <option key={pill.key} value={pill.key}>
-                  {pill.label} ({pill.key === 'upcoming' ? upcomingCount : pill.key === 'past' ? pastCount : cancelledCount})
+                  {pill.label}
                 </option>
               ))}
             </FilterSelect>
           }
           toolbarActions={
             <>
-              <button type="button"
-                onClick={() => void handleRefresh()}
-                disabled={isLoading}
-                data-tour="tenant-history-refresh"
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white border border-slate-200/60 px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] disabled:opacity-60"
-              >
-                <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} /> Refresh
-              </button>
+              
               <Link
                 to="/dashboard/tenant/meeting-room-booking"
                 data-tour="tenant-history-book-btn"
@@ -705,71 +701,47 @@ export default function TenantBookingHistoryPage() {
             </>
           }
           columns={[
+            { key: 'bookingCode', header: 'Booking ID', render: (booking) => booking.bookingCode || '—' },
             {
-              key: 'meeting',
-              header: 'Meeting',
+              key: 'room',
+              header: 'Room',
               render: (booking) => (
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><MapPin size={16} /></div>
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-pmedium text-slate-900 truncate">{booking.roomName}</p>
-                    <p className="mt-0.5 text-[11px] font-pregular text-slate-500 capitalize">{booking.bookingType || 'Tenant'}</p>
-                  </div>
-                </div>
+                <span className="block max-w-56 truncate text-slate-900" title={booking.roomName}>{booking.roomName || '—'}</span>
               ),
             },
             {
               key: 'host',
-              header: 'Host / Company',
+              header: 'Booked By',
+              render: (booking) => booking.bookedByName || '—',
+            },
+            {
+              key: 'company',
+              header: 'Company',
+              render: (booking) => booking.bookedByTenantCompanyName || booking.clientCompany || tenantCompanyName,
+            },
+            {
+              key: 'startsAt',
+              header: 'Starts',
+              render: (booking) => [booking.date && formatDateLabel(booking.date), formatTime12h(booking.startTime || booking.checkIn || '')].filter(Boolean).join(', ') || '—',
+            },
+            {
+              key: 'endsAt',
+              header: 'Ends',
               render: (booking) => {
-                const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
-                const bookingStatus = getLiveBookingStatus(booking);
-                const inviteStatus = invite?.status || booking?.currentInviteStatus || '';
-                const inviteDisplayStatus = normalizeId(bookingStatus) === 'cancelled' ? 'cancelled' : normalizeId(inviteStatus);
-                return (
-                  <>
-                    <div className="flex items-center gap-2 font-pmedium text-slate-900 text-[12px]">
-                      <Users size={14} className="text-slate-400 shrink-0" />
-                      <span className="truncate">{booking.bookedByName || 'Unknown host'}</span>
-                    </div>
-                    <p className="mt-0.5 text-[10px] font-pmedium text-slate-400 truncate">{booking.clientCompany || tenantCompanyName}</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {inviteDisplayStatus === 'pending' && <span className={statusPillClass('pending')}>Pending Invite</span>}
-                      {inviteDisplayStatus === 'accepted' && <span className={statusPillClass('accepted')}>Accepted Invite</span>}
-                      {inviteDisplayStatus === 'cancelled' && <span className={statusPillClass('cancelled')}>Cancelled Invite</span>}
-                    </div>
-                  </>
-                );
+                const endDate = booking.endDate || booking.date;
+                return [endDate && endDate !== booking.date && formatDateLabel(endDate), formatTime12h(booking.endTime || booking.checkOut || '')].filter(Boolean).join(', ') || '—';
               },
             },
+            { key: 'status', header: 'Booking Status', render: (booking) => getStatusBadge(getLiveBookingStatus(booking)) },
             {
-              key: 'schedule',
-              header: 'Schedule',
-              render: (booking) => (
-                <>
-                  <p className="text-[12px] font-pmedium text-slate-700">{formatDateLabel(booking.date)}</p>
-                  <p className="mt-1 flex items-center gap-1.5 text-[11px] font-pmedium text-slate-500">
-                    <Clock size={11} /> {formatTime12h(booking.checkIn || booking.startTime || '')} - {formatTime12h(booking.checkOut || booking.endTime || '')}
-                  </p>
-                </>
-              ),
-            },
-            {
-              key: 'status',
-              header: 'Status',
+              key: 'inviteStatus',
+              header: 'Invite Status',
               render: (booking) => {
                 const invite = getInviteForUser(booking, currentUserId, currentUserEmail);
-                const bookingStatus = getLiveBookingStatus(booking);
-                const inviteStatus = invite?.status || booking?.currentInviteStatus || '';
-                const inviteDisplayStatus = normalizeId(bookingStatus) === 'cancelled' ? 'cancelled' : normalizeId(inviteStatus);
-                return (
-                  <>
-                    {getStatusBadge(bookingStatus)}
-                    {inviteDisplayStatus && inviteDisplayStatus !== 'pending' && (
-                      <div className="mt-1.5">{getInviteBadge(inviteDisplayStatus)}</div>
-                    )}
-                  </>
-                );
+                const status = normalizeId(invite?.status || booking.currentInviteStatus);
+                if (!status) return '—';
+                const displayStatus = getLiveBookingStatus(booking) === 'Cancelled' ? 'cancelled' : status;
+                return <span className={statusPillClass(displayStatus === 'declined' ? 'rejected' : displayStatus)}>{displayStatus === 'rejected' ? 'Declined' : displayStatus}</span>;
               },
             },
           ]}
@@ -780,7 +752,7 @@ export default function TenantBookingHistoryPage() {
             const isAcceptedInvite = isAcceptedInviteForUser(booking, currentUserId, currentUserEmail);
             const inviteStatus = invite?.status || booking?.currentInviteStatus || '';
             const inviteDisplayStatus = normalizeId(bookingStatus) === 'cancelled' ? 'cancelled' : normalizeId(inviteStatus);
-            const areInviteActionsDisabled = inviteDisplayStatus === 'cancelled' || inviteDisplayStatus !== 'pending';
+            const canRespond = inviteDisplayStatus === 'pending' && isInviteResponseOpen(booking);
             const canManageAll = (isTenantAdmin && mainTab === 'company') || (isTenantManager && mainTab === 'department');
             const canRescheduleOrCancel = (isBooker || canManageAll) && normalizeId(bookingStatus) === 'booked';
             const canExtendBooking = (isBooker || isAcceptedInvite || canManageAll) && normalizeId(bookingStatus) === 'in progress';
@@ -790,13 +762,13 @@ export default function TenantBookingHistoryPage() {
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700">
                   <Eye size={14} />
                 </button>
-                {inviteDisplayStatus === 'pending' && (
+                {canRespond && (
                   <>
-                    <button disabled={isSaving || areInviteActionsDisabled} onClick={() => void handleAcceptInvite(booking)} title="Accept invite"
+                    <button disabled={isSaving} onClick={() => void handleAcceptInvite(booking)} title="Accept invite"
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60">
                       <CheckCircle2 size={14} />
                     </button>
-                    <button disabled={isSaving || areInviteActionsDisabled} onClick={() => openDeclineModal(booking)} title="Decline invite"
+                    <button disabled={isSaving} onClick={() => openDeclineModal(booking)} title="Decline invite"
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-red-100 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60">
                       <XCircle size={14} />
                     </button>

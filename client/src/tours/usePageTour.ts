@@ -27,6 +27,17 @@ interface TourProgressEntry {
 type TourProgress = Record<string, TourProgressEntry>;
 type TourDriveStep = DriveStep;
 
+const tenantTourStorageKey = (userScope: string, tourId: string) =>
+  `hostpanel:tenant-tour:${encodeURIComponent(userScope)}:${tourId}`;
+
+const hasSeenTenantTour = (userScope: string, tourId: string) => {
+  try {
+    return window.localStorage.getItem(tenantTourStorageKey(userScope, tourId)) === "seen";
+  } catch {
+    return false;
+  }
+};
+
 const isDashboardPath = (pathname: string) => pathname === "/dashboard" || pathname === "/dashboard/";
 
 const findVisible = (selector: string): Element | null => {
@@ -190,6 +201,7 @@ export default function usePageTour() {
   const attemptedRef = useRef<string>("");
 
   const user = auth?.user as Record<string, any> | null;
+  const isTenantUser = Boolean(user?.tenantRole);
   const userScope = String(
     user?._id ||
       user?.id ||
@@ -266,6 +278,13 @@ export default function usePageTour() {
 
   const saveProgress = useCallback(
     async (tourKey: string, version: number, status: TourStatus) => {
+      if (isTenantUser && userScope !== "anonymous") {
+        try {
+          window.localStorage.setItem(tenantTourStorageKey(userScope, tourKey), "seen");
+        } catch {
+          // The authenticated progress API still saves the outcome.
+        }
+      }
       const entry: TourProgressEntry = {
         version,
         status,
@@ -287,16 +306,21 @@ export default function usePageTour() {
         void queryClient.invalidateQueries({ queryKey: progressQueryKey });
       }
     },
-    [axios, progressQueryKey, queryClient],
+    [axios, isTenantUser, progressQueryKey, queryClient, userScope],
   );
+
+  const hasSeenCurrentTour = useCallback(() => {
+    if (!currentTour) return false;
+    const saved = progress[currentTour.id];
+    if (isTenantUser) {
+      return Boolean(saved || (userScope !== "anonymous" && hasSeenTenantTour(userScope, currentTour.id)));
+    }
+    return Boolean(saved && saved.version >= currentTour.version);
+  }, [currentTour, isTenantUser, progress, userScope]);
 
   const startCurrentTour = useCallback(
     (automatic = false, allowIntroOnly = false) => {
-      const isTenantUser = Boolean(user?.tenantRole);
       if (!currentTour || (!isTenantUser && access.plan !== "basic" && access.plan !== "professional" && access.plan !== "custom") || auth?.impersonation) return false;
-
-      const saved = progress[currentTour.id];
-      if (automatic && saved && saved.version >= currentTour.version) return false;
 
       const hasFunctionalTarget =
         !currentTour.steps?.length ||
@@ -362,11 +386,10 @@ export default function usePageTour() {
       instance.drive();
       return true;
     },
-    [access.plan, auth?.impersonation, currentTour, progress, saveProgress, user?.tenantRole],
+    [access.plan, auth?.impersonation, currentTour, isTenantUser, saveProgress],
   );
 
   useEffect(() => {
-    const isTenantUser = Boolean(user?.tenantRole);
     if (
       access.isLoading ||
       isProgressLoading ||
@@ -376,19 +399,18 @@ export default function usePageTour() {
       // Manual-only tours (autoStart: false) never play on page load;
       // they run only through the Guide button above.
       currentTour.autoStart === false ||
-      auth?.impersonation
+      auth?.impersonation ||
+      hasSeenCurrentTour()
     ) return;
 
     const attemptKey = `${userScope}:${currentTour.id}:${currentTour.version}`;
     if (attemptedRef.current === attemptKey) return;
     attemptedRef.current = attemptKey;
 
-    const saved = progress[currentTour.id];
-    if (saved && saved.version >= currentTour.version) return;
-
     let attempts = 0;
     let timer = 0;
     const tryStart = () => {
+      if (hasSeenCurrentTour() || driverRef.current?.isActive()) return;
       attempts += 1;
       const started = startCurrentTour(true, attempts >= 10);
       if (!started && attempts < 10) {
@@ -402,11 +424,11 @@ export default function usePageTour() {
     access.plan,
     auth?.impersonation,
     currentTour,
+    hasSeenCurrentTour,
     isProgressLoading,
-    progress,
+    isTenantUser,
     startCurrentTour,
     suppressAutomaticTour,
-    user?.tenantRole,
     userScope,
   ]);
 
