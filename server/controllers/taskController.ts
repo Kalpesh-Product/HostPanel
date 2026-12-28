@@ -37,7 +37,7 @@ const getCurrentUserName = async (req) => {
 // Lean queries bypass mongoose toJSON transforms, so documents reach the
 // client with only `_id`. TasksPage addresses every task through `task.id`
 // (view drawer, accept/complete calls, React keys), so expose `id` — plus a
-// readable `department` name and comment `time` — alongside the raw fields.
+// readable `department` name — alongside the raw fields.
 const serializeTask = (task) => {
   if (!task) return task;
 
@@ -51,16 +51,14 @@ const serializeTask = (task) => {
     ...task,
     id: String(task._id),
     department: departmentName,
-    comments: (task.comments || []).map((comment) => ({
-      ...comment,
-      time: comment.time || comment.timeLabel || "",
-    })),
+    comments: task.comments || [],
   };
 };
 
 const serializeTasks = (tasks) => (Array.isArray(tasks) ? tasks.map(serializeTask) : []);
 
 const TASKS_ROUTE_URL = "/extra-common-modules/tasks";
+const COMMENT_MAX = 3000; // keep in sync with TasksPage.tsx
 
 const isRecurringTaskType = (value = "") => String(value || "").trim().toLowerCase() === "recurring";
 
@@ -604,10 +602,14 @@ export async function addTaskComment(req, res, next) {
     if (!mongoose.Types.ObjectId.isValid(taskId)) return res.status(400).json({ message: "Invalid task id" });
     if (!userId) return res.status(401).json({ message: "User is required" });
 
-    const { text, author, timeLabel } = req.body || {};
+    const { text } = req.body || {};
     if (!text || !String(text).trim()) return res.status(400).json({ message: "text is required" });
+    if (String(text).trim().length > COMMENT_MAX)
+      return res.status(400).json({ message: `Comment must be ${COMMENT_MAX} characters or fewer` });
 
     const existingTask = await Task.findOne({ _id: taskId, workspaceId }).lean().exec();
+
+    const author = await getCurrentUserName(req);
 
     // Workspace-scoped so assignees can comment too, not just the owner.
     const task = await Task.findOneAndUpdate(
@@ -615,9 +617,8 @@ export async function addTaskComment(req, res, next) {
       {
         $push: {
           comments: {
-            author: author || "User",
+            author,
             text: String(text).trim(),
-            timeLabel: timeLabel || "Just now",
           },
         },
       },
@@ -631,7 +632,6 @@ export async function addTaskComment(req, res, next) {
 
     // Notify task owner and assignee of new comment (excluding commenter)
     if (existingTask) {
-      const commentAuthorName = author || "Someone";
       const recipients = new Set<string>();
       if (existingTask.ownerId) recipients.add(String(existingTask.ownerId));
       if (existingTask.assigneeUserId) recipients.add(String(existingTask.assigneeUserId));
@@ -645,7 +645,7 @@ export async function addTaskComment(req, res, next) {
           type: "task_comment",
           category: "task",
           title: "New Comment on Task",
-          description: `${commentAuthorName} commented on task ${task.taskCode}: "${String(text).trim().slice(0, 100)}"`,
+          description: `${author} commented on task ${task.taskCode}: "${String(text).trim().slice(0, 100)}"`,
           entityType: "task",
           entityId: String(task._id),
           entityCode: task.taskCode,

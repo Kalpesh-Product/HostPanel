@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import ListSearchInput from "./ListSearchInput";
+import EmptyStateLink, { type EmptyStateAction } from "./EmptyStateLink";
 
 export type DataColumn<Row> = {
   key: string;
@@ -23,6 +24,7 @@ const DataTable = <Row,>({
   loading = false,
   emptyText = "No records found.",
   emptyIcon: EmptyIcon,
+  emptyAction,
   searchValue,
   onSearchChange,
   searchPlaceholder = "Search...",
@@ -45,6 +47,8 @@ const DataTable = <Row,>({
   loading?: boolean;
   emptyText?: string;
   emptyIcon?: LucideIcon;
+  /** Link to the module that fills this table. Not shown while searching. */
+  emptyAction?: EmptyStateAction;
   searchValue?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
@@ -186,6 +190,7 @@ const DataTable = <Row,>({
                 <td colSpan={columns.length + (actions ? 1 : 0)} className="px-5 py-20 text-center">
                   {EmptyIcon ? <EmptyIcon className="mx-auto mb-3 text-slate-300" size={28} /> : null}
                   <p className="text-[12px] font-pmedium text-slate-400">{emptyText}</p>
+                  {emptyAction && !searchValue?.trim() ? <EmptyStateLink {...emptyAction} /> : null}
                 </td>
               </tr>
             )}

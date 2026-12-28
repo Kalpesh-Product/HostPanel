@@ -6,7 +6,7 @@ import {
   Loader2, Plus, Tags, WalletCards, ChevronDown, Pencil, Trash2, MapPin, Upload, Download,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import useOpenReport from "@/hooks/useOpenReport";
 import { toast } from "sonner";
 import PageFrame from "@/components/Pages/PageFrame";
 import { HRLeaveRequestsProcessingSkeleton } from "@/components/ui/Skeleton";
@@ -410,7 +410,7 @@ export default function HRLeaveRequestsProcessingPage({
   const [isSavingDecision, setIsSavingDecision] = useState(false);
   const [isExportingReport, setIsExportingReport] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const navigate = useNavigate();
+  const openReport = useOpenReport();
 
   useEffect(() => {
     if (!modulePage) return;
@@ -823,7 +823,7 @@ export default function HRLeaveRequestsProcessingPage({
       await downloadReportFile(response?.data?.download?.url, { openInNewTab: false });
       const id = response?.data?.report?.recordId;
       toast.success("Leave report saved to Reports.");
-      navigate(id ? `/dashboard/hr/report?reportId=${id}` : "/dashboard/hr/report");
+      openReport(id);
     } catch (err: unknown) {
       toast.error(String((err as Error)?.message || "Failed to create leave report."));
     } finally { setIsExportingReport(""); }
@@ -850,7 +850,7 @@ export default function HRLeaveRequestsProcessingPage({
       await downloadReportFile(response?.data?.download?.url, { openInNewTab: false });
       const id = response?.data?.report?.recordId;
       toast.success("Employee leave report saved to Reports.");
-      navigate(id ? `/dashboard/hr/report?reportId=${id}` : "/dashboard/hr/report");
+      openReport(id);
     } catch (err: unknown) {
       toast.error(String((err as Error)?.message || "Failed to create employee leave report."));
     } finally { setIsExportingReport(""); }
@@ -1447,7 +1447,7 @@ export default function HRLeaveRequestsProcessingPage({
                             <button onClick={() => setViewingRequest(req)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all">
                               <Eye size={15} strokeWidth={2.5} />
                             </button>
-                            {req.statusCode === "pending" && (
+                            {req.statusCode === "pending" && req.canAction && (
                               <>
                                 <button onClick={() => handleApproveRequest(req)} disabled={isReadOnly || isSavingDecision} title={readOnlyTooltip} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 rounded-lg transition-all">
                                   <Check size={15} strokeWidth={2.5} />

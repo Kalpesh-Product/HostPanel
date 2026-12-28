@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import { useNavigate } from "react-router-dom";
+import useOpenReport from "@/hooks/useOpenReport";
 import { createReport } from "@/services/reports";
 import ExportReportModal, { type ExportParams } from "@/components/ExportReportModal";
 import ReportExportButton from "@/components/ReportExportButton";
@@ -312,7 +312,7 @@ export function HRResignationManagementPage({
     name: currentUser?.fullName || currentUser?.firstName || "HR Manager",
     role: normalizeUserRole(currentUser?.workspaceMembership?.role || currentUser?.role || "hr-manager"),
   };
-  const navigate = useNavigate();
+  const openReport = useOpenReport();
   const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -459,7 +459,7 @@ export function HRResignationManagementPage({
       await downloadReportFile(response?.data?.download?.url, { openInNewTab: false });
       const createdReportId = response?.data?.report?.recordId;
       toast.success(reportFormat === "PDF" ? "Resignation report saved to Reports." : "Resignation report saved to Reports. Preview it before downloading.");
-      navigate(createdReportId ? `/dashboard/hr/report?reportId=${createdReportId}` : "/dashboard/hr/report");
+      openReport(createdReportId);
     } catch (error: any) {
       toast.error(error?.message || "Failed to create resignation report.");
     } finally {
@@ -492,7 +492,7 @@ export function HRResignationManagementPage({
       await downloadReportFile(response?.data?.download?.url, { openInNewTab: false });
       const createdReportId = response?.data?.report?.recordId;
       toast.success(reportFormat === "PDF" ? "Resignation request report saved to Reports." : "Resignation request report saved to Reports. Preview it before downloading.");
-      navigate(createdReportId ? `/dashboard/hr/report?reportId=${createdReportId}` : "/dashboard/hr/report");
+      openReport(createdReportId);
     } catch (error: any) {
       toast.error(error?.message || "Failed to create resignation request report.");
     } finally {

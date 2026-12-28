@@ -20,6 +20,7 @@ import PageShell from "../../../components/page/PageShell";
 import ModuleHeader from "../../../components/page/ModuleHeader";
 import MetricCardGrid, { type MetricCard } from "../../../components/page/MetricCardGrid";
 import DataTable from "../../../components/page/DataTable";
+import EmptyStateLink from "../../../components/page/EmptyStateLink";
 import { useAppConfirm } from "../../../components/app/AppConfirmProvider";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { formatWorkspaceCurrency } from "../../../lib/workspaceLocalization";
@@ -1000,7 +1001,10 @@ function OrderDialog({
 
             <div className="grid flex-1 content-start grid-cols-1 gap-2 pr-1 sm:grid-cols-2">
               {visibleItems.length === 0 && (
-                <p className="col-span-full rounded-2xl bg-slate-50 p-6 text-center text-[11px] font-pmedium text-slate-400">No available items in this category.</p>
+                <div className="col-span-full rounded-2xl bg-slate-50 p-6 text-center text-[11px] font-pmedium text-slate-400">
+                  <p>{menuItems.length === 0 ? "No menu items yet. Add them in Cafe Management first." : "No available items in this category."}</p>
+                  {menuItems.length === 0 && <EmptyStateLink label="Open Cafe Management" to="/key-apps/cafe-management/tables-menu" />}
+                </div>
               )}
               {visibleItems.map((item) => {
                 const quantity = draft[item._id] || 0;

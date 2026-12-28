@@ -21,6 +21,8 @@ interface UseActivityPeriodsOptions<T> {
 }
 
 interface ActivityPeriodData {
+  start: Date;
+  end: Date;
   categories: string[];
   series: Record<string, number[]>;
   total: number;
@@ -116,20 +118,40 @@ export function useActivityPeriods<T>({
       periodLabel = `${start.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} – ${end.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
     }
 
-    return { categories, series, total, periodLabel };
+    return { start, end, categories, series, total, periodLabel };
   }, [anchor, period, records, getDate, bands]);
+
+  const earliest = useMemo(
+    () =>
+      records.reduce((min, record) => {
+        const raw = getDate(record);
+        const time = raw ? new Date(raw).getTime() : NaN;
+        return time < min ? time : min;
+      }, Date.now()),
+    [records, getDate],
+  );
 
   const movePeriod = (direction: -1 | 1) => {
     setAnchor((current) => {
       const next = new Date(current);
       if (period === "Yearly") next.setFullYear(current.getFullYear() + direction);
-      else if (period === "Monthly") next.setMonth(current.getMonth() + direction);
+      // Day 1: stepping from the 31st would otherwise overflow into the wrong month.
+      else if (period === "Monthly") next.setMonth(current.getMonth() + direction, 1);
       else next.setDate(current.getDate() + direction * 7);
       return next;
     });
   };
 
-  return { period, setPeriod, anchor, movePeriod, ...data };
+  return {
+    period,
+    setPeriod,
+    anchor,
+    movePeriod,
+    // Browsing stops at the oldest record and at the current period.
+    canMovePrevious: data.start.getTime() > earliest,
+    canMoveNext: data.end.getTime() < Date.now(),
+    ...data,
+  };
 }
 
 export default useActivityPeriods;

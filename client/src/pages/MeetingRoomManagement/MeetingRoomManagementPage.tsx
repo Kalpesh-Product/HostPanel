@@ -23,6 +23,7 @@ import MetricCardGrid, {
   type MetricCard,
 } from "../../components/page/MetricCardGrid";
 import ModuleGridSection from "../../components/page/ModuleGridSection";
+import EmptyStateLink from "../../components/page/EmptyStateLink";
 import meetingRoomBannerImage from "../../assets/meeting-room-banner.jpg";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
@@ -1469,7 +1470,8 @@ export default function MeetingRoomManagementPage() {
                 </div>
               ) : (
                 <div className="px-5 py-12 text-center text-[11px] font-pmedium text-slate-500">
-                  No meeting room records are available for this floor scope.
+                  <p>No meeting room records are available for this floor scope.</p>
+                  <EmptyStateLink label="Open Resource & Pricing" to="/key-apps/meeting-room-management/resource-pricing" />
                 </div>
               )}
             </ChartCard>
@@ -1645,7 +1647,8 @@ export default function MeetingRoomManagementPage() {
                 </div>
               ) : (
                 <div className="px-5 py-12 text-center text-[11px] font-pmedium text-slate-500">
-                  No meeting room records are available for this floor scope.
+                  <p>No meeting room records are available for this floor scope.</p>
+                  <EmptyStateLink label="Open Resource & Pricing" to="/key-apps/meeting-room-management/resource-pricing" />
                 </div>
               )}
             </ChartCard>
@@ -1798,7 +1801,8 @@ export default function MeetingRoomManagementPage() {
                 </div>
               ) : (
                 <div className="px-5 py-12 text-center text-[11px] font-pmedium text-slate-500">
-                  No meeting room bookings are available for this floor scope.
+                  <p>No meeting room bookings are available for this floor scope.</p>
+                  <EmptyStateLink label="Open Meeting Room Booking" to="/common-modules/meeting-room-booking/list" />
                 </div>
               )}
             </ChartCard>

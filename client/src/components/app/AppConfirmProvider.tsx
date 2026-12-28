@@ -137,22 +137,22 @@ export function AppConfirmProvider({ children }: { children: React.ReactNode }) 
           <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 md:p-8">
               {state.title && (
-                <h2 className="text-lg font-black text-slate-900 mb-2">{state.title}</h2>
+                <h2 className="text-lg font-pmedium text-slate-900 mb-2">{state.title}</h2>
               )}
               {state.message && (
-                <p className="text-sm font-medium text-slate-600 leading-relaxed">{state.message}</p>
+                <p className="text-sm font-pmedium text-slate-600 leading-relaxed">{state.message}</p>
               )}
             </div>
             <div className="px-6 md:px-8 pb-6 md:pb-8 flex gap-3 justify-end">
               <button
                 onClick={handleCancel}
-                className="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-slate-200 transition-colors"
+                className="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-pmedium text-xs uppercase tracking-widest hover:bg-slate-200 transition-colors"
               >
                 {state.cancelLabel}
               </button>
               <button
                 onClick={handleConfirm}
-                className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-blue-700 transition-colors shadow-sm"
+                className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-xs uppercase tracking-widest hover:bg-blue-700 transition-colors shadow-sm"
               >
                 {state.confirmLabel}
               </button>
@@ -165,10 +165,10 @@ export function AppConfirmProvider({ children }: { children: React.ReactNode }) 
           <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 md:p-8 space-y-4">
               {promptState.title && (
-                <h2 className="text-lg font-black text-slate-900 -mb-2">{promptState.title}</h2>
+                <h2 className="text-lg font-pmedium text-slate-900 -mb-2">{promptState.title}</h2>
               )}
               {promptState.message && (
-                <p className="text-sm font-medium text-slate-600 leading-relaxed">{promptState.message}</p>
+                <p className="text-sm font-pmedium text-slate-600 leading-relaxed">{promptState.message}</p>
               )}
               {promptState.fields.map((field, index) => (
                 <div key={field.name}>
@@ -188,7 +188,7 @@ export function AppConfirmProvider({ children }: { children: React.ReactNode }) 
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') handlePromptConfirm();
                     }}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-pmedium text-slate-900 outline-none transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-blue-500/10"
                   />
                 </div>
               ))}
@@ -196,14 +196,14 @@ export function AppConfirmProvider({ children }: { children: React.ReactNode }) 
             <div className="px-6 md:px-8 pb-6 md:pb-8 flex gap-3 justify-end">
               <button
                 onClick={handlePromptCancel}
-                className="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-slate-200 transition-colors"
+                className="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-pmedium text-xs uppercase tracking-widest hover:bg-slate-200 transition-colors"
               >
                 {promptState.cancelLabel}
               </button>
               <button
                 onClick={handlePromptConfirm}
                 disabled={!isPromptValid}
-                className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-50"
+                className="px-5 py-2.5 bg-[#2563EB] text-white rounded-xl font-pmedium text-xs uppercase tracking-widest hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-50"
               >
                 {promptState.confirmLabel}
               </button>

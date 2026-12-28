@@ -18,6 +18,12 @@ const MODULE_ID_EQUIVALENTS: Record<string, string[]> = {
   ],
   housekeeping: ["house-keeping", "housekeeping"],
   "house-keeping": ["house-keeping", "housekeeping"],
+  // Tech department's own child id for the same Website Builder module
+  // (BasicDashboard/CustomDashboard/DepartmentWorkspaceDashboardPage already
+  // treat these as equivalent - Access Grants can save either one depending
+  // on which UI granted it, so the route guard needs to accept both too).
+  "website-builder": ["website-builder", "tech-website-builder"],
+  "tech-website-builder": ["website-builder", "tech-website-builder"],
 };
 
 export const hasEquivalentModuleId = (ids: Set<string>, moduleId: string): boolean => {

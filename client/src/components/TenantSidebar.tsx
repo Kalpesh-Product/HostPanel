@@ -229,7 +229,7 @@ const TenantSidebar = ({ onCloseDrawer }: TenantSidebarProps) => {
               placeholder="Search modules"
               aria-label="Search tenant modules"
               autoComplete="off"
-              className="h-9 w-full rounded-md border border-black/15 bg-white pl-9 pr-8 font-pmedium text-xs text-slate-800 outline-none transition-colors placeholder:text-slate-500 focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="h-9 w-full rounded-md border border-black/15 bg-white pl-9 pr-8 font-pmedium text-xs text-slate-800 outline-none transition-colors placeholder:text-slate-500 [&::-webkit-search-cancel-button]:hidden focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
             {moduleSearch ? (
               <button

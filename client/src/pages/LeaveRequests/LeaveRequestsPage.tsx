@@ -1451,8 +1451,10 @@ export function LeaveRequestsPage() {
       setIsRejecting(false);
       setRejectionReason("");
     } catch (error: any) {
-      setErrorMessage(
-        error.message || "Unable to approve leave request right now.",
+      // Toast, not the page banner: the popup covers it and polling clears it.
+      toast.error(
+        error?.response?.data?.message ||
+          "Unable to approve leave request right now.",
       );
     } finally {
       setIsSavingDecision(false);
@@ -1481,8 +1483,10 @@ export function LeaveRequestsPage() {
       setIsRejecting(false);
       setRejectionReason("");
     } catch (error: any) {
-      setErrorMessage(
-        error.message || "Unable to reject leave request right now.",
+      // Toast, not the page banner: the popup covers it and polling clears it.
+      toast.error(
+        error?.response?.data?.message ||
+          "Unable to reject leave request right now.",
       );
     } finally {
       setIsSavingDecision(false);
@@ -2148,10 +2152,7 @@ export function LeaveRequestsPage() {
                           <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">
                             Employee Name
                           </p>
-                          <p className="mt-1 flex items-center gap-2 text-[12px] font-pmedium text-[#0F172A]">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[#2563EB] to-[#1e40af] text-[9px] font-semibold text-white">
-                              {getInitials(viewingRequest.employeeName)}
-                            </span>
+                          <p className="mt-1 text-[12px] font-pmedium text-[#0F172A]">
                             {viewingRequest.employeeName || "-"}
                           </p>
                         </div>

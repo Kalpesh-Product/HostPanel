@@ -1035,6 +1035,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                 ? "No leads yet. New website enquiries will appear here."
                 : `No matching ${pageTitle.toLowerCase()} found.`
             }
+            emptyAction={leads.length === 0 && !isNomadsLeads ? { label: "Open Website Builder", to: "/key-apps/website-builder" } : undefined}
             filters={
               <div data-tour="wb-leads-status-filter" className="relative flex items-center">
                 <select

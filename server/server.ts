@@ -13,6 +13,7 @@ import multer from "multer";
 import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
+import { buildExistingIndexes } from "./utils/lazyCollections.js"; // keep above anything that imports a model
 import authRoutes from "./routes/authRoutes.js";
 import { corsConfig } from "./config/corsConfig.js";
 import verifyJwt from "./middlewares/verifyJwt.js";
@@ -57,6 +58,7 @@ import { publicRouter as recruitmentPublicRoutes } from "./routes/recruitmentRou
 import { getPublicRecruitmentJobOpenings } from "./controllers/recruitmentController.js";
 import { seedSystemRoles } from "./config/seedRoles.js";
 import { migrateHolidayEntryIndexes } from "./models/Holiday.js";
+import { migrateAttendanceUserIndex } from "./models/Attendance.js";
 import { startBookingReminderScheduler } from "./services/bookingReminderService.js";
 import { startAttendanceAutoCheckoutScheduler } from "./services/attendanceService.js";
 import { startTenantRentScheduler } from "./services/tenantRentService.js";
@@ -99,6 +101,16 @@ const startServer = async () => {
     migrateHolidayEntryIndexes().catch((error) => {
       console.error("Holiday index migration error:", error?.message || error);
     });
+
+    // The attendance migration replaces an index the build would otherwise clash with.
+    migrateAttendanceUserIndex()
+      .catch((error) => {
+        console.error("Attendance index migration error:", error?.message || error);
+      })
+      .then(buildExistingIndexes)
+      .catch((error) => {
+        console.error("Index build error:", error?.message || error);
+      });
 
     // Warm the cache behind the Master-Panel-controlled per-plan website
     // credit limits so the first credit check/builder read doesn't fall back

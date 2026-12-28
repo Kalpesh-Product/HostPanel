@@ -21,7 +21,9 @@ import DataTable from '@/components/page/DataTable';
 import FilterSelect from '@/components/page/FilterSelect';
 import WebsiteFormField from '@/components/WebsiteFormField';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
+import useAuth from '@/hooks/useAuth';
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
+import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
 import { getMyTenantRent, submitMyTenantRentPayment } from '@/services/tenant-companies';
 
 interface RentRecord {
@@ -97,6 +99,11 @@ function formatPeriodShort(periodKey?: string, periodLabel?: string): string {
 /* ───────────────────── Main Component ───────────────────── */
 
 export default function TenantRentPaymentsPage() {
+  const { auth } = useAuth();
+  // auth.user.tenantRole reflects the server's current role; getStoredTenantRole
+  // only ever gets set once, at login, so it's a fallback only.
+  const userRole = String(auth?.user?.tenantRole || getStoredTenantRole() || 'tenant-employee');
+  const canManageTenant = isTenantAdminRole(userRole) || isTenantManagerRole(userRole);
   const workspacePreferences = useWorkspacePreferences();
   const formatCurrency = (value: number) => formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 0 });
 
@@ -172,6 +179,7 @@ export default function TenantRentPaymentsPage() {
   };
 
   const handleSubmitRentPayment = async () => {
+    if (!canManageTenant) return;
     if (!payingRecord?.id) return;
     if (!paymentProofFile) {
       setProofError('Please attach a payment proof screenshot before submitting.');
@@ -270,6 +278,12 @@ export default function TenantRentPaymentsPage() {
               : 'Your workspace rent'
           }
         />
+
+        {!canManageTenant && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-pmedium text-amber-800">
+            Only tenant managers and admins can submit rent payments. Contact your company manager for assistance.
+          </div>
+        )}
 
         {errorMessage && (
           <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 flex items-center justify-between gap-4">
@@ -390,7 +404,7 @@ export default function TenantRentPaymentsPage() {
               >
                 <Eye size={13} strokeWidth={2.5} />
               </button>
-              {activeTab === 'payments' && rent.status !== 'Paid' && (rent.status === 'Due' || rent.status === 'Proof Submitted') && rent.canSubmitProof !== false && (
+              {canManageTenant && activeTab === 'payments' && rent.status !== 'Paid' && (rent.status === 'Due' || rent.status === 'Proof Submitted') && rent.canSubmitProof !== false && (
                 <button
                   type="button"
                   onClick={() => openPaying(rent)}

@@ -791,7 +791,8 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
                 rows={vault.tenants}
                 rowKey={(row: any) => String(row.companyId || row.companyName)}
                 pageSize={15}
-                emptyText="No tenant companies yet."
+                emptyText="No tenant companies yet. Agreements appear here once a tenant company is added."
+                emptyAction={{ label: "Open Tenant Companies", to: "/department-accesses/sales-department/tenant-companies" }}
                 columns={[
                   {
                     key: "tenant",
@@ -883,7 +884,8 @@ function StatutoryCompliancePageContent({ workspaceId, unitSelector }: FinanceWo
                 rows={vault.landlords}
                 rowKey={(row: any) => String(row.id || row.name)}
                 pageSize={15}
-                emptyText="No landlords on file yet."
+                emptyText="No landlords on file yet. Add them in Landlord Payables."
+                emptyAction={{ label: "Open Landlord Payables", to: "/department-accesses/finance-department/landlord-payables" }}
                 columns={[
                   {
                     key: "landlord",

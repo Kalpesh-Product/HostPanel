@@ -23,6 +23,7 @@ import MetricCardGrid, {
   type MetricCard,
 } from "../../components/page/MetricCardGrid";
 import ModuleGridSection from "../../components/page/ModuleGridSection";
+import EmptyStateLink from "../../components/page/EmptyStateLink";
 import coworkingBannerImage from "../../assets/coworking-banner.jpg";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
@@ -1416,7 +1417,8 @@ export default function CoworkingManagementPage() {
                 </div>
               ) : (
                 <div className="px-5 py-12 text-center text-[11px] font-pmedium text-slate-500">
-                  No tenant records are available for this floor scope.
+                  <p>No tenant records are available for this floor scope.</p>
+                  <EmptyStateLink label="Open Tenant Companies" to="/department-accesses/sales-department/tenant-companies" />
                 </div>
               )}
             </ChartCard>
@@ -1496,7 +1498,8 @@ export default function CoworkingManagementPage() {
                 </div>
               ) : (
                 <div className="px-5 py-12 text-center text-[11px] font-pmedium text-slate-500">
-                  No resource records are available for this floor scope.
+                  <p>No resource records are available for this floor scope.</p>
+                  <EmptyStateLink label="Open Resource & Pricing" to="/key-apps/co-working-management/resource-pricing" />
                 </div>
               )}
             </ChartCard>
@@ -1587,7 +1590,8 @@ export default function CoworkingManagementPage() {
                 </div>
               ) : (
                 <div className="px-5 py-12 text-center text-[11px] font-pmedium text-slate-500">
-                  No pricing package records are available.
+                  <p>No pricing package records are available.</p>
+                  <EmptyStateLink label="Open Resource & Pricing" to="/key-apps/co-working-management/resource-pricing" />
                 </div>
               )}
             </ChartCard>

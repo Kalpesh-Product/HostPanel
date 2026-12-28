@@ -259,6 +259,8 @@ export default function TasksWorkspaceDashboard() {
     period: activityPeriod,
     setPeriod: setActivityPeriod,
     movePeriod: moveActivityPeriod,
+    canMovePrevious,
+    canMoveNext,
     categories: activityCategories,
     series: activitySeriesMap,
     total: activityTotal,
@@ -442,6 +444,8 @@ export default function TasksWorkspaceDashboard() {
                 period={activityPeriod}
                 onPeriodChange={setActivityPeriod}
                 onMove={moveActivityPeriod}
+                canMovePrevious={canMovePrevious}
+                canMoveNext={canMoveNext}
                 periodLabel={activityPeriodLabel}
                 categories={activityCategories}
                 total={activityTotal}

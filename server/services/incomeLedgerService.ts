@@ -269,7 +269,11 @@ export async function listRevenueEntriesForWorkspace(workspaceId, query = {}) {
     .lean()
     .exec();
 
-  const formatted = entries.map((entry) => formatRevenueEntry(entry));
+  // Looked up separately: the reversal can fall outside this page's filters.
+  const reversedIds = new Set(
+    (await FinanceIncomeEntry.distinct("reversalOf", { workspaceId, reversalOf: { $in: entries.map((entry) => entry._id) } })).map(String),
+  );
+  const formatted = entries.map((entry) => ({ ...formatRevenueEntry(entry), isReversed: reversedIds.has(String(entry._id)) }));
   const ofStatus = (s) => formatted.filter((r) => r.status === s);
   const sum = (list) => list.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
 

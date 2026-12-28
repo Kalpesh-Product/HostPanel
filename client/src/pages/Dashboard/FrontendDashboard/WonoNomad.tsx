@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSelector } from "react-redux";
 import { toast } from "sonner";
@@ -25,19 +25,15 @@ import GroupedBarGraph from "../../../components/graphs/GroupedBarGraph";
 import coworkingBannerImage from "../../../assets/coworking-banner.jpg";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
 import useAuth from "../../../hooks/useAuth";
+import { useActivityPeriods, type ActivityBand, type ActivityPeriod } from "../../../hooks/useActivityPeriods";
 import useNomadListingCapacity from "../../../hooks/useNomadListingCapacity";
 import { NOMAD_DASHBOARD_MODULES } from "./nomadDashboardModules";
-
-type ActivityPeriod = "Yearly" | "Monthly" | "Weekly";
 
 const VERIFY_LOCKED_REASON =
   "Add and activate a listing — or get your existing wono.co listings approved — to unlock Verify Business.";
 
-const asDate = (value?: unknown) => {
-  if (!value) return null;
-  const date = new Date(String(value));
-  return Number.isNaN(date.getTime()) ? null : date;
-};
+const LEAD_BANDS: ActivityBand<any>[] = [{ key: "leads", label: "Nomads leads" }];
+const getLeadDate = (lead: any) => lead.recievedDate || lead.receivedDate || lead.createdAt;
 
 const DONUT_PALETTE = [
   "#1E3D73",
@@ -134,8 +130,6 @@ const WonoNomad = () => {
   const axiosPrivate = useAxiosPrivate();
   const { auth } = useAuth();
   const user = auth?.user;
-  const [activityPeriod, setActivityPeriod] = useState<ActivityPeriod>("Yearly");
-  const [activityAnchor, setActivityAnchor] = useState(() => new Date());
   const selectedCompany = useSelector(
     (state: { company?: { selectedCompany?: { companyId?: string; workspaceId?: string } } }) =>
       state.company?.selectedCompany,
@@ -280,109 +274,18 @@ const WonoNomad = () => {
     return Object.entries(buckets);
   }, [leads]);
 
-  // Same fiscal-year / month / week windows as the website builder, ticket
-  // activity, and printouts activity charts, so the modules read the same way.
-  const activityData = useMemo(() => {
-    let start: Date;
-    let end: Date;
-    let categories: string[];
-
-    if (activityPeriod === "Yearly") {
-      const fiscalStartYear =
-        activityAnchor.getMonth() < 3
-          ? activityAnchor.getFullYear() - 1
-          : activityAnchor.getFullYear();
-      start = new Date(fiscalStartYear, 3, 1, 0, 0, 0, 0);
-      end = new Date(fiscalStartYear + 1, 2, 31, 23, 59, 59, 999);
-      categories = Array.from({ length: 12 }, (_, index) =>
-        new Date(fiscalStartYear, 3 + index, 1).toLocaleDateString("en-IN", {
-          month: "short",
-          year: "2-digit",
-        }),
-      );
-    } else if (activityPeriod === "Monthly") {
-      start = new Date(
-        activityAnchor.getFullYear(),
-        activityAnchor.getMonth(),
-        1,
-        0,
-        0,
-        0,
-        0,
-      );
-      end = new Date(
-        activityAnchor.getFullYear(),
-        activityAnchor.getMonth() + 1,
-        0,
-        23,
-        59,
-        59,
-        999,
-      );
-      categories = Array.from({ length: end.getDate() }, (_, index) =>
-        String(index + 1).padStart(2, "0"),
-      );
-    } else {
-      const day = activityAnchor.getDay();
-      const mondayOffset = day === 0 ? -6 : 1 - day;
-      start = new Date(activityAnchor);
-      start.setDate(activityAnchor.getDate() + mondayOffset);
-      start.setHours(0, 0, 0, 0);
-      end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      categories = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    }
-
-    const counts = new Array(categories.length).fill(0);
-    leads.forEach((lead) => {
-      const created = asDate(
-        lead.recievedDate || lead.receivedDate || lead.createdAt,
-      );
-      if (!created || created < start || created > end) return;
-      let index = 0;
-      if (activityPeriod === "Yearly") {
-        index = (created.getMonth() - 3 + 12) % 12;
-      } else if (activityPeriod === "Monthly") {
-        index = created.getDate() - 1;
-      } else {
-        index = Math.floor((created.getTime() - start.getTime()) / 86400000);
-      }
-      if (index < 0 || index >= categories.length) return;
-      counts[index] += 1;
-    });
-
-    let periodLabel = "";
-    if (activityPeriod === "Yearly") {
-      periodLabel = `FY ${start.getFullYear()}-${String(end.getFullYear()).slice(-2)}`;
-    } else if (activityPeriod === "Monthly") {
-      periodLabel = activityAnchor.toLocaleDateString("en-IN", {
-        month: "long",
-        year: "numeric",
-      });
-    } else {
-      periodLabel = `${start.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} – ${end.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
-    }
-
-    return {
-      categories,
-      counts,
-      total: counts.reduce((sum, value) => sum + value, 0),
-      periodLabel,
-    };
-  }, [activityAnchor, activityPeriod, leads]);
-
-  const moveActivityPeriod = (direction: -1 | 1) => {
-    setActivityAnchor((current) => {
-      const next = new Date(current);
-      if (activityPeriod === "Yearly")
-        next.setFullYear(current.getFullYear() + direction);
-      else if (activityPeriod === "Monthly")
-        next.setMonth(current.getMonth() + direction);
-      else next.setDate(current.getDate() + direction * 7);
-      return next;
-    });
-  };
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    canMovePrevious,
+    canMoveNext,
+    ...activityData
+  } = useActivityPeriods({
+    records: leads,
+    getDate: getLeadDate,
+    bands: LEAD_BANDS,
+  });
 
   const recentLeads = useMemo(
     () =>
@@ -540,14 +443,15 @@ const WonoNomad = () => {
                   </div>
                   <GroupedBarGraph
                     options={trendOptions}
-                    series={[{ name: "Nomads leads", data: activityData.counts }]}
+                    series={[{ name: "Nomads leads", data: activityData.series.leads }]}
                   />
                   <div className="mt-2 flex items-center justify-center gap-4">
                     <button
                       type="button"
                       onClick={() => moveActivityPeriod(-1)}
+                      disabled={!canMovePrevious}
                       aria-label="Previous Nomads leads period"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:pointer-events-none disabled:opacity-40"
                     >
                       <ChevronLeft size={16} />
                     </button>
@@ -557,8 +461,9 @@ const WonoNomad = () => {
                     <button
                       type="button"
                       onClick={() => moveActivityPeriod(1)}
+                      disabled={!canMoveNext}
                       aria-label="Next Nomads leads period"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:pointer-events-none disabled:opacity-40"
                     >
                       <ChevronRight size={16} />
                     </button>

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import useOpenReport from '@/hooks/useOpenReport';
 import * as XLSX from 'xlsx';
 import {
   Building, Search, Plus, Eye, Edit, CalendarDays, LayoutGrid,
@@ -1103,6 +1104,7 @@ export default function TenantCompaniesPage() {
   // for on that tier.
   const showReportExports = canExportReports(plan) || plan === 'professional';
   const navigate = useNavigate();
+  const openReport = useOpenReport();
   const location = useLocation();
   const axiosPrivate = useAxiosPrivate();
   const workspacePreferences = useWorkspacePreferences();
@@ -2609,7 +2611,7 @@ export default function TenantCompaniesPage() {
       const createdReportId = response?.data?.report?.recordId;
       window.dispatchEvent(new Event('reports:refresh'));
       toast.success(reportFormat === 'PDF' ? 'Company report saved to Reports.' : 'Company report saved to Reports. Preview it before downloading.');
-      navigate(createdReportId ? `/dashboard/reports?reportId=${createdReportId}` : '/dashboard/reports');
+      openReport(createdReportId);
     } catch (error) {
       toast.error(error?.message || 'Unable to export company report.');
     } finally {

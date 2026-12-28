@@ -3,7 +3,7 @@ import mongoose, { Document, Schema } from "mongoose";
 export interface ITaskComment {
     author: string;
     text: string;
-    timeLabel: string;
+    createdAt?: Date;
 }
 
 export interface ITaskAttachment {
@@ -54,7 +54,6 @@ const taskCommentSchema = new Schema<ITaskComment>(
     {
         author: { type: String, required: true, trim: true },
         text: { type: String, required: true, trim: true },
-        timeLabel: { type: String, default: "Just now", trim: true },
     },
     { _id: false, timestamps: true }
 );
