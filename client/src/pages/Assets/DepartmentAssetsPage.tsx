@@ -768,7 +768,7 @@ export function DepartmentAssetsPage() {
         />
 
         {errorMessage ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">{errorMessage}</div>
+          <div data-tour="dept-assets-error" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">{errorMessage}</div>
         ) : null}
 
         <MetricCardGrid tourId="dept-assets-summary" columns={4} cards={assetSummaryCards} />
@@ -776,6 +776,7 @@ export function DepartmentAssetsPage() {
         <DataTable
           tableTourId="dept-assets-table"
           searchTourId="dept-assets-search"
+          rowActionsTourId="dept-assets-row-actions"
           rows={displayedAssets}
           rowKey={(asset) => asset.id || asset.assetCode || ''}
           searchValue={searchQuery}

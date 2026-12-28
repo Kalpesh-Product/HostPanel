@@ -461,7 +461,7 @@ export function AssetRequestsPanel({
 
           {/* ERROR */}
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+            <div data-tour="asset-requests-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
               {error}
             </div>
           )}
@@ -481,6 +481,7 @@ export function AssetRequestsPanel({
           <DataTable
             tableTourId="asset-requests-table"
             searchTourId="asset-requests-search"
+            rowActionsTourId="asset-requests-row-actions"
             rows={visibleRequests}
             rowKey={(request) => request.id}
             searchValue={searchQuery}

@@ -397,7 +397,7 @@ export function FinanceDashboardFrame({
           </button>
         </div> */}
         {loadError ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="finance-load-error" className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             <AlertTriangle size={15} /> {loadError}
           </div>
         ) : null}

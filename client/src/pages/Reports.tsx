@@ -485,7 +485,7 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
       />
 
       {errorMessage ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+        <div data-tour="reports-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
           {errorMessage}
         </div>
       ) : null}
@@ -495,6 +495,7 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
       <DataTable
         tableTourId="reports-table"
         searchTourId="reports-search"
+        rowActionsTourId="reports-row-actions"
         rows={filteredReports}
         rowKey={(report) => report.recordId || report.id}
         searchValue={searchQuery}
@@ -570,7 +571,7 @@ export function ReportsPage({ embedded = false }: ReportsPageProps = {}) {
       />
 
       {pagination?.hasNextPage && (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-slate-100 bg-white px-4 py-4">
+        <div data-tour="reports-load-more" className="flex flex-col items-center gap-2 rounded-2xl border border-slate-100 bg-white px-4 py-4">
           <p className="text-[11px] font-pmedium text-slate-500">Showing {reports.length} of {pagination?.total || reports.length} reports.</p>
           <button type="button" onClick={handleLoadMoreReports} disabled={isLoadingMoreReports}
             className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-[0.06em] text-[#2563EB] shadow-sm transition-all hover:border-blue-200 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60">

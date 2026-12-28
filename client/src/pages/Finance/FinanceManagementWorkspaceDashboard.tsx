@@ -859,11 +859,9 @@ export default function FinanceManagementWorkspaceDashboard() {
 
       {!isLoading && !access.isLoading ? (
         <>
-          <div
-            data-tour="finance-management-charts"
-            className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
-          >
+          <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <DashboardSection
+              dataTour="finance-management-monthly"
               title="Monthly budget vs actual"
               subtitle="Aggregated projected and recorded spend for the selected financial year."
             >
@@ -888,6 +886,7 @@ export default function FinanceManagementWorkspaceDashboard() {
               )}
             </DashboardSection>
             <DashboardSection
+              dataTour="finance-management-workflow"
               title="Request workflow"
               subtitle="Approved, needing action, and rejected finance requests."
             >
@@ -912,11 +911,9 @@ export default function FinanceManagementWorkspaceDashboard() {
           </div>
 
           {isAllUnitsView && byUnit.length > 0 ? (
-            <div
-              data-tour="finance-management-unit-comparison"
-              className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
-            >
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
               <DashboardSection
+                dataTour="finance-management-unit-budget"
                 title="Approved budget vs spend by unit"
                 subtitle="How each unit's approved budget compares to what it has actually spent."
               >
@@ -932,6 +929,7 @@ export default function FinanceManagementWorkspaceDashboard() {
                 />
               </DashboardSection>
               <DashboardSection
+                dataTour="finance-management-unit-spend"
                 title="Spend share by unit"
                 subtitle="Which units account for the most spend across your workspaces."
               >
@@ -949,6 +947,7 @@ export default function FinanceManagementWorkspaceDashboard() {
 
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <DashboardSection
+              dataTour="finance-management-distribution"
               title={
                 isFounder
                   ? "Budget allocation by department"
@@ -980,6 +979,7 @@ export default function FinanceManagementWorkspaceDashboard() {
             </DashboardSection>
 
             <DashboardSection
+              dataTour="finance-management-health"
               title={
                 isFounder ? "Department budget health" : "Department plan status"
               }

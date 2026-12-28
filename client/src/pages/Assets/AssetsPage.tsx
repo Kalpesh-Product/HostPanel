@@ -2337,7 +2337,7 @@ export function AssetsPage() {
           actions={
             <div className="flex items-center gap-2 flex-wrap">
               {isFounderScope && (
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
+                <UnitScopeSelector tourId="assets-unit-scope" value={unitScope} onChange={setUnitScope} />
               )}
               {canAddAssets && (
                 <button
@@ -2349,7 +2349,7 @@ export function AssetsPage() {
                   <UploadCloud size={15} className="text-blue-500" /> Bulk upload
                 </button>
               )}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
+              <ReportExportButton data-tour="assets-export" onClick={() => setShowExportModal(true)} />
             </div>
           }
         />
@@ -2376,7 +2376,7 @@ export function AssetsPage() {
         )}
 
         {errorMessage ? (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+          <div data-tour="assets-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
             {errorMessage}
           </div>
         ) : null}
@@ -2386,6 +2386,7 @@ export function AssetsPage() {
         <DataTable
           tableTourId="assets-table"
           searchTourId="assets-search"
+          rowActionsTourId="assets-row-actions"
           rows={displayUnitRows}
           rowKey={(row) => row.rowKey}
           searchValue={searchQuery}
@@ -2395,8 +2396,9 @@ export function AssetsPage() {
           emptyIcon={Box}
           paginate={false}
           filters={
-            <div data-tour="assets-status-filter" className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select
+                data-tour="assets-status-filter"
                 value={statusFilter}
                 onChange={(e: ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
                 aria-label="Filter by status"

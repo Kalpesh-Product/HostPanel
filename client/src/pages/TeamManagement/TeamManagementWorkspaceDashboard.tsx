@@ -217,20 +217,20 @@ export default function TeamManagementWorkspaceDashboard() {
       />
 
       {isAllUnits ? (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+        <div data-tour="team-management-read-only" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
           <p className="text-[11px] font-pmedium">All units is read-only for access grants, shift changes, SOPs, and policies. Pick one unit before making changes.</p>
         </div>
       ) : null}
 
       {!isAllUnits && !managedDepartment && !isOwnerOrSuperAdmin ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+        <div data-tour="team-management-no-department" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
           No managed department is assigned to this account yet.
         </div>
       ) : null}
 
       {error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] font-pmedium text-rose-700">
+        <div data-tour="team-management-error" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] font-pmedium text-rose-700">
           {(error as any)?.response?.data?.message || "Failed to load team dashboard data."}
         </div>
       ) : null}

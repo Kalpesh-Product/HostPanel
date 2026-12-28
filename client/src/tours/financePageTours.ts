@@ -389,8 +389,12 @@ const budgetReview: FinanceGuidePage = {
   introSelector: '[data-tour="finance-review-page-header"]',
   steps: [
     step("finance-review-page-stats", "Request summary", "Check the total requested, who submitted it, and its approval status."),
+    step("finance-review-page-decision", "Your decision", "This banner confirms the decision you have already recorded for this request."),
+    step("finance-review-page-justification", "Business justification", "Read the reason the department gave for this budget, when one was provided."),
+    step("finance-review-page-search", "Search months", "Find a month in the breakdown by typing its name."),
     step("finance-review-page-filters", "Filter the months", "Choose a month status (Not Started, In Progress, or Over Budget) to narrow the monthly breakdown."),
-    step("finance-review-page-records", "Monthly breakdown", "Open View Month Expenses for a month to inspect its individual expense entries."),
+    { ...step("finance-review-page-records", "Monthly breakdown", "Compare projected and actual amounts, the expense count, and the status for each month."), side: "top" },
+    { ...step("finance-review-page-row-actions", "Open a month", "Use the eye action to inspect that month's individual expense entries."), side: "top" },
   ],
 };
 
@@ -399,17 +403,23 @@ const monthlyReview: FinanceGuidePage = {
   description: "Review the expense entries for a month in the annual request.",
   introSelector: '[data-tour="finance-month-page-header"]',
   steps: [
-    step("finance-month-page-stats", "Month summary", "Check the projected and actual amounts for the month."),
+    step("finance-month-page-stats", "Month summary", "Check the projected and actual amounts and the number of expenses for the month."),
+    step("finance-month-page-search", "Search expenses", "Find an expense entry in this month."),
     step("finance-month-page-filters", "Filter the expenses", "Choose a payment status to narrow the expense entries. This filter shows only when payment details are visible."),
-    step("finance-month-page-records", "Expense entries", "Open View Expense to inspect the line item and its available invoice details."),
+    { ...step("finance-month-page-records", "Expense entries", "Review the individual expenses planned for this month."), side: "top" },
+    { ...step("finance-month-page-row-actions", "View an expense", "Use the eye action to inspect the line item and its available invoice details."), side: "top" },
   ],
 };
 
 const departmentMonth: FinanceGuidePage = {
   title: "Department Monthly Expenses",
   description: "Review and manage the selected month’s expenses for your department.",
+  introSelector: '[data-tour="finance-department-month-header"]',
   steps: [
-    step("finance-department-month-records", "Monthly expense entries", "Open View Details to review an expense, including its vendor and invoice information where available."),
+    step("finance-department-month-stats", "Month summary", "Check the projected and actual amounts and the number of expenses for the month."),
+    step("finance-department-month-search", "Search expenses", "Find an expense by its title, payment status, or vendor."),
+    { ...step("finance-department-month-records", "Monthly expense entries", "Compare the projected and actual amount of each expense and check its payment status."), side: "top" },
+    { ...step("finance-department-month-row-actions", "View an expense", "Use the eye action to review an expense, including its vendor and invoice information where available."), side: "top" },
   ],
 };
 
@@ -432,13 +442,13 @@ export const getFinancePageTour = (pathname: string): BasicPageTour | null => {
   }
 
   if (/^\/(?:department-accesses\/finance-department\/expenses-budget|extra-common-modules\/finance-management)\/review\/annual\/[^/]+\/month\/[^/]+$/.test(path)) {
-    return { ...monthlyReview, id: "finance-month-review", version: 2, autoStart: false };
+    return { ...monthlyReview, id: "finance-month-review", version: 3, autoStart: false };
   }
   if (/^\/(?:department-accesses\/finance-department\/expenses-budget|extra-common-modules\/finance-management)\/review\/annual\/[^/]+$/.test(path)) {
-    return { ...budgetReview, id: "finance-budget-review", version: 2, autoStart: false };
+    return { ...budgetReview, id: "finance-budget-review", version: 3, autoStart: false };
   }
   if (/^\/extra-common-modules\/finance-management\/month\/[^/]+$/.test(path)) {
-    return { ...departmentMonth, id: "finance-department-month", version: 1, autoStart: false };
+    return { ...departmentMonth, id: "finance-department-month", version: 2, autoStart: false };
   }
 
   return null;

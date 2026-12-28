@@ -86,14 +86,19 @@ function SectionCard({
   subtitle,
   children,
   bodyClassName = "p-5",
+  tourId,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
   bodyClassName?: string;
+  tourId?: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section
+      data-tour={tourId}
+      className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+    >
       <div className="border-b border-slate-100 px-5 py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
@@ -362,7 +367,7 @@ export default function InventoryWorkspaceDashboard() {
       </div>
 
       {loadError && !isLoading ? (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+        <div data-tour="inventory-dashboard-load-error" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
           <AlertTriangle size={16} /> {loadError}
         </div>
       ) : null}
@@ -402,6 +407,7 @@ export default function InventoryWorkspaceDashboard() {
         <>
           <div>
             <SectionCard
+              tourId="inventory-dashboard-movement"
               title="Inventory movement"
               subtitle="Switch between fiscal-year, month, and week views to see stock received versus issued."
             >
@@ -432,6 +438,7 @@ export default function InventoryWorkspaceDashboard() {
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <SectionCard
+              tourId="inventory-dashboard-balance"
               title="Stock balance"
               subtitle="Available units compared with inventory already allocated or used."
             >
@@ -454,6 +461,7 @@ export default function InventoryWorkspaceDashboard() {
             </SectionCard>
 
             <SectionCard
+              tourId="inventory-dashboard-health"
               title="Stock health"
               subtitle="Current inventory items grouped by availability state."
             >
@@ -478,6 +486,7 @@ export default function InventoryWorkspaceDashboard() {
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <SectionCard
+              tourId="inventory-dashboard-departments"
               title="Department-wise stock"
               subtitle="Recorded inventory units distributed across departments in your scope."
             >
@@ -500,6 +509,7 @@ export default function InventoryWorkspaceDashboard() {
             </SectionCard>
 
             <SectionCard
+              tourId="inventory-dashboard-categories"
               title="Inventory categories"
               subtitle="Stock-unit mix across the most-used inventory categories."
             >
@@ -523,6 +533,7 @@ export default function InventoryWorkspaceDashboard() {
           </div>
 
           <SectionCard
+            tourId="inventory-dashboard-recent"
             title="Recent inventory"
             subtitle="Latest stock records visible within your current role scope."
             bodyClassName="max-h-[390px] overflow-y-auto p-0"

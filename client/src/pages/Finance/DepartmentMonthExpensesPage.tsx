@@ -434,7 +434,7 @@ export function DepartmentMonthExpensesPage() {
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* Header — back arrow beside title */}
-          <div className="flex items-center gap-3">
+          <div data-tour="finance-department-month-header" className="flex items-center gap-3">
             <button onClick={exitToBack} className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm" title="Back">
               <ArrowLeft size={16} />
             </button>
@@ -447,7 +447,7 @@ export function DepartmentMonthExpensesPage() {
           </div>
 
           {/* Stat cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          <div data-tour="finance-department-month-stats" className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-blue-500 flex justify-between items-center transition-all hover:shadow-md">
               <div className="min-w-0">
                 <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Projected</p>
@@ -481,6 +481,7 @@ export function DepartmentMonthExpensesPage() {
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                 <input
                   type="search"
+                  data-tour="finance-department-month-search"
                   value={expenseSearch}
                   onChange={(event) => setExpenseSearch(event.target.value)}
                   placeholder="Search expense or status..."
@@ -512,7 +513,7 @@ export function DepartmentMonthExpensesPage() {
                       <td className="px-5 py-4">
                         <span className={statusPillClass(formatFinancePaymentStatus(expense.paymentStatus, 'Unpaid'))}>{formatFinancePaymentStatus(expense.paymentStatus, 'Unpaid')}</span>
                       </td>
-                      <td className="px-5 py-4 text-center">
+                      <td data-tour="finance-department-month-row-actions" className="px-5 py-4 text-center">
                         <button
                           onClick={() => setViewingExpense({ month, expense })}
                           className="mx-auto flex items-center justify-center p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"

@@ -411,6 +411,7 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
         searchPlaceholder={`Search ${title.toLowerCase()}s...`}
         searchTourId="team-doc-search"
         tableTourId="team-doc-table"
+        rowActionsTourId="team-doc-row-actions"
         emptyText={`No ${title.toLowerCase()}s found.`}
         emptyIcon={FileText}
         filters={(

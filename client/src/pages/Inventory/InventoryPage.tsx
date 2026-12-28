@@ -1009,10 +1009,11 @@ export function InventoryPage() {
             : "Manage and transfer inventory for departments assigned to you."}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              {isFounder && <UnitScopeSelector value={unitScope} onChange={setUnitScope} />}
+              {isFounder && <UnitScopeSelector tourId="inventory-unit-scope" value={unitScope} onChange={setUnitScope} />}
               {canManageInventory && (
                 <button
                   type="button"
+                  data-tour="inventory-bulk-upload"
                   onClick={openBulkInventoryModal}
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-pmedium text-slate-600 transition hover:bg-slate-50"
                   title="Bulk upload"
@@ -1020,13 +1021,13 @@ export function InventoryPage() {
                   <UploadCloud size={15} className="text-blue-500" /> Bulk upload
                 </button>
               )}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
+              <ReportExportButton data-tour="inventory-export" onClick={() => setShowExportModal(true)} />
             </div>
           }
         />
 
         {errorMessage && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600 flex items-center justify-between">
+          <div data-tour="inventory-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600 flex items-center justify-between">
             <span>{errorMessage}</span>
             <button onClick={() => setErrorMessage('')} className="text-red-400 hover:text-red-600"><X size={14} /></button>
           </div>
@@ -1044,6 +1045,7 @@ export function InventoryPage() {
         <DataTable
           tableTourId="inventory-table"
           searchTourId="inventory-search"
+          rowActionsTourId="inventory-row-actions"
           rows={processedInventory}
           rowKey={(item) => String(item.recordId || item.id || item.inventoryCode || item.name)}
           searchValue={searchQuery}

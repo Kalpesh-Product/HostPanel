@@ -459,6 +459,8 @@ export function FinanceMonthExpensesPage() {
 
           <DataTable
             tableTourId="finance-month-page-records"
+            searchTourId="finance-month-page-search"
+            rowActionsTourId="finance-month-page-row-actions"
             rows={decoratedExpenses}
             rowKey={(row) => row.__rowKey}
             pageSize={15}
