@@ -29,6 +29,7 @@ import { getMyTenantCompany } from '@/services/tenant-companies';
 import { getMeetingRoomBookings, respondToMeetingRoomInvite, updateMeetingRoomBooking, cancelBooking } from '@/services/meeting-room-bookings';
 import useBusinessHours from '@/hooks/useBusinessHours';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
+import useAuth from '@/hooks/useAuth';
 import { getWorkspaceDateKey, getWorkspaceTime } from '@/lib/workspaceLocalization';
 import { statusPillClass } from '../../lib/status-pill';
 
@@ -188,8 +189,12 @@ function parseWingFromLocation(location: string): string {
 
 export default function TenantBookingHistoryPage() {
   const { state } = useLocation();
+  const { auth } = useAuth();
   const currentUser = getStoredUser() || {};
-  const userRole = currentUser?.tenantRole || getStoredTenantRole() || 'tenant-employee';
+  // auth.user.tenantRole reflects the server's current role; the stored
+  // values only ever get set once, at login, so they go stale after any
+  // later role change (e.g. Change Admin) until the user logs out and back in.
+  const userRole = String(auth?.user?.tenantRole || currentUser?.tenantRole || getStoredTenantRole() || 'tenant-employee');
   const isTenantAdmin = isTenantAdminRole(userRole);
   const isTenantManager = isTenantManagerRole(userRole);
   const currentUserDepartment = normalizeId(currentUser?.tenantDepartment || currentUser?.department || currentUser?.workspaceMembership?.tenantDepartment || currentUser?.workspaceMembership?.department || '');

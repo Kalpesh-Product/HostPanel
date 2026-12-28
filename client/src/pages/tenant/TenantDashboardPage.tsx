@@ -32,6 +32,7 @@ import DonutChart from '@/pages/Dashboard/FrontendDashboard/dashboard/InsightDon
 import GroupedBarGraph from '@/components/graphs/GroupedBarGraph';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
+import useAuth from '@/hooks/useAuth';
 import { getTenantBookableRooms, type NormalizedRoom } from './tenantRooms';
 import { getLiveBookingStatus, isAcceptedInviteForUser, isFutureBooking, isMyBooking, matchesTenantBookingScope, toBookingSortKey } from './tenantBookingScope';
 import { getMeetingRoomBookings } from '@/services/meeting-room-bookings';
@@ -121,8 +122,12 @@ export default function TenantDashboardPage() {
   const [tenantCompanies, setTenantCompanies] = useState<Record<string, any>[]>([]);
   const [tenantSummary, setTenantSummary] = useState<Record<string, any> | null>(null);
 
+  const { auth } = useAuth();
   const currentUser = useMemo(() => getStoredUser() || {}, []);
-  const userRole = getStoredTenantRole() || 'tenant-employee';
+  // auth.user.tenantRole reflects the server's current role; the stored
+  // value only ever gets set once, at login, so it goes stale after any
+  // later role change (e.g. Change Admin) until the user logs out and back in.
+  const userRole = String(auth?.user?.tenantRole || getStoredTenantRole() || 'tenant-employee');
   const isTenantAdmin = isTenantAdminRole(userRole);
   const isTenantManager = isTenantManagerRole(userRole);
   const canManageTenant = isTenantAdmin || isTenantManager;

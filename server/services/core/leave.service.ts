@@ -567,6 +567,7 @@ const formatLeaveRequest = (
   departmentNameById: Map<string, string>,
   requesterUserId: string,
   isApprovalRecipient = false,
+  canOverride = false,
 ): FormattedLeaveRequest => {
   const departmentIds = Array.isArray(leaveRequest.departments)
     ? leaveRequest.departments.map((id: any) => toId(id)).filter(Boolean)
@@ -610,7 +611,7 @@ const formatLeaveRequest = (
     rejectionReason: leaveRequest.rejectionReason || "",
     isMe: Boolean(leaveRequest.requesterUserId) && String(leaveRequest.requesterUserId) === String(requesterUserId),
     isApprovalRecipient,
-    canAction: leaveRequest.status === "pending" && isApprovalRecipient,
+    canAction: leaveRequest.status === "pending" && (isApprovalRecipient || canOverride),
     createdAt: leaveRequest.createdAt,
     updatedAt: leaveRequest.updatedAt,
   };
@@ -700,7 +701,7 @@ const getApproversForRequester = async (
     // A founder request is routed to HR. If no HR Manager is configured,
     // the founder is the sole authority left in the workspace — they
     // become their own approver rather than being permanently blocked.
-    if (recipients.size === hrRecipientCount && requesterUserId) {
+    if (hrRecipientCount === 0 && requesterUserId) {
       recipients.add(requesterUserId);
     }
   } else if (requesterRoleKey === "super_admin") {
@@ -1349,6 +1350,7 @@ export async function listLeaveRequestsForUser(userId: string, query: ListQuery 
         departmentNameById,
         actor.userId,
         approverUserIds.includes(actor.userId),
+        isFounder(actor) && requesterId !== actor.userId,
       );
     }),
   );
@@ -1414,7 +1416,8 @@ export async function updateLeaveRequestForUser(userId: string, leaveRequestId: 
     throw httpError("You cannot approve or reject your own leave request.", 403);
   }
 
-  if (!approverUserIds.includes(actor.userId)) {
+  // The founder can decide any request but their own, even when it was routed to HR or a manager.
+  if (!approverUserIds.includes(actor.userId) && !isFounder(actor)) {
     throw httpError("This leave request is assigned to another approver.", 403);
   }
 

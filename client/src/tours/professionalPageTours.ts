@@ -5,7 +5,6 @@ interface ProfessionalTourRoute extends BasicPageTour {
   matches: (pathname: string) => boolean;
 }
 
-const PROFESSIONAL_TOUR_VERSION = 2;
 const exact = (path: string) => (pathname: string) =>
   pathname === path || pathname === `${path}/`;
 const startsWith = (path: string) => (pathname: string) =>
@@ -196,40 +195,6 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
       { selector: '[data-tour="tickets-dashboard-recent"]', title: "Recent tickets", description: "The latest ticket activity with ticket ID, issue, raising department, person, date raised, and status. Open a ticket view above for filters, search, full details, and actions.", side: "top" },
     ],
     matches: exact("/common-modules/tickets"),
-  },
-  {
-    id: "professional-attendance",
-    version: PROFESSIONAL_TOUR_VERSION + 1,
-    autoStart: false,
-    title: "Attendance",
-    description: "Clock in and out with selfie verification, watch your hours build up live, review team attendance for the departments you manage, and resolve punch corrections. Switch to a tab, then select Guide — the walkthrough follows whichever tab is open.",
-    steps: [
-      { selector: '[data-tour="attendance-dashboard-unit-scope"]', title: "Choose a unit", description: "Founders and super admins can switch between the current unit, every accessible unit, or one specific unit. Attendance records and totals refresh to match the selection." },
-      { selector: '[data-tour="attendance-main-tabs"]', title: "Three areas, one guide", description: "My Attendance tracks your own day. Team Attendance appears for managers, HR, and admins to review members across the Sales and Technology departments, and Corrections lists punch fixes that were requested. The steps after this one always describe the tab you currently have open." },
-      // ── My Attendance ──
-      { tabPage: "my-attendance", selector: '[data-tour="attendance-summary"]', title: "Your month at a glance", description: "These cards count your present, absent, and late days for the selected month, plus your worked hours against the weekly target." },
-      { tabPage: "my-attendance", selector: '[data-tour="attendance-clock-card"]', title: "Your day, live", description: "This card follows today's progress — current state (not clocked in, working, or on break), your punches so far, and the shift you are working against." },
-      { tabPage: "my-attendance", selector: '[data-tour="attendance-clock-actions"]', title: "Clock in and out", description: "Clock In opens selfie capture with automatic location detection. While clocked in you can Start Break, End Break, and Clock Out. Clock-in opens one hour before your assigned shift." },
-      { tabPage: "my-attendance", selector: '[data-tour="attendance-calculations"]', title: "Today's calculations", description: "Total Time, Total Break, Current Break, and Working Hours update live while your day is in progress." },
-      { tabPage: "my-attendance", selector: '[data-tour="attendance-daily-target"]', title: "Daily target progress", description: "The bar compares worked hours against the daily target from HR's shift settings and shows how far you are through it." },
-      { tabPage: "my-attendance", selector: '[data-tour="attendance-status-filters"]', title: "Filter by status", description: "Switch between All, Present, Absent, and Late records for the selected month." },
-      { tabPage: "my-attendance", selector: '[data-tour="attendance-month-select"]', title: "Choose the month", description: "Select any of the last twelve months to load that month's attendance records." },
-      { tabPage: "my-attendance", selector: '[data-tour="attendance-view-month"]', title: "Open the monthly overview", description: "Shows a color-coded calendar — green days completed the full target, amber days were clocked but short, red is absent, blue is leave, and violet is a holiday." },
-      { tabPage: "my-attendance", selector: '[data-tour="attendance-table"]', title: "Your daily records", description: "Each row shows date, punches, status, and hours. The eye button opens that day's timeline with breaks and calculations; the pencil button requests a correction and locks while a request is pending or approved.", side: "top" },
-      // ── Team Attendance ──
-      { tabPage: "team-attendance", selector: '[data-tour="attendance-summary"]', title: "Team counts for the selected scope", description: "These cards total present, absent, and late members across the team view you are filtering, so coverage problems stand out immediately." },
-      { tabPage: "team-attendance", selector: '[data-tour="attendance-status-filters"]', title: "Filter by status", description: "Focus the list on All, Present, Absent, or Late members for the chosen day and department." },
-      { tabPage: "team-attendance", selector: '[data-tour="attendance-month-select"]', title: "Pick the period", description: "Move between months to review how team attendance trends over time." },
-      { tabPage: "team-attendance", selector: '[data-tour="attendance-search"]', title: "Search employees", description: "Find a specific member by name instead of scrolling the roster." },
-      { tabPage: "team-attendance", selector: '[data-tour="attendance-department-filter"]', title: "Narrow by department", description: "Limit the roster to one department — on Professional this covers Sales, Technology, and any custom departments you manage." },
-      { tabPage: "team-attendance", selector: '[data-tour="attendance-table"]', title: "Member rows", description: "Every row shows an employee's date, punches, status, and hours for the period. The eye button opens their complete timeline — breaks, locations, and clock selfies.", side: "top" },
-      // ── Corrections ──
-      { tabPage: "corrections", selector: '[data-tour="attendance-summary"]', title: "Correction requests at a glance", description: "These cards track correction activity — how many fixes were requested, which are still pending, and how many were approved or rejected." },
-      { tabPage: "corrections", selector: '[data-tour="attendance-status-filters"]', title: "Filter requests by state", description: "Separate pending, approved, and rejected correction requests so open work is never missed." },
-      { tabPage: "corrections", selector: '[data-tour="attendance-search"]', title: "Find a request", description: "Locate a correction by employee name when reviewing specific cases." },
-      { tabPage: "corrections", selector: '[data-tour="attendance-table"]', title: "Requests and outcomes", description: "Each row shows what was asked for versus the original punch times, who requested it, and its current state. Approved fixes update the underlying attendance record automatically.", side: "top" },
-    ],
-    matches: exact("/common-modules/attendance"),
   },
   {
     id: "professional-meeting-rooms",
@@ -766,7 +731,7 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-sales-architecture-architecture",
-    version: 4,
+    version: 5,
     title: "Sales Architecture — Architecture",
     description: "Map every space in the selected architecture view, filter by location, and assign or release desks, cabins, and virtual-office space.",
     introSelector: '[data-tour="sa-header"]',
@@ -777,13 +742,13 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
       { selector: '[data-tour="sa-arch-search"]', tabPage: "architecture", title: "Search spaces", description: "Find a space by code, name, floor, wing, or the tenant or department it's assigned to." },
       { selector: '[data-tour="sa-filter-bar"]', tabPage: "architecture", title: "Filter by location, floor, and wing", description: "Narrow the page to one building, one floor, or one wing — this filter carries across every tab." },
       { selector: '[data-tour="sa-status-filters"]', tabPage: "architecture", title: "Filter by space status", description: "Switch between All, Available, Tenant, Virtual Office, Department, Booking, and Maintenance to focus the map on one kind of space." },
-      { selector: '[data-tour="sa-arch-view-toggle"]', tabPage: "architecture", title: "Floor Map or Dashboard", description: "Floor Map shows every space as a selectable card grouped by wing. Dashboard summarizes utilization by floor and wing instead." },
+      { selector: '[data-tour="sa-arch-view-toggle"]', tabPage: "architecture", title: "Floor Map or Dashboard", description: "Floor Map shows every space as a card, with desks grouped by wing. Only desk and cabin cards open; the rest are for reference. Dashboard summarizes utilization by floor and wing instead." },
       { selector: '[data-tour="sa-arch-assign-btn"]', tabPage: "architecture", title: "Assign the selected spaces", description: "Appears once you select one or more available desks or cabins on the map below. Opens Assign Space to allocate them to a tenant company." },
       { selector: '[data-tour="sa-arch-release-btn"]', tabPage: "architecture", title: "Release the selected spaces", description: "Appears once your selection includes an assigned space that isn't locked to a package. Frees the selected spaces back to available inventory." },
       { selector: '[data-tour="sa-arch-map-header"]', tabPage: "architecture", title: "Floor map header", description: "Shows the building and floor currently in view, and how many spaces match your filters." },
       { selector: '[data-tour="sa-arch-map-rooms"]', tabPage: "architecture", title: "Meeting & Conference Rooms", description: "Booking-only spaces on this floor — they can't be selected for tenant or department assignment here, only booked through Meeting Rooms." },
       { selector: '[data-tour="sa-arch-map-vo"]', tabPage: "architecture", title: "Virtual Offices on the map", description: "Virtual office spaces on this floor, shown for reference only. Assign them to a company from the Virtual Offices module instead." },
-      { selector: '[data-tour="sa-arch-map-desks"]', tabPage: "architecture", title: "Desks & Cabins by wing", description: "Every open desk and cabin desk on this floor, grouped by wing. Click a vacant card to select it for assignment, or click a desk that already has seats to manage its seat-level assignments individually." },
+      { selector: '[data-tour="sa-arch-map-desks"]', tabPage: "architecture", title: "Desks & Cabins by wing", description: "Every open desk and cabin desk on this floor, grouped by wing. Click a card to manage its seats: assign vacant ones or release occupied ones." },
       { selector: '[data-tour="sa-arch-dashboard-header"]', tabPage: "architecture", title: "Floor dashboard", description: "Shows overall utilization — the share of seats currently assigned against the total for this building and floor." },
       { selector: '[data-tour="sa-arch-dashboard-stats"]', tabPage: "architecture", title: "Desk totals", description: "Total floors and wings in view, total desks, vacant seats, and how many are assigned to tenants versus departments." },
       { selector: '[data-tour="sa-arch-dashboard-floors"]', tabPage: "architecture", title: "Browse by floor", description: "Each card summarizes one floor's totals. Select a card to jump straight to its Floor Map view." },
@@ -990,11 +955,6 @@ const cloneSharedStep = (step: BasicPageTourStep): BasicPageTourStep => ({
 });
 
 const SHARED_UNIT_SCOPE_STEPS: Record<string, BasicPageTourStep> = {
-  "basic-leave-requests": {
-    selector: '[data-tour="leaves-unit-scope"]',
-    title: "Choose a unit",
-    description: "Switch the leave records between the current unit, all accessible units, or one specific unit. Balances, queue totals, and the request list refresh together.",
-  },
   "basic-printouts": {
     selector: '[data-tour="printouts-unit-scope"]',
     title: "Choose a unit",

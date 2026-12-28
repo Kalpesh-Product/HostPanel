@@ -1312,7 +1312,9 @@ function OwnerOrderDialog({
         : 0;
   const taxableAmount = Math.max(0, liveOrder.subtotal - discountAmount);
   const taxAmount = taxableAmount * (liveOrder.taxPercent / 100);
-  const settlementTotal = taxableAmount + taxAmount;
+  const advanceDeduction = Math.min(liveOrder.advanceDeduction || 0, taxableAmount + taxAmount);
+  const settlementTotal = taxableAmount + taxAmount - advanceDeduction;
+  const discountLabel = liveOrder.discountType === "percentage" ? `Discount (${liveOrder.discountValue}%)` : "Discount";
 
   const markPaid = async () => {
     const numericDiscount = Number(discountValue || 0);
@@ -1337,7 +1339,7 @@ function OwnerOrderDialog({
     const qr = settings.showReviewQr && settings.googleReviewUrl
       ? `<p style="text-align:center">Review us on Google</p><img style="display:block;width:120px;margin:auto" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(settings.googleReviewUrl)}">`
       : "";
-    popup.document.write(`<h2 style="text-align:center">${settings.companyName || "Cafe Bill"}</h2><p style="text-align:center">Order #${liveOrder.orderNumber} · ${table?.name || liveOrder.tableLabel || "Walk-in"}<br>Waiter: ${liveOrder.waiterName || "—"}</p>${liveOrder.items.map((line) => `<p style="display:flex;justify-content:space-between"><span>${line.quantity} × ${line.name}</span><span>${formatCurrency(line.lineTotal)}</span></p>`).join("")}<hr><p style="display:flex;justify-content:space-between"><span>Subtotal</span><span>${formatCurrency(liveOrder.subtotal)}</span></p>${liveOrder.taxAmount ? `<p style="display:flex;justify-content:space-between"><span>Tax (${liveOrder.taxPercent}%)</span><span>${formatCurrency(liveOrder.taxAmount)}</span></p>` : ""}<h3 style="display:flex;justify-content:space-between"><span>Total</span><span>${formatCurrency(liveOrder.total)}</span></h3>${qr}`);
+    popup.document.write(`<h2 style="text-align:center">${settings.companyName || "Cafe Bill"}</h2><p style="text-align:center">Order #${liveOrder.orderNumber} · ${table?.name || liveOrder.tableLabel || "Walk-in"}<br>Waiter: ${liveOrder.waiterName || "—"}</p>${liveOrder.items.map((line) => `<p style="display:flex;justify-content:space-between"><span>${line.quantity} × ${line.name}</span><span>${formatCurrency(line.lineTotal)}</span></p>`).join("")}<hr><p style="display:flex;justify-content:space-between"><span>Subtotal</span><span>${formatCurrency(liveOrder.subtotal)}</span></p>${liveOrder.discountAmount ? `<p style="display:flex;justify-content:space-between"><span>${discountLabel}</span><span>−${formatCurrency(liveOrder.discountAmount)}</span></p>` : ""}${liveOrder.taxAmount ? `<p style="display:flex;justify-content:space-between"><span>Tax (${liveOrder.taxPercent}%)</span><span>${formatCurrency(liveOrder.taxAmount)}</span></p>` : ""}${liveOrder.advanceDeduction ? `<p style="display:flex;justify-content:space-between"><span>Advance deposit</span><span>−${formatCurrency(liveOrder.advanceDeduction)}</span></p>` : ""}<h3 style="display:flex;justify-content:space-between"><span>Total</span><span>${formatCurrency(liveOrder.total)}</span></h3>${qr}`);
     popup.document.close();
     popup.print();
   };
@@ -1479,6 +1481,16 @@ function OwnerOrderDialog({
         ))}
       </div>
 
+      {liveOrder.status === "Paid" && (
+        <div className="space-y-1 rounded-xl border border-slate-200 bg-white p-3 text-[12px] font-pmedium">
+          <div className="flex justify-between text-slate-600"><span>Subtotal</span><span>{formatCurrency(liveOrder.subtotal)}</span></div>
+          {liveOrder.discountAmount > 0 && <div className="flex justify-between text-emerald-700"><span>{discountLabel}</span><span>−{formatCurrency(liveOrder.discountAmount)}</span></div>}
+          {liveOrder.taxAmount > 0 && <div className="flex justify-between text-slate-600"><span>Tax ({liveOrder.taxPercent}%)</span><span>{formatCurrency(liveOrder.taxAmount)}</span></div>}
+          {(liveOrder.advanceDeduction || 0) > 0 && <div className="flex justify-between text-emerald-700"><span>Advance deposit</span><span>−{formatCurrency(liveOrder.advanceDeduction)}</span></div>}
+          <div className="flex justify-between border-t border-slate-100 pt-1 text-slate-900"><span>Total paid</span><span className="text-[15px]">{formatCurrency(liveOrder.total)}</span></div>
+        </div>
+      )}
+
       {liveOrder.status === "Served" && (
         <div className="grid grid-cols-2 gap-3 rounded-2xl border border-blue-100 bg-blue-50/40 p-4">
           <WebsiteFormField label="Discount type" select value={discountType} onChange={(event: any) => setDiscountType(event.target.value)}>
@@ -1506,6 +1518,7 @@ function OwnerOrderDialog({
             <div className="flex justify-between text-slate-600"><span>Subtotal</span><span>{formatCurrency(liveOrder.subtotal)}</span></div>
             {discountAmount > 0 && <div className="flex justify-between text-emerald-700"><span>Discount</span><span>−{formatCurrency(discountAmount)}</span></div>}
             <div className="flex justify-between text-slate-600"><span>Tax ({liveOrder.taxPercent}%)</span><span>{formatCurrency(taxAmount)}</span></div>
+            {advanceDeduction > 0 && <div className="flex justify-between text-emerald-700"><span>Advance deposit</span><span>−{formatCurrency(advanceDeduction)}</span></div>}
             <div className="flex justify-between border-t border-slate-100 pt-1 font-pmedium text-slate-900"><span>Amount to collect</span><span className="text-[15px]">{formatCurrency(settlementTotal)}</span></div>
           </div>
         </div>

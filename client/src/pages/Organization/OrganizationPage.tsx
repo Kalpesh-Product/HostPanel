@@ -670,7 +670,8 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
     hasOrgModuleAccess &&
     (hasUsersTabGrant || !hasAnyExplicitOrgTabGrant);
   const canAccessDepartmentsTab =
-    hasOrgModuleAccess && hasDepartmentsTabGrant;
+    isFounderRole || isFounderFromTeamRecord || currentUserRole === 'super-admin' ||
+    (hasOrgModuleAccess && hasDepartmentsTabGrant);
   const canInviteUsersByAccess =
     hasOrgModuleAccess && currentMemberGrantedKeys.has('org-users-invite-member');
   const canChangeRoleByAccess = isFounderRole || isFounderFromTeamRecord || currentUserRole === 'super-admin';
@@ -2506,7 +2507,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                   <span className="rounded-lg bg-[#2563EB] p-1.5 text-white"><Building2 size={16} /></span>
                   <h2 className="text-lg font-pmedium text-primary">{isEditingCustomDepartment ? 'Edit Custom Department' : 'Create Custom Department'}</h2>
                 </div>
-                <p className="mt-1 text-[11px] font-pmedium text-slate-500">{isEditingCustomDepartment ? 'Update its public name and enable or disable available modules.' : 'Create the one custom department allowed for this workspace and select its modules.'}</p>
+                <p className="mt-1 text-[11px] font-pmedium text-slate-500">{isEditingCustomDepartment ? 'Update its public name and enable or disable available modules.' : isCustomPlanWorkspace ? 'Create a custom department for this workspace and select its modules.' : 'Create the one custom department allowed for this workspace and select its modules.'}</p>
               </div>
               <button type="button" onClick={handleCloseDepartmentModal} disabled={isCreatingDepartment} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 shadow-sm transition-colors hover:text-slate-700 disabled:opacity-50"><X size={16} /></button>
             </div>

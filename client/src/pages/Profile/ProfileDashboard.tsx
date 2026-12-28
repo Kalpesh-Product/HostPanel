@@ -27,7 +27,7 @@ import { getMyPayslips } from "../../services/finance";
 import {
   DashboardSection,
 } from "../Administration/AdministrationModuleDashboardShared";
-import { getProfileTabItemsForPlan, type ProfileTabId } from "./profileAccess";
+import { canRequestResignation, getProfileTabItemsForPlan, type ProfileTabId } from "./profileAccess";
 
 const ICONS: Record<ProfileTabId, typeof UserRound> = {
   "company-profile": Building2,
@@ -284,15 +284,15 @@ export default function ProfileDashboard() {
       progress: customSummary.payslips ? 100 : 0,
       tone: "emerald",
     },
-    {
+    ...(canRequestResignation(roleBand) ? [{
       icon: LogOut,
       label: "Resignation Requests",
       value: isCustomSummaryLoading ? "..." : (customSummary.activeResignations ?? "—"),
       note: "Requests currently under review",
       badge: customSummary.activeResignations ? "In review" : "None",
       progress: customSummary.activeResignations ? 100 : 0,
-      tone: "rose",
-    },
+      tone: "rose" as const,
+    }] : []),
   ];
 
   return (
@@ -317,7 +317,7 @@ export default function ProfileDashboard() {
         )}
 
         {hasCustomProfileModules ? (
-          <MetricCardGrid tourId="profile-hub-self-service" columns={3} cards={selfServiceMetricCards} />
+          <MetricCardGrid tourId="profile-hub-self-service" columns={canRequestResignation(roleBand) ? 3 : 2} cards={selfServiceMetricCards} />
         ) : null}
 
         <ModuleGridSection

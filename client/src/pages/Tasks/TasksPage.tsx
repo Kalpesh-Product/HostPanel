@@ -60,9 +60,11 @@ import { TasksSkeleton } from "@/components/ui/Skeleton";
 import { statusPillClass } from "../../lib/status-pill";
 import AttachmentDropzone from "@/components/AttachmentDropzone";
 import humanDate from "@/utils/humanDateForamt";
+import humanTime from "@/utils/humanTime";
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "@/components/UnitScopeSelector";
 
 const TASKS_PAGE_SIZE = 50;
+const COMMENT_MAX = 3000; // keep in sync with taskController.ts
 
 const TASK_MODULE_BY_PATH: Record<string, string> = {
   "/common-modules/tasks/company-tasks": "company_tasks",
@@ -88,7 +90,7 @@ interface Member {
 interface TaskComment {
   author: string;
   text: string;
-  time: string;
+  createdAt?: string;
 }
 
 interface TaskAttachment {
@@ -2814,13 +2816,13 @@ export function TasksPage() {
                       <UnitScopeSelector value={unitScope} onChange={setUnitScope} />
                     </div>
                   )}
-                  <ReportExportButton onClick={() => setShowExportModal(true)} />
+                  <ReportExportButton data-tour="tasks-page-export" onClick={() => setShowExportModal(true)} />
                 </div>
               }
             />
 
             {errorMessage ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">
+              <div data-tour="tasks-page-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-600">
                 {errorMessage}
               </div>
             ) : null}
@@ -2899,6 +2901,7 @@ export function TasksPage() {
             {/* 4. DATA PANEL */}
             <DataTable
               tableTourId="tasks-page-table"
+              rowActionsTourId="tasks-page-row-actions"
               rows={displayedTasks}
               rowKey={(task) => String(task.id || task._id || task.title)}
               paginate={false}
@@ -3074,6 +3077,7 @@ export function TasksPage() {
                 </p>
                 <button
                   type="button"
+                  data-tour="tasks-page-load-more"
                   onClick={handleLoadMoreTasks}
                   disabled={isLoadingMore}
                   className="rounded-xl border border-blue-100 bg-blue-50 px-5 py-2.5 text-[12px] font-pmedium uppercase tracking-wider text-[#2563EB] shadow-sm transition-all hover:border-blue-200 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
@@ -3576,7 +3580,7 @@ export function TasksPage() {
             {viewingTask && (
               <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
                 <div
-                  className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+                  className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh] break-words"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
@@ -4034,14 +4038,16 @@ export function TasksPage() {
                             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] sm:text-[11px] text-slate-600 font-bold shrink-0">
                               {getInitials(c.author)}
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2 mb-0.5">
                                 <span className="font-semibold text-[#0F172A] text-[12px] sm:text-[13px]">
                                   {c.author}
                                 </span>
-                                <span className={statusPillClass(c.time)}>
-                                  {c.time}
-                                </span>
+                                {c.createdAt && (
+                                  <span className={statusPillClass()}>
+                                    {humanDate(c.createdAt)}, {humanTime(c.createdAt)}
+                                  </span>
+                                )}
                               </div>
                               <p className="text-slate-600 text-[12px] sm:text-[13px] font-medium leading-relaxed">
                                 {c.text}
@@ -4056,6 +4062,7 @@ export function TasksPage() {
                         <input
                           type="text"
                           value={commentText}
+                          maxLength={COMMENT_MAX}
                           onChange={(e) => setCommentText(e.target.value)}
                           onKeyDown={(e) =>
                             e.key === "Enter" && handleAddComment()

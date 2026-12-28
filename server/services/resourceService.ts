@@ -91,6 +91,13 @@ function validateCreateInput(input: any) {
     return errors.length > 0 ? errors.join("; ") : null;
 }
 
+function assertDormDepositWithinPrice(category: string, deposit: number, pricePerNight: number) {
+    if (category !== "dorm" || deposit <= pricePerNight) return;
+    const error: any = new Error("Security deposit cannot be more than the dorm's price per night.");
+    error.statusCode = 400;
+    throw error;
+}
+
 function validateUpdateInput(input: any) {
     const errors: string[] = [];
     if (Object.keys(input).length === 0) errors.push("At least one field is required to update resource");
@@ -376,6 +383,7 @@ export async function createResourceForOwner(workspaceId: string, ownerId: strin
     // categories never charge one, regardless of what the form sends.
     const chargesSecurityDeposit = isNightlyCategory ? Boolean(input.chargesSecurityDeposit) : false;
     const securityDepositAmount = isNightlyCategory && chargesSecurityDeposit ? Math.max(0, Number(input.securityDepositAmount || 0)) : 0;
+    assertDormDepositWithinPrice(resourceCategory, securityDepositAmount, Number(input.pricePerNight || 0));
     const status = resolveResourceStatusForActivation({
         requestedStatus: input.status || "Active",
         pricePerHour,
@@ -491,6 +499,9 @@ export async function updateResourceForOwner(workspaceId: string, ownerId: strin
     }
     if (typeof input.securityDepositAmount === "number" && resource!.chargesSecurityDeposit) {
         resource!.securityDepositAmount = Math.max(0, input.securityDepositAmount);
+    }
+    if (typeof input.securityDepositAmount === "number" || typeof input.pricePerNight === "number") {
+        assertDormDepositWithinPrice(resource!.resourceCategory, Number(resource!.securityDepositAmount || 0), Number(resource!.pricePerNight || 0));
     }
     if (typeof input.sqft === "number" && Number.isFinite(input.sqft)) {
         resource!.sqft = Math.min(Math.max(0, input.sqft), 1000000);

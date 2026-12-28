@@ -140,6 +140,7 @@ export default function CafeBookingsPage() {
             onSearchChange={setSearchQuery}
             searchPlaceholder="Search order #, customer, or table..."
             emptyText={`No ${activeScope === 'history' ? 'past' : 'open'} orders found.`}
+            emptyAction={rows.length === 0 ? { label: "Open Cafe Orders", to: "/common-modules/cafe-orders/list" } : undefined}
             filters={
               <FilterSelect
                 data-tour="admin-cafe-bookings-status-filters"

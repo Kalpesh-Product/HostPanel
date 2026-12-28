@@ -190,6 +190,7 @@ interface RevenueRecord {
   isPending?: boolean;
   isReceived?: boolean;
   isReversal?: boolean;
+  isReversed?: boolean;
   confirmedAt?: string | null;
   confirmedByName?: string;
   postedByName?: string;
@@ -591,6 +592,9 @@ function getRentStatusBadge(status = '') {
   }
   if (normalized === 'received') {
     return <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-pmedium uppercase tracking-wider">Received</span>;
+  }
+  if (normalized === 'reversed') {
+    return <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[9px] font-pmedium uppercase tracking-wider">Reversed</span>;
   }
   if (normalized === 'reversal') {
     return <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-[9px] font-pmedium uppercase tracking-wider">Reversal</span>;
@@ -1752,7 +1756,8 @@ export function BillingPaymentsPage() {
               rows={visibleTenantBills}
               rowKey={(bill) => String(bill.id)}
               pageSize={15}
-              emptyText="No tenant billing records found."
+              emptyText={tenantBills.length === 0 ? "No tenant billing yet. It starts when a tenant company is added." : "No tenant billing records found."}
+              emptyAction={tenantBills.length === 0 ? { label: "Open Tenant Companies", to: "/department-accesses/sales-department/tenant-companies" } : undefined}
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search company, package or invoice"
@@ -1844,7 +1849,8 @@ export function BillingPaymentsPage() {
               rows={visibleRentRecords}
               rowKey={(rent) => String(rent.recordId || rent.id)}
               pageSize={15}
-              emptyText="No tenant rent records found."
+              emptyText={rentRecords.length === 0 ? "No tenant rent yet. It starts when a tenant company is added." : "No tenant rent records found."}
+              emptyAction={rentRecords.length === 0 ? { label: "Open Tenant Companies", to: "/department-accesses/sales-department/tenant-companies" } : undefined}
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search tenant, period or status"
@@ -1947,7 +1953,8 @@ export function BillingPaymentsPage() {
               rows={visibleVoRecords}
               rowKey={(vo) => String(vo.id)}
               pageSize={15}
-              emptyText="No virtual office rent records found."
+              emptyText={voRecords.length === 0 ? "No virtual office rent yet. It starts when a virtual office client is added." : "No virtual office rent records found."}
+              emptyAction={voRecords.length === 0 ? { label: "Open Virtual Offices", to: "/department-accesses/sales-department/virtual-offices/list" } : undefined}
               searchValue={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search client, service or status"
@@ -2150,12 +2157,12 @@ export function BillingPaymentsPage() {
                 {
                   key: 'status',
                   header: 'Status',
-                  render: (entry) => getRentStatusBadge(entry.status),
+                  render: (entry) => getRentStatusBadge(entry.isReversed ? 'Reversed' : entry.status),
                 },
               ]}
               actions={(entry) => (
                 <>
-                  {entry.isPending && (
+                  {entry.isPending && !entry.isReversed && (
                     <button
                       type="button"
                       onClick={() => void handleConfirmRevenue(entry)}
@@ -2741,7 +2748,7 @@ export function BillingPaymentsPage() {
               ) : (
                 <>
                   <button type="button" onClick={() => setViewingRevenue(null)} className="px-4 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-xl font-pmedium text-[10px] uppercase tracking-widest">Close</button>
-                  {!viewingRevenue.isReversal && (
+                  {!viewingRevenue.isReversal && !viewingRevenue.isReversed && (
                     <button type="button" onClick={() => setShowReverseRevenue(true)} className="px-5 py-2.5 bg-white border border-rose-200 text-rose-600 rounded-xl font-pmedium text-[10px] uppercase tracking-wider shadow-sm hover:bg-rose-50 transition-all flex items-center gap-1.5">
                       <XCircle size={12} /> Reverse
                     </button>

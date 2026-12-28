@@ -294,3 +294,18 @@ attendanceSchema.index({ workspaceId: 1, dateKey: -1, employeeName: 1 });
 export const Attendance = (mongoose.models.Attendance as mongoose.Model<IAttendance>) ||
     mongoose.model<IAttendance>("Attendance", attendanceSchema);
 export default Attendance;
+
+// Older databases still have this unique index without its filter. It counts every
+// employee with no login as the same "null" user, so only one could clock in per day.
+export async function migrateAttendanceUserIndex(): Promise<void> {
+    const collection = Attendance.collection;
+    const stale = (await collection.indexes()).find((index: any) =>
+        index.unique && index.key?.employeeUserId === 1 && index.key?.dateKey === 1 && !index.partialFilterExpression,
+    );
+    if (!stale?.name) return;
+    await collection.dropIndex(stale.name);
+    await collection.createIndex(
+        { workspaceId: 1, employeeUserId: 1, dateKey: 1 },
+        { unique: true, partialFilterExpression: { employeeUserId: { $type: "objectId" } } },
+    );
+}

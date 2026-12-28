@@ -6,7 +6,8 @@ import {
   Briefcase, DollarSign, Home, Clock, Tag, Download,
   FileText, Users, XCircle, History,
 } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import useOpenReport from "@/hooks/useOpenReport";
 import { toast } from "sonner";
 import { useFreshCurrentUser } from "../../../hooks/useFreshCurrentUser";
 import useDashboardAccess from "../../../hooks/useDashboardAccess";
@@ -214,7 +215,7 @@ export default function LeadsManagementPage({
   const currentUser = useFreshCurrentUser();
   const { plan } = useDashboardAccess();
   const showReportExports = canExportReports(plan);
-  const navigate = useNavigate();
+  const openReport = useOpenReport();
 
   const currentUserName = useMemo(
     () => currentUser?.fullName || currentUser?.name || currentUser?.displayName || "Sales Team",
@@ -453,7 +454,7 @@ export default function LeadsManagementPage({
       await downloadReportFile(response?.data?.download?.url, { openInNewTab: false });
       const createdReportId = response?.data?.report?.recordId;
       toast.success(reportFormat === "PDF" ? "Report saved to Reports." : "Report saved to Reports. Preview it before downloading.");
-      navigate(createdReportId ? `/dashboard/reports?reportId=${createdReportId}` : "/dashboard/reports");
+      openReport(createdReportId);
       window.dispatchEvent(new Event("reports:refresh"));
     } catch (exportError: any) { toast.error(exportError?.message || "Failed to export leads report."); }
     finally { setIsExportingReport(""); }

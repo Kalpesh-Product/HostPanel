@@ -7,6 +7,7 @@ import {
   DoorOpen, MoveRight, RotateCcw, Filter, Lock, Loader2, Armchair, BedDouble, House
 } from "lucide-react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import useOpenReport from "@/hooks/useOpenReport";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
 import { useFreshCurrentUser } from "../../../hooks/useFreshCurrentUser";
 import useDashboardAccess from "../../../hooks/useDashboardAccess";
@@ -339,17 +340,18 @@ async function releaseAllAssignedSeatsForResource(resourceId) {
   }
 }
 
-function SpaceCard({ resource, selected, disabled, packageLocked, onToggle, onManageSeats }) {
+// Only desks open something (seat management). Every other card is view-only.
+function SpaceCard({ resource, selected, packageLocked, onManageSeats }: { resource: any; selected: boolean; packageLocked: boolean; onManageSeats?: (resource: any) => void }) {
   const [badge, card, label] = toneFor(resource, packageLocked);
-  const locked = packageLocked || disabled;
   const isAssigned = Boolean(resource.assignmentLabel);
   const isDesk = deskCats.has(resource.resourceCategory);
+  const clickable = isDesk && Boolean(onManageSeats);
   const assignedTo = resource.assignedTenantCompanyName || (Array.isArray(resource.assignedVirtualOfficeNames) && resource.assignedVirtualOfficeNames.length ? resource.assignedVirtualOfficeNames.join(", ") : resource.assignedVirtualOfficeName || "") || resource.assignedDepartmentName || (isDesk ? "" : resource.assignmentLabel) || "";
   const assignmentIconClass = resource.assignmentType === "tenant" || resource.assignmentType === "seatsFull" ? "text-indigo-500" : resource.assignmentType === "virtualOffice" ? "text-teal-500" : "text-amber-500";
   const assignmentTextClass = resource.assignmentType === "tenant" || resource.assignmentType === "seatsFull" ? "text-indigo-700" : resource.assignmentType === "virtualOffice" ? "text-teal-700" : "text-amber-700";
   return (
-    <button type="button" onClick={() => (isDesk && onManageSeats ? onManageSeats(resource) : onToggle(resource))} disabled={locked && !isDesk}
-      className={`group flex min-h-36 flex-col justify-between rounded-[1.75rem] border-2 p-3 text-left transition-all ${card} ${selected ? "shadow-lg -translate-y-0.5" : "shadow-sm hover:-translate-y-0.5 hover:shadow-md"} ${locked && !isDesk ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+    <button type="button" onClick={() => onManageSeats?.(resource)} disabled={!clickable}
+      className={`group flex min-h-36 flex-col justify-between rounded-[1.75rem] border-2 p-3 text-left transition-all ${card} ${selected ? "shadow-lg -translate-y-0.5" : "shadow-sm"} ${clickable ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-md" : "cursor-default"}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-start gap-2">
@@ -413,6 +415,7 @@ export default function SalesArchitecturePage({
     const [searchParams] = useSearchParams();
     const location = useLocation();
     const navigate = useNavigate();
+    const openReport = useOpenReport();
     const currentUser = useFreshCurrentUser();
     const { plan } = useDashboardAccess();
     const showReportExports = canExportReports(plan);
@@ -1200,7 +1203,7 @@ export default function SalesArchitecturePage({
       const rid = response?.data?.report?.recordId;
       window.dispatchEvent(new Event("reports:refresh"));
       toast.success("Architecture report saved.");
-      navigate(rid ? `/dashboard/reports?reportId=${rid}` : "/dashboard/reports");
+      openReport(rid);
     } catch (e) { toast.error(e?.message || "Export failed."); }
     finally { setIsExporting(""); }
   };
@@ -1447,7 +1450,7 @@ export default function SalesArchitecturePage({
                   <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-3">
                     {bookingOnly.map((r) => {
                       const id = String(r.recordId || r.id);
-                      return <SpaceCard key={id} resource={r} selected={selectedIds.includes(id)} packageLocked={packageLockedIds.has(id)} onToggle={toggleResource} />;
+                      return <SpaceCard key={id} resource={r} selected={selectedIds.includes(id)} packageLocked={packageLockedIds.has(id)} />;
                     })}
                   </div>
                 </div>
@@ -1459,7 +1462,7 @@ export default function SalesArchitecturePage({
                   <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-3">
                     {voFiltered.map((r) => {
                       const id = String(r.recordId || r.id);
-                      return <SpaceCard key={id} resource={r} selected={false} disabled packageLocked={false} onToggle={() => {}} />;
+                      return <SpaceCard key={id} resource={r} selected={false} packageLocked={false} />;
                     })}
                   </div>
                 </div>
@@ -1471,7 +1474,7 @@ export default function SalesArchitecturePage({
                   <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-3">
                     {verticalInventory.map((r) => {
                       const id = String(r.recordId || r.id);
-                      return <SpaceCard key={id} resource={r} selected={false} packageLocked={false} onToggle={() => {}} />;
+                      return <SpaceCard key={id} resource={r} selected={false} packageLocked={false} />;
                     })}
                   </div>
                 </div>
@@ -1492,7 +1495,7 @@ export default function SalesArchitecturePage({
                       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                         {items.length > 0 ? items.map((r) => {
                           const id = String(r.recordId || r.id);
-                          return <SpaceCard key={id} resource={r} selected={selectedIds.includes(id)} disabled={r.status !== "Active"} packageLocked={packageLockedIds.has(id)} onToggle={toggleResource} onManageSeats={openSeatModal} />;
+                          return <SpaceCard key={id} resource={r} selected={selectedIds.includes(id)} packageLocked={packageLockedIds.has(id)} onManageSeats={openSeatModal} />;
                         }) : (
                           <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center text-[12px] font-pmedium text-slate-500 md:col-span-2 xl:col-span-3">
                             No desks mapped to Wing {wing} on Floor {selectedFloor}.
@@ -1646,6 +1649,7 @@ export default function SalesArchitecturePage({
           onSearchChange={setTenantListSearch}
           searchPlaceholder="Search by company, contact..."
           emptyText="No tenant companies found."
+          emptyAction={tenantsWithPackages.length === 0 ? { label: "Open Tenant Companies", to: "/department-accesses/sales-department/tenant-companies" } : undefined}
           filters={
             <>
               {renderLocationFilters()}
@@ -1941,6 +1945,7 @@ export default function SalesArchitecturePage({
           onSearchChange={setVoListSearch}
           searchPlaceholder="Search by company..."
           emptyText="No virtual office companies found."
+          emptyAction={virtualOffices.length === 0 ? { label: "Open Virtual Offices", to: "/department-accesses/sales-department/virtual-offices/list" } : undefined}
           filters={
             <>
               {renderLocationFilters()}

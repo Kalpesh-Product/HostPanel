@@ -337,6 +337,7 @@ function AvailabilityTab({
         rowKey={(room) => room._id}
         loading={isLoading}
         emptyText={rooms.length === 0 ? `No ${noun.toLowerCase()}s set up yet. Add them in Resource & Pricing first.` : "No inventory matches the selected availability filters."}
+        emptyAction={rooms.length === 0 ? { label: "Open Resource & Pricing", to: `/key-apps/${roomType === "Dorm" ? "hostel" : "co-living"}-management/resource-pricing` } : undefined}
         searchValue={inventorySearch}
         onSearchChange={setInventorySearch}
         searchPlaceholder={`Search ${noun.toLowerCase()}s...`}

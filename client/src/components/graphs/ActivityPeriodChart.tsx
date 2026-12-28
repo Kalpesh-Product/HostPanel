@@ -11,6 +11,8 @@ type ActivityPeriodChartProps = {
   period: ActivityPeriod;
   onPeriodChange: (period: ActivityPeriod) => void;
   onMove: (direction: -1 | 1) => void;
+  canMovePrevious: boolean;
+  canMoveNext: boolean;
   periodLabel: string;
   categories: string[];
   series: Array<{ name: string; data: number[]; color?: string }>;
@@ -26,6 +28,8 @@ const ActivityPeriodChart = ({
   period,
   onPeriodChange,
   onMove,
+  canMovePrevious,
+  canMoveNext,
   periodLabel,
   categories,
   series,
@@ -96,8 +100,9 @@ const ActivityPeriodChart = ({
         <button
           type="button"
           onClick={() => onMove(-1)}
+          disabled={!canMovePrevious}
           aria-label="Previous period"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:pointer-events-none disabled:opacity-40"
         >
           <ChevronLeft size={16} />
         </button>
@@ -105,8 +110,9 @@ const ActivityPeriodChart = ({
         <button
           type="button"
           onClick={() => onMove(1)}
+          disabled={!canMoveNext}
           aria-label="Next period"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:pointer-events-none disabled:opacity-40"
         >
           <ChevronRight size={16} />
         </button>

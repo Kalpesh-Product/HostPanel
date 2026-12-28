@@ -22,6 +22,7 @@ import creditsBanner from '@/assets/module-banners/accounting-finance-banner.png
 import rentBanner from '@/assets/finance-dashboard-banner.webp';
 import { getStoredUser, getStoredTenantCompanyId, getStoredTenantCompanyName } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
+import useAuth from '@/hooks/useAuth';
 import { getTenantBookableRooms } from './tenantRooms';
 import { getInviteForUser, getLiveBookingStatus, isFutureBooking, isMyBooking, matchesTenantBookingScope } from './tenantBookingScope';
 import { getResources } from '@/services/resources';
@@ -248,6 +249,11 @@ export default function TenantModuleDashboardPage() {
 
 function TenantModuleDashboard({ moduleId, module }: { moduleId: string; module: ModuleConfig }) {
   const insidePage = `/dashboard/tenant/${moduleId}`;
+  const { auth } = useAuth();
+  // auth.user.tenantRole reflects the server's current role; the stored
+  // value only ever gets set once, at login, so it goes stale after any
+  // later role change (e.g. Change Admin) until the user logs out and back in.
+  const liveTenantRole = String(auth?.user?.tenantRole || '');
   const [summary, setSummary] = useState<{ cards: MetricCard[]; breakdown: ReturnType<typeof countStatuses>; barData: BarData } | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -279,7 +285,7 @@ function TenantModuleDashboard({ moduleId, module }: { moduleId: string; module:
           barData = { labels: floors.map(({ label }) => label), series: [{ name: 'Rooms', data: floors.map(({ count }) => count) }] };
         } else if (moduleId === 'booking-history') {
           const user = getStoredUser() || {};
-          const role = getStoredTenantRole() || 'tenant-employee';
+          const role = liveTenantRole || getStoredTenantRole() || 'tenant-employee';
           const company = (await getMyTenantCompany().catch(() => null))?.data?.tenant;
           const workspaceId = String(user.primaryWorkspace || user.workspaceMembership?.workspaceId || user.workspaceId || company?.workspaceId || '');
           if (!workspaceId) throw new Error('Missing workspace');
@@ -324,7 +330,7 @@ function TenantModuleDashboard({ moduleId, module }: { moduleId: string; module:
           const payload: any = await getTickets({ page: 1, limit: 50 });
           const list: any[] = Array.isArray(payload) ? payload : Array.isArray(payload?.tickets) ? payload.tickets : Array.isArray(payload?.data) ? payload.data : [];
           const user = getStoredUser() || {};
-          const role = getStoredTenantRole() || 'tenant-employee';
+          const role = liveTenantRole || getStoredTenantRole() || 'tenant-employee';
           const companyId = normalize(user.tenantCompanyId || user.workspaceMembership?.tenantCompanyId || getStoredTenantCompanyId());
           const companyName = normalize(user.tenantCompanyName || user.workspaceMembership?.tenantCompanyName || getStoredTenantCompanyName());
           const userId = normalize(user.id || user._id || user.recordId);
@@ -387,7 +393,7 @@ function TenantModuleDashboard({ moduleId, module }: { moduleId: string; module:
     };
     void load();
     return () => { active = false; };
-  }, [moduleId]);
+  }, [moduleId, liveTenantRole]);
 
   const Icon = module.icon;
   const breakdown = summary?.breakdown ?? [];

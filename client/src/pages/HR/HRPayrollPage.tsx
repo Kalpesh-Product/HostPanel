@@ -2050,7 +2050,8 @@ export default function HRPayrollPage({
                   rowKey={(employee) => employee.profileId || employee.id || employee.name || "employee"}
                   loading={isLoading}
                   emptyIcon={User}
-                  emptyText={ctcPayrollEmployees.length ? "No employees match the current search and filters." : "No employees with a salary package are ready for payroll."}
+                  emptyText={ctcPayrollEmployees.length ? "No employees match the current search and filters." : "No employees with a salary package are ready for payroll. Add employees and their salary package in Company Management."}
+                  emptyAction={ctcPayrollEmployees.length === 0 ? { label: "Open Company Management", to: "/department-accesses/hr-department/company-management/employee-management" } : undefined}
                   tableTourId="hr-payroll-table"
                   compact
                   paginate

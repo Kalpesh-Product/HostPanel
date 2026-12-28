@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import useDashboardAccess from "../../hooks/useDashboardAccess";
-import { isProfileTabUnlockedForPlan, type ProfileTabId } from "./profileAccess";
+import { canRequestResignation, isProfileTabUnlockedForPlan, type ProfileTabId } from "./profileAccess";
 
 /**
  * Route-level twin of the Profile hub's tab list: a self-service page the
@@ -11,8 +11,7 @@ import { isProfileTabUnlockedForPlan, type ProfileTabId } from "./profileAccess"
 export default function ProfileTabGuard({ tabId, children }: { tabId: ProfileTabId; children: ReactNode }) {
   const { plan, roleBand, isLoading } = useDashboardAccess();
   if (isLoading) return null;
-  const isFounder = ["owner", "founder"].includes(String(roleBand || "").trim().toLowerCase());
-  if (!isProfileTabUnlockedForPlan(plan, tabId) || (tabId === "exit-request" && isFounder)) {
+  if (!isProfileTabUnlockedForPlan(plan, tabId) || (tabId === "exit-request" && !canRequestResignation(roleBand))) {
     return <Navigate to="/profile" replace />;
   }
   return <>{children}</>;

@@ -21,6 +21,7 @@ import WebsiteFormField from '@/components/WebsiteFormField';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
+import useAuth from '@/hooks/useAuth';
 import { formatWorkspaceCurrency, getWorkspaceCurrencySymbol } from '@/lib/workspaceLocalization';
 import { statusPillClass } from '../../lib/status-pill';
 
@@ -87,8 +88,12 @@ interface CreditRequest {
 
 export default function TenantBuyCreditsPage() {
   const workspacePreferences = useWorkspacePreferences();
+  const { auth } = useAuth();
   const currentUser = getStoredUser() || {};
-  const userRole = getStoredTenantRole() || 'tenant-employee';
+  // auth.user.tenantRole reflects the server's current role; the stored
+  // value only ever gets set once, at login, so it goes stale after any
+  // later role change (e.g. Change Admin) until the user logs out and back in.
+  const userRole = String(auth?.user?.tenantRole || getStoredTenantRole() || 'tenant-employee');
   const canManageTenant = isTenantAdminRole(userRole) || isTenantManagerRole(userRole);
   const tenantCompanyName = currentUser?.tenantCompanyName || currentUser?.workspaceMembership?.tenantCompanyName || getStoredTenantCompanyName() || 'Tenant Workspace';
   const tenantCompanyId = normalizeId(currentUser?.tenantCompanyId || currentUser?.workspaceMembership?.tenantCompanyId || getStoredTenantCompanyId() || '');

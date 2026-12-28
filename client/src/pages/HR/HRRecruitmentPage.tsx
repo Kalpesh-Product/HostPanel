@@ -25,6 +25,7 @@ import DatePickerField from "@/components/ui/DatePickerField";
 import useReadOnlySession from "../../hooks/useReadOnlySession";
 import UnitScopeSelector from "@/components/UnitScopeSelector";
 import useHrUnitScope from "@/hooks/useHrUnitScope";
+import useCanOpenRoute from "@/hooks/useCanOpenRoute";
 import {
   createRecruitmentCandidate,
   bulkUploadRecruitmentJobOpenings,
@@ -1019,6 +1020,8 @@ function HistoryModal({ open, onClose, data }: HistoryModalProps) {
 /*  Main Page Component                                              */
 /* ──────────────────────────────────────────────────────────────── */
 
+const EMPLOYEE_MANAGEMENT_ROUTE = "/department-accesses/hr-department/company-management/employee-management";
+
 export default function HRRecruitmentPage({
   mode = "hr",
   modulePage,
@@ -1029,6 +1032,7 @@ export default function HRRecruitmentPage({
   const navigate = useNavigate();
   const location = useLocation();
   const { isReadOnly, readOnlyTooltip } = useReadOnlySession();
+  const canOpenRoute = useCanOpenRoute();
   const { unitScope, setUnitScope, isFounder, unitParams } = useHrUnitScope();
 
   const [activeTab, setActiveTab] = useState(modulePage || "jobs");
@@ -1450,26 +1454,35 @@ export default function HRRecruitmentPage({
     }
   };
 
-  const handleRedirectToEmployeeManagement = (candidate: CandidateRaw) => {
-    void updateCandidateStatus(candidate.id || "", "Converted to Employee").finally(() => {
-      navigate("/dashboard/owner/company-management", {
-        state: {
-          openAddModal: true,
-          prefillData: {
-            name: candidate.name,
-            fullName: candidate.name,
-            email: candidate.email,
-            phone: candidate.phone,
-            role: "Employee",
-            jobCode: candidate.jobCode || "",
-            jobTitle: candidate.position || "",
-            designation: candidate.position || "",
-            department: candidate.department || "",
-            joinDate: candidate.formData?.earliestStartDate !== "Immediate" && candidate.formData?.earliestStartDate !== "Not specified" ? candidate.formData?.earliestStartDate : "",
-            documentsAttached: true,
-          },
+  const handleRedirectToEmployeeManagement = async (candidate: CandidateRaw) => {
+    try {
+      await updateCandidateStatus(candidate.id || "", "Converted to Employee");
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Unable to convert this candidate right now.");
+      return;
+    }
+    if (!canOpenRoute(EMPLOYEE_MANAGEMENT_ROUTE)) {
+      setViewingCandidate(null);
+      toast.success("Candidate marked as converted. Ask someone with Company Management access to add their employee record.");
+      return;
+    }
+    navigate(EMPLOYEE_MANAGEMENT_ROUTE, {
+      state: {
+        openAddModal: true,
+        prefillData: {
+          name: candidate.name,
+          fullName: candidate.name,
+          email: candidate.email,
+          phone: candidate.phone,
+          role: "Employee",
+          jobCode: candidate.jobCode || "",
+          jobTitle: candidate.position || "",
+          designation: candidate.position || "",
+          department: candidate.department || "",
+          joinDate: candidate.formData?.earliestStartDate !== "Immediate" && candidate.formData?.earliestStartDate !== "Not specified" ? candidate.formData?.earliestStartDate : "",
+          documentsAttached: true,
         },
-      });
+      },
     });
   };
 

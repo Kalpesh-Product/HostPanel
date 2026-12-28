@@ -378,6 +378,7 @@ function VendorsPageContent({ workspaceId, unitSelector }: FinanceWorkingPagePro
             rowKey={(vendor) => String(vendor.id)}
             pageSize={15}
             emptyText="No vendors in the master yet. A vendor is created when the first bill is entered in Expenses & Budget."
+            emptyAction={{ label: "Open Expenses & Budget", to: "/department-accesses/finance-department/expenses-budget" }}
             searchValue={search}
             onSearchChange={setSearch}
             searchPlaceholder="Search name, category, GSTIN, contact"

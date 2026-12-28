@@ -98,14 +98,16 @@ function SectionCard({
   subtitle,
   children,
   bodyClassName = "p-5",
+  tourId,
 }: {
   title: string;
   subtitle: string;
   children: ReactNode;
   bodyClassName?: string;
+  tourId?: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section data-tour={tourId} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="border-b border-slate-100 px-5 py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
@@ -460,6 +462,7 @@ export default function AttendanceDashboard() {
           <>
             <div className="mb-4">
               <SectionCard
+                tourId="attendance-dashboard-trend"
                 title="Monthly attendance trend"
                 subtitle="Present records versus late and absent exceptions across the current month."
               >
@@ -481,6 +484,7 @@ export default function AttendanceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
               <SectionCard
+                tourId="attendance-dashboard-status"
                 title="Today's attendance status"
                 subtitle="Current attendance records grouped by operational status."
               >
@@ -498,6 +502,7 @@ export default function AttendanceDashboard() {
               </SectionCard>
 
               <SectionCard
+                tourId="attendance-dashboard-correction-status"
                 title="Correction status"
                 subtitle="Attendance correction requests grouped by review outcome."
               >
@@ -518,6 +523,7 @@ export default function AttendanceDashboard() {
             {canManageAttendance ? (
               <div className="mb-4">
                 <SectionCard
+                  tourId="attendance-dashboard-departments"
                   title="Attendance by department"
                   subtitle="Present records compared with late and absent exceptions by department."
                 >
@@ -549,6 +555,7 @@ export default function AttendanceDashboard() {
             ) : null}
 
             <SectionCard
+              tourId="attendance-dashboard-recent"
               title="Recent attendance records"
               subtitle="Latest check-in activity with employee, department, timing, and current status."
               bodyClassName="p-0"

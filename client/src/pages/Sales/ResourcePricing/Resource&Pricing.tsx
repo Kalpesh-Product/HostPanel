@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import useOpenReport from '@/hooks/useOpenReport';
 import { createResource, getResources, updateResource } from '../../../services/resources';
 import { createPricingPackage, deletePricingPackage, getPricingPackages, updatePricingPackage } from '../../../services/pricing-packages';
 import { toast } from 'sonner';
@@ -23,6 +24,7 @@ import DataTable, { type DataColumn } from '../../../components/page/DataTable';
 import { ResourcePricingSkeleton } from '../../../components/ui/SalesPageSkeletons';
 import TimePicker12h from '../../../components/ui/TimePicker12h';
 import useWorkspacePreferences from '../../../hooks/useWorkspacePreferences';
+import { useAppConfirm } from '../../../components/app/AppConfirmProvider';
 import { formatWorkspaceCurrency, getWorkspaceCurrencySymbol } from '../../../lib/workspaceLocalization';
 import UnitScopeSelector from '../../../components/UnitScopeSelector';
 import useUnitReadScope from '../../../hooks/useUnitReadScope';
@@ -51,6 +53,7 @@ const ADD_NEW_OPTION = '__add_new__';
 // Room/Dorm are priced per night, not hourly/daily like every other
 // category — they get their own single price field in the form instead.
 const isNightlyCategory = (category = '') => category === 'room' || category === 'dorm';
+const getResourceNoun = (category = '') => (category === 'dorm' ? 'Dorm' : category === 'room' ? 'Room' : 'Resource');
 const ROOM_DORM_AMENITY_OPTIONS = [
   'WiFi', 'Air Conditioning', 'Attached Bathroom', 'Hot Water', 'TV', 'Breakfast Included',
   'Locker', 'Power Backup', 'Laundry', 'Housekeeping', 'Parking', 'Elevator Access',
@@ -714,6 +717,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   });
   const axiosPrivate = useAxiosPrivate();
   const workspacePreferences = useWorkspacePreferences();
+  const { confirm } = useAppConfirm();
   const formatCurrency = (value = 0) => formatWorkspaceCurrency(Number(value || 0), workspacePreferences.currency, { maximumFractionDigits: 2 });
   const currencySymbol = getWorkspaceCurrencySymbol(workspacePreferences.currency);
   const [bookingHours, setBookingHours] = useState({ start: '09:00', end: '22:00', is24Hours: false });
@@ -753,7 +757,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   }, [location.state]);
   const { plan } = useDashboardAccess();
   const showReportExports = canExportReports(plan);
-  const navigate = useNavigate();
+  const openReport = useOpenReport();
 
   const currentUserName = useMemo(
     () => currentUser?.fullName || currentUser?.name || currentUser?.displayName || 'Sales Manager',
@@ -1472,6 +1476,10 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
     setIsModalOpen(true);
   };
 
+  const modalCategory = modalMode === 'add' ? addResourceForm.resourceCategory : resourceForm.resourceCategory;
+  const modalNoun = getResourceNoun(modalCategory);
+  const modalIsNightly = isNightlyCategory(modalCategory);
+
   const handleSave = async (event) => {
     event.preventDefault();
     if (isSaving) return;
@@ -1484,6 +1492,10 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
       }
 
       if (modalKind === 'resource') {
+        const form = modalMode === 'add' ? addResourceForm : resourceForm;
+        if (form.resourceCategory === 'dorm' && form.chargesSecurityDeposit && Number(form.securityDepositAmount || 0) > Number(form.pricePerNight || 0)) {
+          throw new Error("Security deposit cannot be more than the dorm's price per night.");
+        }
         if (modalMode === 'add') {
           const category = addResourceForm.resourceCategory;
           const inventoryMode = category === 'virtual_office' ? 'single' : category === 'cabin_desk' ? 'area' : addResourceForm.inventoryMode;
@@ -1627,7 +1639,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
   };
 
   const handleDeletePackage = async (item) => {
-    const confirmed = window.confirm(`Delete ${item.name}? This cannot be undone.`);
+    const confirmed = await confirm({ title: 'Delete package?', message: `Delete ${item.name}? This cannot be undone.`, confirmLabel: 'Delete' });
     if (!confirmed) return;
     try {
       await deletePricingPackage(item.recordId);
@@ -1713,7 +1725,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
       const createdReportId = response?.data?.report?.recordId;
       window.dispatchEvent(new Event('reports:refresh'));
       toast.success(reportFormat === 'PDF' ? 'Pricing report saved to Reports.' : 'Pricing report saved to Reports. Preview it before downloading.');
-      navigate(createdReportId ? `/dashboard/reports?reportId=${createdReportId}` : '/dashboard/reports');
+      openReport(createdReportId);
     } catch (error) {
       toast.error(error?.message || 'Unable to export pricing report.');
     } finally {
@@ -1749,7 +1761,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
       const createdReportId = response?.data?.report?.recordId;
       window.dispatchEvent(new Event('reports:refresh'));
       toast.success(reportFormat === 'PDF' ? 'Package report saved to Reports.' : 'Package report saved to Reports. Preview it before downloading.');
-      navigate(createdReportId ? `/dashboard/reports?reportId=${createdReportId}` : '/dashboard/reports');
+      openReport(createdReportId);
     } catch (error) {
       toast.error(error?.message || 'Unable to export package report.');
     } finally {
@@ -2151,10 +2163,10 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
               <div className="p-5 sm:p-6 md:p-8 bg-white border-b border-slate-100 flex justify-between items-center shrink-0">
                 <div className="min-w-0">
                   <h2 id="resource-modal-title" className="text-lg sm:text-xl font-pmedium text-primary tracking-tight truncate">
-                    {modalKind === 'resource' ? (modalMode === 'add' ? 'Add New Resource' : isViewingResource ? 'View Resource Details' : 'Edit Resource Pricing & Credits') : isViewingPackage ? 'View Package Details' : `${modalMode === 'add' ? 'Add New' : 'Edit'} Package`}
+                    {modalKind === 'resource' ? (modalMode === 'add' ? `Add New ${modalNoun}` : isViewingResource ? `View ${modalNoun} Details` : `Edit ${modalNoun} Pricing${modalIsNightly ? '' : ' & Credits'}`) : isViewingPackage ? 'View Package Details' : `${modalMode === 'add' ? 'Add New' : 'Edit'} Package`}
                   </h2>
                   <p className="text-[9px] sm:text-[10px] font-pmedium text-slate-500 uppercase tracking-widest mt-2 truncate">
-                    {modalKind === 'resource' ? (modalMode === 'add' ? 'Create a new resource with pricing and credits.' : isViewingResource ? 'Viewing resource details in read-only mode.' : 'Edit resource details, pricing, and credits.') : isViewingPackage ? 'Viewing tenant package details in read-only mode.' : 'Package changes drive tenant company onboarding.'}
+                    {modalKind === 'resource' ? (modalMode === 'add' ? `Create a new ${modalNoun.toLowerCase()} with ${modalIsNightly ? 'nightly pricing' : 'pricing and credits'}.` : isViewingResource ? `Viewing ${modalNoun.toLowerCase()} details in read-only mode.` : `Edit ${modalNoun.toLowerCase()} details${modalIsNightly ? ' and nightly pricing' : ', pricing, and credits'}.`) : isViewingPackage ? 'Viewing tenant package details in read-only mode.' : 'Package changes drive tenant company onboarding.'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -2168,7 +2180,17 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
                   <div className="space-y-4">
                     <div className="rounded-2xl border border-blue-100 bg-blue-50/80 p-4">
                       <p className="text-[10px] font-pmedium uppercase tracking-widest text-blue-700">Setup guide</p>
-                      {resourceGuideContext === 'tenant_inventory' ? (
+                      {modalIsNightly ? (
+                        <div className="mt-2 space-y-2 text-[12px] font-pmedium leading-relaxed text-blue-950">
+                          <p>Add your {modalCategory === 'dorm' ? 'hostel dorms' : 'co-living rooms'} here first so guests can be booked into them.</p>
+                          <ul className="list-disc pl-4 space-y-1 text-blue-900/90">
+                            <li>Enter {modalCategory === 'dorm' ? 'the number of beds in the dorm' : 'how many guests the room holds'}.</li>
+                            <li>Tick the amenities guests get.</li>
+                            <li>Set the price per night and, if you charge one, the security deposit.</li>
+                            <li>Save, then open {modalCategory === 'dorm' ? 'Hostel Booking' : 'Room Booking'} to start taking bookings.</li>
+                          </ul>
+                        </div>
+                      ) : resourceGuideContext === 'tenant_inventory' ? (
                         <div className="mt-2 space-y-2 text-[12px] font-pmedium leading-relaxed text-blue-950">
                           <p>Add Open Desk and Cabin Desk resources here first so tenant bookings can allocate seats correctly.</p>
                           <ul className="list-disc pl-4 space-y-1 text-blue-900/90">
@@ -2219,10 +2241,10 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
                       </div> */}
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
-                    <FormSectionHeader icon={Monitor} label="Resource Details" />
+                    <FormSectionHeader icon={Monitor} label={`${modalNoun} Details`} />
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Resource Name *</label>
+                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{modalNoun} Name *</label>
                       <input required type="text" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500" value={addResourceForm.name} onChange={(e) => {
                         const nextName = e.target.value;
                         setIsAddResourceNameAutoGenerated(nextName.trim() === '');
@@ -2424,6 +2446,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
                           <div className="space-y-1">
                             <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Security Deposit Amount ({currencySymbol}) *</label>
                             <input type="number" min="0" step="0.01" required placeholder="e.g. 500" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500" value={addResourceForm.securityDepositAmount} onChange={(e) => setAddResourceForm((prev) => ({ ...prev, securityDepositAmount: e.target.value }))} />
+                            {addResourceForm.resourceCategory === 'dorm' ? <p className="text-[10px] text-slate-500">Up to the price per night.</p> : null}
                           </div>
                         ) : null}
                       </div>
@@ -2495,10 +2518,10 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
                     </div> */}
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
-                    <FormSectionHeader icon={Monitor} label="Resource Details" />
+                    <FormSectionHeader icon={Monitor} label={`${modalNoun} Details`} />
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Resource Name *</label>
+                      <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">{modalNoun} Name *</label>
                       <input required disabled={isViewingResource} type="text" className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-60" value={resourceForm.name} onChange={(e) => setResourceForm((prev) => ({ ...prev, name: e.target.value }))} />
                     </div>
 
@@ -2679,6 +2702,7 @@ export default function PricingPackagesPage({ allowedCategories }: { allowedCate
                           <div className="space-y-1">
                             <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Security Deposit Amount ({currencySymbol})</label>
                             <input type="number" min="0" step="0.01" disabled={isViewingResource} className="w-full px-3 py-2 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-60" value={resourceForm.securityDepositAmount} onChange={(e) => setResourceForm((prev) => ({ ...prev, securityDepositAmount: e.target.value }))} />
+                            {resourceForm.resourceCategory === 'dorm' ? <p className="text-[10px] text-slate-500">Up to the price per night.</p> : null}
                           </div>
                         ) : null}
                       </div>

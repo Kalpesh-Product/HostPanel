@@ -147,6 +147,7 @@ export default function VerticalRoomBookingsPage({
             searchPlaceholder="Search by guest name or phone..."
             emptyIcon={CheckCircle2}
             emptyText={`No ${activeScope === 'history' ? 'past' : 'open'} ${noun.toLowerCase()} bookings found.`}
+            emptyAction={rows.length === 0 ? { label: `Open ${noun} Booking`, to: `/common-modules/${roomType === 'Dorm' ? 'hostel' : 'room'}-booking/list` } : undefined}
             filters={
               <FilterSelect
                 data-tour="admin-vertical-room-bookings-status-filters"

@@ -19,6 +19,7 @@ import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
 import printoutBannerImage from "../../assets/module-banners/printout-management-banner.webp";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import useWorkspaceDateFormat from "../../hooks/useWorkspaceDateFormat";
+import { useActivityPeriods, type ActivityBand, type ActivityPeriod } from "../../hooks/useActivityPeriods";
 import { getStoredUser } from "../../lib/auth-session";
 import UnitScopeSelector, { unitScopeQueryParam, type UnitScope } from "../../components/UnitScopeSelector";
 import { statusPillClass } from "../../lib/status-pill";
@@ -32,8 +33,6 @@ type PrintoutRequestRecord = {
   createdAt?: string;
 };
 
-type ActivityPeriod = "Yearly" | "Monthly" | "Weekly";
-
 const PRINTOUTS_API = "/api/printouts";
 const DONUT_PALETTE = ["#F59E0B", "#2563EB", "#10B981", "#EF4444", "#64748B"];
 
@@ -42,11 +41,8 @@ const normalize = (value: unknown) =>
     .trim()
     .toLowerCase();
 
-const asDate = (value?: string | null) => {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-};
+const ACTIVITY_BANDS: ActivityBand<PrintoutRequestRecord>[] = [{ key: "requests", label: "Requests" }];
+const getRequestDate = (request: PrintoutRequestRecord) => request.createdAt;
 
 function Empty({ children }: { children: ReactNode }) {
   return (
@@ -95,8 +91,6 @@ export default function PrintoutsDashboard() {
   const [requests, setRequests] = useState<PrintoutRequestRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [activityPeriod, setActivityPeriod] = useState<ActivityPeriod>("Yearly");
-  const [activityAnchor, setActivityAnchor] = useState(() => new Date());
   const user = useMemo(() => getStoredUser(), []);
   const role = String(user?.workspaceMembership?.role || user?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const isFounderScope = role === "owner" || role === "founder" || role === "super_admin";
@@ -182,109 +176,18 @@ export default function PrintoutsDashboard() {
       .filter(([, value]) => value > 0);
   }, [requests]);
 
-  // Same fiscal-year / month / week windows as the ticket activity chart, so
-  // the two modules read the same way.
-  const activityData = useMemo(() => {
-    let start: Date;
-    let end: Date;
-    let categories: string[];
-
-    if (activityPeriod === "Yearly") {
-      const fiscalStartYear =
-        activityAnchor.getMonth() < 3
-          ? activityAnchor.getFullYear() - 1
-          : activityAnchor.getFullYear();
-      start = new Date(fiscalStartYear, 3, 1, 0, 0, 0, 0);
-      end = new Date(fiscalStartYear + 1, 2, 31, 23, 59, 59, 999);
-      categories = Array.from({ length: 12 }, (_, index) => {
-        const month = new Date(fiscalStartYear, 3 + index, 1);
-        return month.toLocaleDateString("en-IN", {
-          month: "short",
-          year: "2-digit",
-        });
-      });
-    } else if (activityPeriod === "Monthly") {
-      start = new Date(
-        activityAnchor.getFullYear(),
-        activityAnchor.getMonth(),
-        1,
-        0,
-        0,
-        0,
-        0,
-      );
-      end = new Date(
-        activityAnchor.getFullYear(),
-        activityAnchor.getMonth() + 1,
-        0,
-        23,
-        59,
-        59,
-        999,
-      );
-      categories = Array.from({ length: end.getDate() }, (_, index) =>
-        String(index + 1).padStart(2, "0"),
-      );
-    } else {
-      const day = activityAnchor.getDay();
-      const mondayOffset = day === 0 ? -6 : 1 - day;
-      start = new Date(activityAnchor);
-      start.setDate(activityAnchor.getDate() + mondayOffset);
-      start.setHours(0, 0, 0, 0);
-      end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      categories = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    }
-
-    const counts = new Array(categories.length).fill(0);
-    requests.forEach((request) => {
-      const createdAt = asDate(request.createdAt);
-      if (!createdAt || createdAt < start || createdAt > end) return;
-
-      let index = 0;
-      if (activityPeriod === "Yearly") {
-        index = (createdAt.getMonth() - 3 + 12) % 12;
-      } else if (activityPeriod === "Monthly") {
-        index = createdAt.getDate() - 1;
-      } else {
-        index = Math.floor((createdAt.getTime() - start.getTime()) / 86400000);
-      }
-      if (index < 0 || index >= categories.length) return;
-      counts[index] += 1;
-    });
-
-    let periodLabel = "";
-    if (activityPeriod === "Yearly") {
-      periodLabel = `FY ${start.getFullYear()}-${String(end.getFullYear()).slice(-2)}`;
-    } else if (activityPeriod === "Monthly") {
-      periodLabel = activityAnchor.toLocaleDateString("en-IN", {
-        month: "long",
-        year: "numeric",
-      });
-    } else {
-      periodLabel = `${start.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} – ${end.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
-    }
-
-    return {
-      categories,
-      counts,
-      total: counts.reduce((sum, value) => sum + value, 0),
-      periodLabel,
-    };
-  }, [activityAnchor, activityPeriod, requests]);
-
-  const moveActivityPeriod = (direction: -1 | 1) => {
-    setActivityAnchor((current) => {
-      const next = new Date(current);
-      if (activityPeriod === "Yearly")
-        next.setFullYear(current.getFullYear() + direction);
-      else if (activityPeriod === "Monthly")
-        next.setMonth(current.getMonth() + direction);
-      else next.setDate(current.getDate() + direction * 7);
-      return next;
-    });
-  };
+  const {
+    period: activityPeriod,
+    setPeriod: setActivityPeriod,
+    movePeriod: moveActivityPeriod,
+    canMovePrevious,
+    canMoveNext,
+    ...activityData
+  } = useActivityPeriods({
+    records: requests,
+    getDate: getRequestDate,
+    bands: ACTIVITY_BANDS,
+  });
 
   const recentRequests = useMemo(
     () =>
@@ -405,14 +308,15 @@ export default function PrintoutsDashboard() {
                   </div>
                   <GroupedBarGraph
                     options={trendOptions}
-                    series={[{ name: "Requests", data: activityData.counts }]}
+                    series={[{ name: "Requests", data: activityData.series.requests }]}
                   />
                   <div className="mt-2 flex items-center justify-center gap-4">
                     <button
                       type="button"
                       onClick={() => moveActivityPeriod(-1)}
+                      disabled={!canMovePrevious}
                       aria-label="Previous printout activity period"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:pointer-events-none disabled:opacity-40"
                     >
                       <ChevronLeft size={16} />
                     </button>
@@ -422,8 +326,9 @@ export default function PrintoutsDashboard() {
                     <button
                       type="button"
                       onClick={() => moveActivityPeriod(1)}
+                      disabled={!canMoveNext}
                       aria-label="Next printout activity period"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:pointer-events-none disabled:opacity-40"
                     >
                       <ChevronRight size={16} />
                     </button>

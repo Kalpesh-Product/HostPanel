@@ -17,7 +17,7 @@ const AccessDeniedPage = () => {
       <div className="text-center">
         <h1 className="text-6xl font-bold text-gray-800 mb-4">403</h1>
         <p className="text-xl text-gray-600 mb-2">Access Denied</p>
-        <p className="text-gray-500">This module isn't included in your plan. Redirecting you back...</p>
+        <p className="text-gray-500">You don't have access to this page. Redirecting you back...</p>
       </div>
     </div>
   );

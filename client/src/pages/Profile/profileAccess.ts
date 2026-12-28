@@ -64,6 +64,10 @@ export const PROFILE_TAB_ITEMS: ProfileTabItem[] = [
   },
 ];
 
+/** Founders must transfer ownership before resigning (server rule), so the page is closed to them. */
+export const canRequestResignation = (roleBand?: string | null): boolean =>
+  !["owner", "founder"].includes(String(roleBand || "").trim().toLowerCase());
+
 export const canAccessCompanyProfile = ({
   roleBand,
   departmentNames,
@@ -93,6 +97,7 @@ export const getProfileTabItemsForPlan = (
         !access ||
         canAccessCompanyProfile(access),
     )
+    .filter((item) => item.id !== "exit-request" || canRequestResignation(access?.roleBand))
     .filter((item) => normalizedPlan === "custom" || !CUSTOM_ONLY_TAB_IDS.has(item.id))
     .map((item) => ({ ...item, unlocked: true }));
 };

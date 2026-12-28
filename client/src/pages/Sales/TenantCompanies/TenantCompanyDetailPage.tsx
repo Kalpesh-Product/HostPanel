@@ -895,7 +895,7 @@ export default function TenantCompanyDetailPage() {
                     emptyIcon={CreditCard}
                     emptyText={`No activity this month. No credit transactions in ${MONTHS[fm]} ${fy}.`}
                     columns={[
-                      { key: 'date', header: 'Date', render: (e) => (Date(e.date)) },
+                      { key: 'date', header: 'Date', render: (e) => (fmtDate(e.date)) },
                       {
                         key: 'description',
                         header: 'Description',

@@ -28,6 +28,7 @@ import { StoredAttachmentList, type PreviewAttachment } from '@/components/Attac
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { getStoredTenantCompanyId, getStoredTenantCompanyName, getStoredUser } from '@/lib/auth-session';
 import { getStoredTenantRole, isTenantAdminRole, isTenantManagerRole } from '@/lib/tenant-session';
+import useAuth from '@/hooks/useAuth';
 import { getTickets, createTicket, getTicketIssueSuggestions } from '@/services/tickets';
 import { statusPillClass } from '../../lib/status-pill';
 import { readTenantTicketDraft, removeTenantTicketDraft, writeTenantTicketDraft, type TenantTicketDraft } from './tenantTicketDraft';
@@ -132,8 +133,12 @@ const EMPTY_FORM = {
 };
 
 export default function TenantTicketsPage() {
+  const { auth } = useAuth();
   const currentUser = getStoredUser() || {};
-  const userRole = currentUser?.tenantRole || getStoredTenantRole() || 'tenant-employee';
+  // auth.user.tenantRole reflects the server's current role; the stored
+  // values only ever get set once, at login, so they go stale after any
+  // later role change (e.g. Change Admin) until the user logs out and back in.
+  const userRole = String(auth?.user?.tenantRole || currentUser?.tenantRole || getStoredTenantRole() || 'tenant-employee');
   const isTenantAdmin = isTenantAdminRole(userRole);
   const isTenantManager = isTenantManagerRole(userRole);
   const currentUserDepartment = normalizeText(currentUser?.tenantDepartment || currentUser?.department || currentUser?.workspaceMembership?.tenantDepartment || currentUser?.workspaceMembership?.department || '');

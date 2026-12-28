@@ -322,6 +322,7 @@ export default function WebsiteBuilderReviews() {
                 ? "No reviews yet. New visitor reviews will appear here."
                 : "No matching reviews found."
             }
+            emptyAction={reviews.length === 0 ? { label: "Open Website Builder", to: "/key-apps/website-builder" } : undefined}
             filters={
               <div data-tour="wb-reviews-status-filter" className="relative flex items-center">
                 <select
