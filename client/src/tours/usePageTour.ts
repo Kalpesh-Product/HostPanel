@@ -239,6 +239,11 @@ export default function usePageTour() {
       if (access.plan) {
         const financeTour = getFinancePageTour(location.pathname);
         if (financeTour) return financeTour;
+        // Finance can be enabled on any plan, so its dashboards use the same
+        // guides everywhere instead of only on Custom.
+        if (location.pathname.startsWith("/department-accesses/finance-department")) {
+          return getCustomPageTour(location.pathname);
+        }
       }
 
       if (access.plan === "basic") return getBasicPageTour(location.pathname);
