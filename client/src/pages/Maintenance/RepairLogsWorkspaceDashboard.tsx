@@ -446,6 +446,7 @@ export default function RepairLogsWorkspaceDashboard() {
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
+          dataTour="maintenance-repair-dashboard-banner"
           title="Maintenance Repair Logs"
           description="Track repair work orders from reporting to closure, monitor technician workload, and keep aging issues in view."
           tags={["Work Orders", "Issue Tracking", "Team Workload", "History"]}
@@ -464,7 +465,7 @@ export default function RepairLogsWorkspaceDashboard() {
         />
 
         {loadError && !isLoading ? (
-          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="maintenance-repair-dashboard-load-error" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             {loadError}
           </div>
         ) : null}
@@ -493,7 +494,6 @@ export default function RepairLogsWorkspaceDashboard() {
             tourId="maintenance-repair-dashboard-modules"
             title="Repair log modules"
             description="Open the exact repair-log workspace required for the current task."
-            columns={3}
             items={visibleModules.map((module) => {
               const Icon = module.icon;
               const meta: Record<string, string> = {
@@ -517,6 +517,7 @@ export default function RepairLogsWorkspaceDashboard() {
           <>
             <div className="mb-4">
               <DashboardSection
+                dataTour="maintenance-repair-dashboard-activity"
                 title="Repair activity"
                 subtitle="Switch between fiscal-year, month, and week views to see repairs raised versus completed."
               >
@@ -541,6 +542,7 @@ export default function RepairLogsWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="maintenance-repair-dashboard-status"
                 title="Repair log status"
                 subtitle="Current mix of open, active, resolved, and closed work orders."
               >
@@ -562,6 +564,7 @@ export default function RepairLogsWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="maintenance-repair-dashboard-assets"
                 title="Repairs by asset"
                 subtitle="Which assets have needed the most repair logs."
               >
@@ -586,6 +589,7 @@ export default function RepairLogsWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="maintenance-repair-dashboard-issue-types"
                 title="Issues by type"
                 subtitle="Repair volume grouped by the reported issue category."
               >
@@ -614,6 +618,7 @@ export default function RepairLogsWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="maintenance-repair-dashboard-workload"
                 title="Active workload by assignee"
                 subtitle="Open and in-progress repairs assigned to each technician."
               >
@@ -640,6 +645,7 @@ export default function RepairLogsWorkspaceDashboard() {
             {agingLogs.length ? (
               <div className="mb-4">
                 <DashboardSection
+                  dataTour="maintenance-repair-dashboard-aging"
                   title="Aging repair logs"
                   subtitle="Active work orders open for more than seven days."
                   bodyClassName="max-h-[360px] overflow-y-auto p-0"
@@ -689,6 +695,7 @@ export default function RepairLogsWorkspaceDashboard() {
             ) : null}
 
             <DashboardSection
+              dataTour="maintenance-repair-dashboard-recent"
               title="Recent repair logs"
               subtitle="Latest repair work orders raised across the workspace."
               bodyClassName="max-h-[430px] overflow-y-auto p-0"

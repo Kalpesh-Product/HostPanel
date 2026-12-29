@@ -377,13 +377,13 @@ export default function HRPayrollWorkspaceDashboard() {
           image={hrBannerImage}
           rightSlot={
             isFounder ? (
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" tourId="hr-payroll-dashboard-unit-scope" />
             ) : undefined
           }
         />
 
         {loadError && !isLoading ? (
-          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="hr-payroll-load-error" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             {loadError} Existing values may be incomplete.
           </div>
         ) : null}

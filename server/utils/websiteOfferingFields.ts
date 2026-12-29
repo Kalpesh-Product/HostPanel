@@ -13,6 +13,10 @@ const numOrUndefined = (value) => {
   const n = Number(value);
   return Number.isFinite(n) ? n : undefined;
 };
+const countOrUndefined = (value) => {
+  const n = numOrUndefined(value);
+  return n !== undefined && n > 0 ? n : undefined;
+};
 const oneOf = (value, allowed) => {
   const v = str(value).toLowerCase();
   return allowed.includes(v) ? v : "";
@@ -56,7 +60,7 @@ const KIND_EXTRAS = {
       deposit: str(item?.deposit),
       availableFrom: str(item?.availableFrom),
     };
-    const minStay = numOrUndefined(item?.minStayMonths);
+    const minStay = countOrUndefined(item?.minStayMonths);
     if (minStay !== undefined) extras.minStayMonths = minStay;
     return extras;
   },
@@ -65,13 +69,13 @@ const KIND_EXTRAS = {
     perPerson: bool(item?.perPerson),
   }),
   meeting: (item) => {
-    const capacity = numOrUndefined(item?.capacity);
+    const capacity = countOrUndefined(item?.capacity);
     return capacity === undefined ? {} : { capacity };
   },
   room: () => ({}),
   subProduct: (item) => {
     const extras = { accessHours: str(item?.accessHours) };
-    const seats = numOrUndefined(item?.seats);
+    const seats = countOrUndefined(item?.seats);
     if (seats !== undefined) extras.seats = seats;
     return extras;
   },

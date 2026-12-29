@@ -127,7 +127,7 @@ export default function HRDocumentsWorkspaceDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <DashboardBanner title="Documents" description="A live view of employee files, document coverage, vault activity, departments, and records that still need attention." tags={["Vault", "Employee Files", "Coverage", "Compliance"]}           image={documentsBannerImage}
+        <DashboardBanner dataTour="hr-documents-banner" title="Documents" description="A live view of employee files, document coverage, vault activity, departments, and records that still need attention." tags={["Vault", "Employee Files", "Coverage", "Compliance"]}           image={documentsBannerImage}
           rightSlot={
             isFounder ? (
               <div data-tour="hr-documents-unit-scope">
@@ -139,7 +139,7 @@ export default function HRDocumentsWorkspaceDashboard() {
               </div>
             ) : undefined
           } moduleCount={2} />
-        {loadError && !isLoading ? <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">{loadError}</div> : null}
+        {loadError && !isLoading ? <div data-tour="hr-documents-load-error" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">{loadError}</div> : null}
         {isLoading ? <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 8 }, (_, index) => <div key={index} className="h-[112px] animate-pulse rounded-xl bg-slate-100" />)}</div> : (
           <div className="mb-6">
             <MetricCardGrid
@@ -174,22 +174,22 @@ export default function HRDocumentsWorkspaceDashboard() {
 
         {!isLoading ? <>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <DashboardSection title="Documents by type" subtitle="File-format and document-category mix across the vault.">{typeRows.length ? <DonutChart centerLabel="Documents" labels={typeRows.map(([name]) => name)} series={typeRows.map(([, value]) => value)} colors={["#7C3AED", "#2563EB", "#10B981", "#F59E0B", "#06B6D4", "#94A3B8"]} tooltipValue={typeRows.map(([, value]) => `${value} documents`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No documents uploaded yet.</div>}</DashboardSection>
-            <DashboardSection title="Documents by department" subtitle="Vault coverage across company departments.">{departmentRows.length ? <DonutChart centerLabel="Documents" labels={departmentRows.map(([name]) => name)} series={departmentRows.map(([, value]) => value)} colors={["#2563EB", "#0D9488", "#7C3AED", "#F59E0B", "#EF4444", "#94A3B8"]} tooltipValue={departmentRows.map(([, value]) => `${value} documents`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No department document data recorded yet.</div>}</DashboardSection>
+            <DashboardSection dataTour="hr-documents-types" title="Documents by type" subtitle="File-format and document-category mix across the vault.">{typeRows.length ? <DonutChart centerLabel="Documents" labels={typeRows.map(([name]) => name)} series={typeRows.map(([, value]) => value)} colors={["#7C3AED", "#2563EB", "#10B981", "#F59E0B", "#06B6D4", "#94A3B8"]} tooltipValue={typeRows.map(([, value]) => `${value} documents`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No documents uploaded yet.</div>}</DashboardSection>
+            <DashboardSection dataTour="hr-documents-departments" title="Documents by department" subtitle="Vault coverage across company departments.">{departmentRows.length ? <DonutChart centerLabel="Documents" labels={departmentRows.map(([name]) => name)} series={departmentRows.map(([, value]) => value)} colors={["#2563EB", "#0D9488", "#7C3AED", "#F59E0B", "#EF4444", "#94A3B8"]} tooltipValue={departmentRows.map(([, value]) => `${value} documents`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No department document data recorded yet.</div>}</DashboardSection>
           </div>
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <DashboardSection title="Six-month upload activity" subtitle="Employee documents added to the vault by month.">
+            <DashboardSection dataTour="hr-documents-uploads" title="Six-month upload activity" subtitle="Employee documents added to the vault by month.">
               <ReactApexChart type="area" height={310} options={uploadChartOptions} series={[{ name: "Documents uploaded", data: monthlyUploads.map((month) => month.uploads) }]} />
             </DashboardSection>
-            <DashboardSection title="Employee file coverage by department" subtitle="Share of employees with at least one document on record.">
+            <DashboardSection dataTour="hr-documents-coverage" title="Employee file coverage by department" subtitle="Share of employees with at least one document on record.">
               {departmentCoverage.length ? <ReactApexChart type="bar" height={310} options={coverageChartOptions} series={[{ name: "Employee coverage", data: departmentCoverage.map((row) => row.coverage) }]} /> : <div className="flex h-[310px] items-center justify-center text-[11px] text-slate-500">No department file coverage is available yet.</div>}
             </DashboardSection>
           </div>
-          <DashboardSection title="Missing-file attention" subtitle="Employee records without any uploaded documents." bodyClassName="p-0">
+          <DashboardSection dataTour="hr-documents-missing" title="Missing-file attention" subtitle="Employee records without any uploaded documents." bodyClassName="p-0">
             {missingFileEmployees.length ? <div className="divide-y divide-slate-100">{missingFileEmployees.map((employee, index) => <div key={employee.id || employee._id || index} className="grid gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 sm:grid-cols-[minmax(0,1fr)_190px_130px] sm:items-center"><div className="min-w-0"><p className="truncate text-[11px] font-pmedium text-slate-900">{employee.fullName || employee.name || "Employee"}</p><p className="mt-1 truncate text-[9px] text-slate-500">{employee.employeeId || employee.email || "Employee record"}</p></div><p className="truncate text-[10px] text-slate-600">{employee.department || "Not assigned"}</p><div className="sm:text-right"><span className="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[9px] font-pmedium uppercase text-amber-700">Files missing</span></div></div>)}</div> : <div className="flex min-h-[145px] items-center justify-center px-5 py-10 text-[11px] text-slate-500">Every employee currently has at least one document on record.</div>}
           </DashboardSection>
           <div className="mt-4">
-          <DashboardSection title="Recent documents" subtitle="Latest files added to employee records." bodyClassName="max-h-[420px] overflow-auto p-0">
+          <DashboardSection dataTour="hr-documents-recent" title="Recent documents" subtitle="Latest files added to employee records." bodyClassName="max-h-[420px] overflow-auto p-0">
             <table className="w-full min-w-[760px] table-fixed border-collapse text-left"><thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500"><tr><th className="w-[32%] px-5 py-3 font-pmedium">Document</th><th className="w-[25%] px-3 py-3 font-pmedium">Employee</th><th className="w-[18%] px-3 py-3 font-pmedium">Department</th><th className="w-[15%] px-3 py-3 font-pmedium">Type</th><th className="w-[10%] px-3 py-3 text-center font-pmedium">Source</th></tr></thead><tbody className="divide-y divide-slate-100">
               {recentDocuments.length ? recentDocuments.map((document, index) => <tr key={document.id || document.publicId || index} className="bg-white text-[11px] text-slate-600"><td className="px-5 py-3"><p className="truncate font-pmedium text-slate-900">{document.name || "Employee Document"}</p><p className="mt-0.5 truncate text-[9px] text-slate-400">{document.uploadDate || "Stored in document vault"}</p></td><td className="truncate px-3 py-3">{document.employeeName || "Employee"}</td><td className="truncate px-3 py-3">{document.employeeDepartment || "Not assigned"}</td><td className="px-3 py-3">{documentType(document)}</td><td className="px-3 py-3 text-center"><span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-pmedium uppercase text-slate-600">{document.source || "Vault"}</span></td></tr>) : <tr><td colSpan={5} className="px-5 py-12 text-center text-[11px] text-slate-500">No documents uploaded yet.</td></tr>}
             </tbody></table>

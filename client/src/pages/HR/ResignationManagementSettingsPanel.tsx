@@ -187,10 +187,9 @@ export function ResignationManagementSettingsPanel({
         type="button"
         data-tour="hr-resignation-settings-btn"
         onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-2 rounded-2xl bg-[#2563EB] px-5 py-2.5 text-xs font-pmedium uppercase text-white shadow-sm transition-colors hover:bg-blue-700"
+        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
       >
-        <Settings2 size={13} />
-        Resignation Rules
+        <Settings2 size={13} /> Resignation rules
       </button>
 
       {isOpen && createPortal(

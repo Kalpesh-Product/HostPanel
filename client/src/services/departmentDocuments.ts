@@ -2,17 +2,22 @@ import type { AxiosInstance } from "axios";
 
 export type DepartmentDocumentType = "sop" | "policy";
 
+// The optional `workspaceId` on department calls targets another unit the
+// founder/super-admin picked. Omit it to use the active unit.
+
 export const getDepartmentDocuments = (
   axiosPrivate: AxiosInstance,
   departmentId: string,
   docType: DepartmentDocumentType,
+  workspaceId?: string,
 ) =>
   axiosPrivate.get("/api/department-documents", {
-    params: { departmentId, docType },
+    params: { departmentId, docType, workspaceId },
   });
 
-export const uploadDepartmentDocument = (axiosPrivate: AxiosInstance, formData: FormData) =>
+export const uploadDepartmentDocument = (axiosPrivate: AxiosInstance, formData: FormData, workspaceId?: string) =>
   axiosPrivate.post("/api/department-documents", formData, {
+    params: { workspaceId },
     headers: { "Content-Type": "multipart/form-data" },
   });
 
@@ -34,8 +39,10 @@ export const updateDepartmentDocument = (
   axiosPrivate: AxiosInstance,
   documentId: string,
   formData: FormData,
+  workspaceId?: string,
 ) =>
   axiosPrivate.patch(`/api/department-documents/${documentId}`, formData, {
+    params: { workspaceId },
     headers: { "Content-Type": "multipart/form-data" },
   });
 
@@ -43,7 +50,8 @@ export const toggleDepartmentDocumentStatus = (
   axiosPrivate: AxiosInstance,
   documentId: string,
   isActive: boolean,
-) => axiosPrivate.patch(`/api/department-documents/${documentId}/status`, { isActive });
+  workspaceId?: string,
+) => axiosPrivate.patch(`/api/department-documents/${documentId}/status`, { isActive }, { params: { workspaceId } });
 
 // Founder/super_admin/HR-manager view — every department's SOPs/Policies
 // (owned + assigned), grouped department-wise, surfaced on their My Profile.
@@ -60,7 +68,8 @@ export const updateDepartmentDocumentVisibility = (
   axiosPrivate: AxiosInstance,
   documentId: string,
   payload: { departmentId: string; employeeIds: string[]; assignedDepartmentIds?: string[] },
-) => axiosPrivate.patch(`/api/department-documents/${documentId}/visibility`, payload);
+  workspaceId?: string,
+) => axiosPrivate.patch(`/api/department-documents/${documentId}/visibility`, payload, { params: { workspaceId } });
 
 /**
  * Downloads a document's PDF through the API server (same-origin blob fetch)

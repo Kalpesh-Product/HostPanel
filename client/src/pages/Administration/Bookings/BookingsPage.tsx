@@ -1725,7 +1725,7 @@ export default function BookingsPage() {
                     <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
                   </div>
                 ) : null}
-                <ReportExportButton onClick={() => setShowExportModal(true)} />
+                <ReportExportButton data-tour="admin-bookings-export-btn" onClick={() => setShowExportModal(true)} />
               </div>
             }
           />
@@ -1752,6 +1752,7 @@ export default function BookingsPage() {
 
           <DataTable
             tableTourId="admin-bookings-table"
+            rowActionsTourId="admin-bookings-row-actions"
             searchTourId="admin-bookings-search"
             rows={visibleRows}
             rowKey={(row) => row.id || row.bookingCode}

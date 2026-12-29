@@ -448,7 +448,7 @@ export default function VisitorsWorkspaceDashboard() {
         />
       </div>
         {isError && !isLoading ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+          <div data-tour="visitors-dashboard-error" className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
             <AlertTriangle size={16} />
             Visitor data could not be refreshed just now — existing values may be
             incomplete.

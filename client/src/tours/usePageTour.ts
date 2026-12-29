@@ -76,6 +76,32 @@ const findStepTarget = (step: BasicPageTourStep): Element | null => {
   }) || null;
 };
 
+const TOUR_TABLE_CLASS = "hostpanel-tour-table";
+
+// Driver only checks targets against the browser window, so a target clipped by
+// #scrollable-content counts as visible and gets highlighted over other content.
+const prepareTarget = (element?: Element) => {
+  const panel = element?.closest("#scrollable-content");
+  if (!element || !panel) return;
+
+  // Table steps sit at the bottom of the panel so the popover fits above them.
+  const table = element.querySelector(":scope > table");
+  if (table) {
+    element.classList.add(TOUR_TABLE_CLASS);
+    table.scrollIntoView({ block: "start", inline: "nearest" });
+    element.scrollIntoView({ block: "end", inline: "nearest" });
+    return;
+  }
+
+  const target = element.getBoundingClientRect();
+  const view = panel.getBoundingClientRect();
+  const isVisible = target.top >= view.top && target.bottom <= view.bottom;
+  element.scrollIntoView({
+    block: isVisible ? "nearest" : target.height > view.height ? "start" : "center",
+    inline: "nearest",
+  });
+};
+
 const buildSteps = (tour: NonNullable<ReturnType<typeof getBasicPageTour>>): TourDriveStep[] => {
   const activeEditorPage = document
     .querySelector('[data-tour="wb-editor-page-tabs"]')
@@ -122,7 +148,8 @@ const buildSteps = (tour: NonNullable<ReturnType<typeof getBasicPageTour>>): Tou
         const target = findStepTarget(tourStep);
         if (!target && !tourStep.textOnly) return;
         steps.push({
-          element: target ?? undefined,
+          // A <table> is wider than the screen; its scroll wrapper is the part users see.
+          element: (target instanceof HTMLTableElement ? target.parentElement : target) ?? undefined,
           popover: {
             title: tourStep.title,
             description: tourStep.description,
@@ -358,6 +385,7 @@ export default function usePageTour() {
         smoothScroll: false,
         allowClose: true,
         disableActiveInteraction: true,
+        onHighlightStarted: prepareTarget,
         onNextClick: (_element, _step, { driver: activeDriver }) => {
           if (activeDriver.hasNextStep()) {
             activeDriver.moveNext();
@@ -374,6 +402,7 @@ export default function usePageTour() {
           driverRef.current = null;
           scrollContainer?.removeEventListener("scroll", refreshPosition);
           window.removeEventListener("resize", refreshPosition);
+          document.querySelectorAll(`.${TOUR_TABLE_CLASS}`).forEach((element) => element.classList.remove(TOUR_TABLE_CLASS));
           void saveProgress(
             currentTour.id,
             currentTour.version,

@@ -81,6 +81,21 @@ interface CustomDashboardProps {
   access: DashboardAccessResult;
 }
 
+// Count charts use a whole-number axis: max is a multiple of 5 with 5 ticks,
+// so ticks are always integers (0, 1, 2 ... 5) and never 0.5 / 1.5.
+const countAxis = (data: Array<{ data?: number[] }>) => {
+  const values = data.flatMap((series) =>
+    Array.isArray(series?.data) ? series.data : [],
+  );
+  const max = Math.max(0, ...values.map((value) => Number(value) || 0));
+  return {
+    min: 0,
+    max: Math.max(5, Math.ceil(max / 5) * 5),
+    tickAmount: 5,
+    decimalsInFloat: 0,
+  };
+};
+
 const BAR_BASE_OPTIONS = {
   chart: { toolbar: { show: false }, fontFamily: "Poppins-SemiBold" },
   plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
@@ -1500,7 +1515,11 @@ const CustomDashboard = ({ access }: CustomDashboardProps) => {
                 <BarGraph
                   chartId="custom-monthly-bookings"
                   data={bookingsByMonth}
-                  options={{ ...BAR_BASE_OPTIONS, colors: ["#1E3D73"] }}
+                  options={{
+                    ...BAR_BASE_OPTIONS,
+                    yaxis: countAxis(bookingsByMonth),
+                    colors: ["#1E3D73"],
+                  }}
                   height={250}
                 />
               </ActivityPanel>
@@ -1517,6 +1536,7 @@ const CustomDashboard = ({ access }: CustomDashboardProps) => {
                   data={ticketsByMonth}
                   options={{
                     ...BAR_BASE_OPTIONS,
+                    yaxis: countAxis(ticketsByMonth),
                     colors: ["#2563EB", "#22c55e"],
                   }}
                   height={250}
@@ -1533,7 +1553,11 @@ const CustomDashboard = ({ access }: CustomDashboardProps) => {
                 <BarGraph
                   chartId="custom-monthly-tenants"
                   data={tenantsByMonth}
-                  options={{ ...BAR_BASE_OPTIONS, colors: ["#7c3aed"] }}
+                  options={{
+                    ...BAR_BASE_OPTIONS,
+                    yaxis: countAxis(tenantsByMonth),
+                    colors: ["#7c3aed"],
+                  }}
                   height={250}
                 />
               </ActivityPanel>

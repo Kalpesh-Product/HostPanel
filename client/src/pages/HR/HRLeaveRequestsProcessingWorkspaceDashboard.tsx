@@ -293,7 +293,7 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <DashboardBanner
+        <DashboardBanner dataTour="hr-leave-processing-banner"
           title="Leave Request Processing"
           description="A live HR view of leave requests, employees currently away, leave policies, quota coverage, and the company calendar."
           tags={["Requests", "Approvals", "Quotas", "Calendar"]}
@@ -313,7 +313,7 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
         />
 
         {loadError && !isLoading ? (
-          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">{loadError}</div>
+          <div data-tour="hr-leave-processing-load-error" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">{loadError}</div>
         ) : null}
 
         {isLoading ? (
@@ -358,16 +358,17 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
         {!isLoading ? (
           <>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <DashboardSection title="Request status" subtitle="Current leave-request outcome and approval mix.">
+              <DashboardSection dataTour="hr-leave-processing-status" title="Request status" subtitle="Current leave-request outcome and approval mix.">
                 {statusRows.length ? <DonutChart centerLabel="Requests" labels={statusRows.map(([name]) => name)} series={statusRows.map(([, value]) => value)} colors={["#F59E0B", "#10B981", "#EF4444"]} tooltipValue={statusRows.map(([, value]) => `${value} requests`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No leave requests recorded yet.</div>}
               </DashboardSection>
-              <DashboardSection title="Requests by leave type" subtitle="Leave demand grouped by the selected leave category.">
+              <DashboardSection dataTour="hr-leave-processing-types" title="Requests by leave type" subtitle="Leave demand grouped by the selected leave category.">
                 {leaveTypeRows.length ? <DonutChart centerLabel="Requests" labels={leaveTypeRows.map(([name]) => name)} series={leaveTypeRows.map(([, value]) => value)} colors={["#2563EB", "#0D9488", "#7C3AED", "#F59E0B", "#06B6D4", "#EF4444"]} tooltipValue={leaveTypeRows.map(([, value]) => `${value} requests`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No leave-type activity recorded yet.</div>}
               </DashboardSection>
             </div>
 
             <div className="mb-4">
               <DashboardSection
+                dataTour="hr-leave-processing-activity"
                 title="Leave activity"
                 subtitle="Switch between fiscal-year, month, and week views to see requests submitted versus approved."
               >
@@ -392,6 +393,7 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="hr-leave-processing-demand"
                 title="Leave-day demand by type"
                 subtitle="Total requested days grouped by leave type, regardless of outcome."
               >
@@ -414,6 +416,7 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="hr-leave-processing-departments"
                 title="Requests by department"
                 subtitle="Leave requests grouped by the requesting employee's department."
               >
@@ -437,6 +440,7 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
             </div>
 
             <DashboardSection
+              dataTour="hr-leave-processing-upcoming"
               title="Upcoming absence coverage"
               subtitle="Approved current and upcoming leave periods that may affect team availability."
               bodyClassName="p-0"
@@ -491,7 +495,7 @@ export default function HRLeaveRequestsProcessingWorkspaceDashboard() {
             </DashboardSection>
 
             <div className="mt-4">
-            <DashboardSection title="Recent leave requests" subtitle="Latest employee requests received by HR." bodyClassName="max-h-[420px] overflow-auto p-0">
+            <DashboardSection dataTour="hr-leave-processing-recent" title="Recent leave requests" subtitle="Latest employee requests received by HR." bodyClassName="max-h-[420px] overflow-auto p-0">
               <table className="w-full min-w-[840px] table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500"><tr><th className="w-[25%] px-5 py-3 font-pmedium">Employee</th><th className="w-[18%] px-3 py-3 font-pmedium">Department</th><th className="w-[17%] px-3 py-3 font-pmedium">Leave Type</th><th className="w-[20%] px-3 py-3 font-pmedium">Period</th><th className="w-[8%] px-3 py-3 text-center font-pmedium">Days</th><th className="w-[12%] px-3 py-3 text-center font-pmedium">Status</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">

@@ -133,6 +133,7 @@ export default function CafeBookingsPage() {
         ) : (
           <DataTable
             tableTourId="admin-cafe-bookings-table"
+            rowActionsTourId="admin-cafe-bookings-row-actions"
             searchTourId="admin-cafe-bookings-search"
             rows={displayedRows}
             rowKey={(row) => row._id}

@@ -12,7 +12,6 @@ import {
   LogOut,
   Pencil,
   Plus,
-  Search,
   Send,
   ShieldAlert,
   Trash2,
@@ -22,6 +21,11 @@ import {
 import { toast } from "sonner";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import { statusPillClass } from "@/lib/status-pill";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 
 interface ResignationRuleItem {
   key: string;
@@ -80,8 +84,8 @@ const EMPTY_SETTINGS: ResignationSettings = {
   requestedDocumentTemplates: [],
 };
 
-const STATUS_PILLS = [
-  { key: "all", label: "All" },
+const STATUS_OPTIONS = [
+  { key: "all", label: "All statuses" },
   { key: "pending", label: "Pending" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Rejected" },
@@ -203,43 +207,12 @@ export function ResignationRequestWorkflowTab() {
     };
   }, [requests]);
 
-  const statCards = useMemo(
-    () => [
-      {
-        label: "Total",
-        value: stats.total,
-        icon: <Layers size={16} />,
-        color: "",
-        labelClass: "text-slate-400",
-        iconClass: "bg-slate-100 text-slate-500",
-      },
-      {
-        label: "Pending",
-        value: stats.pending,
-        icon: <Clock size={16} />,
-        color: "border-l-4 border-l-amber-500",
-        labelClass: "text-amber-600",
-        iconClass: "bg-amber-50 text-amber-500",
-      },
-      {
-        label: "Approved",
-        value: stats.approved,
-        icon: <AlertTriangle size={16} />,
-        color: "border-l-4 border-l-blue-500",
-        labelClass: "text-blue-600",
-        iconClass: "bg-blue-50 text-[#2563EB]",
-      },
-      {
-        label: "Rejected",
-        value: stats.rejected,
-        icon: <XCircle size={16} />,
-        color: "border-l-4 border-l-red-500",
-        labelClass: "text-red-600",
-        iconClass: "bg-red-50 text-red-500",
-      },
-    ],
-    [stats],
-  );
+  const statCards: MetricCard[] = [
+    { label: "Total", value: stats.total, note: "Requests you have submitted", icon: Layers, tone: "slate" },
+    { label: "Pending", value: stats.pending, note: "Waiting for HR review", icon: Clock, tone: "amber" },
+    { label: "Approved", value: stats.approved, note: "Accepted by HR", icon: CheckCircle2, tone: "blue" },
+    { label: "Rejected", value: stats.rejected, note: "Declined by HR", icon: XCircle, tone: "rose" },
+  ];
 
   const filteredRequests = useMemo(
     () =>
@@ -364,141 +337,92 @@ export function ResignationRequestWorkflowTab() {
   };
 
   return (
-    <section className="rounded-xl border border-borderGray bg-white p-4" aria-labelledby="exit-request-heading">
-      <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 id="exit-request-heading" className="text-title font-pmedium uppercase text-primary">
-            Resignation Requests
-          </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Review your company rules before submitting a resignation request.
-          </p>
+    <PageShell>
+      <ModuleHeader
+        tourId="resignation-header"
+        icon={LogOut}
+        title="Resignation Requests"
+        subtitle="Review your company rules before submitting a resignation request."
+      />
+
+      {errorMessage && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+          {errorMessage}
         </div>
-      </div>
+      )}
 
-      {/* ── Stat Cards ── */}
-      <div className={`my-4 grid grid-cols-1 gap-3 ${statCards.length >= 4 ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
-        {statCards.map((card) => (
-          <div key={card.label} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.color}`}>
-            <div className="min-w-0">
-              <p className={`text-[10px] font-pmedium ${card.labelClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-              <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-            </div>
-            <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>{card.icon}</div>
-          </div>
-        ))}
-      </div>
+      <MetricCardGrid tourId="resignation-summary" columns={4} cards={statCards} />
 
-      {/* ── Data Panel ── */}
-      <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white/80 shadow-sm backdrop-blur-md">
-        <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-          <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-            {STATUS_PILLS.map((pill) => (
-              <button
-                key={pill.key}
-                type="button"
-                onClick={() => setStatusFilter(pill.key)}
-                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium transition-all ${
-                  statusFilter === pill.key
-                    ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                    : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                }`}
-              >
-                {pill.label}
-              </button>
-            ))}
+      {!canSubmit && !showForm && (
+        <div data-tour="resignation-active-notice" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          You already have an active resignation request. A new request can be submitted after it is rejected or completed.
+        </div>
+      )}
+
+      <DataTable
+        tableTourId="resignation-table"
+        searchTourId="resignation-search"
+        rowActionsTourId="resignation-row-actions"
+        rows={filteredRequests}
+        rowKey={(request) => request.id || request._id || request.exitCode || ""}
+        loading={isLoading}
+        emptyIcon={LogOut}
+        emptyText={requests.length === 0 ? "No resignation requests. Your submitted requests will appear here." : "No resignation requests match this filter."}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search code or reason..."
+        filters={
+          <div data-tour="resignation-status-filter">
+            <FilterSelect aria-label="Request status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option.key} value={option.key}>{option.label}</option>
+              ))}
+            </FilterSelect>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-            <div className="relative min-w-[180px] flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input
-                type="text"
-                placeholder="Search code or reason..."
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-              />
-            </div>
+        }
+        toolbarActions={
+          <button
+            type="button"
+            data-tour="resignation-new-request"
+            onClick={openCreateForm}
+            disabled={!canSubmit}
+            className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            <Plus size={13} />
+            New Resignation Request
+          </button>
+        }
+        columns={[
+          { key: "request", header: "Request", render: (request) => <span className="text-slate-900">{request.exitCode || "-"}</span> },
+          { key: "status", header: "Status", render: (request) => getStatusBadge(request.status) },
+          { key: "notice", header: "Notice Period", render: (request) => `${request.noticePeriodDays || 0} Days` },
+          { key: "effective", header: "Effective Date", render: (request) => formatDate(request.requestedNoticeStartDate) },
+          { key: "lastDay", header: "Last Working Date", render: (request) => formatDate(request.noticeEndAt || request.expectedLastWorkingDate) },
+          { key: "submitted", header: "Submitted", render: (request) => formatDate(request.createdAt || request.updatedAt) },
+        ]}
+        actions={(request) => (
+          <>
             <button
               type="button"
-              onClick={openCreateForm}
-              disabled={!canSubmit}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-xs font-pmedium uppercase text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+              title="View Request"
+              onClick={() => setViewingRequest(request)}
+              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all"
             >
-              <Plus size={13} />
-              New Resignation Request
+              <Eye size={15} strokeWidth={2.5} />
             </button>
-          </div>
-        </div>
-
-        {!canSubmit && !showForm && (
-          <div className="mx-3 mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-            You already have an active resignation request. A new request can be submitted after it is rejected or completed.
-          </div>
+            {String(request.status || "").toLowerCase() === "pending" && (
+              <button
+                type="button"
+                title="Edit Request"
+                onClick={() => openEditForm(request)}
+                className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all"
+              >
+                <Pencil size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          </>
         )}
-
-        {isLoading ? (
-          <div className="space-y-3 p-4">
-            {[1, 2, 3].map((item) => <div key={item} className="h-16 animate-pulse rounded-2xl bg-slate-100" />)}
-          </div>
-        ) : errorMessage ? (
-          <div className="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{errorMessage}</div>
-        ) : filteredRequests.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-14 text-center">
-            <LogOut className="mx-auto text-slate-300" size={28} />
-            <p className="mt-3 text-xs font-pmedium uppercase tracking-wider text-slate-500">No resignation requests</p>
-            <p className="mt-1 text-xs text-slate-400">Your submitted requests will appear here.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left">
-              <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                <tr>
-                  <th className="px-5 py-4">Request</th>
-                  <th className="px-5 py-4 text-center">Status</th>
-                  <th className="px-5 py-4 text-center">Notice Period</th>
-                  <th className="px-5 py-4">Effective Date</th>
-                  <th className="px-5 py-4">Last Working Date</th>
-                  <th className="px-5 py-4">Submitted</th>
-                  <th className="px-5 py-4 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100/60">
-                {filteredRequests.map((request) => (
-                  <tr key={request.id || request._id} className="hover:bg-slate-50/50 transition-colors group">
-                    <td className="px-5 py-4 text-[12px] font-pmedium text-slate-900 whitespace-nowrap">{request.exitCode || "-"}</td>
-                    <td className="px-5 py-4 text-center">{getStatusBadge(request.status)}</td>
-                    <td className="px-5 py-4 text-center text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{request.noticePeriodDays || 0} Days</td>
-                    <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{formatDate(request.requestedNoticeStartDate)}</td>
-                    <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{formatDate(request.noticeEndAt || request.expectedLastWorkingDate)}</td>
-                    <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{formatDate(request.createdAt || request.updatedAt)}</td>
-                    <td className="px-5 py-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setViewingRequest(request)}
-                          className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                        >
-                          <Eye size={15} strokeWidth={2.5} />
-                        </button>
-                        {String(request.status || "").toLowerCase() === "pending" && (
-                          <button
-                            type="button"
-                            onClick={() => openEditForm(request)}
-                            className="p-1.5 bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-700 rounded-lg transition-all"
-                          >
-                            <Pencil size={15} strokeWidth={2.5} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      />
 
       {/* ── View Request Modal ── */}
       <AnimatePresence>
@@ -887,7 +811,7 @@ export function ResignationRequestWorkflowTab() {
         </div>,
         document.body,
       )}
-    </section>
+    </PageShell>
   );
 }
 

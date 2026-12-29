@@ -11,7 +11,6 @@ import {
   Loader2,
   Printer,
   Receipt,
-  Search,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -31,7 +30,10 @@ import { formatFinancePaymentStatus } from '@/features/finance/utils/paymentStat
 import { formatWorkspaceCurrency } from '@/lib/workspaceLocalization';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { TablePageSkeleton } from '@/components/ui/Skeleton';
-import PageFrame from '@/components/Pages/PageFrame';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import MetricCardGrid from '@/components/page/MetricCardGrid';
+import DataTable from '@/components/page/DataTable';
 import { statusPillClass } from '@/lib/status-pill';
 
 const LIST_PATH = '/extra-common-modules/finance-management';
@@ -389,19 +391,17 @@ export function DepartmentMonthExpensesPage() {
 
   if (!month) {
     return (
-      <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-        <PageFrame>
-          <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-            <AlertCircle size={28} className="text-red-400" />
-            <p className="text-sm font-pmedium text-slate-700">
-              {loadError || 'This month could not be found.'}
-            </p>
-            <button onClick={exitToBack} className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900 transition-all">
-              <ArrowLeft size={13} /> Back to Finance Management
-            </button>
-          </div>
-        </PageFrame>
-      </div>
+      <PageShell>
+        <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
+          <AlertCircle size={28} className="text-red-400" />
+          <p className="text-sm font-pmedium text-slate-700">
+            {loadError || 'This month could not be found.'}
+          </p>
+          <button onClick={exitToBack} className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900 transition-all">
+            <ArrowLeft size={13} /> Back to Finance Management
+          </button>
+        </div>
+      </PageShell>
     );
   }
 
@@ -430,115 +430,74 @@ export function DepartmentMonthExpensesPage() {
     : approvedMonthExpenses;
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          {/* Header — back arrow beside title */}
-          <div data-tour="finance-department-month-header" className="flex items-center gap-3">
-            <button onClick={exitToBack} className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm" title="Back">
-              <ArrowLeft size={16} />
-            </button>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5 truncate">
-                {monthLabels[month.monthKey] || month.month}{month.title ? ` (${month.title})` : ''}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">{departmentLabel || 'Department'} | Monthly Expense Detail</p>
-            </div>
-          </div>
+    <PageShell>
+      <button
+        type="button"
+        onClick={exitToBack}
+        title="Back"
+        className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-500 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+      >
+        <ArrowLeft size={13} /> Back
+      </button>
 
-          {/* Stat cards */}
-          <div data-tour="finance-department-month-stats" className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-blue-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Projected</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(monthProjectedTotal)}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><Calendar size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-emerald-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Actual</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(monthActualTotal)}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><Calendar size={16} /></div>
-            </div>
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm border-l-4 border-l-slate-500 flex justify-between items-center transition-all hover:shadow-md">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Expenses</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{approvedMonthExpenses.length}</p>
-              </div>
-              <div className="p-2 rounded-2xl bg-slate-50 text-slate-600 shrink-0"><Receipt size={16} /></div>
-            </div>
-          </div>
+      <ModuleHeader
+        tourId="finance-department-month-header"
+        icon={Receipt}
+        title={`${monthLabels[month.monthKey] || month.month}${month.title ? ` (${month.title})` : ''}`}
+        subtitle={`${departmentLabel || 'Department'} | Monthly Expense Detail`}
+        actions={
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/50 px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-blue-700 shrink-0">
+            <Calendar size={12} /> {fiscalYear}
+          </span>
+        }
+      />
 
-          {/* Expense table */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
-            <div className="flex flex-col gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4 lg:p-5">
-              <h4 className="text-[10px] sm:text-xs font-pmedium text-slate-900 uppercase tracking-widest flex items-center gap-2">
-                <Receipt size={13} className="text-[#2563EB]" /> Expense Line Items
-              </h4>
-              <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                <input
-                  type="search"
-                  data-tour="finance-department-month-search"
-                  value={expenseSearch}
-                  onChange={(event) => setExpenseSearch(event.target.value)}
-                  placeholder="Search expense or status..."
-                  className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none placeholder:text-slate-400 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                />
-              </div>
-            </div>
-            <div className="flex-1 overflow-x-auto">
-              <table data-tour="finance-department-month-records" className="w-full text-left min-w-[700px]">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="w-[50px] px-5 py-4 text-center">Sr No</th>
-                    <th className="px-5 py-4">Expense</th>
-                    <th className="px-5 py-4 text-right">Projected</th>
-                    <th className="px-5 py-4 text-right">Actual</th>
-                    <th className="px-5 py-4">Payment</th>
-                    <th className="px-5 py-4 text-center">View</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {visibleMonthExpenses.map((expense, eIdx) => (
-                    <tr key={expense.id || eIdx} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4 text-center">
-                        <p className="text-xs font-pmedium text-slate-400">{eIdx + 1}</p>
-                      </td>
-                      <td className="px-5 py-4 font-pmedium text-slate-900">{expense.title || 'Untitled'}</td>
-                      <td className="px-5 py-4 text-right font-pmedium text-slate-900 whitespace-nowrap">{formatCurrency(expense.projectedAmount)}</td>
-                      <td className="px-5 py-4 text-right font-pmedium text-emerald-600 whitespace-nowrap">{formatCurrency(expense.actualSpent)}</td>
-                      <td className="px-5 py-4">
-                        <span className={statusPillClass(formatFinancePaymentStatus(expense.paymentStatus, 'Unpaid'))}>{formatFinancePaymentStatus(expense.paymentStatus, 'Unpaid')}</span>
-                      </td>
-                      <td data-tour="finance-department-month-row-actions" className="px-5 py-4 text-center">
-                        <button
-                          onClick={() => setViewingExpense({ month, expense })}
-                          className="mx-auto flex items-center justify-center p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
-                          title="View Details"
-                        >
-                          <Eye size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {visibleMonthExpenses.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="text-center py-16 text-slate-400 font-pmedium text-xs">
-                        {approvedMonthExpenses.length === 0
-                          ? 'No expenses listed for this month.'
-                          : 'No expenses match your search.'}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </PageFrame>
+      <MetricCardGrid
+        tourId="finance-department-month-stats"
+        columns={3}
+        cards={[
+          { label: 'Projected', value: formatCurrency(monthProjectedTotal), note: 'Planned for this month', icon: Calendar, tone: 'blue' },
+          { label: 'Actual', value: formatCurrency(monthActualTotal), note: 'Spent so far', icon: Calendar, tone: 'emerald' },
+          { label: 'Expenses', value: approvedMonthExpenses.length, note: 'Line items this month', icon: Receipt, tone: 'slate' },
+        ]}
+      />
+
+      <DataTable
+        tableTourId="finance-department-month-records"
+        searchTourId="finance-department-month-search"
+        rowActionsTourId="finance-department-month-row-actions"
+        rows={visibleMonthExpenses}
+        rowKey={(expense) => expense.id}
+        pageSize={15}
+        emptyIcon={Receipt}
+        emptyText={approvedMonthExpenses.length === 0 ? 'No expenses listed for this month.' : 'No expenses match your search.'}
+        searchValue={expenseSearch}
+        onSearchChange={setExpenseSearch}
+        searchPlaceholder="Search expense or status..."
+        columns={[
+          { key: 'expense', header: 'Expense', render: (expense) => <span className="text-slate-900">{expense.title || 'Untitled'}</span> },
+          { key: 'projected', header: 'Projected', className: 'text-right', render: (expense) => <span className="text-slate-900">{formatCurrency(expense.projectedAmount)}</span> },
+          { key: 'actual', header: 'Actual', className: 'text-right', render: (expense) => <span className="text-emerald-600">{formatCurrency(expense.actualSpent)}</span> },
+          {
+            key: 'payment',
+            header: 'Payment',
+            render: (expense) => {
+              const label = formatFinancePaymentStatus(expense.paymentStatus, 'Unpaid');
+              return <span className={statusPillClass(label)}>{label}</span>;
+            },
+          },
+        ]}
+        actions={(expense) => (
+          <button
+            type="button"
+            onClick={() => setViewingExpense({ month, expense })}
+            className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all"
+            title="View Details"
+          >
+            <Eye size={15} strokeWidth={2.5} />
+          </button>
+        )}
+      />
 
       {/* Expense Detail Modal */}
       {viewingExpense && (
@@ -859,6 +818,6 @@ export function DepartmentMonthExpensesPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }

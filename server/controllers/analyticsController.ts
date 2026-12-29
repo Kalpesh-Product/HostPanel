@@ -43,6 +43,8 @@ import { AnnualFinanceRequest } from "../models/AnnualFinanceRequest.js";
 import { ExtraFinanceRequest } from "../models/ExtraFinanceRequest.js";
 import { TenantCreditRequest } from "../models/TenantCreditRequest.js";
 import { RepairLog } from "../models/RepairLog.js";
+import { repairLogTeamFilter } from "../utils/repairLogTeam.js";
+import { AMC_STATUSES, amcStatusFilter } from "../utils/amcStatus.js";
 import { MaintenanceSchedule } from "../models/MaintenanceSchedule.js";
 import WebsiteTemplate from "../models/website/WebsiteTemplate.js";
 import {
@@ -194,6 +196,16 @@ const breakdownBy = async (model, base, field, labels) => {
   );
   return labels
     .map(({ label, value }, index) => ({ label, value: Number(values[index]) || 0 }))
+    .filter((segment) => segment.value > 0);
+};
+
+// AMC status depends on the service date, so it cannot be grouped by the saved field.
+const amcStatusBreakdown = async (base) => {
+  const values = await Promise.all(
+    AMC_STATUSES.map((status) => safeCount(MaintenanceSchedule, { ...base, ...amcStatusFilter(status) })),
+  );
+  return AMC_STATUSES
+    .map((label, index) => ({ label, value: Number(values[index]) || 0 }))
     .filter((segment) => segment.value > 0);
 };
 
@@ -1654,27 +1666,23 @@ const MODULE_STAT_PROVIDERS: Record<string, ProviderFn> = {
 
   "maintenance-repair-logs": async ({ objectId, since30 }) => {
     const base = { workspaceId: objectId };
+    const repairBase = { ...base, ...repairLogTeamFilter("maintenance") };
     const [repairs, repairOpen, repairDone, schedules, overdueS, completedS, repairSplit, scheduleSplit, monthly] = await Promise.all([
-      safeCount(RepairLog, base),
-      safeCount(RepairLog, { ...base, status: { $in: ["Open", "In Progress"] } }),
-      safeCount(RepairLog, { ...base, status: { $in: ["Resolved", "Closed"] } }),
+      safeCount(RepairLog, repairBase),
+      safeCount(RepairLog, { ...repairBase, status: { $in: ["Open", "In Progress"] } }),
+      safeCount(RepairLog, { ...repairBase, status: { $in: ["Resolved", "Closed"] } }),
       safeCount(MaintenanceSchedule, base),
-      safeCount(MaintenanceSchedule, { ...base, status: "Overdue" }),
-      safeCount(MaintenanceSchedule, { ...base, status: "Completed" }),
-      breakdownBy(RepairLog, base, "status", [
+      safeCount(MaintenanceSchedule, { ...base, ...amcStatusFilter("Overdue") }),
+      safeCount(MaintenanceSchedule, { ...base, ...amcStatusFilter("Completed") }),
+      breakdownBy(RepairLog, repairBase, "status", [
         { label: "Open", value: "Open" },
         { label: "In Progress", value: "In Progress" },
         { label: "Resolved", value: "Resolved" },
         { label: "Closed", value: "Closed" },
       ]),
-      breakdownBy(MaintenanceSchedule, base, "status", [
-        { label: "Scheduled", value: "Scheduled" },
-        { label: "Due Soon", value: "Due Soon" },
-        { label: "Overdue", value: "Overdue" },
-        { label: "Completed", value: "Completed" },
-      ]),
+      amcStatusBreakdown(base),
       mergeSeries([
-        await monthlySeries(RepairLog, "workspaceId", objectId),
+        await monthlySeries(RepairLog, "workspaceId", objectId, repairLogTeamFilter("maintenance")),
         await monthlySeries(MaintenanceSchedule, "workspaceId", objectId),
       ]),
     ]);
@@ -1700,16 +1708,11 @@ const MODULE_STAT_PROVIDERS: Record<string, ProviderFn> = {
     const [totalRecords, activeLast30Days, scheduledS, dueSoonS, overdueS, completedS, statusSplit, monthly] = await Promise.all([
       safeCount(MaintenanceSchedule, base),
       safeCount(MaintenanceSchedule, { ...base, createdAt: { $gte: since30 } }),
-      safeCount(MaintenanceSchedule, { ...base, status: "Scheduled" }),
-      safeCount(MaintenanceSchedule, { ...base, status: "Due Soon" }),
-      safeCount(MaintenanceSchedule, { ...base, status: "Overdue" }),
-      safeCount(MaintenanceSchedule, { ...base, status: "Completed" }),
-      breakdownBy(MaintenanceSchedule, base, "status", [
-        { label: "Scheduled", value: "Scheduled" },
-        { label: "Due Soon", value: "Due Soon" },
-        { label: "Overdue", value: "Overdue" },
-        { label: "Completed", value: "Completed" },
-      ]),
+      safeCount(MaintenanceSchedule, { ...base, ...amcStatusFilter("Scheduled") }),
+      safeCount(MaintenanceSchedule, { ...base, ...amcStatusFilter("Due Soon") }),
+      safeCount(MaintenanceSchedule, { ...base, ...amcStatusFilter("Overdue") }),
+      safeCount(MaintenanceSchedule, { ...base, ...amcStatusFilter("Completed") }),
+      amcStatusBreakdown(base),
       monthlySeries(MaintenanceSchedule, "workspaceId", objectId),
     ]);
     return {

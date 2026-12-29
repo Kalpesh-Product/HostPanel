@@ -2,19 +2,18 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
-  ArrowRight,
   Building2,
   CheckCircle2,
   Clock3,
   Plus,
-  Search,
   X,
   AlertCircle,
   Wrench,
   User,
   FileText,
+  Eye,
+  History,
   Loader2,
-  Download,
 } from "lucide-react";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import useAuth from "../../hooks/useAuth";
@@ -24,7 +23,11 @@ import {
   updateRepairLog,
   getRepairLogOptions,
 } from "../../services/repair-logs";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import { createReport } from "../../services/reports";
 import { downloadReportFile } from "../../utils/report-download";
 import ExportReportModal, { type ExportParams } from "../../components/ExportReportModal";
@@ -86,11 +89,11 @@ const ISSUE_TYPES = ["Electrical", "Mechanical", "Plumbing", "Furniture", "HVAC"
 
 export type RepairLogModulePage = "team-active" | "my-work" | "history";
 
-const MODULE_PAGE_LABELS: Record<RepairLogModulePage, string> = {
-  "team-active": "Team Active Logs",
-  "my-work": "My Work",
-  history: "History",
-};
+const MODULE_TABS: Array<{ id: RepairLogModulePage; label: string; icon: typeof Wrench; subtitle: string; emptyText: string }> = [
+  { id: "team-active", label: "Team Active Logs", icon: Wrench, subtitle: "Every open and in-progress repair across the department.", emptyText: "No active repair logs." },
+  { id: "my-work", label: "My Work", icon: User, subtitle: "Active repairs assigned to you or raised by you.", emptyText: "No active repairs assigned to you or raised by you." },
+  { id: "history", label: "History", icon: History, subtitle: "Resolved and closed repairs kept for reference.", emptyText: "No resolved or closed repair logs yet." },
+];
 
 const initialForm: FormState = {
   assetId: "",
@@ -326,18 +329,62 @@ export default function RepairLogsPage({
     [allDepartmentLogs]
   );
 
-  const tabs: Array<{ id: RepairLogModulePage; label: string }> = isManager
-    ? [
-        { id: "team-active", label: "Team Active Logs" },
-        { id: "my-work", label: "My Work" },
-        { id: "history", label: "History" },
-      ]
-    : [
-        { id: "my-work", label: "My Work" },
-        { id: "history", label: "History" },
-      ];
+  const tabs = MODULE_TABS.filter((tab) => isManager || tab.id !== "team-active");
+  const activeTabMeta = MODULE_TABS.find((tab) => tab.id === activeTab) || MODULE_TABS[0];
+  const statusOptions = activeTab === "history" ? ["Resolved", "Closed"] : ["Open", "In Progress"];
 
-  const activeTabLabel = MODULE_PAGE_LABELS[activeTab] || "Logs";
+  const share = (value: number) => (stats.total ? Math.round((value / stats.total) * 100) : 0);
+  const summaryCards: MetricCard[] = [
+    { label: "Total Logs", value: initialLoading ? "--" : stats.total, note: "All repair logs on file", icon: Wrench, tone: "slate" },
+    { label: "Open", value: initialLoading ? "--" : stats.open, note: "Waiting to be started", icon: AlertCircle, tone: "amber", progress: share(stats.open) },
+    { label: "In Progress", value: initialLoading ? "--" : stats.active, note: "Being worked on now", icon: Clock3, tone: "blue", progress: share(stats.active) },
+    { label: "Resolved / Closed", value: initialLoading ? "--" : stats.done, note: "Work finished", icon: CheckCircle2, tone: "emerald", progress: share(stats.done) },
+  ];
+
+  const columns: DataColumn<RepairLog>[] = [
+    {
+      key: "log",
+      header: "Log",
+      render: (log) => (
+        <>
+          <span className="text-[#2563EB]">{log.repairLogCode || log._id?.slice(-6).toUpperCase()}</span>
+          <p className="mt-0.5 text-[10px] text-slate-400">{log.requestedBy}</p>
+        </>
+      ),
+    },
+    {
+      key: "asset",
+      header: "Asset",
+      render: (log) => (
+        <>
+          <span className="text-slate-800">{log.assetName || "--"}</span>
+          <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400"><Building2 size={11} /> {log.assetCode || "--"}</p>
+        </>
+      ),
+    },
+    {
+      key: "issue",
+      header: "Issue",
+      render: (log) => (
+        <>
+          <span>{log.issueType}</span>
+          <p className="mt-0.5 max-w-[280px] truncate text-[10px] text-slate-400" title={log.issueDescription}>{log.issueDescription}</p>
+        </>
+      ),
+    },
+    {
+      key: "assigned",
+      header: "Assigned To",
+      render: (log) => (
+        <>
+          <span>{log.assignedTo || "Unassigned"}</span>
+          {log.sourceTicketCode ? <p className="mt-0.5 text-[10px] text-[#2563EB]">From ticket {log.sourceTicketCode}</p> : null}
+        </>
+      ),
+    },
+    { key: "created", header: "Created", render: (log) => formatDate(log.createdAt) },
+    { key: "status", header: "Status", className: "text-center", render: (log) => <StatusBadge status={log.status} /> },
+  ];
 
   function getStatusActions(log: RepairLog) {
     if (!log || log.status === "Closed") return [];
@@ -424,80 +471,41 @@ export default function RepairLogsPage({
     }
   }
 
-  if (initialLoading) {
-    return (
-      <div className="p-2 lg:p-2.5 animate-pulse">
-        <PageFrame>
-          <div className="flex flex-col gap-4">
-            <div className="h-7 w-48 bg-slate-100 rounded-xl" />
-            <div className="h-4 w-72 bg-slate-100 rounded-xl" />
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-24 bg-slate-100 rounded-[2rem]" />
-              ))}
-            </div>
-            <div className="rounded-2xl border border-slate-100 bg-white/80 overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100/60">
-                <div className="h-3 w-full bg-slate-100 rounded-lg" />
-              </div>
-              {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex gap-4 px-5 py-4 border-b border-slate-100/60">
-                  {[1, 2, 3, 4, 5, 6].map((j) => (
-                    <div key={j} className="h-3 flex-1 bg-slate-100 rounded-lg" />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
-        </PageFrame>
-      </div>
-    );
-  }
-
   return (
-    <div className="p-2 lg:p-2.5">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
+    <>
+      <PageShell>
+          <ModuleHeader
+            tourId="maintenance-repair-header"
+            icon={modulePage ? activeTabMeta.icon : Wrench}
+            title={modulePage ? activeTabMeta.label : "Repair Logs"}
+            subtitle={activeTabMeta.subtitle}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {canScopeUnits ? (
+                  <UnitScopeSelector tourId="maintenance-repair-page-unit-scope" value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                ) : null}
+                <ReportExportButton data-tour="maintenance-repair-export-btn" onClick={() => setShowExportModal(true)} />
+              </div>
+            }
+          />
+
           {error ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-bold text-red-700 flex items-center justify-between gap-4">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
               <span>{error}</span>
-              <button type="button" onClick={loadLogs} className="text-xs font-pmedium uppercase tracking-widest text-red-600 hover:text-red-700">
+              <button type="button" onClick={loadLogs} className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-[10px] text-red-600 hover:bg-red-50">
                 Retry
               </button>
             </div>
           ) : null}
 
-          {/* Header */}
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <h1 className="text-title font-pmedium text-primary uppercase">
-                {modulePage ? activeTabLabel : "Repair Logs"}
-              </h1>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">Maintenance Department &bull; Repair work orders</p>
-            </div>
-            <div className="flex items-center gap-2">
-              {canScopeUnits ? (
-                <div data-tour="maintenance-repair-unit-scope">
-                  <UnitScopeSelector
-                    value={unitScope}
-                    onChange={setUnitScope}
-                    allowAllUnits={false}
-                  />
-                </div>
-              ) : null}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
-          </div>
-
-          {/* Pill Tabs */}
           {!modulePage ? (
-            <div data-tour="maintenance-repair-tabs" data-active-tab={activeTab} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="maintenance-repair-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  onClick={() => { setActiveTab(tab.id); setStatusFilter("All"); }}
+                  className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
                     activeTab === tab.id
                       ? "bg-[#2563EB] text-white shadow-sm"
                       : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
@@ -509,143 +517,45 @@ export default function RepairLogsPage({
             </div>
           ) : null}
 
-          {/* Stat Cards */}
-          <div data-tour="maintenance-repair-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {[
-              { key: 'total', label: 'Total Logs', value: String(stats.total), icon: Wrench },
-              { key: 'open', label: 'Open', value: String(stats.open), icon: AlertCircle },
-              { key: 'active', label: 'In Progress', value: String(stats.active), icon: Clock3 },
-              { key: 'done', label: 'Resolved / Closed', value: String(stats.done), icon: CheckCircle2 },
-            ].map((card, idx) => {
-              const Icon = card.icon;
-              const borderColors = ['', 'border-l-4 border-l-amber-500', 'border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500'];
-              const iconClasses = ['bg-slate-50 text-slate-600', 'bg-amber-50 text-amber-600', 'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600'];
-              const labelColors = ['text-slate-400', 'text-amber-600', 'text-blue-600', 'text-emerald-600'];
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${labelColors[idx] || 'text-slate-400'} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid tourId="maintenance-repair-stats" cards={summaryCards} columns={4} />
 
-          {/* Data Panel */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            {/* Panel Header */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-center gap-4 bg-slate-50/50">
-              <div data-tour="maintenance-repair-status-filter" className="flex items-center gap-3">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-semibold text-slate-700 outline-none cursor-pointer"
-                >
-                  <option value="All">All Status</option>
-                  <option value="Open">Open</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Resolved">Resolved</option>
-                  <option value="Closed">Closed</option>
-                </select>
-              </div>
-              <div data-tour="maintenance-repair-search-create" className="flex items-center gap-3 w-full xl:w-auto">
-
-                <div className="relative flex-1 xl:w-60">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
-                  <input
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={`Search ${activeTabLabel.toLowerCase()}...`}
-                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                  />
-                </div>
-                <button
-                  onClick={openFormModal}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 whitespace-nowrap"
-                >
-                  <Plus size={14} />
-                  Log Repair
-                </button>
-              </div>
-            </div>
-
-            {/* Table */}
-            <div data-tour="maintenance-repair-table" className="overflow-x-auto">
-              <table className="w-full table-auto text-left">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-3 py-4 whitespace-nowrap">Log</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Asset</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Issue</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Assigned</th>
-                    <th className="px-3 py-4 whitespace-nowrap text-center">Status</th>
-                    <th className="px-3 py-4 whitespace-nowrap text-center">View</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {visibleLogs.map((log) => (
-                    <tr key={log._id || log.repairLogCode} className="transition hover:bg-cyan-50/30">
-                      <td className="px-3 py-4">
-                        <div className="font-mono text-[11px] font-pmedium uppercase tracking-widest text-cyan-700">
-                          {log.repairLogCode || log._id?.slice(-6).toUpperCase()}
-                        </div>
-                        <div className="mt-1 text-xs font-semibold text-slate-500">{log.requestedBy}</div>
-                      </td>
-                      <td className="px-3 py-4">
-                        <div className="font-bold text-slate-900">{log.assetName}</div>
-                        <div className="mt-1 flex items-center gap-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                          <Building2 size={12} />
-                          {log.assetCode}
-                        </div>
-                      </td>
-                      <td className="px-3 py-4">
-                        <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-700">
-                          {log.issueType}
-                        </div>
-                        <div className="mt-2 line-clamp-2 text-sm text-slate-600">{log.issueDescription}</div>
-                      </td>
-                      <td className="px-3 py-4">
-                        <div className="text-sm font-semibold text-slate-900">
-                          <span className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">To: </span>
-                          {log.assignedTo || "--"}
-                        </div>
-                        {log.sourceTicketCode ? (
-                          <div className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-cyan-700">
-                            From ticket {log.sourceTicketCode}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="px-3 py-4 text-center">
-                        <StatusBadge status={log.status} />
-                      </td>
-                      <td className="px-3 py-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedLog(log)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-700 transition hover:bg-slate-50"
-                        >
-                          View <ArrowRight size={12} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {visibleLogs.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-3 py-16 text-center text-sm font-semibold text-slate-400">
-                        No repair logs found in this view.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </PageFrame>
+          <DataTable
+            key={activeTab}
+            tableTourId="maintenance-repair-table"
+            searchTourId="maintenance-repair-search"
+            rowActionsTourId="maintenance-repair-row-actions"
+            columns={columns}
+            rows={visibleLogs}
+            rowKey={(log) => log._id || log.repairLogCode}
+            loading={initialLoading}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search code, asset, issue, or person..."
+            emptyText={searchQuery || statusFilter !== "All" ? "No repair logs match the current search and filter." : activeTabMeta.emptyText}
+            emptyIcon={activeTabMeta.icon}
+            filters={
+              <FilterSelect
+                data-tour="maintenance-repair-status-filter"
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="All">All Statuses</option>
+                {statusOptions.map((status) => <option key={status} value={status}>{status}</option>)}
+              </FilterSelect>
+            }
+            toolbarActions={
+              <button type="button" data-tour="maintenance-repair-add-btn" onClick={openFormModal} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95">
+                <Plus size={13} strokeWidth={3} /> Log repair
+              </button>
+            }
+            actions={(log) => (
+              <button type="button" onClick={() => setSelectedLog(log)} title="View repair log" aria-label={`View repair log ${log.repairLogCode || ""}`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          />
+      </PageShell>
 
       <AnimatePresence>
         {selectedLog && (
@@ -942,6 +852,6 @@ export default function RepairLogsPage({
         defaultDataWindow="Monthly"
         onExport={handleExportReport}
       />
-    </div>
+    </>
   );
 }

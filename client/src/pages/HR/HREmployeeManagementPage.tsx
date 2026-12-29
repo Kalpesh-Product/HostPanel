@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import {
-  Users, Search, UserPlus, Shield, Mail, Phone, Building, Briefcase,
+  Users, UserPlus, Shield, Mail, Phone, Building, Briefcase,
   CheckCircle2, Key, Lock, X, Power, MailOpen, Calendar, FileText,
-  FileSpreadsheet, UploadCloud, Download, Plus, Filter, AlertCircle,
+  FileSpreadsheet, UploadCloud, Download, Plus, AlertCircle,
   Eye, Edit3, Clock, UserCheck, UserX, Loader2, ChevronDown, ArrowLeft,
   ChevronRight, AlertTriangle, XCircle, Camera, Save, Ban,
   Settings, Send,
@@ -14,7 +14,11 @@ import MonthWiseBirthdaysTab from "./MonthWiseBirthdaysTab";
 import CompanyDocumentTab from "./CompanyDocumentTab";
 import EmployeeBankAccountFields, { type BankVerificationState } from "./EmployeeBankAccountFields";
 import { toast } from "sonner";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import BulkUploadModal from "@/components/BulkUploadModal";
 import { HREmployeeManagementSkeleton } from "@/components/ui/Skeleton";
 import { canAccessEmployeeModule, getStoredUser, normalizeUserRole } from "@/lib/auth-session";
@@ -108,10 +112,6 @@ interface JobTitleOption {
 interface BulkImportSummary {
   processedRows: number; createdCount: number; skippedCount: number;
   fileName: string; issues: string[];
-}
-
-interface EmployeeSummaryCard {
-  label: string; value: number; icon: React.ComponentType<{ size?: number }>; toneClass: string; accentClass: string; labelClass: string;
 }
 
 interface RequiredField { field: string; notes: string; }
@@ -1208,21 +1208,25 @@ export default function HREmployeeManagementPage({
 
   const modulePageHeader = {
     employees: {
+      icon: Users,
       title: "Employee Management",
       description:
         "Onboard employees, maintain workforce records, and manage access.",
     },
     sop: {
+      icon: FileText,
       title: "Company SOP",
       description:
         "Publish and maintain company-wide standard operating procedures.",
     },
     policies: {
+      icon: Shield,
       title: "Company Policies",
       description:
         "Maintain active and archived policies for the entire workforce.",
     },
     birthdays: {
+      icon: Calendar,
       title: "Month-wise Birthdays",
       description:
         "Review employee birthdays and upcoming celebrations by month.",
@@ -2340,15 +2344,17 @@ export default function HREmployeeManagementPage({
     }
   };
 
-  const employeeSummaryCards: EmployeeSummaryCard[] = useMemo(() => {
+  const employeeSummaryCards: MetricCard[] = useMemo(() => {
     const activeCount = visibleEmployees.filter((e) => e.statusKey === "active").length;
     const pendingCount = visibleEmployees.filter((e) => ["pending", "invite_sent", "registered"].includes(e.statusKey)).length;
     const inactiveCount = visibleEmployees.filter((e) => ["inactive", "terminated"].includes(e.statusKey)).length;
+    const total = visibleEmployees.length;
+    const share = (value: number) => (total ? Math.round((value / total) * 100) : 0);
     return [
-      { label: "Total Employees", value: visibleEmployees.length, icon: Users, toneClass: "bg-slate-50 text-slate-600", accentClass: "", labelClass: "text-slate-400" },
-      { label: "Active", value: activeCount, icon: CheckCircle2, toneClass: "bg-emerald-50 text-emerald-600", accentClass: "border-l-4 border-l-emerald-500", labelClass: "text-emerald-600" },
-      { label: "Pending", value: pendingCount, icon: Clock, toneClass: "bg-amber-50 text-amber-600", accentClass: "border-l-4 border-l-amber-500", labelClass: "text-amber-600" },
-      { label: "Inactive", value: inactiveCount, icon: Power, toneClass: "bg-rose-50 text-rose-600", accentClass: "border-l-4 border-l-rose-500", labelClass: "text-rose-600" },
+      { label: "Total Employees", value: total, note: "In the current list", icon: Users, tone: "blue", progress: total ? 100 : 0 },
+      { label: "Active", value: activeCount, note: "Joined the workspace", icon: CheckCircle2, tone: "emerald", badge: `${share(activeCount)}%`, progress: share(activeCount) },
+      { label: "Pending", value: pendingCount, note: "Invite or access pending", icon: Clock, tone: "amber", badge: pendingCount ? "Waiting" : "Clear", progress: share(pendingCount) },
+      { label: "Inactive", value: inactiveCount, note: "Disabled or terminated", icon: Power, tone: "rose", progress: share(inactiveCount) },
     ];
   }, [visibleEmployees]);
 
@@ -2545,58 +2551,191 @@ export default function HREmployeeManagementPage({
     return buildEmployeeReportRows(viewingEmployee as unknown as Record<string, unknown>, shiftLabel);
   }, [viewingEmployee, attendanceShifts]);
 
+  const renderEmployeeAccess = (emp: Employee) => {
+    const statusKey = emp.statusKey;
+
+    if (statusKey === "invite_sent") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider text-orange-600 bg-orange-50">
+          <Clock size={12} /> Access Pending
+        </span>
+      );
+    }
+
+    if (statusKey === "registered") {
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <label className="inline-flex items-center gap-2 cursor-not-allowed select-none">
+            <input type="checkbox" checked={true} disabled={true} className="sr-only peer" />
+            <span className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors bg-blue-500 opacity-60">
+              <span className="absolute left-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow translate-x-5" />
+            </span>
+          </label>
+          <span className="text-[10px] font-pmedium text-blue-600">Access Pending</span>
+        </div>
+      );
+    }
+
+    const currentUserId = String(currentUser?.id || currentUser?._id || "").trim();
+    const currentUserEmail = String(currentUser?.email || "").trim().toLowerCase();
+    const isCurrentLoggedInEmployee =
+      Boolean(currentUserId && String(emp.userId || "").trim() === currentUserId) ||
+      Boolean(currentUserEmail && String(emp.email || "").trim().toLowerCase() === currentUserEmail);
+    const accessTargetId = String(emp.linkedWorkspaceMemberId || "").trim();
+
+    if (!accessTargetId && !isCurrentLoggedInEmployee) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider text-slate-500 bg-slate-50">
+          <Lock size={12} /> Not Linked
+        </span>
+      );
+    }
+
+    if (statusKey === "pending") {
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <label className="inline-flex items-center gap-2 cursor-not-allowed select-none">
+            <input type="checkbox" checked={false} disabled={true} className="sr-only peer" />
+            <span className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors bg-amber-400 opacity-60">
+              <span className="absolute left-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow translate-x-0" />
+            </span>
+          </label>
+          <span className="text-[10px] font-pmedium text-amber-600">Access Pending</span>
+        </div>
+      );
+    }
+
+    const isSelfLocked = isCurrentLoggedInEmployee;
+    const isOrgActive = statusKey === "active" || statusKey === "probation";
+    const hasModules = Array.isArray(emp.permissions?.modules) && emp.permissions.modules.length > 0;
+    const storedAccessEnabled = isOrgActive ? (hasModules || true) : false;
+    const isAccessEnabled = accessToggleOverrides[emp.id] ?? storedAccessEnabled;
+    const isAccessSaving = accessTogglePendingEmployeeId === emp.id;
+
+    const isToggleLocked = isSelfLocked;
+    const trackClass = isSelfLocked
+      ? "bg-slate-300"
+      : isAccessEnabled
+        ? "bg-emerald-500"
+        : "bg-rose-500";
+    let labelText = isSelfLocked ? "Self Protected" : isAccessEnabled ? "Access On" : "Access Off";
+    let labelColor = isSelfLocked ? "text-slate-500" : isAccessEnabled ? "text-emerald-600" : "text-rose-600";
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <label className={`inline-flex items-center gap-2 ${isToggleLocked || isAccessSaving ? "cursor-not-allowed" : "cursor-pointer"} select-none`}>
+          <input
+            type="checkbox"
+            checked={isAccessEnabled}
+            disabled={isToggleLocked || isAccessSaving}
+            onChange={async (e) => {
+              const nextEnabled = e.target.checked;
+              setAccessToggleOverrides((prev) => ({ ...prev, [emp.id]: nextEnabled }));
+              setAccessTogglePendingEmployeeId(emp.id);
+              const ok = await updateEmployeeAccessState(emp, nextEnabled);
+              if (ok) {
+                toast.success(nextEnabled ? "Access enabled" : "Access disabled");
+              } else {
+                setAccessToggleOverrides((prev) => ({ ...prev, [emp.id]: !nextEnabled }));
+              }
+              await loadEmployees({ silent: true });
+              setAccessTogglePendingEmployeeId("");
+            }}
+            className="sr-only peer"
+          />
+          <span className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${trackClass} ${isAccessSaving ? "opacity-80" : ""}`}>
+            <span className={`absolute left-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-transform ${isAccessEnabled ? "translate-x-5" : "translate-x-0"}`}>
+              {isAccessSaving ? <Loader2 size={10} className="animate-spin text-slate-400" /> : null}
+            </span>
+          </span>
+        </label>
+        <span className={`text-[10px] font-pmedium ${labelColor}`}>{labelText}</span>
+      </div>
+    );
+  };
+
+  const employeeColumns: DataColumn<Employee>[] = [
+    { key: "id", header: "Employee ID", render: (emp) => <span className="text-slate-800">{emp.employeeId || emp.employeeNumber || emp.id}</span> },
+    {
+      key: "employee",
+      header: "Employee",
+      render: (emp) => (
+        <>
+          <div className="flex items-center gap-2 text-slate-800">
+            <UserCheck size={14} className="text-slate-400" />
+            {emp.name}
+          </div>
+          {emp.email ? <p className="mt-0.5 text-[10px] text-slate-400">{emp.email}</p> : null}
+        </>
+      ),
+    },
+    {
+      key: "role",
+      header: "Role",
+      render: (emp) => (
+        <span className={`inline-flex w-fit rounded px-2 py-0.5 text-[9px] uppercase tracking-wider ${
+          emp.role === "Founder" || emp.role === "Super Admin" || emp.role === "Admin"
+            ? "bg-purple-100 text-purple-700"
+            : emp.role === "Manager"
+              ? "bg-blue-100 text-blue-600"
+              : "bg-slate-100 text-slate-500"
+        }`}>{emp.role}</span>
+      ),
+    },
+    { key: "department", header: "Department", render: (emp) => emp.department },
+    { key: "status", header: "Status", className: "text-center", render: (emp) => getStatusBadge(emp.statusKey || emp.status) },
+    { key: "access", header: "Access", render: (emp) => <div data-tour="hr-emp-row-access">{renderEmployeeAccess(emp)}</div> },
+  ];
+
+  const transferredColumns: DataColumn<(typeof visibleTransferredEmployees)[number]>[] = [
+    { key: "name", header: "Name", render: (emp) => <span className="text-slate-800">{emp.name}</span> },
+    { key: "email", header: "Email", render: (emp) => emp.email },
+    { key: "from", header: "From", render: (emp) => emp.transferredFromWorkspaceName || "-" },
+    { key: "to", header: "To", render: (emp) => emp.transferredToWorkspaceName || "-" },
+    { key: "date", header: "Transferred", render: (emp) => formatTransferredDate(emp.transferredAt) },
+    { key: "status", header: "Status", render: (emp) => getStatusBadge(emp.statusKey) },
+  ];
+
   /* --------------------- Render --------------------- */
 
   if (isLoading) return <HREmployeeManagementSkeleton />;
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div
-          className="flex flex-col gap-4"
-          data-active-tab={activeCompanyTab}
-        >
-
-          {/* --- HEADER --- */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {modulePage ? modulePageHeader.title : "Company Management"}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {modulePage
-                  ? modulePageHeader.description
-                  : "Manage employees, company SOPs, policies and month-wise birthday lists."}
-              </p>
-            </div>
-            {activeCompanyTab === "employees" ? (
-              <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={handleBulkUploadClick}
-                className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
-                title="Bulk Upload"
-              >
-                <UploadCloud size={16} className="text-blue-500" />
-                <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 translate-y-full text-[8px] font-pmedium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity bg-[#2563EB] text-white px-1.5 py-0.5 rounded">BULK UPLOAD</span>
-              </button>
-              {isFounder ? (
-                <div data-tour="hr-company-management-page-unit-scope">
+    <>
+      <PageShell>
+        <div data-active-tab={activeCompanyTab} className="contents">
+          <ModuleHeader
+            tourId="hr-emp-header"
+            icon={modulePage ? modulePageHeader.icon : Users}
+            title={modulePage ? modulePageHeader.title : "Company Management"}
+            subtitle={modulePage
+              ? modulePageHeader.description
+              : "Manage employees, company SOPs, policies and month-wise birthday lists."}
+            actions={activeCompanyTab === "employees" ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {isFounder ? (
                   <UnitScopeSelector
+                    tourId="hr-company-management-page-unit-scope"
                     value={unitScope}
                     onChange={setUnitScope}
                     allowAllUnits={false}
                   />
-                </div>
-              ) : null}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
+                ) : null}
+                <button
+                  type="button"
+                  data-tour="hr-emp-bulk-upload"
+                  onClick={handleBulkUploadClick}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-600 shadow-sm transition hover:border-blue-300 hover:text-[#2563EB]"
+                >
+                  <UploadCloud size={15} className="text-blue-500" /> Bulk upload
+                </button>
+                <ReportExportButton data-tour="hr-emp-export-btn" onClick={() => setShowExportModal(true)} />
               </div>
             ) : null}
-          </div>
+          />
 
           {/* --- COMPANY MANAGEMENT TABS --- */}
           {!modulePage ? (
-          <div data-tour="hr-emp-tabs" data-active-tab={activeCompanyTab} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          <div data-tour="hr-emp-tabs" data-active-tab={activeCompanyTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             {companyTabList.map((tab) => (
               <button
                 key={tab.key}
@@ -2618,31 +2757,13 @@ export default function HREmployeeManagementPage({
             <>
           {/* --- ERROR BANNER --- */}
           {errorMessage && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-xs font-bold text-rose-700 flex items-center gap-2">
-              <AlertCircle size={14} /> {errorMessage}
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+              {errorMessage}
             </div>
           )}
 
           {/* --- STAT CARDS --- */}
-          <div data-tour="hr-emp-summary" className="mb-3 grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
-            {employeeSummaryCards.map((card) => {
-              const CardIcon = card.icon;
-              return (
-                <div
-                  key={card.label}
-                  className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.accentClass}`}
-                >
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.labelClass}`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.toneClass} shrink-0`}>
-                    <CardIcon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid tourId="hr-emp-summary" cards={employeeSummaryCards} />
 
           {/* --- BACK ARROW (when inside create employee) --- */}
           {showAddForm && (
@@ -3033,328 +3154,121 @@ export default function HREmployeeManagementPage({
           {/* --- EMPLOYEE TABLE (hidden when add form is open) --- */}
           {!showAddForm && (
             <>
-              {/* --- Data Panel --- */}
-              <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-                {/* Header: status sub-tabs + filters + search + add button, all in one line */}
-                <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex items-center gap-3 bg-slate-50/50 overflow-x-auto">
-                  {/* Status Sub-Tabs (Pill Filters) */}
-                  <div data-tour="hr-emp-status-filters" className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      onClick={() => setStatusFilter("all")}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-all ${
-                        statusFilter === "all"
-                          ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                          : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                      }`}
+              <DataTable
+                tableTourId="hr-emp-table"
+                searchTourId="hr-emp-search"
+                rowActionsTourId="hr-emp-row-actions"
+                columns={employeeColumns}
+                rows={visibleEmployees}
+                rowKey={(emp) => emp.id}
+                searchValue={searchQuery}
+                onSearchChange={setSearchQuery}
+                searchPlaceholder="Search by name or email..."
+                emptyText="No employees found."
+                emptyIcon={Users}
+                filters={
+                  <>
+                    <FilterSelect
+                      data-tour="hr-emp-status-filters"
+                      aria-label="Filter by status"
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
                     >
-                      All
-                    </button>
-                    {statusFilterOptions.filter((o) => o.key !== "probation" && o.key !== "terminated").map((opt) => (
-                      <button
-                        key={opt.key}
-                        onClick={() => setStatusFilter(opt.key)}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-all ${
-                          statusFilter === opt.key
-                            ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                            : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Spacer */}
-                  <div className="flex-1 shrink-0" />
-
-                  {/* Department filter */}
-                  <div className="relative shrink-0">
-                    <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]" size={13} />
-                    <select
+                      <option value="all">All Statuses</option>
+                      {statusFilterOptions.filter((o) => o.key !== "probation" && o.key !== "terminated").map((opt) => (
+                        <option key={opt.key} value={opt.key}>{opt.label}</option>
+                      ))}
+                    </FilterSelect>
+                    <FilterSelect
                       data-tour="hr-emp-department-filter"
+                      aria-label="Filter by department"
                       value={deptFilter}
-                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setDeptFilter(e.target.value)}
-                      className="pl-9 pr-8 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[120px]"
+                      onChange={(e) => setDeptFilter(e.target.value)}
                     >
                       <option>All Departments</option>
                       {availableDepartments.map((department) => (
                         <option key={department} value={department}>{department}</option>
                       ))}
-                    </select>
-                    <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none" size={13} />
-                  </div>
-
-                  {/* Role filter */}
-                  <div className="relative shrink-0">
-                    <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]" size={13} />
-                    <select
+                    </FilterSelect>
+                    <FilterSelect
                       data-tour="hr-emp-role-filter"
+                      aria-label="Filter by role"
                       value={roleFilter}
-                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setRoleFilter(e.target.value)}
-                      className="pl-9 pr-8 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer appearance-none shadow-sm min-w-[120px]"
+                      onChange={(e) => setRoleFilter(e.target.value)}
                     >
                       <option>All Roles</option>
                       {roleFilterOptions.map((role) => (
                         <option key={role} value={role}>{role}</option>
                       ))}
-                    </select>
-                    <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#2563EB] pointer-events-none" size={13} />
-                  </div>
-
-                  {/* Search (compact width) */}
-                  <div className="relative w-44 sm:w-52 shrink-0">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                    <input
-                      data-tour="hr-emp-search"
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-                      placeholder="Search by name or email..."
-                      className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-semibold text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  {/* Add Employee button */}
+                    </FilterSelect>
+                  </>
+                }
+                toolbarActions={
                   <button
+                    type="button"
                     data-tour="hr-emp-add-btn"
                     onClick={() => { setIsAddModalOpen(true); resetAddForm(); }}
-                    className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
                   >
-                    <UserPlus size={13} strokeWidth={2.5} /> ADD EMPLOYEE
+                    <UserPlus size={13} strokeWidth={2.5} /> Add employee
                   </button>
-                </div>
-
-                {/* Table */}
-                <div className="overflow-x-auto">
-                  <table data-tour="hr-emp-table" className="w-full border-collapse">
-                    <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                      <tr>
-                        <th className="px-5 py-4 text-left">Employee ID</th>
-                        <th className="px-5 py-4 text-left">Employee</th>
-                        <th className="px-5 py-4 text-left">Role</th>
-                        <th className="px-5 py-4 text-left">Department</th>
-                        <th className="px-5 py-4 text-center">Status</th>
-                        <th className="px-5 py-4 text-right">Actions</th>
-                        <th className="px-5 py-4 text-left">Access</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {visibleEmployees.length === 0 ? (
-                        <tr>
-                          <td colSpan={7} className="text-center py-20 text-slate-400 font-semibold">
-                            No employees found.
-                          </td>
-                        </tr>
-                      ) : (
-                        visibleEmployees.map((emp) => {
-                          const isTenantEmployee = emp.source === "tenant-company";
-                          const isFounderEmployee = normalizeUserRole(emp?.rawRole || emp?.role) === "owner" || String(emp?.role || "").trim() === "Founder";
-                          const isEditAccessLocked = isTenantEmployee || ["inactive", "terminated"].includes(emp.statusKey);
-                          const isAccessActionLocked = isTenantEmployee || isFounderEmployee || !canOpenEmployeeAccessPanelByRole || !hasEmployeeManagementModuleAccess;
-
-                          return (
-                            <tr key={emp.id} className="hover:bg-slate-50/50 transition-colors group">
-                              <td className="px-5 py-4">
-                                <span className="font-bold text-slate-800 text-[12px]">{emp.employeeId || emp.employeeNumber || emp.id}</span>
-                              </td>
-                              <td className="px-5 py-4">
-                                <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                                  <UserCheck size={14} className="text-slate-400" />
-                                  <span className="text-[12px] text-slate-800">{emp.name}</span>
-                                </div>
-                                {emp.email ? <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{emp.email}</p> : null}
-                              </td>
-                              <td className="px-5 py-4">
-                                <span className={`inline-flex w-fit px-2 py-0.5 rounded text-[9px] font-pmedium uppercase tracking-wider ${
-                                  emp.role === "Founder" || emp.role === "Super Admin" || emp.role === "Admin"
-                                    ? "bg-purple-100 text-purple-700"
-                                    : emp.role === "Manager"
-                                      ? "bg-blue-100 text-blue-600"
-                                      : "bg-slate-100 text-slate-500"
-                                }`}>{emp.role}</span>
-                              </td>
-                              <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{emp.department}</td>
-                              <td className="px-5 py-4 text-center">{getStatusBadge(emp.statusKey || emp.status)}</td>
-                              <td className="px-5 py-4 text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  <button
-                                    onClick={() => { setIsEditModalOpen(false); setManagingAccessFor(null); setViewingEmployee(emp); setViewTab("personal"); }}
-                                    className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                                    title="View"
-                                  >
-                                    <Eye size={14} strokeWidth={2.5} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleOpenEditEmployee(emp)}
-                                    disabled={isEditAccessLocked}
-                                    className={`p-1.5 rounded-lg transition-all ${
-                                      isEditAccessLocked
-                                        ? "bg-slate-50 text-slate-300 cursor-not-allowed"
-                                        : "bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700"
-                                    }`}
-                                    title="Edit"
-                                  >
-                                    <Edit3 size={14} strokeWidth={2.5} />
-                                  </button>
-                                  {!isTenantEmployee && ["pending", "invite_sent"].includes(emp.statusKey) && emp.email && (
-                                    <button data-readonly-write
-                                      onClick={() => handleResendInvite(emp)}
-                                      disabled={resendingInviteId === emp.id}
-                                      className="p-1.5 bg-slate-100 text-slate-600 hover:bg-orange-100 hover:text-orange-700 rounded-lg transition-all disabled:opacity-50"
-                                      title={emp.statusKey === "invite_sent" ? "Resend Invite" : "Send Invite"}
-                                    >
-                                      {resendingInviteId === emp.id ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} strokeWidth={2.5} />}
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="px-5 py-4">
-                                {(() => {
-                                  const statusKey = emp.statusKey;
-
-                                  if (statusKey === "invite_sent") {
-                                    return (
-                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider text-orange-600 bg-orange-50">
-                                        <Clock size={12} /> Access Pending
-                                      </span>
-                                    );
-                                  }
-
-                                  if (statusKey === "registered") {
-                                    return (
-                                      <div className="flex flex-col items-start gap-1">
-                                        <label className="inline-flex items-center gap-2 cursor-not-allowed select-none">
-                                          <input type="checkbox" checked={true} disabled={true} className="sr-only peer" />
-                                          <span className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors bg-blue-500 opacity-60">
-                                            <span className="absolute left-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow translate-x-5" />
-                                          </span>
-                                        </label>
-                                        <span className="text-[10px] font-pmedium text-blue-600">Access Pending</span>
-                                      </div>
-                                    );
-                                  }
-
-                                  const currentUserId = String(currentUser?.id || currentUser?._id || "").trim();
-                                  const currentUserEmail = String(currentUser?.email || "").trim().toLowerCase();
-                                  const isCurrentLoggedInEmployee =
-                                    Boolean(currentUserId && String(emp.userId || "").trim() === currentUserId) ||
-                                    Boolean(currentUserEmail && String(emp.email || "").trim().toLowerCase() === currentUserEmail);
-                                  const accessTargetId = String(emp.linkedWorkspaceMemberId || "").trim();
-
-                                  if (!accessTargetId && !isCurrentLoggedInEmployee) {
-                                    return (
-                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider text-slate-500 bg-slate-50">
-                                        <Lock size={12} /> Not Linked
-                                      </span>
-                                    );
-                                  }
-
-                                  if (statusKey === "pending") {
-                                    return (
-                                      <div className="flex flex-col items-start gap-1">
-                                        <label className="inline-flex items-center gap-2 cursor-not-allowed select-none">
-                                          <input type="checkbox" checked={false} disabled={true} className="sr-only peer" />
-                                          <span className="relative inline-flex h-6 w-11 items-center rounded-full transition-colors bg-amber-400 opacity-60">
-                                            <span className="absolute left-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow translate-x-0" />
-                                          </span>
-                                        </label>
-                                        <span className="text-[10px] font-pmedium text-amber-600">Access Pending</span>
-                                      </div>
-                                    );
-                                  }
-
-                                  const isSelfLocked = isCurrentLoggedInEmployee;
-                                  const isOrgActive = statusKey === "active" || statusKey === "probation";
-                                  const hasModules = Array.isArray(emp.permissions?.modules) && emp.permissions.modules.length > 0;
-                                  const storedAccessEnabled = isOrgActive ? (hasModules || true) : false;
-                                  const isAccessEnabled = accessToggleOverrides[emp.id] ?? storedAccessEnabled;
-                                  const isAccessSaving = accessTogglePendingEmployeeId === emp.id;
-
-                                  const isToggleLocked = isSelfLocked;
-                                  const trackClass = isSelfLocked
-                                    ? "bg-slate-300"
-                                    : isAccessEnabled
-                                      ? "bg-emerald-500"
-                                      : "bg-rose-500";
-                                  let labelText = isSelfLocked ? "Self Protected" : isAccessEnabled ? "Access On" : "Access Off";
-                                  let labelColor = isSelfLocked ? "text-slate-500" : isAccessEnabled ? "text-emerald-600" : "text-rose-600";
-                                  return (
-                                    <div className="flex flex-col items-start gap-1">
-                                      <label className={`inline-flex items-center gap-2 ${isToggleLocked || isAccessSaving ? "cursor-not-allowed" : "cursor-pointer"} select-none`}>
-                                        <input
-                                          type="checkbox"
-                                          checked={isAccessEnabled}
-                                          disabled={isToggleLocked || isAccessSaving}
-                                          onChange={async (e) => {
-                                            const nextEnabled = e.target.checked;
-                                            setAccessToggleOverrides((prev) => ({ ...prev, [emp.id]: nextEnabled }));
-                                            setAccessTogglePendingEmployeeId(emp.id);
-                                            const ok = await updateEmployeeAccessState(emp, nextEnabled);
-                                            if (ok) {
-                                              toast.success(nextEnabled ? "Access enabled" : "Access disabled");
-                                            } else {
-                                              setAccessToggleOverrides((prev) => ({ ...prev, [emp.id]: !nextEnabled }));
-                                            }
-                                            await loadEmployees({ silent: true });
-                                            setAccessTogglePendingEmployeeId("");
-                                          }}
-                                          className="sr-only peer"
-                                        />
-                                        <span className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${trackClass} ${isAccessSaving ? "opacity-80" : ""}`}>
-                                          <span className={`absolute left-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-transform ${isAccessEnabled ? "translate-x-5" : "translate-x-0"}`}>
-                                            {isAccessSaving ? <Loader2 size={10} className="animate-spin text-slate-400" /> : null}
-                                          </span>
-                                        </span>
-                                      </label>
-                                      <span className={`text-[10px] font-pmedium ${labelColor}`}>{labelText}</span>
-                                    </div>
-                                  );
-                                })()}
-                              </td>
-                            </tr>
-                          );
-                        })
+                }
+                actions={(emp) => {
+                  const isTenantEmployee = emp.source === "tenant-company";
+                  const isEditAccessLocked = isTenantEmployee || ["inactive", "terminated"].includes(emp.statusKey);
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => { setIsEditModalOpen(false); setManagingAccessFor(null); setViewingEmployee(emp); setViewTab("personal"); }}
+                        className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+                        title="View"
+                      >
+                        <Eye size={14} strokeWidth={2.5} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditEmployee(emp)}
+                        disabled={isEditAccessLocked}
+                        className={`rounded-lg p-1.5 transition-all ${
+                          isEditAccessLocked
+                            ? "cursor-not-allowed bg-slate-50 text-slate-300"
+                            : "bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700"
+                        }`}
+                        title="Edit"
+                      >
+                        <Edit3 size={14} strokeWidth={2.5} />
+                      </button>
+                      {!isTenantEmployee && ["pending", "invite_sent"].includes(emp.statusKey) && emp.email && (
+                        <button
+                          type="button"
+                          data-readonly-write
+                          onClick={() => handleResendInvite(emp)}
+                          disabled={resendingInviteId === emp.id}
+                          className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-orange-100 hover:text-orange-700 disabled:opacity-50"
+                          title={emp.statusKey === "invite_sent" ? "Resend Invite" : "Send Invite"}
+                        >
+                          {resendingInviteId === emp.id ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} strokeWidth={2.5} />}
+                        </button>
                       )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                    </>
+                  );
+                }}
+              />
 
               {/* --- Transferred Employees Table --- */}
               {visibleTransferredEmployees.length > 0 && (
-                <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
-                  <div className="px-5 py-4 border-b border-slate-100/60 bg-slate-50/50">
-                    <h3 className="text-[11px] font-pmedium text-slate-500 uppercase tracking-widest flex items-center gap-2">
-                      <Building size={14} /> Transferred Employees ({visibleTransferredEmployees.length})
-                    </h3>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse">
-                      <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                        <tr>
-                          <th className="px-5 py-4 text-left">Name</th>
-                          <th className="px-5 py-4 text-left">Email</th>
-                          <th className="px-5 py-4 text-left">From</th>
-                          <th className="px-5 py-4 text-left">To</th>
-                          <th className="px-5 py-4 text-left">Transferred</th>
-                          <th className="px-5 py-4 text-left">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100/60">
-                        {visibleTransferredEmployees.map((emp) => (
-                          <tr key={emp.id} className="hover:bg-slate-50/50 transition-colors">
-                            <td className="px-5 py-4 font-semibold text-slate-800 text-[12px]">{emp.name}</td>
-                            <td className="px-5 py-4 text-[11px] font-medium text-slate-500">{emp.email}</td>
-                            <td className="px-5 py-4 text-[11px] text-slate-600">{emp.transferredFromWorkspaceName || "-"}</td>
-                            <td className="px-5 py-4 text-[11px] text-slate-600">{emp.transferredToWorkspaceName || "-"}</td>
-                            <td className="px-5 py-4 text-[10px] font-medium text-slate-400">{formatTransferredDate(emp.transferredAt)}</td>
-                            <td className="px-5 py-4">{getStatusBadge(emp.statusKey)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                <section data-tour="hr-emp-transferred" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+                  <h3 className="flex items-center gap-2 border-b border-slate-100 px-5 py-4 text-[11px] font-pmedium uppercase tracking-widest text-slate-500">
+                    <Building size={14} /> Transferred Employees ({visibleTransferredEmployees.length})
+                  </h3>
+                  <DataTable
+                    compact
+                    columns={transferredColumns}
+                    rows={visibleTransferredEmployees}
+                    rowKey={(emp) => emp.id}
+                  />
+                </section>
               )}
             </>
           )}
@@ -3384,7 +3298,7 @@ export default function HREmployeeManagementPage({
           )}
 
         </div>
-      </PageFrame>
+      </PageShell>
 
       {/* -------------------------------------------------------
            MODALS (rendered via createPortal)
@@ -4411,6 +4325,6 @@ export default function HREmployeeManagementPage({
         defaultDataWindow="Annual"
         onExport={handleExportEmployees}
       />
-    </div>
+    </>
   );
 }

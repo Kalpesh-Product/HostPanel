@@ -3,7 +3,7 @@ import { Controller, useFieldArray, useWatch } from "react-hook-form";
 import UploadMultipleFilesInput from "../../../../components/UploadMultipleFilesInput";
 import EnabledSwitch from "../../../../components/ui/EnabledSwitch";
 import WebsiteFormField from "../../../../components/WebsiteFormField";
-import ItemExtraFields, { OfferingDescription } from "./ItemExtraFields";
+import ItemExtraFields, { registerCount, OfferingDescription } from "./ItemExtraFields";
 import BookableResourceSelect from "./BookableResourceSelect";
 
 // Website-lead bookings get finalized against a real Resource record by
@@ -71,7 +71,8 @@ const DormsSection = ({ control, register, setValue }) => {
               <WebsiteFormField
                 label="Capacity"
                 type="number"
-                registration={register(`dorms.${index}.capacity`, { valueAsNumber: true })}
+                min={1}
+                registration={registerCount(register, `dorms.${index}.capacity`)}
               />
               <WebsiteFormField
                 label="Price"

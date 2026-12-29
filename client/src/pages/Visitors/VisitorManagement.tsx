@@ -5165,7 +5165,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                   />
                 </div>
                 {(activeTab === 'history' || activeTab === 'bookings' || activeTab === 'clients') ? (
-                  <ReportExportButton onClick={() => setShowExportModal(true)} />
+                  <ReportExportButton data-tour="visitors-export" onClick={() => setShowExportModal(true)} />
                 ) : null}
               </div>
             )
@@ -5173,7 +5173,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         />
 
         {isAllUnits ? (
-          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+          <div data-tour="visitors-all-units" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
             <AlertTriangle size={15} className="shrink-0" />
             All Units shows visitor records from every unit. Pick one unit to check visitors in or out, approve requests, or start a frontdesk action.
           </div>
@@ -5253,6 +5253,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           <DataTable<any>
             tableTourId="visitors-table"
             searchTourId="visitors-search"
+            rowActionsTourId="visitors-row-actions"
             rows={selectedDailyVisitors}
             rowKey={(vis) => String(vis.recordId || vis.id)}
             pageSize={15}
@@ -5419,6 +5420,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           <DataTable<any>
             tableTourId="visitors-table"
             searchTourId="visitors-search"
+            rowActionsTourId="visitors-row-actions"
             rows={selectedBookingList}
             rowKey={(bkg) => String(bkg.recordId || bkg.id)}
             pageSize={15}
@@ -5559,6 +5561,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           <DataTable<any>
             tableTourId="visitors-table"
             searchTourId="visitors-search"
+            rowActionsTourId="visitors-row-actions"
             rows={selectedClientRows}
             rowKey={(client) => String(client.id || client.recordId || client.clientCode)}
             pageSize={15}
@@ -5645,6 +5648,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
           <DataTable<any>
             tableTourId="visitors-table"
             searchTourId="visitors-search"
+            rowActionsTourId="visitors-row-actions"
             rows={displayedHistory}
             rowKey={(vis) => String(vis.id)}
             pageSize={15}

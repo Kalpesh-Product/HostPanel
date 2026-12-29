@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -9,7 +13,6 @@ import {
   Clock,
   Key,
   Package2,
-  Search,
   ShieldCheck,
   User,
   Users,
@@ -274,239 +277,130 @@ export default function SystemAccessManagementPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="w-full animate-pulse">
-        <div className="h-8 w-64 bg-slate-200 rounded-lg mb-2" />
-        <div className="h-4 w-96 bg-slate-100 rounded mb-6" />
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-28 bg-slate-100 rounded-3xl" />)}
-        </div>
-        <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden">
-          <div className="h-14 bg-slate-50 border-b border-slate-100" />
-          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-20 bg-slate-50/50 border-b border-slate-50" />)}
-        </div>
-      </div>
-    );
-  }
+  const share = (value: number) => (softwareAssets.length ? Math.round((value / softwareAssets.length) * 100) : 0);
+  const summaryCards: MetricCard[] = [
+    { label: "Software Assets", value: loading ? "--" : softwareAssets.length, note: "Assets in the Software category", icon: Package2, tone: "blue" },
+    { label: "Assigned", value: loading ? "--" : assignedCount, note: "Given to a team, role, or person", icon: CheckCircle2, tone: "emerald", progress: share(assignedCount) },
+    { label: "Expiring Soon", value: loading ? "--" : expiringSoonCount, note: "Within the next 30 days", icon: Clock, tone: "amber", progress: share(expiringSoonCount) },
+    { label: "Expired", value: loading ? "--" : expiredCount, note: "Past the expiry date", icon: AlertTriangle, tone: "rose", progress: share(expiredCount) },
+  ];
+
+  const columns: DataColumn<any>[] = [
+    {
+      key: "asset",
+      header: "Software Asset",
+      render: (asset) => (
+        <>
+          <span className="text-slate-800">{asset.name || asset.assetName || "--"}</span>
+          <p className="mt-0.5 text-[10px] text-slate-400">
+            {asset.assetCode || asset._id || asset.id || asset.recordId}
+            {asset.serialNumber ? ` · SN: ${asset.serialNumber}` : ""}
+          </p>
+        </>
+      ),
+    },
+    { key: "department", header: "Owning Dept", render: (asset) => formatTitle(asset.department) || "--" },
+    {
+      key: "assignment",
+      header: "Assignment",
+      render: (asset) => (
+        <>
+          {getAssignmentLabel(asset)}
+          <p className="mt-0.5 text-[10px] text-slate-400">
+            {asset.assignedToUserId ? "Employee" : asset.assignedToRole ? "Role" : asset.assignedToDepartment ? "Department" : "Unassigned"}
+          </p>
+        </>
+      ),
+    },
+    { key: "purchased", header: "Purchased", render: (asset) => asset.purchaseDate || "--" },
+    {
+      key: "expires",
+      header: "Expires",
+      render: (asset) => {
+        const days = getDaysUntil(asset.expiryDate || asset.warrantyExpiry);
+        return (
+          <>
+            <span className={`inline-flex w-max items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] ${getExpiryTone(getExpiryState(asset).tone)}`}>
+              <CalendarDays size={12} /> {asset.expiryDate || asset.warrantyExpiry || "No expiry"}
+            </span>
+            {days !== null ? (
+              <p className="mt-1 text-[10px] text-slate-400">{days < 0 ? `${Math.abs(days)} day(s) overdue` : `${days} day(s) left`}</p>
+            ) : null}
+          </>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: "Status",
+      className: "text-center",
+      render: (asset) => (
+        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] ${getStatusTone(asset.status)}`}>
+          <ShieldCheck size={12} /> {formatTitle(asset.status)}
+        </span>
+      ),
+    },
+  ];
 
   return (
-    <PageFrame>
-      <div className="flex flex-col gap-4">
+    <>
+      <PageShell>
+          <ModuleHeader
+            tourId="it-access-header"
+            icon={ShieldCheck}
+            title="System Access Management"
+            subtitle="Software access, who it is assigned to, and when it expires."
+          />
 
-        {/* ── Header ── */}
-        <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-          <div>
-            <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4" />
-              System Access Management
-            </h2>
-            <p className="text-xs font-pmedium text-slate-500 mt-1">
-              Software access, role gating, and expiry tracking
-            </p>
-          </div>
-        </div>
+          {error ? (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+              <span>{error}</span>
+            </div>
+          ) : null}
 
-        {error ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 flex items-center gap-2 text-sm font-bold text-red-700">
-            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-            {error}
-          </div>
-        ) : null}
+          <MetricCardGrid tourId="it-access-summary" cards={summaryCards} columns={4} />
 
-        {/* ── Stat Cards ── */}
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-3 shrink-0">
-          <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500">
-            <div className="min-w-0">
-              <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Software Assets</p>
-              <p className="text-lg font-black text-slate-900">{softwareAssets.length}</p>
-            </div>
-            <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0">
-              <Package2 size={16} />
-            </div>
-          </div>
-          <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-green-500">
-            <div className="min-w-0">
-              <p className="text-[10px] font-pmedium text-green-600 uppercase tracking-widest mb-1">Assigned</p>
-              <p className="text-lg font-black text-slate-900">{assignedCount}</p>
-            </div>
-            <div className="p-2 rounded-2xl bg-green-50 text-green-600 shrink-0">
-              <CheckCircle2 size={16} />
-            </div>
-          </div>
-          <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500">
-            <div className="min-w-0">
-              <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Expiring Soon</p>
-              <p className="text-lg font-black text-slate-900">{expiringSoonCount}</p>
-            </div>
-            <div className="p-2 rounded-2xl bg-amber-50 text-amber-600 shrink-0">
-              <Clock size={16} />
-            </div>
-          </div>
-          <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-rose-500">
-            <div className="min-w-0">
-              <p className="text-[10px] font-pmedium text-rose-600 uppercase tracking-widest mb-1">Expired</p>
-              <p className="text-lg font-black text-slate-900">{expiredCount}</p>
-            </div>
-            <div className="p-2 rounded-2xl bg-rose-50 text-rose-600 shrink-0">
-              <AlertTriangle size={16} />
-            </div>
-          </div>
-        </div>
-
-      {/* ── Data Panel ── */}
-      <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-
-        {/* Panel header */}
-        <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-center gap-4 bg-slate-50/50">
-          <div className="flex items-center gap-3 flex-wrap">
-            <select
-              className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-semibold text-slate-700 outline-none cursor-pointer"
-              value={departmentFilter}
-              onChange={(e) => setDepartmentFilter(e.target.value)}
-            >
-              {departmentOptions.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-            <select
-              className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-semibold text-slate-700 outline-none cursor-pointer"
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-            >
-              {roleOptions.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-            <select
-              className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-semibold text-slate-700 outline-none cursor-pointer"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option>All Status</option>
-              <option>Active</option>
-              <option>Maintenance</option>
-              <option>Decommissioned</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-3 w-full xl:w-auto">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input
-                type="text"
-                placeholder="Search software, owner, department..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => openModal()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 whitespace-nowrap"
-            >
-              <Key className="w-4 h-4" />
-              Provision Access
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto flex-1">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-              <tr>
-                <th className="px-5 py-4">Software Asset</th>
-                <th className="px-5 py-4">Owning Dept</th>
-                <th className="px-5 py-4">Assignment</th>
-                <th className="px-5 py-4">Purchased</th>
-                <th className="px-5 py-4">Expires</th>
-                <th className="px-5 py-4 text-center">Status</th>
-                <th className="px-5 py-4 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {displayedAssets.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-16 text-center">
-                    <div className="mx-auto max-w-md rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 py-10">
-                      <AlertTriangle size={34} className="mx-auto text-slate-300" />
-                      <h3 className="mt-4 text-lg font-black text-slate-900">No software assets found</h3>
-                      <p className="mt-2 text-sm font-bold text-slate-500">Try another department, role, or search term.</p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                displayedAssets.map((asset) => {
-                  const id = asset._id || asset.id || asset.recordId;
-                  const expiry = getExpiryState(asset);
-                  const daysUntilExpiry = getDaysUntil(asset.expiryDate || asset.warrantyExpiry);
-                  const assigned = getAssignmentLabel(asset);
-                  const assignmentType = asset.assignedToUserId ? "Employee" : asset.assignedToRole ? "Role" : asset.assignedToDepartment ? "Department" : "Unassigned";
-
-                  return (
-                    <tr key={id} className="hover:bg-blue-50/30 transition-colors">
-                      <td className="px-5 py-4">
-                        <div className="flex items-start gap-3">
-                          <div className="w-10 h-10 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center text-blue-600">
-                            <Package2 size={18} />
-                          </div>
-                          <div>
-                            <div className="font-black text-slate-900">{asset.name || asset.assetName || "--"}</div>
-                            <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                              <span className="rounded-md border border-slate-100 bg-slate-50 px-2 py-1">{asset.assetCode || id}</span>
-                              {asset.serialNumber ? <span className="rounded-md border border-slate-100 bg-slate-50 px-2 py-1">SN: {asset.serialNumber}</span> : null}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="font-bold text-slate-800">{formatTitle(asset.department) || "--"}</div>
-                        <div className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">
-                          {formatTitle(asset.department) || "Unassigned"} ownership
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="font-bold text-slate-900">{assigned}</div>
-                        <div className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">{assignmentType}</div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="text-sm font-bold text-slate-700">{asset.purchaseDate || "--"}</div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex flex-col gap-2">
-                          <span className={`inline-flex w-max items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-pmedium uppercase tracking-widest ${getExpiryTone(expiry.tone)}`}>
-                            <CalendarDays size={12} /> {asset.expiryDate || asset.warrantyExpiry || "No expiry"}
-                          </span>
-                          {daysUntilExpiry !== null ? (
-                            <span className="text-[10px] font-pmedium text-slate-400">
-                              {daysUntilExpiry < 0 ? `${Math.abs(daysUntilExpiry)} day(s) overdue` : `${daysUntilExpiry} day(s) left`}
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-pmedium uppercase tracking-widest ${getStatusTone(asset.status)}`}>
-                          <ShieldCheck size={12} /> {formatTitle(asset.status)}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openModal(asset)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-blue-600 hover:bg-blue-600 hover:text-white transition-colors"
-                        >
-                          <Key size={12} /> Assign
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="px-5 py-3 border-t border-slate-100/60 text-[10px] font-pmedium text-slate-400 bg-slate-50/30">
-          Showing {displayedAssets.length} of {softwareAssets.length} software assets
-        </div>
-      </div>
+          <DataTable
+            tableTourId="it-access-table"
+            searchTourId="it-access-search"
+            rowActionsTourId="it-access-row-actions"
+            columns={columns}
+            rows={displayedAssets}
+            rowKey={(asset) => String(asset._id || asset.id || asset.recordId)}
+            loading={loading}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search software, owner, department..."
+            emptyText={softwareAssets.length ? "No software assets match the current search and filters." : "No software assets yet. Add assets with the Software category in Assets."}
+            emptyIcon={Package2}
+            filters={
+              <>
+                <FilterSelect data-tour="it-access-department-filter" aria-label="Filter by department" value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)}>
+                  {departmentOptions.map((d) => <option key={d} value={d}>{d}</option>)}
+                </FilterSelect>
+                <FilterSelect data-tour="it-access-role-filter" aria-label="Filter by role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                  {roleOptions.map((r) => <option key={r} value={r}>{r}</option>)}
+                </FilterSelect>
+                <FilterSelect data-tour="it-access-status-filter" aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                  <option value="All Status">All Statuses</option>
+                  <option value="Active">Active</option>
+                  <option value="Maintenance">Maintenance</option>
+                  <option value="Decommissioned">Decommissioned</option>
+                </FilterSelect>
+              </>
+            }
+            toolbarActions={
+              <button type="button" data-tour="it-access-add-btn" onClick={() => openModal()} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95">
+                <Key size={13} /> Provision access
+              </button>
+            }
+            actions={(asset) => (
+              <button type="button" onClick={() => openModal(asset)} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-[10px] font-pmedium text-blue-700 transition-all hover:bg-blue-100">
+                <Key size={12} /> Assign
+              </button>
+            )}
+          />
+      </PageShell>
 
       {/* ─── Provision Access Modal ──────────────────────────────────────── */}
       <AnimatePresence>
@@ -684,7 +578,6 @@ export default function SystemAccessManagementPage() {
           </motion.div>
         ) : null}
       </AnimatePresence>
-      </div>
-    </PageFrame>
+    </>
   );
 }

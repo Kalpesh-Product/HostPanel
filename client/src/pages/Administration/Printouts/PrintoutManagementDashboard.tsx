@@ -95,15 +95,17 @@ function ChartCard({
   title,
   subtitle,
   bodyClassName = "p-5",
+  dataTour,
   children,
 }: {
   title: string;
   subtitle?: string;
   bodyClassName?: string;
+  dataTour?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section data-tour={dataTour} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="border-b border-slate-100 px-5 py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
@@ -326,7 +328,7 @@ export default function PrintoutManagementDashboard() {
       />
 
       {loadError ? (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+        <div data-tour="printout-management-dashboard-load-error" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
           <AlertTriangle size={16} />
           {loadError}
         </div>
@@ -366,9 +368,9 @@ export default function PrintoutManagementDashboard() {
           <>
             <div
               className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
-              data-tour="printout-management-dashboard-activity"
             >
               <ChartCard
+                dataTour="printout-management-dashboard-activity"
                 title="Monthly Printout Activity"
                 subtitle="Requests handled by the front desk over the last 12 calendar months."
               >
@@ -378,6 +380,7 @@ export default function PrintoutManagementDashboard() {
                 />
               </ChartCard>
               <ChartCard
+                dataTour="printout-management-dashboard-status"
                 title="Request Status Breakdown"
                 subtitle="Every printout request grouped by its current status."
               >

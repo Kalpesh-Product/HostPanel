@@ -1006,7 +1006,7 @@ function ResourceManagementPageInner() {
                     <UnitScopeSelector value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
                   </div>
                 ) : null}
-                <ReportExportButton onClick={() => setShowExportModal(true)} />
+                <ReportExportButton data-tour="admin-resource-export-btn" onClick={() => setShowExportModal(true)} />
               </div>
             }
           />
@@ -1095,6 +1095,7 @@ function ResourceManagementPageInner() {
 
           <DataTable
             tableTourId="admin-resource-table"
+            rowActionsTourId="admin-resource-row-actions"
             searchTourId="admin-resource-search"
             rows={filteredResources}
             rowKey={(resource) => resource.recordId || resource.id || ''}

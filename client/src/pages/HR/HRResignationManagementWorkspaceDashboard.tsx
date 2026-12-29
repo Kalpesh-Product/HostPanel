@@ -108,7 +108,7 @@ export default function HRResignationManagementWorkspaceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [unitScope, isFounder]);
 
   const stats = useMemo(() => {
     const statusCount = (status: string) =>
@@ -281,7 +281,7 @@ export default function HRResignationManagementWorkspaceDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <DashboardBanner
+        <DashboardBanner dataTour="hr-resignation-banner"
           title="Resignation Management"
           description="A live offboarding view across resignation requests, active notice periods, checklist progress, and completed employee exits."
           tags={["Requests", "Notice Period", "Handover", "History"]}
@@ -301,7 +301,7 @@ export default function HRResignationManagementWorkspaceDashboard() {
         />
 
         {loadError && !isLoading ? (
-          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">{loadError}</div>
+          <div data-tour="hr-resignation-load-error" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">{loadError}</div>
         ) : null}
 
         {isLoading ? (
@@ -344,16 +344,17 @@ export default function HRResignationManagementWorkspaceDashboard() {
         {!isLoading ? (
           <>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <DashboardSection title="Workflow status" subtitle="Current resignation-request and offboarding outcome mix.">
+              <DashboardSection dataTour="hr-resignation-status" title="Workflow status" subtitle="Current resignation-request and offboarding outcome mix.">
                 {statusRows.length ? <DonutChart centerLabel="Requests" labels={statusRows.map(([name]) => name)} series={statusRows.map(([, value]) => value)} colors={["#F59E0B", "#06B6D4", "#10B981", "#EF4444"]} tooltipValue={statusRows.map(([, value]) => `${value} requests`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No resignation activity recorded yet.</div>}
               </DashboardSection>
-              <DashboardSection title="Requests by department" subtitle="Resignation requests grouped by employee department.">
+              <DashboardSection dataTour="hr-resignation-departments" title="Requests by department" subtitle="Resignation requests grouped by employee department.">
                 {departmentRows.length ? <DonutChart centerLabel="Requests" labels={departmentRows.map(([name]) => name)} series={departmentRows.map(([, value]) => value)} colors={["#2563EB", "#0D9488", "#7C3AED", "#F59E0B", "#EF4444", "#94A3B8"]} tooltipValue={departmentRows.map(([, value]) => `${value} requests`)} wrapLabels /> : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No department resignation data recorded yet.</div>}
               </DashboardSection>
             </div>
 
             <div className="mb-4">
               <DashboardSection
+                dataTour="hr-resignation-activity"
                 title="Resignation activity"
                 subtitle="Switch between fiscal-year, month, and week views to see requests submitted versus offboarding completed."
               >
@@ -378,6 +379,7 @@ export default function HRResignationManagementWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="hr-resignation-handover"
                 title="Active handover progress"
                 subtitle="Checklist completion for employees currently serving notice."
               >
@@ -400,6 +402,7 @@ export default function HRResignationManagementWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="hr-resignation-notice-window"
                 title="Notice window"
                 subtitle="Active notices grouped by how many days remain until the last working day."
               >
@@ -423,6 +426,7 @@ export default function HRResignationManagementWorkspaceDashboard() {
             </div>
 
             <DashboardSection
+              dataTour="hr-resignation-outlook"
               title="Notice-period outlook"
               subtitle="Upcoming last working days and the readiness of each active handover."
               bodyClassName="p-0"
@@ -493,7 +497,7 @@ export default function HRResignationManagementWorkspaceDashboard() {
             </DashboardSection>
 
             <div className="mt-4">
-            <DashboardSection title="Recent resignation requests" subtitle="Latest employee offboarding requests received by HR." bodyClassName="max-h-[420px] overflow-auto p-0">
+            <DashboardSection dataTour="hr-resignation-recent" title="Recent resignation requests" subtitle="Latest employee offboarding requests received by HR." bodyClassName="max-h-[420px] overflow-auto p-0">
               <table className="w-full min-w-[840px] table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500"><tr><th className="w-[25%] px-5 py-3 font-pmedium">Employee</th><th className="w-[18%] px-3 py-3 font-pmedium">Department</th><th className="w-[16%] px-3 py-3 font-pmedium">Exit Code</th><th className="w-[17%] px-3 py-3 font-pmedium">Requested</th><th className="w-[14%] px-3 py-3 font-pmedium">Last Working Day</th><th className="w-[10%] px-3 py-3 text-center font-pmedium">Status</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">

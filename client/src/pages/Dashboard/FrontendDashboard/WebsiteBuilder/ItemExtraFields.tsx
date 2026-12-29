@@ -138,6 +138,18 @@ export const CheckboxField = ({ field, label }) => (
   </label>
 );
 
+// Registers a count (seats, people, months). Clears zero and negatives as they are typed.
+export const registerCount = (register, name) => {
+  const registration = register(name, { valueAsNumber: true });
+  return {
+    ...registration,
+    onChange: (event) => {
+      if (event.target.value !== "" && Number(event.target.value) <= 0) event.target.value = "";
+      return registration.onChange(event);
+    },
+  };
+};
+
 // Renders the optional vertical-specific fields for one offering item inside a
 // collapsed section, so the existing forms stay short for people who don't need it.
 const ItemExtraFields = ({ control, register, name, kind }) => (
@@ -188,7 +200,8 @@ const ItemExtraFields = ({ control, register, name, kind }) => (
             label={def.label}
             type={def.type}
             placeholder={def.placeholder}
-            registration={register(path, def.type === "number" ? { valueAsNumber: true } : undefined)}
+            min={def.type === "number" ? 1 : undefined}
+            registration={def.type === "number" ? registerCount(register, path) : register(path)}
           />
         );
       })}

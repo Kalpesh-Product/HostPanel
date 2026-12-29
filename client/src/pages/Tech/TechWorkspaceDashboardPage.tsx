@@ -726,17 +726,7 @@ export default function TechWorkspaceDashboardPage() {
         ) : null}
 
         <section className="mb-6">
-          <div className="mb-2 flex items-center justify-end">
-            <button
-              type="button"
-              onClick={() => setRefresh((value) => value + 1)}
-              disabled={loading}
-              className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-slate-600 transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-50"
-            >
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />{" "}
-              Refresh
-            </button>
-          </div>
+          
           <ModuleGridSection
             tourId="tech-dept-modules"
             title="Manage tech operations"

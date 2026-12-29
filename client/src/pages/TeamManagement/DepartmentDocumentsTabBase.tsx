@@ -124,6 +124,9 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
   const outletContext = useOutletContext<{ unitScope?: string; isAllUnits?: boolean } | null>();
   const unitScope = outletContext?.unitScope || "current";
   const isAllUnits = Boolean(outletContext?.isAllUnits);
+  // A department belongs to one unit, so All Units falls back to the active
+  // unit's departments and documents.
+  const workspaceId = unitScope === "current" || unitScope === "all" ? undefined : unitScope;
   const queryClient = useQueryClient();
   const { managedDepartment, isOwnerOrSuperAdmin } = useManagedDepartment();
   const { roleBand, departments: assignedDepartments } = useDashboardAccess();
@@ -146,12 +149,7 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
   const { data: allDepartments = [] } = useQuery({
     queryKey: ["all-departments-for-sharing", unitScope],
     queryFn: async () => {
-      // A department belongs to one unit, so All Units falls back to the active
-      // unit's departments; the roster and overview below still read the scope.
-      const response = await getDepartments(
-        axiosPrivate,
-        unitScope === "current" || unitScope === "all" ? undefined : unitScope,
-      );
+      const response = await getDepartments(axiosPrivate, workspaceId);
       return response?.data?.data || [];
     },
     staleTime: 5 * 60 * 1000,
@@ -169,7 +167,7 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
     return allDepartments.filter((item: any) => String(item?.id) === String(managedDepartment?.id || ""));
   }, [allDepartments, assignedDepartments, isAdmin, isOwnerOrSuperAdmin, managedDepartment?.id]);
 
-  const queryKey = ["department-documents", departmentId, docType];
+  const queryKey = ["department-documents", unitScope, departmentId, docType];
 
   const { data = [], isLoading } = useQuery({
     queryKey: [...queryKey, isAllDepartments ? "all" : "one", accessibleDepartments.map((d: any) => d.id).join(",")],
@@ -178,7 +176,7 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
         const results = await Promise.all(
           accessibleDepartments.map(async (dept: any) => {
             try {
-              const response = await getDepartmentDocuments(axiosPrivate, String(dept.id), docType);
+              const response = await getDepartmentDocuments(axiosPrivate, String(dept.id), docType, workspaceId);
               const docs = response?.data?.data?.documents || [];
               return docs.map((doc: any) => ({ ...doc, departmentName: doc.departmentName || dept.name, departmentId: doc.departmentId || dept.id }));
             } catch {
@@ -186,9 +184,10 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
             }
           })
         );
-        return results.flat();
+        // A shared document comes back once per department it reaches; list it once.
+        return [...new Map(results.flat().map((doc: any) => [String(doc._id), doc])).values()];
       }
-      const response = await getDepartmentDocuments(axiosPrivate, departmentId, docType);
+      const response = await getDepartmentDocuments(axiosPrivate, departmentId, docType, workspaceId);
       return response?.data?.data?.documents || [];
     },
     enabled: isAllDepartments ? accessibleDepartments.length > 0 : Boolean(departmentId),
@@ -203,41 +202,51 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
     }
     if (!selectedDepartmentId) setSelectedDepartmentId(String(accessibleDepartments[0]?.id || ""));
   }, [accessibleDepartments, isAdmin, isOwnerOrSuperAdmin, selectedDepartmentId]);
-  const otherDepartments = useMemo(
-    () => accessibleDepartments.filter((d: any) => String(d.id) !== String(departmentId)).map((d: any) => ({ id: String(d.id), name: d.name })),
-    [accessibleDepartments, departmentId],
-  );
-
-  // Own department's employee roster — used both for "show to these
-  // employees" at creation and for the Manage Visibility action.
-  const { data: overviewData } = useQuery({
-    queryKey: ["department-documents-roster", departmentId, unitScope],
-    queryFn: async () => {
-      const response = await getOrganizationOverview(axiosPrivate, unitScope);
-      return response?.data?.data ?? response?.data ?? {};
-    },
-    enabled: Boolean(departmentId),
-  });
-  const ownDepartmentRoster = useMemo(() => {
-    const department = Array.isArray(overviewData?.departments)
-      ? overviewData.departments.find((item: any) => String(item?.id) === String(departmentId))
-      : null;
-    const roster = Array.isArray(department?.employees) ? department.employees : [];
-    return roster
-      .filter((member: any) => String(member?.roleBand || "").trim().toLowerCase() === "employee")
-      .map((member: any) => ({ id: String(member.id), name: member.name }));
-  }, [departmentId, overviewData]);
-  const rosterIdSet = useMemo(() => new Set(ownDepartmentRoster.map((m) => m.id)), [ownDepartmentRoster]);
 
   const {
     handleSubmit,
     reset,
     control,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm({
     mode: "onChange",
-    defaultValues: { documentName: "", file: null as File | null, assignedDepartmentIds: [] as string[], employeeIds: [] as string[] },
+    defaultValues: { departmentId: "", documentName: "", file: null as File | null, assignedDepartmentIds: [] as string[], employeeIds: [] as string[] },
   });
+  const addDepartmentId = watch("departmentId");
+  // The Add form picks its own department. Under All Departments, visibility
+  // is managed for the department that owns the document.
+  let modalDepartmentId = departmentId;
+  if (openModal && modalType === "add") modalDepartmentId = addDepartmentId;
+  else if (openModal && modalType === "visibility" && isAllDepartments) modalDepartmentId = String(selectedDoc?.departmentId || "");
+  const modalDepartmentName =
+    accessibleDepartments.find((d: any) => String(d.id) === String(modalDepartmentId))?.name || managedDepartment?.name || "this department";
+
+  const otherDepartments = useMemo(
+    () => accessibleDepartments.filter((d: any) => String(d.id) !== String(modalDepartmentId)).map((d: any) => ({ id: String(d.id), name: d.name })),
+    [accessibleDepartments, modalDepartmentId],
+  );
+
+  // Selected department's employee roster — used both for "show to these
+  // employees" at creation and for the Manage Visibility action.
+  const { data: overviewData, isLoading: isRosterLoading } = useQuery({
+    queryKey: ["department-documents-roster", unitScope],
+    queryFn: async () => {
+      const response = await getOrganizationOverview(axiosPrivate, unitScope);
+      return response?.data?.data ?? response?.data ?? {};
+    },
+    enabled: Boolean(modalDepartmentId),
+  });
+  const ownDepartmentRoster = useMemo(() => {
+    const department = Array.isArray(overviewData?.departments)
+      ? overviewData.departments.find((item: any) => String(item?.id) === String(modalDepartmentId))
+      : null;
+    const roster = Array.isArray(department?.employees) ? department.employees : [];
+    return roster
+      .filter((member: any) => String(member?.roleBand || "").trim().toLowerCase() === "employee")
+      .map((member: any) => ({ id: String(member.id), name: member.name }));
+  }, [modalDepartmentId, overviewData]);
 
   const {
     handleSubmit: handleEditSubmit,
@@ -250,21 +259,21 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
   });
 
   const { mutate: uploadDoc, isPending: isUploading } = useMutation({
-    mutationFn: async (values: { documentName: string; file: File; assignedDepartmentIds: string[]; employeeIds: string[] }) => {
+    mutationFn: async (values: { departmentId: string; documentName: string; file: File; assignedDepartmentIds: string[]; employeeIds: string[] }) => {
       const formData = new FormData();
       formData.append("file", values.file);
-      formData.append("departmentId", departmentId);
+      formData.append("departmentId", values.departmentId);
       formData.append("docType", docType);
       formData.append("name", values.documentName);
       formData.append("assignedDepartmentIds", JSON.stringify(values.assignedDepartmentIds || []));
       formData.append("visibleEmployeeIds", JSON.stringify(values.employeeIds || []));
-      return uploadDepartmentDocument(axiosPrivate, formData);
+      return uploadDepartmentDocument(axiosPrivate, formData, workspaceId);
     },
     onSuccess: () => {
       toast.success(`${title} uploaded successfully!`);
       reset();
       setOpenModal(false);
-      queryClient.invalidateQueries({ queryKey });
+      queryClient.invalidateQueries({ queryKey: ["department-documents"] });
     },
     onError: (error: any) => {
       toast.error(error?.response?.data?.message || `Failed to upload ${title.toLowerCase()}.`);
@@ -276,12 +285,12 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
       const formData = new FormData();
       formData.append("name", values.name);
       if (values.file) formData.append("file", values.file);
-      return updateDepartmentDocument(axiosPrivate, values.documentId, formData);
+      return updateDepartmentDocument(axiosPrivate, values.documentId, formData, workspaceId);
     },
     onSuccess: () => {
       toast.success(`${title} updated successfully!`);
       setOpenModal(false);
-      queryClient.invalidateQueries({ queryKey });
+      queryClient.invalidateQueries({ queryKey: ["department-documents"] });
     },
     onError: (error: any) => {
       toast.error(error?.response?.data?.message || `Failed to update ${title.toLowerCase()}.`);
@@ -290,11 +299,11 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
 
   const { mutate: toggleStatus, isPending: isTogglingStatus } = useMutation({
     mutationFn: async (payload: { documentId: string; nextActive: boolean }) =>
-      toggleDepartmentDocumentStatus(axiosPrivate, payload.documentId, payload.nextActive),
+      toggleDepartmentDocumentStatus(axiosPrivate, payload.documentId, payload.nextActive, workspaceId),
     onSuccess: (_data, payload) => {
       toast.success(`${title} marked as ${payload.nextActive ? "active" : "inactive"} successfully!`);
       setOpenModal(false);
-      queryClient.invalidateQueries({ queryKey });
+      queryClient.invalidateQueries({ queryKey: ["department-documents"] });
     },
     onError: (error: any) => {
       toast.error(error?.response?.data?.message || `Failed to update ${title.toLowerCase()}.`);
@@ -303,11 +312,11 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
 
   const { mutate: saveVisibility, isPending: isSavingVisibility } = useMutation({
     mutationFn: async (payload: { employeeIds: string[]; assignedDepartmentIds?: string[] }) =>
-      updateDepartmentDocumentVisibility(axiosPrivate, selectedDoc._id, { departmentId, ...payload }),
+      updateDepartmentDocumentVisibility(axiosPrivate, selectedDoc._id, { departmentId: modalDepartmentId, ...payload }, workspaceId),
     onSuccess: () => {
       toast.success("Visibility updated successfully!");
       setOpenModal(false);
-      queryClient.invalidateQueries({ queryKey });
+      queryClient.invalidateQueries({ queryKey: ["department-documents"] });
     },
     onError: (error: any) => {
       toast.error(error?.response?.data?.message || "Failed to update visibility.");
@@ -343,9 +352,8 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
   }, [documents, statusFilter, searchQuery]);
 
   const openVisibilityModal = (item: any) => {
-    const currentEmployees = (Array.isArray(item.visibleEmployeeIds) ? item.visibleEmployeeIds : [])
-      .map((id: any) => String(id))
-      .filter((id: string) => rosterIdSet.has(id));
+    // Ids outside this department are ignored by the server on save.
+    const currentEmployees = (Array.isArray(item.visibleEmployeeIds) ? item.visibleEmployeeIds : []).map((id: any) => String(id));
     const currentAssignedDepts = (Array.isArray(item.assignedDepartmentIds) ? item.assignedDepartmentIds : []).map((id: any) => String(id));
     setSelectedDoc(item);
     setVisibilityEmployeeIds(currentEmployees);
@@ -362,7 +370,7 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
     );
   }
 
-  const isSelectedDocOwned = selectedDoc && String(selectedDoc.departmentId) === String(departmentId);
+  const isSelectedDocOwned = selectedDoc && String(selectedDoc.departmentId) === String(modalDepartmentId);
 
   return (
     <div className="flex flex-col gap-4">
@@ -445,9 +453,10 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
           <button
             data-tour="team-doc-add-btn"
             type="button"
-            disabled={isAllUnits || isAllDepartments}
-            title={isAllUnits ? "Pick one unit to add a document" : (isAllDepartments ? "Pick a department to add a document" : undefined)}
+            disabled={isAllUnits}
+            title={isAllUnits ? "Pick one unit to add a document" : undefined}
             onClick={() => {
+              reset({ departmentId, documentName: "", file: null, assignedDepartmentIds: [], employeeIds: [] });
               setModalType("add");
               setOpenModal(true);
             }}
@@ -465,10 +474,10 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
             <>
               <button
                 type="button"
-                disabled={isAllUnits || isAllDepartments}
+                disabled={isAllUnits}
                 onClick={() => openVisibilityModal(item)}
                 className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                title={isAllUnits ? "Pick one unit to change visibility" : (isAllDepartments ? "Pick a department to manage visibility" : "Manage visibility")}
+                title={isAllUnits ? "Pick one unit to change visibility" : "Manage visibility"}
               >
                 <Users size={14} strokeWidth={2.5} />
               </button>
@@ -567,6 +576,40 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
             <div className="p-5 sm:p-6 overflow-y-auto flex-1 bg-white">
               {modalType === "add" && (
                 <form onSubmit={handleSubmit((values: any) => uploadDoc(values))} className="flex flex-col gap-4">
+                  {isOwnerOrSuperAdmin || isAdmin ? (
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="department-doc-department" className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
+                        Department <span className="text-red-400">*</span>
+                      </label>
+                      <Controller
+                        name="departmentId"
+                        control={control}
+                        rules={{ required: "Department is required" }}
+                        render={({ field }) => (
+                          <select
+                            {...field}
+                            id="department-doc-department"
+                            onChange={(event) => {
+                              field.onChange(event);
+                              // Both lists below depend on the department.
+                              setValue("employeeIds", []);
+                              setValue("assignedDepartmentIds", []);
+                            }}
+                            className={`w-full cursor-pointer rounded-lg border px-3 py-2.5 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] ${
+                              errors.departmentId ? "border-red-300 bg-red-50" : "border-slate-200/60 bg-white"
+                            }`}
+                          >
+                            <option value="">Select department</option>
+                            {accessibleDepartments.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                          </select>
+                        )}
+                      />
+                      {errors.departmentId && (
+                        <span className="text-[10px] font-pmedium text-red-500">{String(errors.departmentId.message)}</span>
+                      )}
+                    </div>
+                  ) : null}
+
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
                       Document Name <span className="text-red-400">*</span>
@@ -632,7 +675,7 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
 
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
-                      Show to employees in {managedDepartment?.name || "your department"}
+                      Show to employees in {modalDepartmentName}
                     </label>
                     <p className="text-[10px] font-pmedium text-slate-400 -mt-1">
                       Leave empty to keep it manager-only for now — you can change this anytime.
@@ -646,7 +689,7 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
                           selectedIds={field.value || []}
                           onChange={field.onChange}
                           placeholder="Select employees..."
-                          emptyLabel="No employees in your department yet."
+                          emptyLabel={!addDepartmentId ? "Select a department first." : isRosterLoading ? "Loading employees..." : "No employees in this department yet."}
                         />
                       )}
                     />
@@ -781,14 +824,14 @@ const DepartmentDocumentsTabBase = ({ docType, title }: DepartmentDocumentsTabBa
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">
-                      Show to employees in {managedDepartment?.name || "your department"}
+                      Show to employees in {modalDepartmentName}
                     </label>
                     <MultiSelectDropdown
                       items={ownDepartmentRoster}
                       selectedIds={visibilityEmployeeIds}
                       onChange={setVisibilityEmployeeIds}
                       placeholder="Select employees..."
-                      emptyLabel="No employees in your department yet."
+                      emptyLabel={isRosterLoading ? "Loading employees..." : "No employees in this department yet."}
                     />
                   </div>
 

@@ -208,6 +208,7 @@ export default function AllBookingHistoryPage() {
         ) : (
           <DataTable
             tableTourId="admin-booking-history-table"
+            rowActionsTourId="admin-booking-history-row-actions"
             searchTourId="admin-booking-history-search"
             rows={displayedRows.slice(0, 200)}
             rowKey={(row) => `${row.vertical}-${row.id}`}

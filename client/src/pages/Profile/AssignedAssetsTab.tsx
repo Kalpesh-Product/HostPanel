@@ -2,8 +2,11 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import useAuth from '../../hooks/useAuth';
 import { getAssets } from '../../services/assets';
 import { createTicket } from '../../services/tickets';
-import { ShieldCheck, Wrench, Box, Package, Building2, MapPin, Search, Eye, AlertTriangle, X, Loader2 } from 'lucide-react';
-import PageFrame from '../../components/Pages/PageFrame';
+import { Package, Eye, AlertTriangle, X, Loader2 } from 'lucide-react';
+import PageShell from '@/components/page/PageShell';
+import ModuleHeader from '@/components/page/ModuleHeader';
+import DataTable from '@/components/page/DataTable';
+import { STATUS_PILL_BASE } from '@/lib/status-pill';
 
 interface Asset {
   recordId?: string;
@@ -44,13 +47,13 @@ function displayDate(value?: string): string {
 function StatusBadge({ status }: { status?: string }) {
   switch ((status || '').toLowerCase()) {
     case 'active':
-      return <span className="flex items-center gap-1 w-max px-2.5 py-1 bg-green-50 text-green-600 border border-green-200 rounded-lg text-[10px] font-pmedium uppercase tracking-wider"><ShieldCheck size={12} /> Active</span>;
+      return <span className={`${STATUS_PILL_BASE} bg-emerald-50 text-emerald-700`}>Active</span>;
     case 'maintenance':
     case 'repair':
-      return <span className="flex items-center gap-1 w-max px-2.5 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded-lg text-[10px] font-pmedium uppercase tracking-wider"><Wrench size={12} /> In Maintenance</span>;
+      return <span className={`${STATUS_PILL_BASE} bg-amber-50 text-amber-700`}>In Maintenance</span>;
     case 'decommissioned':
     case 'disposed':
-      return <span className="flex items-center gap-1 w-max px-2.5 py-1 bg-slate-100 text-slate-500 border border-slate-200 rounded-lg text-[10px] font-pmedium uppercase tracking-wider"><Box size={12} /> Decommissioned</span>;
+      return <span className={`${STATUS_PILL_BASE} bg-slate-100 text-slate-600`}>Decommissioned</span>;
     default:
       return null;
   }
@@ -155,57 +158,49 @@ export function AssignedAssetsTab() {
   }
 
   return (
-    <PageFrame>
-    <div>
-      <div className="flex items-center justify-between pb-4">
-        <span className="text-title font-pmedium text-primary uppercase">My Assigned Assets</span>
-      </div>
+    <PageShell>
+      <ModuleHeader
+        tourId="assigned-assets-header"
+        icon={Package}
+        title="My Assigned Assets"
+        subtitle="Assets assigned directly to you"
+      />
 
-      <div className="relative mb-4" data-tour="assigned-assets-search">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-        <input type="text" placeholder="Search by asset name or number..." className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-[13px] font-medium text-[#0F172A] placeholder:text-slate-500 focus:ring-2 focus:ring-blue-100 focus:border-[#2563EB] outline-none transition-all shadow-sm" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
-      </div>
-
-      {isLoading ? (
-        <div className="space-y-3">{Array.from({ length: 3 }).map((_, index) => <div key={index} className="h-28 bg-white rounded-xl border border-slate-100 animate-pulse" />)}</div>
-      ) : myAssets.length === 0 ? (
-        <div className="text-center py-16 bg-white rounded-xl border border-slate-100">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-50 mb-4 border border-slate-100"><Package className="text-slate-400" size={24} /></div>
-          <p className="text-slate-500 font-semibold mb-1">No assets assigned to you</p>
-          <p className="text-slate-400 text-[13px]">Assets assigned directly to you will appear here.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3" data-tour="assigned-assets-cards">
-          {myAssets.map((asset) => (
-            <div key={asset.recordId || asset.id} className="bg-white border border-slate-200/60 p-4 rounded-[18px] shadow-sm flex flex-col gap-3 transition-all hover:shadow-md">
-              <div className="flex justify-between items-start gap-3">
-                <div className="min-w-0">
-                  <span className="font-mono text-[10px] font-pmedium text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded border border-blue-100">{asset.id || '--'}</span>
-                  <h3 className="font-semibold text-[#0F172A] text-[14px] mt-2 truncate">{asset.name}</h3>
-                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">{asset.category || '--'}</p>
-                </div>
-                <StatusBadge status={asset.status} />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                <div className="min-w-0">
-                  <span className="text-[9px] text-slate-400 font-pmedium uppercase tracking-wider block mb-0.5">Owning Department</span>
-                  <span className="text-[11px] font-semibold text-[#0F172A] truncate flex items-center gap-1" title={asset.department}><Building2 size={10} className="text-slate-400 shrink-0" /> {asset.department || '--'}</span>
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[9px] text-slate-400 font-pmedium uppercase tracking-wider block mb-0.5">Assigned Quantity</span>
-                  <span className="text-[11px] font-semibold text-blue-700">{asset.assignedQuantity || 1} unit(s)</span>
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setViewingAsset(asset)} className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-[10px] font-pmedium uppercase flex items-center justify-center gap-1.5 hover:border-blue-200 hover:text-blue-700 transition-colors"><Eye size={13} /> View</button>
-                <button type="button" disabled title="Issue reporting will be enabled later" className="flex-1 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-700 text-[10px] font-pmedium uppercase flex items-center justify-center gap-1.5 opacity-70 cursor-not-allowed"><AlertTriangle size={13} /> Raise Issue</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <DataTable
+        tableTourId="assigned-assets-table"
+        searchTourId="assigned-assets-search"
+        rowActionsTourId="assigned-assets-row-actions"
+        rows={myAssets}
+        rowKey={(asset) => asset.recordId || asset.id || asset.name}
+        loading={isLoading}
+        emptyIcon={Package}
+        emptyText={searchQuery.trim() ? 'No assigned assets match your search.' : 'No assets assigned to you yet.'}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search by asset name or number..."
+        columns={[
+          {
+            key: 'asset',
+            header: 'Asset',
+            render: (asset) => (
+              <>
+                <span className="block text-slate-900">{asset.name}</span>
+                <span className="text-[10px] text-slate-400">{asset.id || '--'}</span>
+              </>
+            ),
+          },
+          { key: 'category', header: 'Category', render: (asset) => asset.category || '--' },
+          { key: 'department', header: 'Owning Department', render: (asset) => asset.department || '--' },
+          { key: 'quantity', header: 'Assigned Quantity', render: (asset) => `${asset.assignedQuantity || 1} unit(s)` },
+          { key: 'status', header: 'Status', render: (asset) => <StatusBadge status={asset.status} /> },
+        ]}
+        actions={(asset) => (
+          <>
+            <button type="button" onClick={() => setViewingAsset(asset)} title="View" className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all"><Eye size={15} strokeWidth={2.5} /></button>
+            <button type="button" disabled title="Issue reporting will be enabled later" className="p-1.5 bg-amber-50 text-amber-700 rounded-lg opacity-60 cursor-not-allowed"><AlertTriangle size={15} strokeWidth={2.5} /></button>
+          </>
+        )}
+      />
 
       {viewingAsset && (
         <div className="fixed inset-0 z-[170] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm">
@@ -250,7 +245,6 @@ export function AssignedAssetsTab() {
           </form>
         </div>
       )}
-    </div>
-    </PageFrame>
+    </PageShell>
   );
 }

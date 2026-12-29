@@ -2,6 +2,8 @@
 import mongoose from "mongoose";
 import { MaintenanceSchedule } from "../models/MaintenanceSchedule.js";
 import { RepairLog } from "../models/RepairLog.js";
+import { repairLogTeamFilter } from "../utils/repairLogTeam.js";
+import { AMC_STATUSES, amcStatusFilter, getAmcStatus } from "../utils/amcStatus.js";
 
 const getCurrentWorkspaceId = (req) => {
     return (
@@ -20,6 +22,8 @@ const getCurrentUserId = (req) => {
 };
 
 // ─── Maintenance Schedules ──────────────────────────────────────────────────
+
+const withCurrentStatus = (schedule) => ({ ...schedule, currentStatus: getAmcStatus(schedule) });
 
 const generateScheduleCode = (number) => `AMC-${String(number).padStart(4, "0")}`;
 
@@ -50,7 +54,7 @@ export const createMaintenanceSchedule = async (req, res, next) => {
 
         return res.status(201).json({
             message: "Maintenance schedule created successfully",
-            data: { schedule },
+            data: { schedule: withCurrentStatus(schedule.toObject()) },
         });
     } catch (error) {
         if (error?.code === 11000) {
@@ -70,7 +74,8 @@ export const getMaintenanceSchedules = async (req, res, next) => {
         const { status, departmentId, frequency, search, page = 1, limit = 20 } = req.query;
         const filter = { workspaceId };
 
-        if (status) filter.status = status;
+        if (AMC_STATUSES.includes(status)) Object.assign(filter, amcStatusFilter(status));
+        else if (status) filter.status = status;
         if (departmentId) filter.departmentId = departmentId;
         if (frequency) filter.frequency = frequency;
         if (search) {
@@ -99,7 +104,7 @@ export const getMaintenanceSchedules = async (req, res, next) => {
         return res.status(200).json({
             message: "Schedules loaded successfully",
             data: {
-                schedules,
+                schedules: schedules.map(withCurrentStatus),
                 pagination: {
                     total,
                     page: pageNumber,
@@ -129,7 +134,7 @@ export const getMaintenanceScheduleById = async (req, res, next) => {
 
         if (!schedule) return res.status(404).json({ message: "Schedule not found" });
 
-        return res.status(200).json({ message: "Schedule loaded successfully", data: { schedule } });
+        return res.status(200).json({ message: "Schedule loaded successfully", data: { schedule: withCurrentStatus(schedule) } });
     } catch (error) {
         next(error);
     }
@@ -159,7 +164,7 @@ export const updateMaintenanceSchedule = async (req, res, next) => {
 
         if (!schedule) return res.status(404).json({ message: "Schedule not found" });
 
-        return res.status(200).json({ message: "Schedule updated successfully", data: { schedule } });
+        return res.status(200).json({ message: "Schedule updated successfully", data: { schedule: withCurrentStatus(schedule) } });
     } catch (error) {
         if (error?.code === 11000) {
             return res.status(409).json({ message: "Duplicate key error" });
@@ -228,7 +233,7 @@ export const completeMaintenanceSchedule = async (req, res, next) => {
 
         await schedule.save();
 
-        return res.status(200).json({ message: "Schedule completed successfully", data: { schedule } });
+        return res.status(200).json({ message: "Schedule completed successfully", data: { schedule: withCurrentStatus(schedule.toObject()) } });
     } catch (error) {
         next(error);
     }
@@ -247,10 +252,10 @@ export const getMaintenanceOverview = async (req, res, next) => {
             openRepairLogs,
         ] = await Promise.all([
             MaintenanceSchedule.countDocuments({ workspaceId }),
-            MaintenanceSchedule.countDocuments({ workspaceId, status: "Due Soon" }),
-            MaintenanceSchedule.countDocuments({ workspaceId, status: "Overdue" }),
-            MaintenanceSchedule.countDocuments({ workspaceId, status: "Completed" }),
-            RepairLog.countDocuments({ workspaceId, status: { $in: ["Open", "In Progress"] } }),
+            MaintenanceSchedule.countDocuments({ workspaceId, ...amcStatusFilter("Due Soon") }),
+            MaintenanceSchedule.countDocuments({ workspaceId, ...amcStatusFilter("Overdue") }),
+            MaintenanceSchedule.countDocuments({ workspaceId, ...amcStatusFilter("Completed") }),
+            RepairLog.countDocuments({ workspaceId, ...repairLogTeamFilter("maintenance"), status: { $in: ["Open", "In Progress"] } }),
         ]);
 
         return res.status(200).json({
@@ -299,6 +304,7 @@ export const createMaintenanceRepairLog = async (req, res, next) => {
             ownerId: userId,
             repairLogNumber,
             repairLogCode,
+            team: "maintenance",
         });
 
         return res.status(201).json({
@@ -319,7 +325,7 @@ export const getMaintenanceRepairLogs = async (req, res, next) => {
         if (!workspaceId) return res.status(400).json({ message: "Workspace is required" });
 
         const { status, departmentId, search, page = 1, limit = 20 } = req.query;
-        const filter = { workspaceId };
+        const filter = { workspaceId, ...repairLogTeamFilter("maintenance") };
 
         if (status) filter.status = status;
         if (departmentId) filter.departmentId = departmentId;
@@ -393,6 +399,7 @@ export const updateMaintenanceRepairLog = async (req, res, next) => {
         delete req.body.workspaceId;
         delete req.body.ownerId;
         delete req.body.repairLogNumber;
+        delete req.body.team;
 
         const repairLog = await RepairLog.findOneAndUpdate(
             { _id: repairLogId, workspaceId },

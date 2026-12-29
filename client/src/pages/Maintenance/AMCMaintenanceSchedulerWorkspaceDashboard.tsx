@@ -373,6 +373,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
+          dataTour="maintenance-amc-dashboard-banner"
           title="AMC Maintenance Scheduler"
           description="Plan preventive servicing, track contract frequencies, and stay ahead of due and overdue maintenance across every asset."
           tags={["Preventive Servicing", "Schedules", "Alerts", "Service History"]}
@@ -391,7 +392,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
         />
 
         {loadError && !isLoading ? (
-          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="maintenance-amc-dashboard-load-error" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             {loadError}
           </div>
         ) : null}
@@ -420,7 +421,6 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
             tourId="maintenance-amc-dashboard-modules"
             title="AMC scheduler modules"
             description="Open the exact AMC workspace required for the current task."
-            columns={2}
             items={MODULES.map((module) => {
               const Icon = module.icon;
               const meta: Record<string, string> = {
@@ -443,6 +443,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
           <>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="maintenance-amc-dashboard-health"
                 title="AMC schedule health"
                 subtitle="Current mix of scheduled, due, overdue, and completed contracts."
               >
@@ -462,6 +463,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="maintenance-amc-dashboard-frequency"
                 title="Contracts by frequency"
                 subtitle="Service cadence across all preventive maintenance schedules."
               >
@@ -487,6 +489,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="maintenance-amc-dashboard-upcoming"
                 title="Servicing in the next 30 days"
                 subtitle="Upcoming and recently passed service dates that need attention."
                 bodyClassName="max-h-[360px] overflow-y-auto p-0"
@@ -547,6 +550,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
               </DashboardSection>
 
               <DashboardSection
+                dataTour="maintenance-amc-dashboard-overdue"
                 title="Overdue servicing"
                 subtitle="AMCs whose service date has already passed."
                 bodyClassName="max-h-[360px] overflow-y-auto p-0"
@@ -606,6 +610,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
             </div>
 
             <DashboardSection
+              dataTour="maintenance-amc-dashboard-recent"
               title="Recent AMC schedules"
               subtitle="Latest preventive servicing contracts added to the workspace."
               bodyClassName="max-h-[430px] overflow-y-auto p-0"

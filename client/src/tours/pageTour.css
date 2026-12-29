@@ -89,6 +89,13 @@
   outline-offset: 2px;
 }
 
+/* Added to a table's scroll wrapper only while a tour runs, so long lists fit on screen. */
+.hostpanel-tour-table {
+  max-height: 40vh;
+  overflow: auto !important;
+  scroll-margin-bottom: 24px;
+}
+
 @media (max-width: 640px) {
   .driver-popover.hostpanel-page-tour {
     padding: 18px;

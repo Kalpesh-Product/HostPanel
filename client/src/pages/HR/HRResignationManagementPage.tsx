@@ -12,7 +12,6 @@ import {
   Loader2,
   LogOut,
   RefreshCw,
-  Search,
   UserCheck,
   UserMinus,
   X,
@@ -36,7 +35,11 @@ import {
   updateResignationChecklist,
 } from "@/services/resignation-management";
 import { downloadReportFile } from "@/utils/report-download";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import ResignationManagementSettingsPanel from "./ResignationManagementSettingsPanel";
 import { statusPillClass } from "@/lib/status-pill";
 import useReadOnlySession from "../../hooks/useReadOnlySession";
@@ -128,12 +131,10 @@ interface ManagerProfile {
 
 const FALLBACK_DEPARTMENTS = ["HR", "Administration", "Finance", "Sales", "Tech", "IT", "Maintenance"];
 
-const STATUS_PILLS = [
-  { key: "all", label: "All" },
-  { key: "pending", label: "Pending" },
-  { key: "approved", label: "Approved" },
-  { key: "rejected", label: "Rejected" },
+const HISTORY_STATUSES = [
+  { key: "all", label: "All Statuses" },
   { key: "completed", label: "Completed" },
+  { key: "rejected", label: "Rejected" },
 ];
 
 const defaultOverview: ResignationManagementOverview = {
@@ -296,10 +297,10 @@ function buildResignationRequestExportRows(request: ResignationRequest): Array<{
 
 type ResignationManagementModulePage = "requests" | "notice" | "history";
 
-const RESIGNATION_MODULE_TABS: Array<{ key: ResignationManagementModulePage; label: string }> = [
-  { key: "requests", label: "Resignation Requests" },
-  { key: "notice", label: "Active Notice" },
-  { key: "history", label: "Resignation History" },
+const RESIGNATION_MODULE_TABS: Array<{ key: ResignationManagementModulePage; label: string; icon: typeof LogOut; subtitle: string }> = [
+  { key: "requests", label: "Resignation Requests", icon: LogOut, subtitle: "Review and process employee resignation requests." },
+  { key: "notice", label: "Active Notice", icon: Clock, subtitle: "Manage notice periods, handover checklists, and exit completion." },
+  { key: "history", label: "Resignation History", icon: Archive, subtitle: "Review completed and rejected employee exit records." },
 ];
 
 export function HRResignationManagementPage({
@@ -375,18 +376,16 @@ export function HRResignationManagementPage({
   const filteredRequests = useMemo(() => {
     return (Array.isArray(overview.pendingRequests) ? overview.pendingRequests : []).filter((r) =>
       isMatchDepartment(r.department, departmentFilter) &&
-      isMatchStatus(r.status, statusFilter) &&
       isMatchSearch(r, searchQuery)
     );
-  }, [overview.pendingRequests, departmentFilter, statusFilter, searchQuery]);
+  }, [overview.pendingRequests, departmentFilter, searchQuery]);
 
   const filteredNotice = useMemo(() => {
     return (Array.isArray(overview.activeNoticeRequests) ? overview.activeNoticeRequests : []).filter((r) =>
       isMatchDepartment(r.department, departmentFilter) &&
-      isMatchStatus(r.status, statusFilter) &&
       isMatchSearch(r, searchQuery)
     );
-  }, [overview.activeNoticeRequests, departmentFilter, statusFilter, searchQuery]);
+  }, [overview.activeNoticeRequests, departmentFilter, searchQuery]);
 
   const filteredHistory = useMemo(() => {
     return (Array.isArray(overview.historyRequests) ? overview.historyRequests : []).filter((r) =>
@@ -629,72 +628,154 @@ export function HRResignationManagementPage({
   const completedCount = overview.summary?.completedCount || 0;
   const rejectedCount = overview.summary?.rejectedCount || 0;
 
-  const tabStatCards = useMemo(() => {
+  const tabStatCards: MetricCard[] = useMemo(() => {
     const notice = Array.isArray(overview.activeNoticeRequests) ? overview.activeNoticeRequests : [];
     const history = Array.isArray(overview.historyRequests) ? overview.historyRequests : [];
     if (activeTab === "notice") {
       return [
-        { label: "Total On Notice", value: notice.length, icon: <Clock size={16} />, color: "", labelClass: "text-slate-400", iconClass: "bg-slate-100 text-slate-500" },
-        { label: "In Progress", value: notice.filter((r) => !r.canComplete).length, icon: <CheckSquare size={16} />, color: "border-l-4 border-l-blue-500", labelClass: "text-blue-600", iconClass: "bg-blue-50 text-[#2563EB]" },
-        { label: "Ready to Complete", value: notice.filter((r) => r.canComplete).length, icon: <CheckCircle2 size={16} />, color: "border-l-4 border-l-emerald-500", labelClass: "text-emerald-600", iconClass: "bg-emerald-50 text-emerald-500" },
+        { label: "Total On Notice", value: notice.length, note: "Serving notice now", icon: Clock, tone: "slate" },
+        { label: "In Progress", value: notice.filter((r) => !r.canComplete).length, note: "Checklist still open", icon: CheckSquare, tone: "blue" },
+        { label: "Ready to Complete", value: notice.filter((r) => r.canComplete).length, note: "Checklist finished", icon: CheckCircle2, tone: "emerald" },
       ];
     }
     if (activeTab === "history") {
       return [
-        { label: "Total History", value: history.length, icon: <Archive size={16} />, color: "", labelClass: "text-slate-400", iconClass: "bg-slate-100 text-slate-500" },
-        { label: "Completed", value: completedCount, icon: <CheckCircle2 size={16} />, color: "border-l-4 border-l-emerald-500", labelClass: "text-emerald-600", iconClass: "bg-emerald-50 text-emerald-500" },
-        { label: "Rejected", value: rejectedCount, icon: <XCircle size={16} />, color: "border-l-4 border-l-red-500", labelClass: "text-red-600", iconClass: "bg-red-50 text-red-500" },
+        { label: "Total History", value: history.length, note: "Closed exit records", icon: Archive, tone: "slate" },
+        { label: "Completed", value: completedCount, note: "Exit finished", icon: CheckCircle2, tone: "emerald" },
+        { label: "Rejected", value: rejectedCount, note: "Request declined", icon: XCircle, tone: "rose" },
       ];
     }
     const allRequests = Array.isArray(overview.exitRequests) ? overview.exitRequests : [];
     return [
-      { label: "Total Requests", value: allRequests.length, icon: <Layers size={16} />, color: "", labelClass: "text-slate-400", iconClass: "bg-slate-100 text-slate-500" },
-      { label: "Pending", value: pendingCount, icon: <Clock size={16} />, color: "border-l-4 border-l-amber-500", labelClass: "text-amber-600", iconClass: "bg-amber-50 text-amber-500" },
-      { label: "This Month", value: allRequests.filter((r) => isSameMonth(r.createdAt)).length, icon: <Calendar size={16} />, color: "border-l-4 border-l-blue-500", labelClass: "text-blue-600", iconClass: "bg-blue-50 text-[#2563EB]" },
-      { label: "Last 30 Days", value: allRequests.filter((r) => isWithinLastDays(r.createdAt)).length, icon: <RefreshCw size={16} />, color: "border-l-4 border-l-emerald-500", labelClass: "text-emerald-600", iconClass: "bg-emerald-50 text-emerald-500" },
+      { label: "Total Requests", value: allRequests.length, note: "All resignation requests", icon: Layers, tone: "slate" },
+      { label: "Pending", value: pendingCount, note: "Waiting for a decision", icon: Clock, tone: "amber" },
+      { label: "This Month", value: allRequests.filter((r) => isSameMonth(r.createdAt)).length, note: "Submitted this month", icon: Calendar, tone: "blue" },
+      { label: "Last 30 Days", value: allRequests.filter((r) => isWithinLastDays(r.createdAt)).length, note: "Submitted recently", icon: RefreshCw, tone: "emerald" },
     ];
   }, [activeTab, overview.activeNoticeRequests, overview.historyRequests, overview.exitRequests, pendingCount, completedCount, rejectedCount]);
+
+  const idColumn: DataColumn<ResignationRequest> = { key: "id", header: "Employee ID", render: (request) => request.employeeId || "-" };
+  const departmentRoleColumn: DataColumn<ResignationRequest> = {
+    key: "department",
+    header: "Department / Role",
+    render: (request) => (
+      <>
+        {request.department || "General"}
+        <p className="mt-0.5 text-[10px] uppercase tracking-wider text-slate-400">{request.requesterRole}</p>
+      </>
+    ),
+  };
+  const employeeColumn: DataColumn<ResignationRequest> = {
+    key: "employee",
+    header: "Employee",
+    render: (request) => (
+      <>
+        <div className="flex items-center gap-2 text-slate-800">
+          <UserCheck size={14} className="text-slate-400" />
+          {request.employeeName}
+        </div>
+        {request.email ? <p className="mt-0.5 text-[10px] text-slate-400">{request.email}</p> : null}
+      </>
+    ),
+  };
+  const statusColumn: DataColumn<ResignationRequest> = { key: "status", header: "Status", className: "text-center", render: (request) => getStatusBadge(request.status) };
+
+  const requestColumns: DataColumn<ResignationRequest>[] = [
+    idColumn,
+    employeeColumn,
+    { key: "role", header: "Role", render: (request) => <span className="capitalize">{request.requesterRole}</span> },
+    { key: "department", header: "Department", render: (request) => request.department || "General" },
+    { key: "applied", header: "Applied Date", render: (request) => formatDateLabel(request.createdAt) },
+    { key: "notice", header: "Notice Period", className: "text-center", render: (request) => <span className="text-[#2563EB]">{request.noticePeriodDays || 0} Days</span> },
+    statusColumn,
+  ];
+
+  const noticeColumns: DataColumn<ResignationRequest>[] = [
+    idColumn,
+    employeeColumn,
+    departmentRoleColumn,
+    {
+      key: "lastDay",
+      header: "Last Working Date",
+      render: (request) => (
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 text-[11px] text-amber-600">
+          <Calendar size={12} /> {formatDateLabel(request.noticeEndAt)}
+        </span>
+      ),
+    },
+    {
+      key: "checklist",
+      header: "Checklist Progress",
+      render: (request) => (
+        <div className="flex items-center gap-3">
+          <div className="h-2 w-[140px] overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`h-2 rounded-full transition-all ${request.checklistProgress === 100 ? "bg-emerald-500" : "bg-[#2563EB]"}`}
+              style={{ width: `${request.checklistProgress || 0}%` }}
+            />
+          </div>
+          <span className="text-[11px]">{request.completedChecklistCount}/{request.totalChecklistCount}</span>
+        </div>
+      ),
+    },
+  ];
+
+  const historyColumns: DataColumn<ResignationRequest>[] = [
+    idColumn,
+    employeeColumn,
+    departmentRoleColumn,
+    { key: "date", header: "Resignation Date", render: (request) => formatDateLabel(request.completedAt || request.rejectedAt || request.approvedAt) },
+    { key: "reason", header: "Reason on File", render: (request) => <p className="max-w-[220px] truncate text-slate-500" title={request.reason}>{request.reason}</p> },
+    statusColumn,
+  ];
+
+  const activeTabMeta = RESIGNATION_MODULE_TABS.find((tab) => tab.key === activeTab) || RESIGNATION_MODULE_TABS[0];
+  const departmentSelect = (
+    <FilterSelect
+      data-tour="hr-resignation-department-filter"
+      aria-label="Filter by department"
+      value={departmentFilter}
+      onChange={(e) => setDepartmentFilter(e.target.value)}
+    >
+      {allDepartments.map((d) => <option key={d} value={d}>{d}</option>)}
+    </FilterSelect>
+  );
+  const listProps = {
+    tableTourId: "hr-resignation-table",
+    searchTourId: "hr-resignation-search",
+    rowActionsTourId: "hr-resignation-row-actions",
+    rowKey: (request: ResignationRequest) => String(request.id),
+    searchValue: searchQuery,
+    onSearchChange: setSearchQuery,
+    searchPlaceholder: "Search employee, code, or reason...",
+    toolbarActions: <ResignationManagementSettingsPanel onSaved={loadOverview} />,
+  };
 
   if (isLoading) {
     return <HRResignationManagementSkeleton />;
   }
 
   return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-
-          {/* ── Header ── */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {modulePage
-                  ? RESIGNATION_MODULE_TABS.find((tab) => tab.key === activeTab)?.label
-                  : "Resignation Management"}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {activeTab === "requests" && "Review and process employee resignation requests."}
-                {activeTab === "notice" && "Manage notice periods, handover checklists, and exit completion."}
-                {activeTab === "history" && "Review completed and rejected employee exit records."}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {isFounder ? (
-                <div data-tour="hr-resignation-page-unit-scope">
-                  <UnitScopeSelector
-                    value={unitScope}
-                    onChange={setUnitScope}
-                    allowAllUnits={false}
-                  />
-                </div>
-              ) : null}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
-          </div>
+    <>
+      <PageShell>
+          <ModuleHeader
+            tourId="hr-resignation-header"
+            icon={modulePage ? activeTabMeta.icon : LogOut}
+            title={modulePage ? activeTabMeta.label : "Resignation Management"}
+            subtitle={activeTabMeta.subtitle}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {isFounder ? (
+                  <UnitScopeSelector tourId="hr-resignation-page-unit-scope" value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                ) : null}
+                <ReportExportButton data-tour="hr-resignation-export-btn" onClick={() => setShowExportModal(true)} />
+              </div>
+            }
+          />
 
           {/* ── Main Tabs (pill-style, before stat cards) ── */}
           {!modulePage ? (
-            <div data-tour="hr-resignation-tabs" data-active-tab={activeTab} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="hr-resignation-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {RESIGNATION_MODULE_TABS.map((tab) => (
                 <button
                   key={tab.key}
@@ -712,273 +793,88 @@ export function HRResignationManagementPage({
             </div>
           ) : null}
 
-          {/* ── Stat Cards (tab-specific, total first) ── */}
-          <div data-tour="hr-resignation-summary" className={`grid grid-cols-1 gap-3 mb-3 shrink-0 ${tabStatCards.length >= 4 ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
-            {tabStatCards.map((card) => (
-              <div key={card.label} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.color}`}>
-                <div className="min-w-0">
-                  <p className={`text-[10px] font-pmedium ${card.labelClass} uppercase tracking-widest mb-1`}>{card.label}</p>
-                  <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                </div>
-                <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>{card.icon}</div>
-              </div>
-            ))}
-          </div>
+          <MetricCardGrid tourId="hr-resignation-summary" cards={tabStatCards} columns={tabStatCards.length >= 4 ? 4 : 3} />
 
-          {/* ── Data Panel ── */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            {/* Data panel header row: status sub-tabs | filter + search + resignation rules */}
-            <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-              <div data-tour="hr-resignation-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {STATUS_PILLS.map((pill) => (
-                  <button
-                    key={pill.key}
-                    type="button"
-                    onClick={() => setStatusFilter(pill.key)}
-                    className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium transition-all ${
-                      statusFilter === pill.key
-                        ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                        : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                    }`}
-                  >
-                    {pill.label}
+          {activeTab === "requests" && (
+            <DataTable
+              key="requests"
+              {...listProps}
+              columns={requestColumns}
+              rows={filteredRequests}
+              emptyText="No pending resignation requests."
+              emptyIcon={LogOut}
+              filters={departmentSelect}
+              actions={(request) => (
+                <>
+                  <button type="button" onClick={() => openRequestDetails(request)} title="View request" aria-label={`View ${request.employeeName}'s resignation request`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                    <Eye size={15} strokeWidth={2.5} />
                   </button>
-                ))}
-              </div>
-              <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-                <select
-                  data-tour="hr-resignation-department-filter"
-                  className="min-w-[120px] cursor-pointer appearance-none rounded-lg border border-blue-100 bg-blue-50/50 py-2.5 pl-3 pr-8 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none hover:bg-blue-50"
-                  value={departmentFilter}
-                  onChange={(e) => setDepartmentFilter(e.target.value)}
+                  <button type="button" onClick={() => handleApproveRequest(request)} disabled={isReadOnly} title={readOnlyTooltip || "Approve"} aria-label={`Approve ${request.employeeName}'s resignation request`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-emerald-100 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    <Check size={15} strokeWidth={2.5} />
+                  </button>
+                  <button type="button" onClick={() => setRejectingRequest(request)} disabled={isReadOnly} title={readOnlyTooltip || "Reject"} aria-label={`Reject ${request.employeeName}'s resignation request`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-red-100 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    <X size={15} strokeWidth={2.5} />
+                  </button>
+                </>
+              )}
+            />
+          )}
+
+          {activeTab === "notice" && (
+            <DataTable
+              key="notice"
+              {...listProps}
+              columns={noticeColumns}
+              rows={filteredNotice}
+              emptyText="No employees currently on notice period."
+              emptyIcon={Clock}
+              filters={departmentSelect}
+              actions={(request) => (
+                <button
+                  type="button"
+                  onClick={() => openManageChecklist(request)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-wider transition-all ${
+                    request.canComplete
+                      ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
+                      : "bg-blue-50 text-[#2563EB] hover:bg-blue-100"
+                  }`}
                 >
-                  {allDepartments.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-                <div className="relative min-w-[180px] flex-1">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    data-tour="hr-resignation-search"
-                    type="text"
-                    placeholder="Search employee, code, or reason..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                  />
-                </div>
-                <ResignationManagementSettingsPanel onSaved={loadOverview} />
-              </div>
-            </div>
+                  {request.canComplete ? <CheckCircle2 size={13} /> : <CheckSquare size={13} />}
+                  {request.canComplete ? "Complete" : "Manage"}
+                </button>
+              )}
+            />
+          )}
 
-            {/* Requests tab */}
-            {activeTab === "requests" && (
-              <div className="overflow-x-auto flex-1">
-                <table data-tour="hr-resignation-table" className="w-full min-w-[980px] text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4">Employee ID</th>
-                      <th className="px-5 py-4">Employee</th>
-                      <th className="px-5 py-4">Role</th>
-                      <th className="px-5 py-4">Department</th>
-                      <th className="px-5 py-4">Applied Date</th>
-                      <th className="px-5 py-4 text-center">Notice Period</th>
-                      <th className="px-5 py-4 text-center">Status</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredRequests.map((request) => (
-                      <tr key={request.id} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700 whitespace-nowrap">{request.employeeId || "-"}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                            <UserCheck size={14} className="text-slate-400" />
-                            <span className="truncate text-[12px] text-slate-800">{request.employeeName}</span>
-                          </div>
-                          {request.email ? <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{request.email}</p> : null}
-                        </td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium capitalize text-slate-600 whitespace-nowrap">{request.requesterRole}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{request.department || "General"}</td>
-                        <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{formatDateLabel(request.createdAt)}</td>
-                        <td className="px-5 py-4 text-center text-[12px] font-pmedium text-[#2563EB] whitespace-nowrap">{request.noticePeriodDays || 0} Days</td>
-                        <td className="px-5 py-4 text-center">{getStatusBadge(request.status)}</td>
-                        <td className="px-5 py-4 text-center">
-                          <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openRequestDetails(request)}
-                              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                            >
-                              <Eye size={15} strokeWidth={2.5} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleApproveRequest(request)}
-                              disabled={isReadOnly}
-                              title={readOnlyTooltip}
-                              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 rounded-lg transition-all"
-                            >
-                              <Check size={15} strokeWidth={2.5} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setRejectingRequest(request)}
-                              disabled={isReadOnly}
-                              title={readOnlyTooltip}
-                              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all"
-                            >
-                              <X size={15} strokeWidth={2.5} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                    {filteredRequests.length === 0 && (
-                      <tr>
-                        <td colSpan={8} className="text-center py-20 text-slate-400 font-pmedium">
-                          No pending resignation requests.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* Active Notice tab */}
-            {activeTab === "notice" && (
-              <div className="overflow-x-auto flex-1">
-                <table data-tour="hr-resignation-table" className="w-full min-w-[980px] text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4">Employee ID</th>
-                      <th className="px-5 py-4">Employee</th>
-                      <th className="px-5 py-4">Department / Role</th>
-                      <th className="px-5 py-4">Last Working Date</th>
-                      <th className="px-5 py-4">Checklist Progress</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredNotice.map((request) => (
-                      <tr key={request.id} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700 whitespace-nowrap">{request.employeeId || "-"}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                            <UserCheck size={14} className="text-slate-400" />
-                            <span className="truncate text-[12px] text-slate-800">{request.employeeName}</span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4">
-                          <span className="text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{request.department || "General"}</span>
-                          <p className="mt-0.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-400">{request.requesterRole}</p>
-                        </td>
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 text-[11px] font-pmedium text-amber-600">
-                            <Calendar size={12} /> {formatDateLabel(request.noticeEndAt)}
-                          </span>
-                        </td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="h-2 w-full max-w-[140px] overflow-hidden rounded-full bg-slate-100">
-                              <div
-                                className={`h-2 rounded-full transition-all ${request.checklistProgress === 100 ? "bg-emerald-500" : "bg-[#2563EB]"}`}
-                                style={{ width: `${request.checklistProgress || 0}%` }}
-                              />
-                            </div>
-                            <span className="text-[11px] font-pmedium text-slate-600 whitespace-nowrap">
-                              {request.completedChecklistCount}/{request.totalChecklistCount}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => openManageChecklist(request)}
-                            className={`mx-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-pmedium text-[10px] uppercase tracking-wider transition-all ${
-                              request.canComplete
-                                ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
-                                : "bg-blue-50 text-[#2563EB] hover:bg-blue-100"
-                            }`}
-                          >
-                            {request.canComplete ? <CheckCircle2 size={13} /> : <CheckSquare size={13} />}
-                            {request.canComplete ? "Complete" : "Manage"}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {filteredNotice.length === 0 && (
-                      <tr>
-                        <td colSpan={6} className="text-center py-20 text-slate-400 font-pmedium">
-                          No employees currently on notice period.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* History tab */}
-            {activeTab === "history" && (
-              <div className="overflow-x-auto flex-1">
-                <table data-tour="hr-resignation-table" className="w-full min-w-[980px] text-left">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4">Employee ID</th>
-                      <th className="px-5 py-4">Employee</th>
-                      <th className="px-5 py-4">Department / Role</th>
-                      <th className="px-5 py-4">Resignation Date</th>
-                      <th className="px-5 py-4">Reason on File</th>
-                      <th className="px-5 py-4 text-center">Status</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredHistory.map((request) => (
-                      <tr key={request.id} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700 whitespace-nowrap">{request.employeeId || "-"}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                            <UserCheck size={14} className="text-slate-400" />
-                            <span className="truncate text-[12px] text-slate-800">{request.employeeName}</span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4">
-                          <span className="text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{request.department || "General"}</span>
-                          <p className="mt-0.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-400">{request.requesterRole}</p>
-                        </td>
-                        <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{formatDateLabel(request.completedAt || request.rejectedAt || request.approvedAt)}</td>
-                        <td className="px-5 py-4">
-                          <p className="max-w-[220px] truncate text-[11px] font-pmedium text-slate-500" title={request.reason}>
-                            {request.reason}
-                          </p>
-                        </td>
-                        <td className="px-5 py-4 text-center">{getStatusBadge(request.status)}</td>
-                        <td className="px-5 py-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => openRequestDetails(request)}
-                            className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"
-                          >
-                            <Eye size={15} strokeWidth={2.5} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {filteredHistory.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="text-center py-20 text-slate-400 font-pmedium">
-                          No historical resignation records found.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      </PageFrame>
+          {activeTab === "history" && (
+            <DataTable
+              key="history"
+              {...listProps}
+              columns={historyColumns}
+              rows={filteredHistory}
+              emptyText="No historical resignation records found."
+              emptyIcon={Archive}
+              filters={
+                <>
+                  <FilterSelect
+                    data-tour="hr-resignation-status-filters"
+                    aria-label="Filter by status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                  >
+                    {HISTORY_STATUSES.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}
+                  </FilterSelect>
+                  {departmentSelect}
+                </>
+              }
+              actions={(request) => (
+                <button type="button" onClick={() => openRequestDetails(request)} title="View record" aria-label={`View ${request.employeeName}'s exit record`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                  <Eye size={15} strokeWidth={2.5} />
+                </button>
+              )}
+            />
+          )}
+      </PageShell>
 
       {/* ── View Request Modal ── */}
       <AnimatePresence>
@@ -1315,7 +1211,7 @@ export function HRResignationManagementPage({
         defaultDataWindow="Custom"
         onExport={handleExportReport}
       />
-    </div>
+    </>
   );
 }
 

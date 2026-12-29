@@ -1445,6 +1445,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
                   </div>
                 ) : null}
                 <ReportExportButton
+                  data-tour="admin-housekeeping-export-btn"
                   onClick={() => setShowExportModal(true)}
                   aria-label="Export housekeeping report"
                 />
@@ -2320,6 +2321,7 @@ function TasksTable({ tasks, onView, onEdit, onCancel, onChangeStatus, emptyText
     <DataTable
       compact
       tableTourId="admin-housekeeping-scheduled-table"
+      rowActionsTourId="admin-housekeeping-scheduled-actions"
       rows={tasks}
       rowKey={(task) => task.id || task.taskCode || ''}
       emptyText={emptyText}
@@ -2483,6 +2485,7 @@ function HistoryTable({ tasks, month, year, onView }: HistoryTableProps) {
     <DataTable
       compact
       tableTourId="admin-housekeeping-history-table"
+      rowActionsTourId="admin-housekeeping-history-actions"
       rows={tasks}
       rowKey={(task) => task.id || task.taskCode || ''}
       emptyText={`No historical data found for ${month} ${year}.`}
@@ -2552,6 +2555,7 @@ function EmployeeListTab({ employees, onView, onEdit }: EmployeeListTabProps) {
     <DataTable
       compact
       tableTourId="admin-housekeeping-staff-list"
+      rowActionsTourId="admin-housekeeping-staff-actions"
       rows={employees}
       rowKey={(employee) => employee.id || employee.employeeId || ''}
       emptyText="No housekeeping employees yet. Use Add Staff to add one."
@@ -2692,6 +2696,7 @@ function LeaveRequestsTab({
           ) : (
             <DataTable
               compact
+              tableTourId="admin-housekeeping-leave-table"
               rows={allLeaveRequests}
               rowKey={(request) => request.recordId || ''}
               emptyText="No leave requests match this filter."

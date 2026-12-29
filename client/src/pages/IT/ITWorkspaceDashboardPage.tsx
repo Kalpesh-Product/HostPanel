@@ -35,8 +35,7 @@ import {
   unitScopeReads,
 } from "../../utils/unitScopeReads";
 import { getAssets } from "../../services/assets";
-import { getITOverview } from "../../services/it";
-import { getRepairLogs } from "../../services/repair-logs";
+import { getITOverview, getITRepairLogs } from "../../services/it";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
 import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
@@ -136,12 +135,14 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 function Panel({
+  dataTour,
   title: heading,
   subtitle,
   action,
   bodyClassName = "p-5",
   children,
 }: {
+  dataTour?: string;
   title: string;
   subtitle?: string;
   action?: ReactNode;
@@ -149,7 +150,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section data-tour={dataTour} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
@@ -284,7 +285,7 @@ export default function ITWorkspaceDashboardPage() {
           const scoped = read.workspaceId ? { workspaceId: read.workspaceId } : {};
           const results = await Promise.allSettled([
             getITOverview(scoped),
-            getRepairLogs({ limit: 250, ...scoped }),
+            getITRepairLogs({ limit: 250, ...scoped }),
             getAssets({ limit: 250, ...scoped }),
           ]);
           return { read, results };
@@ -598,7 +599,7 @@ export default function ITWorkspaceDashboardPage() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <div data-tour="it-dept-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={itBannerImage}
@@ -666,7 +667,7 @@ export default function ITWorkspaceDashboardPage() {
         </div>
 
         {error ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="it-dept-load-error" className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             <AlertTriangle size={16} />
             {error} Existing values may be incomplete.
           </div>
@@ -690,7 +691,7 @@ export default function ITWorkspaceDashboardPage() {
           </div>
         )}
         {!loading ? (
-          <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <section data-tour="it-dept-team-visitors" className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <TeamLiveStatusCard
               department="it"
               viewAllRoute="/common-modules/attendance"
@@ -700,7 +701,7 @@ export default function ITWorkspaceDashboardPage() {
         ) : null}
 
         {!loading ? (
-          <section className="mb-6">
+          <section data-tour="it-dept-overview" className="mb-6">
             <div className="mb-3">
               <h2 className="text-sm font-pmedium text-slate-900">
                 IT operations overview
@@ -773,22 +774,11 @@ export default function ITWorkspaceDashboardPage() {
         ) : null}
 
         <section className="mb-6">
-          <div className="mb-2 flex items-center justify-end">
-            <button
-              type="button"
-              onClick={() => setRefresh((value) => value + 1)}
-              disabled={loading}
-              className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-slate-600 transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-50"
-            >
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />{" "}
-              Refresh
-            </button>
-          </div>
+          
           <ModuleGridSection
             tourId="it-dept-modules"
             title="Manage IT operations"
             description="Open the same enabled modules available in the IT Dashboard dropdown."
-            columns={3}
             items={modules.map((module) => {
               const Icon = module.icon;
               const meta: Record<string, number> = {
@@ -812,6 +802,7 @@ export default function ITWorkspaceDashboardPage() {
           <>
             <div className="mb-4">
               <Panel
+                dataTour="it-dept-budget"
                 title="IT Budget: Projected vs Actual Spent"
                 subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plan for IT.`}
                 action={
@@ -847,6 +838,7 @@ export default function ITWorkspaceDashboardPage() {
             </div>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <Panel
+                dataTour="it-dept-repair-trend"
                 title="Monthly IT Repair Trend"
                 subtitle="IT repair requests captured during the last 12 calendar months."
               >
@@ -861,6 +853,7 @@ export default function ITWorkspaceDashboardPage() {
                 />
               </Panel>
               <Panel
+                dataTour="it-dept-repair-status"
                 title="Repair Log Status"
                 subtitle="IT repair logs grouped by current workflow status."
               >
@@ -882,6 +875,7 @@ export default function ITWorkspaceDashboardPage() {
             </div>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <Panel
+                dataTour="it-dept-access-status"
                 title="System Access Status"
                 subtitle="IT assets and software licenses grouped by access state."
               >
@@ -901,6 +895,7 @@ export default function ITWorkspaceDashboardPage() {
                 )}
               </Panel>
               <Panel
+                dataTour="it-dept-snapshot"
                 title="IT Operations Snapshot"
                 subtitle="Immediate operating signals for the IT team."
               >
@@ -958,6 +953,7 @@ export default function ITWorkspaceDashboardPage() {
             </div>
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <Panel
+                dataTour="it-dept-recent-repairs"
                 title="Recent IT Repair Logs"
                 subtitle="Latest device and system incidents with ownership status."
                 bodyClassName=""
@@ -1012,6 +1008,7 @@ export default function ITWorkspaceDashboardPage() {
                 />
               </Panel>
               <Panel
+                dataTour="it-dept-recent-assets"
                 title="Recent System Access Assets"
                 subtitle="Latest software and infrastructure records used for access control."
                 bodyClassName=""

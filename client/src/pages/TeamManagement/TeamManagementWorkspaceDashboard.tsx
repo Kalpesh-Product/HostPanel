@@ -211,7 +211,7 @@ export default function TeamManagementWorkspaceDashboard() {
         tags={["Team access", "SOPs", "Policies", "Roles"]}
         rightSlot={canSwitchUnits ? (
           <div data-tour="team-management-unit-scope">
-            <UnitScopeSelector value={scope} onChange={setUnitScope} />
+            <UnitScopeSelector value={scope} onChange={setUnitScope} variant="banner" />
           </div>
         ) : undefined}
       />

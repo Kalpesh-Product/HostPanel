@@ -419,7 +419,7 @@ const departmentMonth: FinanceGuidePage = {
     step("finance-department-month-stats", "Month summary", "Check the projected and actual amounts and the number of expenses for the month."),
     step("finance-department-month-search", "Search expenses", "Find an expense by its title, payment status, or vendor."),
     { ...step("finance-department-month-records", "Monthly expense entries", "Compare the projected and actual amount of each expense and check its payment status."), side: "top" },
-    { ...step("finance-department-month-row-actions", "View an expense", "Use the eye action to review an expense, including its vendor and invoice information where available."), side: "top" },
+    { ...step("finance-department-month-row-actions", "Open an expense", "The eye icon opens the expense, where you can print a voucher, link a vendor and record the actual amount, and add invoices. Mark as Paid appears only for Finance and founders."), side: "top" },
   ],
 };
 
@@ -448,7 +448,7 @@ export const getFinancePageTour = (pathname: string): BasicPageTour | null => {
     return { ...budgetReview, id: "finance-budget-review", version: 3, autoStart: false };
   }
   if (/^\/extra-common-modules\/finance-management\/month\/[^/]+$/.test(path)) {
-    return { ...departmentMonth, id: "finance-department-month", version: 2, autoStart: false };
+    return { ...departmentMonth, id: "finance-department-month", version: 3, autoStart: false };
   }
 
   return null;
