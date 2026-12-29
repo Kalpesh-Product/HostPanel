@@ -209,7 +209,7 @@ export default function ResourceManagementWorkspaceDashboard() {
         />
 
         {loadError && !isLoading ? (
-          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="admin-resource-management-load-error" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             {loadError}
           </div>
         ) : null}
@@ -367,8 +367,9 @@ export default function ResourceManagementWorkspaceDashboard() {
               </DashboardSection>
             </div>
 
-            <div data-tour="admin-resource-management-status-charts" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="admin-resource-management-category-chart"
                 title="Resource categories"
                 subtitle="Registered resources grouped by operational category."
               >
@@ -397,6 +398,7 @@ export default function ResourceManagementWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="admin-resource-management-status-chart"
                 title="Operational status"
                 subtitle="Availability, maintenance, and disabled resource mix."
               >

@@ -5,11 +5,12 @@ import {
   CheckCircle2,
   Clock3,
   Plus,
-  Search,
   X,
   AlertCircle,
   Wrench,
   FileText,
+  Eye,
+  Bell,
   Loader2,
   Calendar,
 } from "lucide-react";
@@ -19,7 +20,11 @@ import {
   completeMaintenanceSchedule,
   getMaintenanceOptions,
 } from "../../services/maintenance";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import UnitScopeSelector, {
   useUnitScopeOptions,
   type UnitScope,
@@ -78,10 +83,10 @@ const STATUSES = ["Scheduled", "Due Soon", "Overdue", "Completed"] as const;
 
 export type AmcModulePage = "schedules" | "alerts";
 
-const MODULE_PAGE_LABELS: Record<AmcModulePage, string> = {
-  schedules: "Master AMC Schedule",
-  alerts: "Upcoming Alerts",
-};
+const MODULE_TABS: Array<{ id: AmcModulePage; label: string; icon: typeof Wrench; subtitle: string; emptyText: string }> = [
+  { id: "schedules", label: "Master AMC Schedule", icon: Calendar, subtitle: "Every preventive servicing plan with its frequency, technician, and next due date.", emptyText: "No AMC schedules yet." },
+  { id: "alerts", label: "Upcoming Alerts", icon: Bell, subtitle: "Services that are due soon or already overdue.", emptyText: "No services are due soon or overdue." },
+];
 
 function getStatusBadge(status?: string) {
   const s = status || "Scheduled";
@@ -180,7 +185,9 @@ export default function AMCMaintenanceSchedulerPage({
   const [loadingOptions, setLoadingOptions] = useState(false);
 
   useEffect(() => {
-    if (modulePage) setActiveTab(modulePage);
+    if (!modulePage) return;
+    setActiveTab(modulePage);
+    setStatusFilter("All Statuses");
   }, [modulePage]);
 
   useEffect(() => {
@@ -218,10 +225,10 @@ export default function AMCMaintenanceSchedulerPage({
     const set = new Set<string>();
     schedules.forEach((s) => {
       const st = s.currentStatus || s.status || "";
-      if (st) set.add(st);
+      if (st && (activeTab !== "alerts" || st === "Due Soon" || st === "Overdue")) set.add(st);
     });
     return ["All Statuses", ...Array.from(set).sort()];
-  }, [schedules]);
+  }, [activeTab, schedules]);
 
   const filteredSchedules = useMemo(() => {
     const normalized = searchQuery.trim().toLowerCase();
@@ -324,249 +331,139 @@ export default function AMCMaintenanceSchedulerPage({
 
   const getScheduleId = (s: MaintenanceSchedule) => s._id || s.scheduleId || s.recordId || s.id || "";
 
-  if (loading) {
-    return (
-      <div className="p-2 lg:p-2.5 animate-pulse">
-        <PageFrame>
-          <div className="flex flex-col gap-4">
-            <div className="h-7 w-64 bg-slate-100 rounded-xl" />
-            <div className="h-4 w-96 bg-slate-100 rounded-xl" />
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-3">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-24 bg-slate-100 rounded-[2rem]" />
-              ))}
-            </div>
-            <div className="rounded-2xl border border-slate-100 bg-white/80 overflow-hidden">
-              <div className="h-10 bg-slate-50/50 rounded-xl m-4" />
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="h-16 bg-slate-50/50 rounded-lg mx-4 mb-2" />
-              ))}
-            </div>
-          </div>
-        </PageFrame>
-      </div>
-    );
-  }
+  const activeTabMeta = MODULE_TABS.find((tab) => tab.id === activeTab) || MODULE_TABS[0];
+  const alertCount = stats.dueSoon + stats.overdue;
+  const share = (value: number) => (stats.total ? Math.round((value / stats.total) * 100) : 0);
+  const summaryCards: MetricCard[] = [
+    { label: "Total AMCs", value: loading ? "--" : stats.total, note: "All servicing plans", icon: Wrench, tone: "slate" },
+    { label: "Scheduled", value: loading ? "--" : stats.healthy, note: "On track", icon: CheckCircle2, tone: "emerald", progress: share(stats.healthy) },
+    { label: "Due Soon", value: loading ? "--" : stats.dueSoon, note: "Service date is close", icon: Clock3, tone: "amber", progress: share(stats.dueSoon) },
+    { label: "Overdue", value: loading ? "--" : stats.overdue, note: "Service date has passed", icon: AlertCircle, tone: "rose", progress: share(stats.overdue) },
+    { label: "Completed", value: loading ? "--" : stats.completed, note: "Plans marked completed", icon: CheckCircle2, tone: "blue", progress: share(stats.completed) },
+  ];
+  const isFiltered = Boolean(searchQuery) || deptFilter !== "All Departments" || statusFilter !== "All Statuses";
+
+  const columns: DataColumn<MaintenanceSchedule>[] = [
+    {
+      key: "asset",
+      header: "Schedule & Asset",
+      render: (s) => (
+        <>
+          <span className="text-[10px] text-[#2563EB]">{s.scheduleCode || getScheduleId(s)}</span>
+          <p className="text-slate-800">{s.assetName || "--"}</p>
+          <p className="mt-0.5 text-[10px] text-slate-400">{s.department || "--"}</p>
+        </>
+      ),
+    },
+    {
+      key: "type",
+      header: "Maintenance Type",
+      render: (s) => (
+        <>
+          {s.maintenanceType || s.type || "--"}
+          {s.assetCategory ? <p className="mt-0.5 text-[10px] text-slate-400">{s.assetCategory}</p> : null}
+        </>
+      ),
+    },
+    { key: "frequency", header: "Frequency", render: (s) => getFrequencyBadge(s.frequency) },
+    { key: "technician", header: "Technician", render: (s) => s.technician || "--" },
+    { key: "last", header: "Last Serviced", render: (s) => formatDateDisplay(s.lastServiceDate) },
+    {
+      key: "next",
+      header: "Next Service Due",
+      render: (s) => {
+        const st = s.currentStatus || s.status;
+        return (
+          <span className={`inline-flex items-center gap-1.5 ${st === "Overdue" ? "text-red-600" : st === "Due Soon" ? "text-amber-600" : "text-slate-800"}`}>
+            <Calendar size={13} /> {formatDateDisplay(s.nextServiceDate)}
+          </span>
+        );
+      },
+    },
+    { key: "status", header: "Status", className: "text-center", render: (s) => getStatusBadge(s.currentStatus || s.status || "Scheduled") },
+  ];
 
   return (
-    <div className="p-2 lg:p-2.5">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          {/* Header */}
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h1 className="text-title font-pmedium text-primary uppercase">
-                {modulePage ? MODULE_PAGE_LABELS[modulePage] : "AMC Maintenance Scheduler"}
-              </h1>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">Preventive Servicing & Alerts</p>
-            </div>
-            {canScopeUnits ? (
-              <div data-tour="amc-scheduler-unit-scope" className="shrink-0">
-                <UnitScopeSelector
-                  value={unitScope}
-                  onChange={setUnitScope}
-                  allowAllUnits={false}
-                />
-              </div>
-            ) : null}
-          </div>
+    <>
+      <PageShell>
+          <ModuleHeader
+            tourId="amc-scheduler-header"
+            icon={modulePage ? activeTabMeta.icon : Wrench}
+            title={modulePage ? activeTabMeta.label : "AMC Maintenance Scheduler"}
+            subtitle={activeTabMeta.subtitle}
+            actions={
+              canScopeUnits ? (
+                <UnitScopeSelector tourId="amc-scheduler-page-unit-scope" value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+              ) : null
+            }
+          />
 
           {error ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 flex items-center gap-2 text-sm font-bold text-red-700">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              {error}
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+              <span>{error}</span>
             </div>
           ) : null}
 
-          {/* Pill Tabs */}
           {!modulePage ? (
-            <div data-tour="amc-scheduler-tabs" data-active-tab={activeTab} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
-              <button
-                type="button"
-                onClick={() => setActiveTab("schedules")}
-                className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                  activeTab === "schedules"
-                    ? "bg-[#2563EB] text-white shadow-sm"
-                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
-                }`}
-              >
-                Master AMC Schedule
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("alerts")}
-                className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                  activeTab === "alerts"
-                    ? "bg-[#2563EB] text-white shadow-sm"
-                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
-                }`}
-              >
-                Upcoming Alerts
-                {stats.dueSoon + stats.overdue > 0 ? (
-                  <span className="ml-2 bg-red-500 text-white px-2 py-0.5 rounded-full text-[9px] font-pmedium">
-                    {stats.dueSoon + stats.overdue}
-                  </span>
-                ) : null}
-              </button>
+            <div data-tour="amc-scheduler-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+              {MODULE_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => { setActiveTab(tab.id); setStatusFilter("All Statuses"); }}
+                  className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                    activeTab === tab.id
+                      ? "bg-[#2563EB] text-white shadow-sm"
+                      : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  {tab.label}
+                  {tab.id === "alerts" && alertCount > 0 ? (
+                    <span className="rounded-full bg-red-500 px-2 py-0.5 text-[9px] text-white">{alertCount}</span>
+                  ) : null}
+                </button>
+              ))}
             </div>
           ) : null}
 
-          {/* Stat Cards */}
-          <div data-tour="amc-scheduler-stats" className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-3 shrink-0">
-            {[
-              { key: 'total', label: 'Total Active AMCs', value: String(stats.total), icon: Wrench },
-              { key: 'healthy', label: 'Healthy / Scheduled', value: String(stats.healthy), icon: CheckCircle2 },
-              { key: 'dueSoon', label: 'Due Soon', value: String(stats.dueSoon), icon: Clock3 },
-              { key: 'overdue', label: 'Overdue', value: String(stats.overdue), icon: AlertCircle },
-              { key: 'completed', label: 'Completed', value: String(stats.completed), icon: CheckCircle2 },
-            ].map((card, idx) => {
-              const Icon = card.icon;
-              const borderColors = ['', 'border-l-4 border-l-emerald-500', 'border-l-4 border-l-amber-500', 'border-l-4 border-l-red-500', 'border-l-4 border-l-blue-500'];
-              const iconClasses = ['bg-slate-50 text-slate-600', 'bg-emerald-50 text-emerald-600', 'bg-amber-50 text-amber-600', 'bg-red-50 text-red-600', 'bg-blue-50 text-blue-600'];
-              const labelClasses = ['text-slate-400', 'text-emerald-600', 'text-amber-600', 'text-red-600', 'text-blue-600'];
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${labelClasses[idx] || 'text-slate-400'}`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid tourId="amc-scheduler-stats" cards={summaryCards} columns={5} />
 
-          {/* Data Panel */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            {/* Panel Header */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-center gap-4 bg-slate-50/50">
-              <div data-tour="amc-scheduler-filters" className="flex flex-wrap items-center gap-3">
-                <select
-                  className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-semibold text-slate-700 outline-none cursor-pointer"
-                  value={deptFilter}
-                  onChange={(e) => setDeptFilter(e.target.value)}
-                >
-                  {availableDepartments.map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
-                <select
-                  className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-[11px] font-semibold text-slate-700 outline-none cursor-pointer"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                >
-                  {availableStatuses.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-              <div data-tour="amc-scheduler-search-create" className="flex items-center gap-3 w-full xl:w-auto">
-
-                <div className="relative flex-1 xl:w-60">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search asset, code, technician..."
-                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleOpenCreate}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 whitespace-nowrap"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add AMC Schedule
-                </button>
-              </div>
-            </div>
-
-            {/* Table */}
-            <div data-tour="amc-scheduler-table" className="overflow-x-auto">
-              <table className="w-full table-auto text-left">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-3 py-4 whitespace-nowrap">Schedule Code & Asset</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Maintenance Type</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Frequency</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Technician</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Last Serviced</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Next Service Due</th>
-                    <th className="px-3 py-4 whitespace-nowrap text-center">Status</th>
-                    <th className="px-3 py-4 whitespace-nowrap text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {filteredSchedules.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="px-3 py-16 text-center text-sm font-semibold text-slate-400">
-                        No schedules found.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredSchedules.map((s) => {
-                      const id = getScheduleId(s);
-                      const st = s.currentStatus || s.status || "Scheduled";
-                      return (
-                        <tr key={id || s.scheduleCode || s.assetCode} className="hover:bg-blue-50/30 transition-all">
-                          <td className="px-3 py-4">
-                            <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-0.5">
-                              {s.scheduleCode || id}
-                            </p>
-                            <p className="font-bold text-slate-900 text-sm">{s.assetName || "--"}</p>
-                            <p className="text-[9px] font-bold text-slate-500 uppercase mt-0.5 tracking-widest">
-                              {s.department || "--"}
-                            </p>
-                          </td>
-                          <td className="px-3 py-4">
-                            <p className="text-xs font-bold text-slate-800">{s.maintenanceType || s.type || "--"}</p>
-                            <p className="text-[9px] text-slate-500 mt-0.5">{s.assetCategory || ""}</p>
-                          </td>
-                          <td className="px-3 py-4">{getFrequencyBadge(s.frequency)}</td>
-                          <td className="px-3 py-4">
-                            <p className="text-xs font-bold text-slate-800">{s.technician || "--"}</p>
-                          </td>
-                          <td className="px-3 py-4">
-                            <p className="text-xs font-bold text-slate-600">{formatDateDisplay(s.lastServiceDate)}</p>
-                          </td>
-                          <td className="px-3 py-4">
-                            <p className={`text-sm font-black flex items-center gap-1.5 ${
-                              st === "Overdue" ? "text-red-600" : st === "Due Soon" ? "text-amber-600" : "text-slate-900"
-                            }`}>
-                              <Calendar className={`w-3.5 h-3.5 ${
-                                st === "Overdue" ? "text-red-500" : st === "Due Soon" ? "text-amber-500" : "text-slate-400"
-                              }`} />
-                              {formatDateDisplay(s.nextServiceDate)}
-                            </p>
-                          </td>
-                          <td className="px-3 py-4 text-center">{getStatusBadge(st)}</td>
-                          <td className="px-3 py-4 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleSelectSchedule(s)}
-                              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
-                            >
-                              View
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="px-3 py-3 border-t border-slate-100/60 text-[10px] font-pmedium text-slate-400">
-              Showing {filteredSchedules.length} of {schedules.length} schedules
-            </div>
-          </div>
-        </div>
-      </PageFrame>
+          <DataTable
+            key={activeTab}
+            tableTourId="amc-scheduler-table"
+            searchTourId="amc-scheduler-search"
+            rowActionsTourId="amc-scheduler-row-actions"
+            columns={columns}
+            rows={filteredSchedules}
+            rowKey={(s) => getScheduleId(s) || s.scheduleCode || s.assetCode || ""}
+            loading={loading}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search asset, code, technician..."
+            emptyText={isFiltered ? "No schedules match the current search and filters." : activeTabMeta.emptyText}
+            emptyIcon={activeTabMeta.icon}
+            filters={
+              <>
+                <FilterSelect data-tour="amc-scheduler-department-filter" aria-label="Filter by department" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
+                  {availableDepartments.map((d) => <option key={d} value={d}>{d}</option>)}
+                </FilterSelect>
+                <FilterSelect data-tour="amc-scheduler-status-filter" aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                  {availableStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+                </FilterSelect>
+              </>
+            }
+            toolbarActions={
+              <button type="button" data-tour="amc-scheduler-add-btn" onClick={handleOpenCreate} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95">
+                <Plus size={13} strokeWidth={3} /> Add AMC schedule
+              </button>
+            }
+            actions={(s) => (
+              <button type="button" onClick={() => handleSelectSchedule(s)} title="View schedule" aria-label={`View schedule ${s.scheduleCode || s.assetName || ""}`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          />
+      </PageShell>
 
       {/* ─── View Detail Modal ───────────────────────────────────────────── */}
       <AnimatePresence>
@@ -679,8 +576,7 @@ export default function AMCMaintenanceSchedulerPage({
                 >
                   Close
                 </button>
-                {(selectedSchedule.currentStatus || selectedSchedule.status) === "Scheduled" ||
-                 (selectedSchedule.currentStatus || selectedSchedule.status) === "Due Soon" ? (
+                {(selectedSchedule.currentStatus || selectedSchedule.status) !== "Completed" ? (
                   <button
                     type="button"
                     onClick={() => handleComplete(selectedSchedule)}
@@ -911,6 +807,6 @@ export default function AMCMaintenanceSchedulerPage({
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </div>
+    </>
   );
 }

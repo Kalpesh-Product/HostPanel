@@ -111,6 +111,20 @@ const statusClass = (value?: string) => {
 // Invoice currency first; with no invoice (e.g. Basic) show the workspace currency, not USD.
 const currencyOf = (invoice: Invoice, fallback = "USD") => invoice.currency || fallback;
 
+// Show the currency symbol (e.g. $429, ₹429) instead of the raw code (usd).
+const formatMoney = (amount: number, currency = "USD") => {
+  const code = String(currency || "USD").toUpperCase();
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `$${amount.toLocaleString("en-US")}`;
+  }
+};
+
 const amountOf = (invoice: Invoice) => Number(invoice.amount || 0) || 0;
 
 export default function PlanBillingWorkspaceDashboard() {
@@ -270,7 +284,10 @@ export default function PlanBillingWorkspaceDashboard() {
         },
       },
       tooltip: {
-        y: { formatter: (value: number) => `${value} ${currencyOf(invoices[0] || {}, workspaceCurrency)}` },
+        y: {
+          formatter: (value: number) =>
+            formatMoney(Number(value || 0), currencyOf(invoices[0] || {}, workspaceCurrency)),
+        },
       },
     }),
     [invoices, monthlyPayments, workspaceCurrency],
@@ -336,7 +353,7 @@ export default function PlanBillingWorkspaceDashboard() {
     {
       icon: Receipt,
       label: "Total Paid",
-      value: `${currencyOf(invoices[0] || {}, workspaceCurrency)} ${stats.paidAmount.toLocaleString("en-IN")}`,
+      value: formatMoney(stats.paidAmount, currencyOf(invoices[0] || {}, workspaceCurrency)),
       note: "Across all paid invoices",
       badge: "Collected",
       progress: shareOf(stats.paidCount, stats.invoiceCount),
@@ -552,7 +569,7 @@ export default function PlanBillingWorkspaceDashboard() {
                           {invoice.invoiceNumber || "—"}
                         </td>
                         <td className="truncate px-3 py-3">
-                          {currencyOf(invoice, workspaceCurrency)} {amountOf(invoice).toLocaleString("en-IN")}
+                          {formatMoney(amountOf(invoice), currencyOf(invoice, workspaceCurrency))}
                         </td>
                         <td className="truncate px-3 py-3">
                           {formatDate(invoice.paidAt || invoice.createdAt)}

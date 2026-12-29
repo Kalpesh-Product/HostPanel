@@ -193,16 +193,18 @@ function ChartCard({
   subtitle,
   action,
   bodyClassName = "p-5",
+  dataTour,
   children,
 }: {
   title: string;
   subtitle?: string;
   action?: ReactNode;
   bodyClassName?: string;
+  dataTour?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section data-tour={dataTour} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
@@ -901,7 +903,7 @@ export default function AdministrationWorkspaceDashboardPage() {
           </div>
         </header>
         {loadError ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="administration-dept-load-error" className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             <AlertTriangle size={16} />
             {loadError} Existing values may be incomplete.
           </div>
@@ -1006,20 +1008,7 @@ export default function AdministrationWorkspaceDashboardPage() {
           </section>
         ) : null}
         <section className="mb-6">
-          {/* <div className="mb-2 flex items-center justify-end">
-            <button
-              type="button"
-              onClick={() => setRefreshKey((key) => key + 1)}
-              disabled={isLoading}
-              className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] uppercase tracking-[0.06em] text-slate-600 transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-50"
-            >
-              <RefreshCw
-                size={13}
-                className={isLoading ? "animate-spin" : ""}
-              />
-              Refresh
-            </button>
-          </div> */}
+         
           <ModuleGridSection
             tourId="administration-dept-modules"
             title="Manage administration operations"
@@ -1088,8 +1077,9 @@ export default function AdministrationWorkspaceDashboardPage() {
                 />
               </ChartCard>
             </div>
-            <div data-tour="administration-dept-status-breakdown" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
+                dataTour="administration-dept-booking-status"
                 title="Booking Status"
                 subtitle="Bookings grouped by their current workflow status."
               >
@@ -1109,6 +1099,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
               <ChartCard
+                dataTour="administration-dept-tenant-status"
                 title="Tenant Status"
                 subtitle="Tenant companies grouped by status."
               >
@@ -1128,6 +1119,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
               <ChartCard
+                dataTour="administration-dept-visitor-type"
                 title="Visitor Type"
                 subtitle="Today’s visitors grouped by visit type."
               >
@@ -1147,6 +1139,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
               <ChartCard
+                dataTour="administration-dept-resource-status"
                 title="Resource Status"
                 subtitle="Administration resources grouped by status."
               >
@@ -1166,6 +1159,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
               <ChartCard
+                dataTour="administration-dept-housekeeping-status"
                 title="Housekeeping Status"
                 subtitle="Facilities tasks grouped by operational status."
               >
@@ -1185,6 +1179,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
               <ChartCard
+                dataTour="administration-dept-printout-status"
                 title="Printout Status"
                 subtitle="Printout requests grouped by their current workflow status."
               >
@@ -1204,8 +1199,9 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
             </div>
-            <div data-tour="administration-dept-frontdesk-recent" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
+                dataTour="administration-dept-recent-visitors"
                 title="Recent Visitors"
                 subtitle="Latest visitor activity at the front desk."
                 bodyClassName=""
@@ -1267,6 +1263,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
               <ChartCard
+                dataTour="administration-dept-housekeeping-queue"
                 title="Housekeeping Queue"
                 subtitle="Latest facilities tasks requiring Administration visibility."
                 bodyClassName=""
@@ -1319,8 +1316,9 @@ export default function AdministrationWorkspaceDashboardPage() {
                 )}
               </ChartCard>
             </div>
-            <div data-tour="administration-dept-tenant-booking-recent" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
+                dataTour="administration-dept-recent-tenants"
                 title="Recent Tenant Companies"
                 subtitle="Latest tenant records and their current account status."
                 bodyClassName=""
@@ -1362,6 +1360,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 />
               </ChartCard>
               <ChartCard
+                dataTour="administration-dept-recent-bookings"
                 title="Recent Bookings"
                 subtitle="Latest meeting-room bookings and confirmation status."
                 bodyClassName=""
@@ -1410,8 +1409,9 @@ export default function AdministrationWorkspaceDashboardPage() {
                 />
               </ChartCard>
             </div>
-            <div data-tour="administration-dept-resource-printout-recent" className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ChartCard
+                dataTour="administration-dept-resource-directory"
                 title="Resource Directory"
                 subtitle="Recently added resources and current availability status."
                 bodyClassName=""
@@ -1455,6 +1455,7 @@ export default function AdministrationWorkspaceDashboardPage() {
                 />
               </ChartCard>
               <ChartCard
+                dataTour="administration-dept-recent-printouts"
                 title="Recent Printout Requests"
                 subtitle="Latest internal and tenant print jobs in the Administration queue."
                 bodyClassName=""

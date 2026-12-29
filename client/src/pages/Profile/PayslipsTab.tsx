@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Calendar, CheckCircle2, Download, Eye, FileText, Search, Wallet } from "lucide-react";
+import { Calendar, CheckCircle2, Download, Eye, FileText, Wallet } from "lucide-react";
 import { getMyPayslips } from "../../services/finance";
-import PageFrame from "../../components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
+import { STATUS_PILL_BASE } from "@/lib/status-pill";
 
 function formatCurrency(value = 0, currency = "INR"): string {
   try {
@@ -59,25 +64,13 @@ interface PayslipRecord {
 }
 
 function StatusBadge({ p }: { p: PayslipRecord }) {
-  if (p.emailDeliveryStatus === "Sent") {
-    return (
-      <span className="px-2 py-1 bg-green-50 text-green-700 border border-green-200 rounded-md text-[9px] sm:text-[10px] font-pmedium uppercase tracking-wider">
-        Sent
-      </span>
-    );
-  }
-  if (p.generatedAt) {
-    return (
-      <span className="px-2 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-md text-[9px] sm:text-[10px] font-pmedium uppercase tracking-wider">
-        Generated
-      </span>
-    );
-  }
-  return (
-    <span className="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-md text-[9px] sm:text-[10px] font-pmedium uppercase tracking-wider animate-pulse">
-      Pending
-    </span>
-  );
+  const [label, tone] =
+    p.emailDeliveryStatus === "Sent"
+      ? ["Sent", "bg-emerald-50 text-emerald-700"]
+      : p.generatedAt
+        ? ["Generated", "bg-blue-50 text-blue-700"]
+        : ["Pending", "bg-amber-50 text-amber-700"];
+  return <span className={`${STATUS_PILL_BASE} ${tone}`}>{label}</span>;
 }
 
 export function PayslipsTab() {
@@ -133,15 +126,16 @@ export function PayslipsTab() {
     );
   }, [yearScoped, searchQuery]);
 
-  const statCards = useMemo(() => {
+  const statCards = useMemo<MetricCard[]>(() => {
     const generated = yearScoped.filter((p) => Boolean(p.generatedAt)).length;
     const totalNet = yearScoped.reduce((sum, p) => sum + Number(p.netPay ?? p.amount ?? 0), 0);
     const currency = yearScoped[0]?.currency || "INR";
+    const period = yearFilter === "All" ? "Across all years" : `In ${yearFilter}`;
     return [
-      { key: "generated", label: "Payslips Generated", value: String(generated), icon: CheckCircle2 },
-      { key: "amount", label: "Total Net Pay", value: formatCurrency(totalNet, currency), icon: Wallet, isCurrency: true },
+      { label: "Payslips Generated", value: generated, note: period, icon: CheckCircle2, tone: "blue" },
+      { label: "Total Net Pay", value: formatCurrency(totalNet, currency), note: period, icon: Wallet, tone: "emerald" },
     ];
-  }, [yearScoped]);
+  }, [yearScoped, yearFilter]);
 
   const openPayslip = (p: PayslipRecord) => {
     if (!p.fileUrl) return;
@@ -161,27 +155,28 @@ export function PayslipsTab() {
   };
 
   return (
-    <PageFrame>
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-        <div>
-          <h2 className="text-title font-pmedium text-primary uppercase">My Payslips</h2>
-          <p className="text-xs font-pmedium text-slate-500 mt-1">All payslips generated for you, in one place</p>
-        </div>
-        <div className="flex items-center gap-2 bg-white border border-slate-200 px-3 py-2 rounded-xl shadow-sm" data-tour="payslips-year-filter">
-          <Calendar size={15} className="text-[#2563EB]" />
-          <select
-            value={yearFilter}
-            onChange={(e) => setYearFilter(e.target.value)}
-            className="bg-transparent font-semibold text-[#0F172A] outline-none cursor-pointer border-none text-xs"
-          >
-            <option value="All">All Years</option>
-            {availableYears.map((year) => (
-              <option key={year} value={year}>{year}</option>
-            ))}
-          </select>
-        </div>
-      </div>
+    <PageShell>
+      <ModuleHeader
+        tourId="payslips-header"
+        icon={FileText}
+        title="My Payslips"
+        subtitle="All payslips generated for you, in one place"
+        actions={
+          <div data-tour="payslips-year-filter">
+            <FilterSelect
+              aria-label="Payslip year"
+              leadingIcon={<Calendar size={13} />}
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+            >
+              <option value="All">All Years</option>
+              {availableYears.map((year) => (
+                <option key={year} value={year}>{year}</option>
+              ))}
+            </FilterSelect>
+          </div>
+        }
+      />
 
       {errorMessage && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
@@ -189,116 +184,53 @@ export function PayslipsTab() {
         </div>
       )}
 
-      {/* ── Stat Cards ── */}
-      <div className="grid grid-cols-2 gap-3 shrink-0" data-tour="payslips-summary">
-        {statCards.map((card, idx) => {
-          const Icon = card.icon;
-          const borderColors = ['border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500'];
-          const iconClasses = ['bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600'];
-          const labelColors = ['text-blue-600', 'text-emerald-600'];
-          return (
-            <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-              <div className="min-w-0">
-                <p className={`text-[10px] font-pmedium ${labelColors[idx] || 'text-slate-400'} uppercase tracking-widest mb-1`}>{card.label}</p>
-                <p className={`text-[15px] font-pmedium truncate ${card.isCurrency ? 'text-blue-600' : 'text-slate-900'}`}>{card.value}</p>
-              </div>
-              <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                <Icon size={16} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <MetricCardGrid tourId="payslips-summary" columns={2} cards={statCards} />
 
-      {/* ── Data Panel ── */}
-      <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
-        <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex justify-end bg-slate-50/50">
-          <div className="relative min-w-[220px] sm:min-w-[260px]" data-tour="payslips-search">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-            <input
-              type="text"
-              placeholder="Search payslips by month or year..."
-              className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-        </div>
-
-        {isLoading ? (
-          <div className="space-y-3 p-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-16 bg-slate-50 rounded-xl border border-slate-100 animate-pulse" />
-            ))}
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-16">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-50 mb-4 border border-slate-100">
-              <FileText className="text-slate-400" size={24} />
-            </div>
-            <p className="text-slate-500 font-semibold mb-1">No payslips found</p>
-            <p className="text-slate-400 text-[13px]">Payslips will appear here once generated.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left min-w-[760px]" data-tour="payslips-table">
-              <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                <tr>
-                  <th className="px-6 py-5">Period</th>
-                  <th className="px-6 py-5">File Name</th>
-                  <th className="px-6 py-5 text-right">Amount</th>
-                  <th className="px-6 py-5 text-center">Status</th>
-                  <th className="px-6 py-5 text-center">Generated</th>
-                  <th className="px-6 py-5 text-center">Sent</th>
-                  <th className="px-6 py-5 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100/60">
-                {filtered.map((p) => (
-                  <tr key={p.id || p.cycleKey || p.fileName} className="group transition-colors hover:bg-slate-50/50">
-                    <td className="px-6 py-4">
-                      <div className="font-pmedium text-slate-900 text-sm">{formatPeriodRange(p)}</div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-[13px] font-medium text-slate-700">{p.fileName || "-"}</span>
-                    </td>
-                    <td className="px-6 py-4 text-right font-pmedium text-slate-900">{formatCurrency(p.netPay ?? p.amount, p.currency)}</td>
-                    <td className="px-6 py-4 text-center">
-                      <StatusBadge p={p} />
-                    </td>
-                    <td className="px-6 py-4 text-center text-xs font-medium text-slate-600">{formatDate(p.generatedAt)}</td>
-                    <td className="px-6 py-4 text-center text-xs font-medium text-slate-600">{formatDate(p.sentToEmployeeAt)}</td>
-                    <td className="px-6 py-4 text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openPayslip(p)}
-                          disabled={!p.fileUrl}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:opacity-40 disabled:pointer-events-none"
-                          title="View Payslip"
-                        >
-                          <Eye size={14} strokeWidth={2.5} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => downloadPayslip(p)}
-                          disabled={!p.fileUrl}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700 disabled:opacity-40 disabled:pointer-events-none"
-                          title="Download PDF"
-                        >
-                          <Download size={14} strokeWidth={2.5} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      <DataTable
+        tableTourId="payslips-table"
+        searchTourId="payslips-search"
+        rowActionsTourId="payslips-row-actions"
+        rows={filtered}
+        rowKey={(p) => p.id || p.cycleKey || p.fileName || ""}
+        loading={isLoading}
+        pageSize={15}
+        emptyIcon={FileText}
+        emptyText={payslips.length === 0 ? "No payslips yet. They will appear here once generated." : "No payslips match this year or search."}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search payslips by month or year..."
+        columns={[
+          { key: "period", header: "Period", render: (p) => <span className="text-slate-900">{formatPeriodRange(p)}</span> },
+          { key: "file", header: "File Name", render: (p) => p.fileName || "-" },
+          { key: "amount", header: "Amount", className: "text-right", render: (p) => <span className="text-slate-900">{formatCurrency(p.netPay ?? p.amount, p.currency)}</span> },
+          { key: "status", header: "Status", render: (p) => <StatusBadge p={p} /> },
+          { key: "generated", header: "Generated", render: (p) => formatDate(p.generatedAt) },
+          { key: "sent", header: "Sent", render: (p) => formatDate(p.sentToEmployeeAt) },
+        ]}
+        actions={(p) => (
+          <>
+            <button
+              type="button"
+              onClick={() => openPayslip(p)}
+              disabled={!p.fileUrl}
+              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all disabled:opacity-40 disabled:pointer-events-none"
+              title="View Payslip"
+            >
+              <Eye size={15} strokeWidth={2.5} />
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadPayslip(p)}
+              disabled={!p.fileUrl}
+              className="p-1.5 bg-slate-100 text-slate-600 hover:bg-primary/10 hover:text-primary rounded-lg transition-all disabled:opacity-40 disabled:pointer-events-none"
+              title="Download PDF"
+            >
+              <Download size={15} strokeWidth={2.5} />
+            </button>
+          </>
         )}
-      </div>
-    </div>
-    </PageFrame>
+      />
+    </PageShell>
   );
 }
 

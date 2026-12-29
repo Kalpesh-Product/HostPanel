@@ -70,7 +70,7 @@ const roomManagementSteps = (prefix: string, bookingPrefix: string, noun: string
   { selector: `[data-tour="${prefix}-tabs"]`, title: "Management areas", description: `Move between ${noun.toLowerCase()} reservations, history, reports, and settings.` },
   { selector: `[data-tour="${bookingPrefix}-reservations-summary"]`, tabPage: "reservations", title: "Reservation totals", description: "Review all reservations, upcoming arrivals, checked-in guests, and cancellations." },
   { selector: `[data-tour="${bookingPrefix}-reservations-search"]`, tabPage: "reservations", title: "Search reservations", description: "Find a reservation by booking number or guest name." },
-  { selector: `[data-tour="${bookingPrefix}-reservations-toolbar"]`, tabPage: "reservations", title: "Filter reservations", description: "After search, choose check-in date, date scope, and stay status." },
+  { selector: `[data-tour="${bookingPrefix}-reservations-toolbar"]`, tabPage: "reservations", title: "Filter reservations", description: "Choose a check-in date, then use the dropdowns to show all, today's, or upcoming arrivals and one stay status." },
   { selector: `[data-tour="${bookingPrefix}-reservations-create"]`, tabPage: "reservations", title: "New reservation", description: `Create a ${noun.toLowerCase()} reservation with guest, stay, identity, and payment details.` },
   { selector: `[data-tour="${bookingPrefix}-reservations-table"]`, tabPage: "reservations", title: "Reservation register", description: "Review guests, stay dates, totals, and status.", side: "top" },
   { selector: `[data-tour="${bookingPrefix}-reservations-action"]`, tabPage: "reservations", title: "Reservation actions", description: "Check in or cancel an eligible reservation." },
@@ -79,7 +79,7 @@ const roomManagementSteps = (prefix: string, bookingPrefix: string, noun: string
   { selector: `[data-tour="${prefix}-history-filters"]`, tabPage: "history", title: "Filter booking history", description: "After search, set the From and To dates." },
   { selector: `[data-tour="${prefix}-history-table"]`, tabPage: "history", title: "Booking history", description: "Review completed and cancelled stays.", side: "top" },
   { selector: `[data-tour="${prefix}-reports-summary"]`, tabPage: "reports", title: "Report totals", description: "Review revenue, check-outs, occupancy, and average stay length." },
-  { selector: `[data-tour="${prefix}-reports-filters"]`, tabPage: "reports", title: "Choose a report period", description: "Switch between the last 7, 30, or 90 days." },
+  { selector: `[data-tour="${prefix}-reports-filters"]`, tabPage: "reports", title: "Choose a report period", description: "Use the dropdown to report on the last 7, 30, or 90 days." },
   { selector: `[data-tour="${prefix}-reports-download"]`, tabPage: "reports", title: "Download the report", description: "Export the daily report as CSV." },
   { selector: `[data-tour="${prefix}-reports-table"]`, tabPage: "reports", title: "Daily report", description: "Review check-outs and revenue by date.", side: "top" },
   { selector: `[data-tour="${prefix}-settings"]`, tabPage: "settings", title: "Stay settings", description: "Set the standard check-in and check-out times used by every booking." },
@@ -338,7 +338,7 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-hostel-booking",
-    version: 4,
+    version: 5,
     title: "Hostel Booking",
     description: "Check bed availability, book a stay, seat today's arrivals, and manage the guests in your dorms. This page has four views — Availability, Reservations, Current Guests and Booking History — opened from the Hostel Booking dashboard cards. This walkthrough follows the view you are on, so open a view and replay Guide to learn that one.",
     introSelector: '[data-tour="hostel-booking-header"]',
@@ -353,7 +353,7 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
       // ── Reservations ──
       { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-summary"]', title: "Reservation counts", description: "Four cards count the reservations: all of them, upcoming stays still booked, guests already checked in, and cancellations." },
       { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-search"]', title: "Search reservations", description: "Find a reservation by booking number or guest name. Results update as you type." },
-      { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-toolbar"]', title: "Date, status, and new reservation", description: "Choose a check-in date, use the status dropdown for All, Booked, Checked-in or Cancelled, then use New Reservation to take a booking for a specific dorm, dates, ID proof and payment." },
+      { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-toolbar"]', title: "Date, status, and new reservation", description: "Choose a check-in date, use the dates dropdown for all, today's or upcoming arrivals and the status dropdown for Booked, Checked-in or Cancelled, then use New Reservation to take a booking for a specific dorm, dates, ID proof and payment." },
       { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-table"]', title: "Reservation list", description: "Each row shows the booking number, guest with phone, the bed held, the stay dates with the night count, the total, and the status. A cancelled row keeps its reason on the status pill.", side: "top" },
       { tabPage: "reservations", selector: '[data-tour="hostel-booking-reservations-action"]', title: "Check the guest in", description: "Booked rows carry two actions: Check-in moves the guest into their bed and records the arrival time, and Cancel closes the reservation with the reason you enter." },
       // ── Current Guests ──
@@ -390,7 +390,7 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-room-booking",
-    version: 4,
+    version: 5,
     title: "Co-living Room Booking",
     description: "Check room availability, book a stay, handle today's arrivals, and manage the residents in your rooms. This page has four views — Availability, Reservations, Current Residents and Booking History — opened from the Co-living Room Booking dashboard cards. This walkthrough follows the view you are on, so open a view and replay Guide to learn that one.",
     introSelector: '[data-tour="room-booking-header"]',
@@ -405,7 +405,7 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
       // ── Reservations ──
       { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-summary"]', title: "Reservation counts", description: "Four cards count the reservations: all of them, upcoming stays still booked, residents already checked in, and cancellations." },
       { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-search"]', title: "Search reservations", description: "Find a reservation by booking number or guest name. Results update as you type." },
-      { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-toolbar"]', title: "Date, status, and new reservation", description: "Choose a check-in date, use the status dropdown for All, Booked, Checked-in or Cancelled, then use New Reservation to take a booking for a specific room, dates, ID proof and payment." },
+      { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-toolbar"]', title: "Date, status, and new reservation", description: "Choose a check-in date, use the dates dropdown for all, today's or upcoming arrivals and the status dropdown for Booked, Checked-in or Cancelled, then use New Reservation to take a booking for a specific room, dates, ID proof and payment." },
       { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-table"]', title: "Reservation list", description: "Each row shows the booking number, guest with phone, the room held, the stay dates with the night count, the total, and the status. A cancelled row keeps its reason on the status pill.", side: "top" },
       { tabPage: "reservations", selector: '[data-tour="room-booking-reservations-action"]', title: "Check the resident in", description: "Booked rows carry two actions: Check-in moves the resident into their room and records the arrival time, and Cancel closes the reservation with the reason you enter." },
       // ── Current Residents ──
@@ -698,23 +698,6 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
     matches: exact("/department-accesses/sales-department/resource-pricing/list"),
   },
   {
-    id: "professional-frontdesk-action",
-    version: 1,
-    title: "Frontdesk Action",
-    description: "Handle every front-desk task from one page — log a standard visitor, run a unit tour, create a walk-in meeting-room booking, or verify an online booking ID. This guide follows whichever workflow is open; switch tabs and replay it to tour the others.",
-    replayHint: true,
-    steps: [
-      { selector: '[data-tour="frontdesk-tabs"]', title: "Choose a workflow", description: "Standard Visitor logs a guest at the desk, Unit Tour starts a guided property tour, Walk-in Booking reserves a meeting room for a client, and Verify Booking confirms an online booking ID before entry." },
-      { selector: '[data-tour="frontdesk-stats"]', title: "Today at a glance", description: "Four summary cards describe the open workflow. Standard Visitor counts checked-in, pending, approved, and checked-out guests; the other tabs show their own relevant totals and they update every time you switch tabs." },
-      { selector: '[data-tour="frontdesk-form-standard"]', tabPage: "standard", title: "Log the visitor", description: "Choose New Visitor or search an existing one, fill the personal and visit details, then select the visitor type and payment settings before submitting to check the visitor in and print the badge." },
-      { selector: '[data-tour="frontdesk-form-tour"]', tabPage: "tour", title: "Start the tour", description: "Capture the prospect's contact information, location, and client profile and requirements, then submit to sync the lead and begin the unit tour with an optional follow-up date." },
-      { selector: '[data-tour="frontdesk-form-walkin"]', tabPage: "walkin_booking", title: "Create the booking", description: "Enter the client details, pick the room and capacity, set the schedule so conflicts are flagged, then review pricing and payment before confirming the walk-in booking." },
-      { selector: '[data-tour="frontdesk-form-verify"]', tabPage: "verify_booking", title: "Verify the booking", description: "Type the booking ID from the confirmation email, press FETCH, review the matched booking and its payment status, collect any amount due, then confirm entry." },
-      { selector: '[data-tour="frontdesk-footer"]', title: "Confirm or cancel", description: "Cancel returns to visitor management. The right-hand action submits whichever workflow is open and prints the badge once the visitor is checked in." },
-    ],
-    matches: exact("/visitors/visitor-management/frontdesk-action"),
-  },
-  {
     id: "professional-sales-architecture",
     version: 6,
     title: "Sales Architecture",
@@ -879,7 +862,7 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-hostel-management",
-    version: 1,
+    version: 2,
     title: "Hostel Management",
     description: "Manage dorm reservations, booking history, reports, and stay controls.",
     introSelector: '[data-tour="hostel-management-header"]',
@@ -888,7 +871,7 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
   },
   {
     id: "professional-co-living-management",
-    version: 1,
+    version: 2,
     title: "Co-living Management",
     description: "Manage room reservations, booking history, reports, and stay controls.",
     introSelector: '[data-tour="co-living-management-header"]',
@@ -909,22 +892,6 @@ const PROFESSIONAL_PAGE_TOURS: ProfessionalTourRoute[] = [
     steps: verticalResourcePricingSteps,
     matches: exact(`/key-apps/${slug}-management/resource-pricing`),
   })),
-  {
-    id: "professional-coworking-day-passes",
-    version: 2,
-    title: "Coworking Day Passes",
-    description: "Check open-desk availability and manage daily flexi passes.",
-    introSelector: '[data-tour="coworking-day-passes-header"]',
-    steps: [
-      { selector: '[data-tour="coworking-day-passes-summary"]', title: "Day-pass availability", description: "Review capacity, leased desks, bookings, upcoming passes, and desks still available." },
-      { selector: '[data-tour="coworking-day-passes-search"]', title: "Search day passes", description: "Find a pass by guest, phone, email, company, or pass code." },
-      { selector: '[data-tour="coworking-day-passes-status-filter"]', title: "Filter day passes", description: "After search, narrow the register by pass status. The date controls beside search refine the day as well." },
-      { selector: '[data-tour="coworking-day-passes-create"]', title: "Issue a day pass", description: "Create a walk-in or daily flexi pass for an available desk." },
-      { selector: '[data-tour="coworking-day-passes-table"]', title: "Day-pass register", description: "Review guest, pass, attendance, payment, and status details.", side: "top" },
-      { selector: '[data-tour="coworking-day-passes-row-actions"]', title: "Day-pass actions", description: "Print a badge, check a guest in, or complete the pass." },
-    ],
-    matches: exact("/key-apps/co-working-management/day-passes"),
-  },
   ...[
     ["dashboard", "Cafe Management"],
     ["reservations", "Cafe Reservations"],

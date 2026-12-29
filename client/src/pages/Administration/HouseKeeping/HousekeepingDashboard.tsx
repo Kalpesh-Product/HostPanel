@@ -159,15 +159,17 @@ function ChartCard({
   title,
   subtitle,
   bodyClassName = "p-5",
+  dataTour,
   children,
 }: {
   title: string;
   subtitle?: string;
   bodyClassName?: string;
+  dataTour?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+    <section data-tour={dataTour} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="border-b border-slate-100 px-5 py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
@@ -420,7 +422,7 @@ export default function HousekeepingDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
+        <div data-tour="admin-housekeeping-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
           <div className="relative h-44 w-full sm:h-[12rem]">
             <img
               src={administrationBannerImage}
@@ -488,7 +490,7 @@ export default function HousekeepingDashboard() {
         </div>
 
         {loadError ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
+          <div data-tour="admin-housekeeping-dashboard-load-error" className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] font-pmedium text-amber-800">
             <AlertTriangle size={16} />
             {loadError}
           </div>
@@ -602,9 +604,9 @@ export default function HousekeepingDashboard() {
           <>
             <div
               className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2"
-              data-tour="admin-housekeeping-dashboard-status"
             >
               <ChartCard
+                dataTour="admin-housekeeping-dashboard-status"
                 title="Task Status Breakdown"
                 subtitle="Every housekeeping task grouped by its current status."
               >
@@ -623,6 +625,7 @@ export default function HousekeepingDashboard() {
                 )}
               </ChartCard>
               <ChartCard
+                dataTour="admin-housekeeping-dashboard-sources"
                 title="Task Sources"
                 subtitle="Manually scheduled work versus booking-generated cleaning."
               >

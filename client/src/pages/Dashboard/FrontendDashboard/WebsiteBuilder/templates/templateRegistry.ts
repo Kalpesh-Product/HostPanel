@@ -55,6 +55,8 @@ export interface TemplateDefinition {
    * (rich lead forms). The builder then leaves lead capture on for cafe pages too.
    */
   supportsBooking?: boolean;
+  /** True when the template renders the "Trusted By" logos (draft.logoCarousel). */
+  supportsLogoCarousel?: boolean;
 }
 
 export const DEFAULT_TEMPLATE_ID = "default";
@@ -64,6 +66,7 @@ export const DEFAULT_TEMPLATE_ID = "default";
 export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   [DEFAULT_TEMPLATE_ID]: {
     id: DEFAULT_TEMPLATE_ID,
+    supportsLogoCarousel: true,
     name: "Classic",
     description: "The original WoNo layout — clean, spacious, corporate.",
     component: ClassicTemplate,
@@ -76,6 +79,7 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   },
   "minimal-swiss": {
     id: "minimal-swiss",
+    supportsLogoCarousel: true,
     name: "Minimal Swiss",
     description:
       "Whitespace-heavy, hairline dividers, monochrome + one accent color.",
@@ -90,6 +94,7 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   },
   "fresh-studio": {
     id: "fresh-studio",
+    supportsLogoCarousel: true,
     name: "Fresh Studio",
     description:
       "Clean, structured, and accessible — near-black text on white with a fresh green accent, pill buttons.",
@@ -354,6 +359,7 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   },
   commons: {
     id: "commons",
+    supportsLogoCarousel: true,
     name: "Commons",
     description:
       "Co-working style — a bold headline over a bento grid, an interactive space explorer and a visit form on the home page. Enquiry-led, no plan tables. Made for co-working, works for any service.",
@@ -369,6 +375,7 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   },
   huddle: {
     id: "huddle",
+    supportsLogoCarousel: true,
     name: "Huddle",
     description:
       "Booking-led — a date, time and duration panel on the home page that filters the rooms, room rows with hourly rates and a rate table. Made for meeting rooms, works for any service.",
@@ -429,6 +436,7 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   },
   workhub: {
     id: "workhub",
+    supportsLogoCarousel: true,
     name: "WorkHub",
     description:
       "Polished corporate meeting-space design — blue accents, modular service cards, location storytelling, member proof and a focused enquiry flow.",
@@ -489,6 +497,7 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   },
   coplace: {
     id: "coplace",
+    supportsLogoCarousel: true,
     name: "CoPlace",
     description: "A mint-accented coworking template with a circular photo hero, workspace plans, and tour enquiries.",
     component: CoPlaceTemplate,
@@ -513,6 +522,7 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   },
   "warm-organic": {
     id: "warm-organic",
+    supportsLogoCarousel: true,
     name: "Warm Organic",
     description:
       "Serif headings, blob-cropped imagery, rust/forest/sand palette, soft rounded cards.",
@@ -526,6 +536,7 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   },
   "emerald-studio": {
     id: "emerald-studio",
+    supportsLogoCarousel: true,
     name: "Emerald Studio",
     description:
       "Light steel-blue canvas, frosted panels, white accents and Fraunces serif headings — calm, clean and modern.",
@@ -540,6 +551,7 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
   // Backward-compatible renderer alias for previews saved before the rename.
   "figma-make": {
     id: "figma-make",
+    supportsLogoCarousel: true,
     name: "Emerald Studio",
     description:
       "Light steel-blue canvas, frosted panels, white accents and Fraunces serif headings — calm, clean and modern.",

@@ -397,7 +397,7 @@ export function FinanceBudgetReviewPage() {
             }
             if (hasDecided) {
               return (
-                <div className="rounded-[2rem] border border-slate-100 bg-emerald-50/60 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div data-tour="finance-review-page-decision" className="rounded-[2rem] border border-slate-100 bg-emerald-50/60 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
                   <span className="flex items-center gap-2 text-[11px] font-pmedium uppercase tracking-wider text-emerald-700">
                     <CheckCircle2 size={14} /> You have already {myStepStatus === 'approved' ? 'approved' : 'rejected'} this request.
                   </span>
@@ -410,7 +410,7 @@ export function FinanceBudgetReviewPage() {
 
           {/* Business justification — only shown when actually provided */}
           {justification.trim() && (
-            <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm">
+            <div data-tour="finance-review-page-justification" className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm">
               <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest flex items-center gap-1.5">
                 <FileText size={12} /> Business Justification
               </p>
@@ -431,6 +431,8 @@ export function FinanceBudgetReviewPage() {
 
           <DataTable
             tableTourId="finance-review-page-records"
+            searchTourId="finance-review-page-search"
+            rowActionsTourId="finance-review-page-row-actions"
             rows={filteredMonths}
             rowKey={(month: any) => String(month.key)}
             pageSize={15}

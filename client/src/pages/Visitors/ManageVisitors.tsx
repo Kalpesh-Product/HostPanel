@@ -172,7 +172,7 @@ const ManageVisitors = () => {
   return (
     <div>
       <PageFrame>
-        <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
+        <div data-tour="visitor-records-header" className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
           <div>
             <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
               Visitors
@@ -181,7 +181,7 @@ const ManageVisitors = () => {
               Monitor visitor check-ins and manage visit records.
             </p>
           </div>
-          <ReportExportButton onClick={() => setShowExportModal(true)} />
+          <ReportExportButton data-tour="visitor-records-export" onClick={() => setShowExportModal(true)} />
         </div>
 
         <div data-tour="visitor-records-table">

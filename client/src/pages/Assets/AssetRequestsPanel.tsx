@@ -30,6 +30,7 @@ import DatePickerField from "../../components/ui/DatePickerField";
 import useReadOnlySession from "../../hooks/useReadOnlySession";
 import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
 import DataTable from "../../components/page/DataTable";
+import ModuleHeader from "../../components/page/ModuleHeader";
 
 const selectClass =
   "h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
@@ -426,23 +427,16 @@ export function AssetRequestsPanel({
       <PageFrame>
         <div className="flex flex-col gap-4">
           {/* HEADER */}
-          <div
-            data-tour="asset-requests-header"
-            className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5"
-          >
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase">
-                Asset Requests
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                Request, approve, issue, and track department assets.
-              </p>
-            </div>
-          </div>
+          <ModuleHeader
+            tourId="asset-requests-header"
+            icon={ClipboardList}
+            title="Asset Requests"
+            subtitle="Request, approve, issue, and track department assets."
+          />
 
           {/* TAB SWITCHER */}
           {showModuleTabs && (
-            <div className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               <button
                 type="button"
                 onClick={onShowAssets}
@@ -461,7 +455,7 @@ export function AssetRequestsPanel({
 
           {/* ERROR */}
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+            <div data-tour="asset-requests-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
               {error}
             </div>
           )}
@@ -481,6 +475,7 @@ export function AssetRequestsPanel({
           <DataTable
             tableTourId="asset-requests-table"
             searchTourId="asset-requests-search"
+            rowActionsTourId="asset-requests-row-actions"
             rows={visibleRequests}
             rowKey={(request) => request.id}
             searchValue={searchQuery}

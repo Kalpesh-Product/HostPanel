@@ -70,6 +70,7 @@ const MenuSection = ({ control, register }) => {
                       </div>
                     ) : null}
                     <UploadFileInput
+                      allowedExtensions={["jpg", "jpeg", "png", "webp"]}
                       id={`menuItems.${index}.image`}
                       value={field.value instanceof File ? field.value : null}
                       label="Menu Image"

@@ -226,7 +226,7 @@ export default function DayPassRegisterPage() {
         stickyFirstColumn
         filters={
           <>
-            <div className="flex items-center gap-1.5">
+            <div data-tour="coworking-day-passes-date" className="flex items-center gap-1.5">
               <span className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">For</span>
               <input
                 type="date"
@@ -235,7 +235,7 @@ export default function DayPassRegisterPage() {
                 className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-pmedium text-slate-700 outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
               />
             </div>
-            <FilterSelect aria-label="Filter by date range" value={datePill} onChange={(e) => setDatePill(e.target.value as DatePill)}>
+            <FilterSelect data-tour="coworking-day-passes-range" aria-label="Filter by date range" value={datePill} onChange={(e) => setDatePill(e.target.value as DatePill)}>
               {DATE_PILLS.map((pill) => (
                 <option key={pill} value={pill}>{pill}</option>
               ))}

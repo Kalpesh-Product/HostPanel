@@ -1,13 +1,17 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Calendar, CheckCircle2, Clock, Download, Eye, FileText,
-  FolderClosed, Search, UserCheck, UserMinus, UserX, X, XCircle,
+  FolderClosed, UserCheck, UserMinus, UserX, X, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getEmployeeDocumentsVault } from "@/services/hr";
 import UnitScopeSelector from "@/components/UnitScopeSelector";
 import useHrUnitScope from "@/hooks/useHrUnitScope";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import { HRDocumentsSkeleton } from "@/components/ui/Skeleton";
 import { createReport } from "@/services/reports";
 import { downloadReportFile } from "@/utils/report-download";
@@ -29,11 +33,6 @@ interface VaultEmployee {
   status: string; statusKey: string;
   documents: VaultDocument[]; documentCount: number;
   updatedAt: Date | null;
-}
-
-interface SummaryData {
-  totalEmployees: number; activeEmployees: number;
-  inactiveEmployees: number; totalDocuments: number;
 }
 
 const INACTIVE_STATUSES = new Set(["inactive", "terminated", "disabled"]);
@@ -176,20 +175,6 @@ function groupDocumentsIntoEmployees(documents: Record<string, unknown>[] = []):
   return Array.from(groups.values()).map(normalizeEmployee);
 }
 
-/* ───────────────────── Skeleton Row ───────────────────── */
-
-function TableRowSkeleton({ columns }: { columns: number }) {
-  return (
-    <tr className="animate-pulse">
-      {Array.from({ length: columns }).map((_, i) => (
-        <td key={i} className="px-5 py-4">
-          <div className="h-4 bg-slate-200 rounded w-3/4" />
-        </td>
-      ))}
-    </tr>
-  );
-}
-
 /* ───────────────────── Main Component ───────────────────── */
 
 export default function HRDocumentsPage({
@@ -210,9 +195,6 @@ export default function HRDocumentsPage({
   const [viewingDocsFor, setViewingDocsFor] = useState<VaultEmployee | null>(null);
   const [documentRecords, setDocumentRecords] = useState<VaultEmployee[]>([]);
   const [departmentOptions, setDepartmentOptions] = useState<string[]>(["All Departments"]);
-  const [summary, setSummary] = useState<SummaryData>({
-    totalEmployees: 0, activeEmployees: 0, inactiveEmployees: 0, totalDocuments: 0,
-  });
 
   useEffect(() => {
     if (modulePage) {
@@ -245,13 +227,6 @@ export default function HRDocumentsPage({
 
         setDocumentRecords(employees);
         setDepartmentOptions(departments);
-        const inactiveCount = employees.filter((e) => INACTIVE_STATUSES.has(e.statusKey)).length;
-        setSummary({
-          totalEmployees: employees.length,
-          activeEmployees: employees.length - inactiveCount,
-          inactiveEmployees: inactiveCount,
-          totalDocuments: employees.reduce((sum, e) => sum + e.documentCount, 0),
-        });
         setErrorMessage("");
       } catch (error: unknown) {
         if (!isMounted) return;
@@ -337,249 +312,158 @@ export default function HRDocumentsPage({
     };
   }, [documentRecords]);
 
-  const statCards = activeTab === "active"
+  const activeShare = (value: number) => (cardValues.activeEmployees ? Math.round((value / cardValues.activeEmployees) * 100) : 0);
+  const inactiveShare = (value: number) => (cardValues.inactiveEmployees ? Math.round((value / cardValues.inactiveEmployees) * 100) : 0);
+  const statCards: MetricCard[] = activeTab === "active"
     ? [
-      { label: "Total Vault Files", value: cardValues.activeTotalDocuments, icon: FolderClosed, toneClass: "bg-blue-50 text-blue-600", accentClass: "", labelClass: "text-slate-400" },
-      { label: "Active Employee Folders", value: cardValues.activeEmployees, icon: CheckCircle2, toneClass: "bg-emerald-50 text-emerald-600", accentClass: "border-l-4 border-l-emerald-500", labelClass: "text-emerald-600" },
-      { label: "Employees With No Docs", value: cardValues.activeMissingDocs, icon: UserX, toneClass: "bg-amber-50 text-amber-600", accentClass: "border-l-4 border-l-amber-400", labelClass: "text-amber-600" },
+      { label: "Total Vault Files", value: cardValues.activeTotalDocuments, note: "Across active employees", icon: FolderClosed, tone: "blue" },
+      { label: "Active Employee Folders", value: cardValues.activeEmployees, note: "One folder per employee", icon: CheckCircle2, tone: "emerald" },
+      { label: "Employees With No Docs", value: cardValues.activeMissingDocs, note: "Nothing uploaded yet", icon: UserX, tone: "amber", badge: cardValues.activeMissingDocs ? "Review" : "Clear", progress: activeShare(cardValues.activeMissingDocs) },
     ]
     : [
-      { label: "Total Archived Files", value: cardValues.inactiveTotalDocuments, icon: FolderClosed, toneClass: "bg-blue-50 text-blue-600", accentClass: "", labelClass: "text-slate-400" },
-      { label: "Inactive / Ex-Employees", value: cardValues.inactiveEmployees, icon: XCircle, toneClass: "bg-slate-100 text-slate-500", accentClass: "border-l-4 border-l-slate-400", labelClass: "text-slate-400" },
-      { label: "Recently Offboarded (30d)", value: cardValues.recentlyOffboarded, icon: UserMinus, toneClass: "bg-rose-50 text-rose-600", accentClass: "border-l-4 border-l-rose-400", labelClass: "text-rose-600" },
+      { label: "Total Archived Files", value: cardValues.inactiveTotalDocuments, note: "Across former employees", icon: FolderClosed, tone: "blue" },
+      { label: "Inactive / Ex-Employees", value: cardValues.inactiveEmployees, note: "Folders kept on record", icon: XCircle, tone: "slate" },
+      { label: "Recently Offboarded (30d)", value: cardValues.recentlyOffboarded, note: "Updated in the last 30 days", icon: UserMinus, tone: "rose", progress: inactiveShare(cardValues.recentlyOffboarded) },
     ];
 
-  return (
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      {isLoading ? (
-        <HRDocumentsSkeleton />
-      ) : (
-      <PageFrame>
-        <div className="flex flex-col gap-4" data-active-tab={activeTab}>
-
-          {/* ═══ HEADER ═══ */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {modulePage
-                  ? activeTab === "active"
-                    ? "Active Employee Documents"
-                    : "Inactive Employee Documents"
-                  : "Document Vault"}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {activeTab === "active"
-                  ? "Review and manage documents for active employees."
-                  : "Review archived documents for inactive and former employees."}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {isFounder ? (
-                <div data-tour="hr-documents-page-unit-scope">
-                  <UnitScopeSelector
-                    value={unitScope}
-                    onChange={setUnitScope}
-                    allowAllUnits={false}
-                  />
-                </div>
-              ) : null}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
+  const columns: DataColumn<VaultEmployee>[] = [
+    { key: "id", header: "Emp ID", render: (record) => <span className="text-slate-800">{record.employeeNumber || record.id || "--"}</span> },
+    {
+      key: "employee",
+      header: "Employee",
+      render: (record) => (
+        <>
+          <div className="flex items-center gap-2 text-slate-800">
+            <UserCheck size={14} className="shrink-0 text-slate-400" />
+            {record.name}
           </div>
+          {record.email ? <p className="mt-0.5 pl-6 text-[10px] text-slate-400">{record.email}</p> : null}
+        </>
+      ),
+    },
+    { key: "role", header: "Role", render: (record) => <span className="capitalize">{record.role}</span> },
+    { key: "department", header: "Department", render: (record) => record.department },
+    {
+      key: "documents",
+      header: "Documents",
+      render: (record) => (
+        <div data-tour="hr-docs-row-files" className="flex flex-wrap items-center gap-1.5">
+          {record.documents.slice(0, 3).map((doc) => (
+            <button
+              key={doc.id}
+              type="button"
+              onClick={() => openDocumentUrl(doc.url)}
+              title={`Open ${doc.name} in new tab`}
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-[9px] text-slate-600 transition-all hover:bg-slate-200 hover:text-slate-800 active:scale-95"
+            >
+              <FileText size={10} className="text-slate-400" />
+              <span className="max-w-[100px] truncate">{doc.name}</span>
+            </button>
+          ))}
+          {record.documents.length > 3 && (
+            <span className="rounded-lg bg-slate-50 px-2 py-1 text-[9px] text-slate-500">+{record.documents.length - 3} More</span>
+          )}
+          {record.documents.length === 0 && <span className="text-[10px] italic text-slate-400">No documents on file</span>}
+        </div>
+      ),
+    },
+  ];
+
+  if (isLoading) return <HRDocumentsSkeleton />;
+
+  return (
+    <>
+      <PageShell>
+        <div data-active-tab={activeTab} className="contents">
+          <ModuleHeader
+            tourId="hr-docs-header"
+            icon={FolderClosed}
+            title={modulePage
+              ? activeTab === "active"
+                ? "Active Employee Documents"
+                : "Inactive Employee Documents"
+              : "Document Vault"}
+            subtitle={activeTab === "active"
+              ? "Review and manage documents for active employees."
+              : "Review archived documents for inactive and former employees."}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {isFounder ? (
+                  <UnitScopeSelector tourId="hr-documents-page-unit-scope" value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                ) : null}
+                <ReportExportButton data-tour="hr-docs-export-btn" onClick={() => setShowExportModal(true)} />
+              </div>
+            }
+          />
 
           {errorMessage && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-xs font-bold text-rose-700 flex items-center gap-2">
-              <XCircle size={14} /> {errorMessage}
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+              {errorMessage}
             </div>
           )}
 
-          {/* ═══ MAIN PILL TABS ═══ */}
-{!modulePage ? (
-<div data-tour="hr-docs-tabs" className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
-  {([
-    { key: "active" as const, label: "Active Employees" },
-    { key: "inactive" as const, label: "Inactive Employees" },
-  ]).map((tab) => (
-    <button
-      key={tab.key}
-      onClick={() => { setActiveTab(tab.key); setSearchQuery(""); }}
-      className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-2 whitespace-nowrap ${
-        activeTab === tab.key
-          ? "bg-[#2563EB] text-white shadow-sm"
-          : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
-      }`}
-    >
-      {tab.label}
-    </button>
-  ))}
-</div>
-) : null}
-
-
-          {/* ═══ STAT CARDS (3-col) ═══ */}
-          <div data-tour="hr-docs-summary" className="grid grid-cols-1 md:grid-cols-3 gap-3 shrink-0">
-            {statCards.map((card) => {
-              const CardIcon = card.icon;
-              return (
-                <div
-                  key={card.label}
-                  className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.accentClass}`}
+          {!modulePage ? (
+            <div data-tour="hr-docs-tabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+              {([
+                { key: "active" as const, label: "Active Employees" },
+                { key: "inactive" as const, label: "Inactive Employees" },
+              ]).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => { setActiveTab(tab.key); setSearchQuery(""); }}
+                  className={`flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                    activeTab === tab.key
+                      ? "bg-[#2563EB] text-white shadow-sm"
+                      : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
                 >
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${card.labelClass || "text-slate-400"} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    {isLoading ? (
-                      <div className="h-[22px] w-16 bg-slate-200 rounded animate-pulse" />
-                    ) : (
-                      <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                    )}
-                  </div>
-                  <div className={`p-2 rounded-2xl ${card.toneClass} shrink-0`}>
-                    <CardIcon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
-          {/* ═══ DATA PANEL ═══ */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-            {/* Header Row: Inner Tabs + Filter + Search */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              {/* Left: Inner tabs */}
-              {/* <div className="flex bg-slate-100/50 p-1 rounded-xl w-full xl:w-auto relative border border-slate-200/50 overflow-x-auto">
-                {([
-                  { key: "active" as const, label: "Active Employees", count: summary.activeEmployees },
-                  { key: "inactive" as const, label: "Inactive Employees", count: summary.inactiveEmployees },
-                ]).map((tab) => (
-                  <button
-                    key={tab.key}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`px-4 sm:px-5 py-2 sm:py-2.5 rounded-lg text-[11px] sm:text-[13px] font-bold transition-colors relative z-10 whitespace-nowrap flex items-center gap-2 ${
-                      activeTab === tab.key ? "text-[#0F172A]" : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    {activeTab === tab.key && (
-                      <div className="absolute inset-0 bg-white rounded-lg shadow-sm border border-slate-200/60 z-[-1]" />
-                    )}
-                    {tab.label}
-                    <span className={`rounded px-1.5 py-0.5 text-[8px] font-bold ${
-                      activeTab === tab.key ? "bg-[#2563EB]/10 text-[#2563EB]" : "bg-slate-200 text-slate-600"
-                    }`}>{tab.count}</span>
-                  </button>
+          <MetricCardGrid tourId="hr-docs-summary" cards={statCards} columns={3} />
+
+          <DataTable
+            tableTourId="hr-docs-table"
+            searchTourId="hr-docs-search"
+            rowActionsTourId="hr-docs-row-actions"
+            columns={columns}
+            rows={displayedRecords}
+            rowKey={(record) => record.id || record.name}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search employee or document..."
+            emptyText="No records found in this section."
+            emptyIcon={FileText}
+            filters={
+              <FilterSelect
+                data-tour="hr-docs-department-filter"
+                aria-label="Filter by department"
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+              >
+                {departmentOptions.map((dept) => (
+                  <option key={dept} value={dept}>{dept}</option>
                 ))}
-              </div> */}
-
-              {/* Right: Filter + Search */}
-              <div className="flex items-center gap-3 w-full xl:w-revert-rule flex-wrap sm:flex-nowrap">
-                
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    data-tour="hr-docs-search"
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search employee or document..."
-                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                  />
-                </div>
-                <select
-                  data-tour="hr-docs-department-filter"
-                  value={departmentFilter}
-                  onChange={(e) => setDepartmentFilter(e.target.value)}
-                  className="pl-3 pr-4 py-2.5 bg-blue-50/50 hover:bg-blue-50 border border-blue-100 text-[#2563EB] rounded-lg text-[10px] font-pmedium uppercase tracking-widest outline-none cursor-pointer shadow-sm min-w-[100px]"
-                >
-                  {departmentOptions.map((dept) => (
-                    <option key={dept} value={dept}>{dept}</option>
-                  ))}
-                </select>
-
-                
-              </div>
-            </div>
-
-            {/* Table */}
-            <div className="overflow-x-auto flex-1">
-              <table data-tour="hr-docs-table" className="w-full border-collapse">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-5 py-4 text-left">Emp ID</th>
-                    <th className="px-5 py-4 text-left">Employee</th>
-                    <th className="px-5 py-4 text-left">Role</th>
-                    <th className="px-5 py-4 text-left">Department</th>
-                    <th className="px-5 py-4 text-left">Documents</th>
-                    <th className="px-5 py-4 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {isLoading ? (
-                    Array.from({ length: 6 }).map((_, i) => <TableRowSkeleton key={i} columns={6} />)
-                  ) : displayedRecords.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="text-center py-20 text-slate-400 font-pmedium">
-                        <FileText size={32} className="mx-auto text-slate-300 mb-3" />
-                        No records found in this section.
-                      </td>
-                    </tr>
-                  ) : (
-                    displayedRecords.map((record) => (
-                      <tr key={record.id || record.name} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700 whitespace-nowrap">{record.employeeNumber || record.id || "--"}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                            <UserCheck size={14} className="text-slate-400 shrink-0" />
-                            <span className="truncate text-[12px] text-slate-800">{record.name}</span>
-                          </div>
-                          {record.email ? <p className="mt-0.5 pl-6 text-[10px] font-pmedium text-slate-400">{record.email}</p> : null}
-                        </td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium capitalize text-slate-600 whitespace-nowrap">{record.role}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{record.department}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex flex-wrap gap-1.5">
-                            {record.documents.slice(0, 3).map((doc) => (
-                              <button
-                                key={doc.id}
-                                type="button"
-                                onClick={() => openDocumentUrl(doc.url)}
-                                title={`Open ${doc.name} in new tab`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800 rounded-lg text-[9px] font-pmedium transition-all active:scale-95"
-                              >
-                                <FileText size={10} className="text-slate-400" />
-                                <span className="truncate max-w-[100px]">{doc.name}</span>
-                              </button>
-                            ))}
-                            {record.documents.length > 3 && (
-                              <span className="inline-flex items-center px-2 py-1 bg-slate-50 text-slate-500 rounded-lg text-[9px] font-pmedium">
-                                +{record.documents.length - 3} More
-                              </span>
-                            )}
-                            {record.documents.length === 0 && (
-                              <span className="text-[10px] font-pmedium text-slate-400 italic">No documents on file</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setViewingDocsFor(record)}
-                            className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all active:scale-95"
-                            title="Open folder"
-                            aria-label={`Open ${record.name}'s document folder`}
-                          >
-                            <FolderClosed size={15} strokeWidth={2.5} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
+              </FilterSelect>
+            }
+            actions={(record) => (
+              <button
+                type="button"
+                onClick={() => setViewingDocsFor(record)}
+                className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+                title="Open folder"
+                aria-label={`Open ${record.name}'s document folder`}
+              >
+                <FolderClosed size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          />
         </div>
-      </PageFrame>
-      )}
+      </PageShell>
 
       {/* ═══════════════════════════════════════════════════════
            MODAL: Employee Document Folder
@@ -696,6 +580,6 @@ export default function HRDocumentsPage({
         defaultDataWindow="Annual"
         onExport={handleExportReport}
       />
-    </div>
+    </>
   );
 }

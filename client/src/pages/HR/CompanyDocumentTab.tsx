@@ -2,11 +2,14 @@ import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Controller, useForm } from "react-hook-form";
-import { CheckCircle2, Edit3, FileText, Loader2, Lock, Plus, Search, Trash2, Upload, X, XCircle } from "lucide-react";
+import { CheckCircle2, Edit3, FileText, Loader2, Lock, Plus, Trash2, Upload, X, XCircle } from "lucide-react";
 import useAxiosPrivate from "@/hooks/useAxiosPrivate";
 import useManagedDepartment from "@/hooks/useManagedDepartment";
 import { noOnlyWhitespace, isAlphanumeric } from "@/utils/validators";
 import humanDate from "@/utils/humanDateForamt";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import {
   getCompanyDocuments,
   uploadCompanyDocument,
@@ -18,12 +21,6 @@ import {
 interface CompanyDocumentTabProps {
   kind: DepartmentDocumentType;
 }
-
-const STATUS_PILLS = [
-  { key: "all", label: "All" },
-  { key: "active", label: "Active" },
-  { key: "inactive", label: "Inactive" },
-];
 
 export default function CompanyDocumentTab({ kind }: CompanyDocumentTabProps): React.ReactElement {
   const axiosPrivate = useAxiosPrivate();
@@ -133,10 +130,11 @@ export default function CompanyDocumentTab({ kind }: CompanyDocumentTabProps): R
     return { total, active, inactive };
   }, [documents]);
 
-  const statCards = [
-    { key: "total", label: `Total ${title}s`, value: stats.total, icon: FileText, toneClass: "bg-blue-50 text-[#2563EB]", borderClass: "", labelClass: "text-[#2563EB]" },
-    { key: "active", label: "Active", value: stats.active, icon: CheckCircle2, toneClass: "bg-emerald-50 text-emerald-600", borderClass: "border-l-4 border-l-emerald-500", labelClass: "text-emerald-600" },
-    { key: "inactive", label: "Inactive", value: stats.inactive, icon: XCircle, toneClass: "bg-rose-50 text-rose-600", borderClass: "border-l-4 border-l-rose-500", labelClass: "text-rose-600" },
+  const share = (value: number) => (stats.total ? Math.round((value / stats.total) * 100) : 0);
+  const statCards: MetricCard[] = [
+    { label: `Total ${title}s`, value: stats.total, note: "Company-wide documents", icon: FileText, tone: "blue", progress: stats.total ? 100 : 0 },
+    { label: "Active", value: stats.active, note: "Currently in use", icon: CheckCircle2, tone: "emerald", badge: `${share(stats.active)}%`, progress: share(stats.active) },
+    { label: "Inactive", value: stats.inactive, note: "Archived documents", icon: XCircle, tone: "rose", badge: stats.inactive ? "Review" : "Clear", progress: share(stats.inactive) },
   ];
 
   const visible = useMemo(() => {
@@ -152,185 +150,132 @@ export default function CompanyDocumentTab({ kind }: CompanyDocumentTabProps): R
       .sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
   }, [documents, statusFilter, searchQuery]);
 
+  const columns: DataColumn<any>[] = [
+    {
+      key: "name",
+      header: `${title} Name`,
+      render: (item) => (
+        <a className="cursor-pointer text-[#2563EB] underline" href={item.fileUrl || "#"} target="_blank" rel="noopener noreferrer">
+          {item.name || "Untitled"}
+        </a>
+      ),
+    },
+    { key: "createdAt", header: "Upload Date", render: (item) => humanDate(item.createdAt) },
+    { key: "updatedAt", header: "Modified Date", render: (item) => humanDate(item.updatedAt) },
+    {
+      key: "status",
+      header: "Status",
+      className: "text-center",
+      render: (item) => {
+        const isActive = item.isActive !== false;
+        return (
+          <span
+            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[10px] uppercase tracking-wider ${
+              isActive ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-600"
+            }`}
+          >
+            {isActive ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+            {isActive ? "Active" : "Inactive"}
+          </span>
+        );
+      },
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-4">
-      <div data-tour="hr-company-doc-summary" className="grid grid-cols-2 md:grid-cols-3 gap-3 shrink-0">
-        {statCards.map((card) => {
-          const CardIcon = card.icon;
-          return (
-            <div
-              key={card.key}
-              className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass}`}
+    <>
+      <MetricCardGrid tourId="hr-company-doc-summary" cards={statCards} columns={3} />
+      <DataTable
+        tableTourId="hr-company-doc-table"
+        searchTourId="hr-company-doc-search"
+        rowActionsTourId="hr-company-doc-row-actions"
+        loading={isLoading}
+        columns={columns}
+        rows={visible}
+        rowKey={(item) => String(item._id)}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={`Search ${title.toLowerCase()}s...`}
+        emptyText={`No ${titlePlural.toLowerCase()} found.`}
+        emptyIcon={FileText}
+        filters={
+          <FilterSelect
+            data-tour="hr-company-doc-status-filters"
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+          >
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </FilterSelect>
+        }
+        toolbarActions={
+          canManageCompanyDocs ? (
+            <button
+              type="button"
+              data-tour="hr-company-doc-add-btn"
+              onClick={() => {
+                setModalType("add");
+                setOpenModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
             >
-              <div className="min-w-0">
-                <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.labelClass}`}>{card.label}</p>
-                <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-              </div>
-              <div className={`p-2 rounded-2xl ${card.toneClass} shrink-0`}>
-                <CardIcon size={16} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-        <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-          <div data-tour="hr-company-doc-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-            {STATUS_PILLS.map((pill) => (
-              <button
-                key={pill.key}
-                type="button"
-                onClick={() => setStatusFilter(pill.key)}
-                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium transition-all sm:text-[12px] ${
-                  statusFilter === pill.key
-                    ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                    : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                }`}
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-            <div data-tour="hr-company-doc-search" className="relative min-w-[180px] flex-1 xl:w-72">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input
-                type="text"
-                placeholder={`Search ${title.toLowerCase()}s...`}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20"
-              />
-            </div>
-            {canManageCompanyDocs ? (
-              <button
-                type="button"
-                data-tour="hr-company-doc-add-btn"
-                onClick={() => {
-                  setModalType("add");
-                  setOpenModal(true);
-                }}
-                className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95"
-              >
-                <Plus size={14} /> Add {title}
-              </button>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-400">
-                <Lock size={12} /> Founder / HR Managed
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table data-tour="hr-company-doc-table" className="w-full min-w-[720px] text-left">
-            <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-              <tr>
-                <th className="px-5 py-4">{title} Name</th>
-                <th className="px-5 py-4">Upload Date</th>
-                <th className="px-5 py-4">Modified Date</th>
-                <th className="px-5 py-4 text-center">Status</th>
-                <th className="px-5 py-4 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100/60">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={5} className="text-center py-16 text-slate-400 font-pmedium">
-                    Loading...
-                  </td>
-                </tr>
-              ) : visible.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="text-center py-16 text-slate-400 font-pmedium">
-                    <FileText size={28} className="mx-auto text-slate-300 mb-2" />
-                    No {titlePlural.toLowerCase()} found.
-                  </td>
-                </tr>
-              ) : (
-                visible.map((item: any) => {
-                  const isActive = item.isActive !== false;
-                  return (
-                    <tr key={item._id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4">
-                        <a
-                          className="text-[12px] font-pmedium text-[#2563EB] underline cursor-pointer"
-                          href={item.fileUrl || "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {item.name || "Untitled"}
-                        </a>
-                      </td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{humanDate(item.createdAt)}</td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{humanDate(item.updatedAt)}</td>
-                      <td className="px-5 py-4 text-center">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-pmedium uppercase tracking-wider border ${
-                            isActive
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-rose-50 text-rose-600 border-rose-200"
-                          }`}
-                        >
-                          {isActive ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                          {isActive ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        {canManageCompanyDocs ? (
-                          <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setModalType("edit");
-                                setSelectedDoc(item);
-                                setEditValue("newName", item.name || "");
-                                setEditValue("file", null);
-                                setOpenModal(true);
-                              }}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
-                              title={`Edit ${title.toLowerCase()}`}
-                            >
-                              <Edit3 size={14} strokeWidth={2.5} />
-                            </button>
-                            {isActive ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setModalType("delete");
-                                  setSelectedDoc(item);
-                                  setOpenModal(true);
-                                }}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600"
-                                title="Mark as inactive"
-                              >
-                                <Trash2 size={14} strokeWidth={2.5} />
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => toggleStatus({ documentId: item._id, nextActive: true })}
-                                disabled={isTogglingStatus}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-emerald-100 hover:text-emerald-700 disabled:opacity-50"
-                                title="Mark as active"
-                              >
-                                <CheckCircle2 size={14} strokeWidth={2.5} />
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-[10px] font-pmedium text-slate-300 text-center block">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              <Plus size={13} strokeWidth={3} /> Add {title}
+            </button>
+          ) : (
+            <span data-tour="hr-company-doc-managed" className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[10px] font-pmedium text-slate-500">
+              <Lock size={12} /> Founder / HR managed
+            </span>
+          )
+        }
+        actions={
+          canManageCompanyDocs
+            ? (item) => (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalType("edit");
+                      setSelectedDoc(item);
+                      setEditValue("newName", item.name || "");
+                      setEditValue("file", null);
+                      setOpenModal(true);
+                    }}
+                    className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+                    title={`Edit ${title.toLowerCase()}`}
+                  >
+                    <Edit3 size={14} strokeWidth={2.5} />
+                  </button>
+                  {item.isActive !== false ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalType("delete");
+                        setSelectedDoc(item);
+                        setOpenModal(true);
+                      }}
+                      className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-rose-100 hover:text-rose-600"
+                      title="Mark as inactive"
+                    >
+                      <Trash2 size={14} strokeWidth={2.5} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => toggleStatus({ documentId: item._id, nextActive: true })}
+                      disabled={isTogglingStatus}
+                      className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-emerald-100 hover:text-emerald-700 disabled:opacity-50"
+                      title="Mark as active"
+                    >
+                      <CheckCircle2 size={14} strokeWidth={2.5} />
+                    </button>
+                  )}
+                </>
+              )
+            : undefined
+        }
+      />
 
       {openModal && (
         <div
@@ -570,6 +515,6 @@ export default function CompanyDocumentTab({ kind }: CompanyDocumentTabProps): R
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

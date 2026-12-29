@@ -62,9 +62,18 @@ const DonutChart = ({
     return lines.join("\n");
   };
 
+  // ApexCharts puts the label into a CSS attribute selector
+  // (seriesName='...'), so a newline breaks its querySelector. Keep the
+  // series names single-line and add <br/> only in the visible legend.
+  const plainLabels = fullLabels.map((label) => String(label ?? "").trim());
   const truncatedLabels = fullLabels.map((label) =>
-    wrapLabels ? wrapLabel(label) : label.length > 7 ? label.slice(0, 15) + "..." : label
+    wrapLabels ? String(label ?? "").trim() : label.length > 7 ? label.slice(0, 15) + "..." : label
   );
+  const escapeHtml = (text) =>
+    String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
 
   const chartOptions = {
     chart: {
@@ -88,7 +97,16 @@ const DonutChart = ({
     legend: {
       position: "bottom",
       ...(wrapLabels
-        ? { fontSize: "11px", itemMargin: { horizontal: 8, vertical: 2 }, markers: { size: 6 } }
+        ? {
+            fontSize: "11px",
+            itemMargin: { horizontal: 8, vertical: 2 },
+            markers: { size: 6 },
+            formatter: (seriesName) => {
+              const index = truncatedLabels.indexOf(seriesName);
+              const rawName = index >= 0 ? plainLabels[index] : seriesName;
+              return escapeHtml(wrapLabel(rawName)).replace(/\n/g, "<br/>");
+            },
+          }
         : {}),
     },
     dataLabels: {
@@ -148,7 +166,7 @@ const DonutChart = ({
       {wrapLabels ? (
         <style>{`
           .analytics-donut .apexcharts-legend-text {
-            white-space: pre-line !important;
+            white-space: normal !important;
             word-break: break-word;
             line-height: 1.25;
             text-align: center;

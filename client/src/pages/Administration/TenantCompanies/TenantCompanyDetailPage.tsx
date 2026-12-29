@@ -553,7 +553,7 @@ export default function AdministrationTenantCompanyDetailPage() {
 
                 {/* Package & Company Details */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div data-tour="tenant-detail-package" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><FileText size={14} /> Sales Package Summary</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Plan Type</p><p className="text-xs font-pmedium text-slate-900 mt-1">{tenant.planType || tenant.packageName || 'N/A'}</p></div>
@@ -567,7 +567,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div data-tour="tenant-detail-billing" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><Banknote size={14} /> Billing Snapshot</h3>
                     <TenantBillingDetails tenant={tenant} />
                   </div>
@@ -575,7 +575,7 @@ export default function AdministrationTenantCompanyDetailPage() {
 
                 {/* Customer Profile & Manager */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div data-tour="tenant-detail-customer" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><Building2 size={14} /> Customer Profile</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Company</p><p className="text-xs font-pmedium text-slate-900 mt-1">{tenant.customerDetails?.clientName || tenant.companyName}</p></div>
@@ -587,7 +587,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                   </div>
 
                   <div className="space-y-4">
-                    <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                    <div data-tour="tenant-detail-admin" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
                       <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><UserCog size={14} /> Admin Assignment</h3>
                       <div className="flex items-center justify-between">
                         <div>
@@ -601,7 +601,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                    <div data-tour="tenant-detail-poc" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
                       <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><MapPin size={14} /> POC Details</h3>
                       <div className="grid grid-cols-2 gap-3">
                         <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Local POC</p><p className="text-xs font-pmedium text-slate-900 mt-1">{tenant.pocDetails?.localPocName || 'N/A'}</p></div>
@@ -615,7 +615,7 @@ export default function AdministrationTenantCompanyDetailPage() {
 
                 {/* Agreement Details */}
                 {tenant.agreementDetails && Object.keys(tenant.agreementDetails).length > 0 && (
-                  <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div data-tour="tenant-detail-agreement" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><FileText size={14} /> Agreement Details</h3>
 
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -695,6 +695,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                 <DataTable
                   compact
                   tableTourId="tenant-detail-employees-table"
+                  rowActionsTourId="tenant-detail-employee-actions"
                   rows={employees}
                   rowKey={(emp) => emp.id || emp.email || emp.name}
                   emptyIcon={Users}
@@ -777,6 +778,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                 <DataTable
                   compact
                   tableTourId="tenant-detail-bookings-table"
+                  rowActionsTourId="tenant-detail-booking-actions"
                   rows={bookings}
                   rowKey={(b) => b.recordId || b.id}
                   emptyIcon={CalendarDays}
@@ -971,7 +973,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                  <div data-tour="tenant-detail-space-breakdown" className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
                     <div className="p-4 border-b border-slate-100/60 bg-slate-50/50">
                       <p className="text-[10px] font-pmedium uppercase tracking-wider text-slate-900">Assigned Space Breakdown</p>
                     </div>
@@ -1031,7 +1033,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                     </div>
                   </div>
 
-                  <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                  <div data-tour="tenant-detail-location-labels" className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
                     <div className="p-4 border-b border-slate-100/60 bg-slate-50/50">
                       <p className="text-[10px] font-pmedium uppercase tracking-wider text-slate-900">Location Labels</p>
                     </div>
@@ -1050,7 +1052,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                 </div>
 
                 {Array.isArray(tenant.space?.seats) && tenant.space.seats.length > 0 && (
-                  <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                  <div data-tour="tenant-detail-assigned-seats" className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
                     <div className="p-4 border-b border-slate-100/60 bg-slate-50/50">
                       <p className="text-[10px] font-pmedium uppercase tracking-wider text-slate-900">Assigned Seats by Area</p>
                     </div>

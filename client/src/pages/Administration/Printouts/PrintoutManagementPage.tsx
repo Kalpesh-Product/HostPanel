@@ -586,6 +586,7 @@ export default function PrintoutManagementPage() {
 
         <DataTable
           tableTourId="printout-management-table"
+          rowActionsTourId="printout-management-row-actions"
           rows={displayedRequests}
           rowKey={(request) => request._id}
           loading={loading}

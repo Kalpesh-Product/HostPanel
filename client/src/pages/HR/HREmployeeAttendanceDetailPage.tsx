@@ -3,26 +3,25 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Calendar,
-  Building2,
   Clock,
   Coffee,
   Eye,
   LogIn,
   LogOut,
   MapPin,
-  RefreshCw,
-  Timer,
   TrendingUp,
   User,
   XCircle,
   CheckCircle2,
   AlertTriangle,
-  ChevronDown,
   X,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import PageFrame from "@/components/Pages/PageFrame";
-import { AttendanceSkeleton } from "@/components/ui/Skeleton";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import { getEmployeeAttendanceHistory } from "@/services/attendance";
 import { getEmployeeManagementOverview } from "@/services/hr";
 import { formatTime12h } from "@/utils/time";
@@ -191,38 +190,6 @@ function StatusBadge({ status }: { status?: string }) {
       {status && status.toLowerCase() === "pending" ? <Clock size={11} /> : null}
       {String(status || "Unknown").replace(/_/g, " ")}
     </span>
-  );
-}
-
-const statCardColorMap: Record<string, string> = {
-  blue: "border-l-blue-500 bg-blue-50 text-blue-600",
-  emerald: "border-l-emerald-500 bg-emerald-50 text-emerald-600",
-  rose: "border-l-rose-500 bg-rose-50 text-rose-600",
-  amber: "border-l-amber-500 bg-amber-50 text-amber-600",
-};
-
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  color = "blue",
-}: {
-  label: string;
-  value: string | number;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  color?: "blue" | "emerald" | "rose" | "amber";
-}) {
-  const iconClass = statCardColorMap[color] || statCardColorMap.blue;
-  return (
-    <div className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 ${iconClass.split(" ")[0]}`}>
-      <div className="min-w-0">
-        <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">{label}</p>
-        <p className="text-[15px] font-pmedium text-slate-900">{value}</p>
-      </div>
-      <div className={`p-2 rounded-2xl ${iconClass.split(" ").slice(1).join(" ")}`}>
-        <Icon size={16} />
-      </div>
-    </div>
   );
 }
 
@@ -436,45 +403,29 @@ export default function HREmployeeAttendanceDetailPage() {
     };
   }, [records]);
 
-  const employeeDepartments = useMemo(() => {
-    const rawDepartments =
-      employeeProfile?.departmentNames ||
-      employeeProfile?.departments ||
-      employeeProfile?.department ||
-      [];
-    const list = Array.isArray(rawDepartments) ? rawDepartments : [rawDepartments];
-    return list.filter(Boolean).map((value) => String(value)).slice(0, 4);
-  }, [employeeProfile]);
-
-  // Founders/owners/super admins conceptually span every department, so
-  // listing their individual department chips is redundant - show one badge.
-  const isFullAccessRole = useMemo(() => {
-    const normalized = String(employeeRole || "").trim().toLowerCase();
-    return normalized.includes("founder") || normalized.includes("owner") || normalized.includes("super") && normalized.includes("admin");
-  }, [employeeRole]);
-
-  const employeeMetaItems = useMemo(() => {
-    if (!employeeProfile) return [];
-    return [
-      { label: "Email", value: String(employeeProfile.email || "--") },
-      { label: "Role", value: String(employeeProfile.workspaceRole?.name || employeeProfile.role || employeeProfile.rawRole || "--") },
-      { label: "Work Mode", value: String(employeeProfile.workMode || "--") },
-      { label: "Joining Date", value: String(employeeProfile.joiningDate || employeeProfile.joinDate || "--") },
-    ];
-  }, [employeeProfile]);
-
-  const profileSummaryCards: Array<{ label: string; value: string | number; icon: React.ComponentType<{ size?: number; className?: string }>; color: "blue" | "emerald" | "rose" | "amber" }> = [
+  const dayShare = (value: number) => (totals.totalDays ? Math.round((value / totals.totalDays) * 100) : 0);
+  const profileSummaryCards: MetricCard[] = [
     {
       label: "Weekly Hours",
       value: weeklyHours?.targetHours != null
         ? `${formatHours(weeklyHours?.workedHours)} / ${formatHours(weeklyHours?.targetHours)}`
         : formatHours(weeklyHours?.workedHours),
+      note: weeklyHours?.targetHours != null ? "Worked against target" : "Worked this week",
       icon: Clock,
-      color: "blue",
+      tone: "blue",
     },
-    { label: "Monthly Hours", value: formatHours(totals.monthlyHours), icon: TrendingUp, color: "amber" },
-    { label: "Present Days", value: totals.presentCount, icon: CheckCircle2, color: "emerald" },
-    { label: "Absent Days", value: totals.absentCount, icon: XCircle, color: "rose" },
+    { label: "Monthly Hours", value: formatHours(totals.monthlyHours), note: monthLabel(selectedMonth), icon: TrendingUp, tone: "amber" },
+    { label: "Present Days", value: totals.presentCount, note: `Of ${totals.totalDays} recorded days`, icon: CheckCircle2, tone: "emerald", progress: dayShare(totals.presentCount) },
+    { label: "Absent Days", value: totals.absentCount, note: `Of ${totals.totalDays} recorded days`, icon: XCircle, tone: "rose", progress: dayShare(totals.absentCount) },
+  ];
+
+  const columns: DataColumn<AttendanceRecord>[] = [
+    { key: "date", header: "Date", render: (record) => <span className="text-slate-800">{formatLongDate(record.date)}</span> },
+    { key: "in", header: "In", render: (record) => (record.checkIn ? formatTime12h(record.checkIn) : "--:--") },
+    { key: "out", header: "Out", render: (record) => (record.checkOut ? formatTime12h(record.checkOut) : "--:--") },
+    { key: "break", header: "Break", render: (record) => formatClockDuration((record.breaks || []).reduce((sum, b) => sum + (Number(b.duration) || 0), 0)) },
+    { key: "hours", header: "Hours", render: (record) => formatHours(record.totalHours) },
+    { key: "status", header: "Status", render: (record) => <StatusBadge status={record.status} /> },
   ];
 
   const dayImages = useMemo(() => buildAttendanceDayImages(selectedDay), [selectedDay]);
@@ -486,86 +437,42 @@ export default function HREmployeeAttendanceDetailPage() {
   };
 
   return (
-    <PageFrame>
-      <div className="min-h-screen from-slate-50 via-white to-slate-100">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[11px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-colors hover:bg-slate-50"
+    <PageShell>
+      <button
+        type="button"
+        onClick={() => navigate(-1)}
+        className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-500 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
+      >
+        <ArrowLeft size={13} /> Back
+      </button>
+
+      <ModuleHeader
+        tourId="hr-att-detail-header"
+        icon={User}
+        title={employeeLabel}
+        subtitle={[employeeCode || "Employee ID missing", employeeDept, employeeRole].filter(Boolean).join(" • ")}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {isFounder ? (
+              <UnitScopeSelector tourId="hr-attendance-detail-unit-scope" value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+            ) : null}
+            <FilterSelect
+              data-tour="hr-att-detail-month"
+              aria-label="Select month"
+              leadingIcon={<Calendar size={13} />}
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
             >
-              <ArrowLeft size={14} />
-              Back
-            </button>
-            <div className="relative">
-              <Calendar className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-600" size={13} />
-              <select
-                data-tour="hr-att-detail-month"
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="appearance-none rounded-full border border-blue-100 bg-blue-50/50 py-1.5 pl-9 pr-8 text-[10px] font-pmedium uppercase tracking-[0.24em] text-blue-700 outline-none cursor-pointer hover:bg-blue-50"
-              >
-                {monthOptions().map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-blue-600" size={12} />
-            </div>
-          </div>
-
-          <div className="mb-6 overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 from-slate-50 to-white px-6 py-5">
-              <div className="min-w-0">
-                <p className="text-[10px] font-pmedium uppercase tracking-[0.2em] text-blue-600">Employee Profile</p>
-                <h1 className="mt-2 truncate text-2xl font-pmedium tracking-tight text-slate-900">{employeeLabel}</h1>
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] font-pmedium text-slate-500">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-3 py-1">
-                    <User size={13} />
-                    {employeeCode || "Employee ID missing"}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-3 py-1">
-                    <Building2 size={13} />
-                    {employeeDept}
-                  </span>
-                  {employeeRole ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-blue-700">
-                      <User size={13} />
-                      {employeeRole}
-                    </span>
-                  ) : null}
-                </div>
-                {/* <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-500">
-                  {isFullAccessRole ? (
-                    <span className="rounded-full border border-slate-200 bg-white px-3 py-1 font-pmedium text-slate-600">
-                      All Departments
-                    </span>
-                  ) : employeeDepartments.length > 0 ? employeeDepartments.map((dept) => (
-                    <span key={dept} className="rounded-full border border-slate-200 bg-white px-3 py-1 font-pmedium text-slate-600">
-                      {dept}
-                    </span>
-                  )) : null}
-                </div> */}
-              </div>
-              {isFounder ? (
-                <div data-tour="hr-attendance-detail-unit-scope">
-                  <UnitScopeSelector
-                    value={unitScope}
-                    onChange={setUnitScope}
-                    allowAllUnits={false}
-                  />
-                </div>
-              ) : null}
-            </div>
-
-            <div data-tour="hr-att-detail-summary" className="grid gap-4 px-6 py-6 md:grid-cols-2 xl:grid-cols-4">
-              {profileSummaryCards.map((card) => (
-                <StatCard key={card.label} label={card.label} value={card.value} icon={card.icon} color={card.color} />
+              {monthOptions().map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-            </div>
+            </FilterSelect>
           </div>
+        }
+      />
 
-          <div className="rounded-[2rem] border border-slate-100 bg-white shadow-sm">
+      <MetricCardGrid tourId="hr-att-detail-summary" cards={profileSummaryCards} />
+
             <AnimatePresence mode="wait">
               {selectedDay ? (
                 <motion.div
@@ -574,7 +481,7 @@ export default function HREmployeeAttendanceDetailPage() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -24 }}
                   transition={{ duration: 0.2 }}
-                  className="p-5 sm:p-6"
+                  className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <button
@@ -589,7 +496,7 @@ export default function HREmployeeAttendanceDetailPage() {
                     </span>
                   </div>
 
-                  <div className="mt-4 flex flex-col gap-4 rounded-[1.5rem] border border-slate-100 bg-slate-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div data-tour="hr-att-detail-day" className="mt-4 flex flex-col gap-4 rounded-[1.5rem] border border-slate-100 bg-slate-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-[10px] font-pmedium uppercase tracking-[0.22em] text-slate-400">Attendance Day</p>
                       <h3 className="mt-1 text-xl font-pmedium text-slate-900">{formatLongDate(selectedDay.date)}</h3>
@@ -635,7 +542,7 @@ export default function HREmployeeAttendanceDetailPage() {
                     </div>
                   ) : null}
 
-                  <div className="mt-6">
+                  <div data-tour="hr-att-detail-feed" className="mt-6">
                     <div className="flex items-center justify-between gap-3">
                       <h4 className="text-[11px] font-pmedium uppercase tracking-wider text-slate-400">Activity Feed</h4>
                       <span className="text-[10px] font-pmedium uppercase tracking-wider text-slate-400">Check-in, breaks, check-out</span>
@@ -667,7 +574,7 @@ export default function HREmployeeAttendanceDetailPage() {
                     </div>
                   </div>
 
-                  <div className="mt-6">
+                  <div data-tour="hr-att-detail-gallery" className="mt-6">
                     <div className="flex items-center justify-between gap-3">
                       <h4 className="text-[11px] font-pmedium uppercase tracking-wider text-slate-400">Selfie Gallery</h4>
                       <span className="text-[10px] font-pmedium uppercase tracking-wider text-slate-400">{dayImages.length} images</span>
@@ -692,117 +599,31 @@ export default function HREmployeeAttendanceDetailPage() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.18 }}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                    <div>
-                      <p className="text-[10px] font-pmedium uppercase tracking-[0.28em] text-slate-400">Monthly Timeline</p>
-                      <h2 className="mt-1 text-lg font-pmedium text-slate-900">Daily attendance records</h2>
-                    </div>
-                    <div className="inline-flex items-center gap-2 rounded-full bg-slate-50 px-3 py-1 text-[11px] font-pmedium text-slate-600">
-                      <Timer size={13} />
-                      {totals.totalDays} days
-                    </div>
-                  </div>
-
-                  <div className="max-h-[65vh] overflow-y-auto p-5">
-                    {loading ? (
-                      <AttendanceSkeleton />
-                    ) : records.length === 0 ? (
-                      <div className="flex min-h-[280px] items-center justify-center rounded-[1.5rem] border border-dashed border-slate-200 bg-slate-50 text-center">
-                        <div>
-                          <RefreshCw size={22} className="mx-auto text-slate-400" />
-                          <p className="mt-3 text-sm font-pmedium text-slate-700">No attendance records found.</p>
-                          <p className="mt-1 text-[12px] font-pmedium text-slate-500">{monthLabel(selectedMonth)} does not have attendance entries yet.</p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="overflow-hidden rounded-[1.5rem] border border-slate-100">
-                        <div className="overflow-x-auto">
-                          <table data-tour="hr-att-detail-table" className="w-full text-left">
-                            <thead className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50/90 text-[10px] font-pmedium uppercase tracking-wider text-slate-500">
-                              <tr>
-                                <th className="px-5 py-4">Date</th>
-                                <th className="px-5 py-4">In</th>
-                                <th className="px-5 py-4">Out</th>
-                                <th className="px-5 py-4 text-center">Break</th>
-                                <th className="px-5 py-4 text-center">Hours</th>
-                                <th className="px-5 py-4 text-center">Status</th>
-                                <th className="px-5 py-4 text-right">Action</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              {records.map((record) => (
-                                <tr key={record.recordId || record.id || record.date} className="hover:bg-slate-50/70">
-                                  <td className="px-5 py-4 text-[12px] font-pmedium text-slate-900">{formatLongDate(record.date)}</td>
-                                  <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700">{record.checkIn ? formatTime12h(record.checkIn) : "--:--"}</td>
-                                  <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700">{record.checkOut ? formatTime12h(record.checkOut) : "--:--"}</td>
-                                  <td className="px-5 py-4 text-center text-[12px] font-pmedium text-amber-600">
-                                    {formatClockDuration((record.breaks || []).reduce((sum, b) => sum + (Number(b.duration) || 0), 0))}
-                                  </td>
-                                  <td className="px-5 py-4 text-center text-[12px] font-pmedium text-slate-900">{formatHours(record.totalHours)}</td>
-                                  <td className="px-5 py-4 text-center"><StatusBadge status={record.status} /></td>
-                                  <td className="px-5 py-4 text-right">
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedDay(record)}
-                                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-                                    >
-                                      <Eye size={12} /> View Log
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
+                  <DataTable
+                    tableTourId="hr-att-detail-table"
+                    rowActionsTourId="hr-att-detail-row-actions"
+                    loading={loading}
+                    columns={columns}
+                    rows={records}
+                    rowKey={(record) => String(record.recordId || record.id || record.date)}
+                    pageSize={15}
+                    emptyText={`No attendance records for ${monthLabel(selectedMonth)} yet.`}
+                    emptyIcon={Clock}
+                    actions={(record) => (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDay(record)}
+                        className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"
+                        title="View log"
+                        aria-label={`View log for ${formatLongDate(record.date)}`}
+                      >
+                        <Eye size={15} strokeWidth={2.5} />
+                      </button>
                     )}
-                  </div>
+                  />
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
-
-          {/* {!selectedDay && (
-            <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              <div className="rounded-[2rem] border border-slate-100 bg-white p-5 shadow-sm">
-                <p className="text-[10px] font-pmedium uppercase tracking-[0.28em] text-slate-400">Employee Snapshot</p>
-                <div className="mt-4 space-y-3">
-                  {employeeMetaItems.length > 0 ? employeeMetaItems.map((item) => (
-                    <div key={item.label} className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                      <span className="text-sm font-pmedium text-slate-600">{item.label}</span>
-                      <span className="max-w-[52%] truncate text-sm font-pmedium text-slate-900">{item.value}</span>
-                    </div>
-                  )) : (
-                    <p className="text-[12px] font-pmedium text-slate-500">No profile details available.</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-[2rem] border border-slate-100 bg-white p-5 shadow-sm">
-                <p className="text-[10px] font-pmedium uppercase tracking-[0.28em] text-slate-400">Quick Summary</p>
-                <div className="mt-4 space-y-3">
-                  <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                    <span className="text-sm font-pmedium text-slate-600">Selected Month</span>
-                    <span className="text-sm font-pmedium text-slate-900">{monthLabel(selectedMonth)}</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                    <span className="text-sm font-pmedium text-slate-600">Late Days</span>
-                    <span className="text-sm font-pmedium text-amber-700">{totals.lateCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                    <span className="text-sm font-pmedium text-slate-600">Absent Days</span>
-                    <span className="text-sm font-pmedium text-rose-700">{totals.absentCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
-                    <span className="text-sm font-pmedium text-slate-600">Break Minutes</span>
-                    <span className="text-sm font-pmedium text-slate-900">{formatClockDuration(totals.breakMinutes)}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )} */}
-        </div>
-      </div>
 
       {/* Selfie lightbox */}
       <AnimatePresence>
@@ -847,6 +668,6 @@ export default function HREmployeeAttendanceDetailPage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </PageFrame>
+    </PageShell>
   );
 }

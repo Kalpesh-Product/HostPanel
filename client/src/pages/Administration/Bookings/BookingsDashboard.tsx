@@ -405,8 +405,8 @@ export default function BookingsDashboard() {
         </div>
 
         {!isLoading && verticalLabels.length > 0 && (
-          <div data-tour="admin-bookings-dashboard-vertical-charts" className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <section data-tour="admin-bookings-dashboard-open-chart" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               <div className="border-b border-slate-100 px-5 py-4">
                 <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Bookings by vertical</h2>
                 <p className="mt-1 text-[11px] font-pmedium text-slate-500">Share of open bookings across every active vertical.</p>
@@ -421,7 +421,7 @@ export default function BookingsDashboard() {
                 />
               </div>
             </section>
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <section data-tour="admin-bookings-dashboard-today-chart" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               <div className="border-b border-slate-100 px-5 py-4">
                 <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Today's bookings by vertical</h2>
                 <p className="mt-1 text-[11px] font-pmedium text-slate-500">How today's activity is spread across verticals.</p>
@@ -433,7 +433,7 @@ export default function BookingsDashboard() {
                 />
               </div>
             </section>
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <section data-tour="admin-bookings-dashboard-value-chart" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               <div className="border-b border-slate-100 px-5 py-4">
                 <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Value by vertical</h2>
                 <p className="mt-1 text-[11px] font-pmedium text-slate-500">Open booking value, split by vertical.</p>
@@ -449,7 +449,7 @@ export default function BookingsDashboard() {
                 />
               </div>
             </section>
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <section data-tour="admin-bookings-dashboard-history-chart" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               <div className="border-b border-slate-100 px-5 py-4">
                 <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Open vs history by vertical</h2>
                 <p className="mt-1 text-[11px] font-pmedium text-slate-500">How much of each vertical's activity is still open.</p>

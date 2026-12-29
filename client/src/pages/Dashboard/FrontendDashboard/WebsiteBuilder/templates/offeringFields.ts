@@ -169,6 +169,11 @@ const asNumber = (value: unknown): number | undefined => {
   return Number.isFinite(n) ? n : undefined;
 };
 
+const asCount = (value: unknown): number | undefined => {
+  const n = asNumber(value);
+  return n !== undefined && n > 0 ? n : undefined;
+};
+
 /**
  * Normalises the optional fields of one item for the preview draft / template
  * data. Mirrors server/utils/websiteOfferingFields.ts. Empty values are kept as
@@ -185,7 +190,7 @@ export const pickItemExtras = (kind: OfferingKind, item: any) => {
     const raw = item?.[field.key];
     if (field.type === "boolean") extras[field.key] = asBool(raw);
     else if (field.type === "list") extras[field.key] = asList(raw);
-    else if (field.type === "number") extras[field.key] = asNumber(raw);
+    else if (field.type === "number") extras[field.key] = asCount(raw);
     else if (field.key === "spiceLevel") extras[field.key] = asNumber(raw) ?? 0;
     else extras[field.key] = asString(raw);
   }

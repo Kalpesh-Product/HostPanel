@@ -1,3 +1,4 @@
+import { keepShownFaqs } from "./templates/draftFaqs";
 import React, {
   useCallback,
   useEffect,
@@ -1702,7 +1703,7 @@ const ClassicTemplate = () => {
           setDraft(null);
           return;
         }
-        setDraft(JSON.parse(raw));
+        setDraft(keepShownFaqs(JSON.parse(raw)));
       } catch (error) {
         console.error("Failed to parse preview draft", error);
       }

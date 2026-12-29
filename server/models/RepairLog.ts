@@ -6,6 +6,7 @@ export interface IRepairLog extends Document {
     repairLogNumber: number;
     repairLogCode: string;
     departmentId?: mongoose.Types.ObjectId | null;
+    team?: "maintenance" | "it" | null;
     assetId: mongoose.Types.ObjectId;
     assetCode: string;
     assetName: string;
@@ -55,6 +56,12 @@ const repairLogSchema = new Schema<IRepairLog>(
             ref: "Department",
             default: null,
             index: true,
+        },
+        // Which department's repair page owns the log. Empty on older logs.
+        team: {
+            type: String,
+            enum: ["maintenance", "it", null],
+            default: null,
         },
         assetId: {
             type: Schema.Types.ObjectId,

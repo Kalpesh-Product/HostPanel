@@ -1252,12 +1252,13 @@ export function DepartmentFinancePageV2({
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {errorMessage && (
-                <div className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-xs font-semibold border border-red-200">
+                <div data-tour="dept-finance-error" className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-xs font-semibold border border-red-200">
                   {errorMessage}
                 </div>
               )}
               <button
                 type="button"
+                data-tour="dept-finance-bulk-upload"
                 onClick={() => setShowImportModal(true)}
                 className="group relative p-2.5 rounded-xl bg-white border border-slate-200/60 hover:bg-blue-50 hover:border-blue-200 text-slate-500 transition-all active:scale-95 shadow-sm"
                 title="Bulk Upload"
@@ -1397,7 +1398,7 @@ export function DepartmentFinancePageV2({
 
           {/* REJECTED BANNER */}
           {isBudgetRejected && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-xs font-pmedium text-rose-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-xs font-pmedium text-rose-700 flex items-center gap-3">
               <AlertCircle size={18} className="shrink-0" />
               <div className="flex-1">
                 <span className="font-pmedium">Budget Request Rejected</span> — Create a revision, update the budget, and resubmit it for both approvals.
@@ -1415,7 +1416,7 @@ export function DepartmentFinancePageV2({
           )}
 
           {isBudgetDiscuss && (
-            <div className="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-xs font-pmedium text-blue-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-xs font-pmedium text-blue-700 flex items-center gap-3">
               <MessageSquare size={18} className="shrink-0" />
               <div className="flex-1">
                 <span className="font-pmedium">Changes Requested</span> — Review the approver comment, create a revision, and resubmit it for both approvals.
@@ -1434,7 +1435,7 @@ export function DepartmentFinancePageV2({
 
           {/* PENDING BANNER */}
           {isBudgetPending && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs font-pmedium text-amber-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs font-pmedium text-amber-700 flex items-center gap-3">
               <Clock size={18} className="shrink-0" />
               <div className="flex-1">
                 <span className="font-pmedium">Budget Request Pending</span> — Your annual budget request is awaiting approval.
@@ -1454,7 +1455,7 @@ export function DepartmentFinancePageV2({
 
           {/* HISTORICAL RECORD BANNER */}
           {isHistoricalPlan && (
-            <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-xs font-pmedium text-indigo-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-xs font-pmedium text-indigo-700 flex items-center gap-3">
               <Clock size={18} className="shrink-0" />
               <div className="flex-1">
                 <span className="font-pmedium">Historical Record</span> — This budget was imported for record-keeping from a past fiscal year. It is read-only and cannot be modified.
@@ -1464,7 +1465,7 @@ export function DepartmentFinancePageV2({
 
           {/* APPROVED BANNER */}
           {isBudgetApproved && !isHistoricalPlan && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-xs font-pmedium text-emerald-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-xs font-pmedium text-emerald-700 flex items-center gap-3">
               <CheckCircle2 size={18} className="shrink-0" />
               <div className="flex-1">
                 <span className="font-pmedium">Budget Approved</span> — You can record expenses and link vendors within your monthly allocations.
@@ -1534,6 +1535,7 @@ export function DepartmentFinancePageV2({
                   <>
                     {isDraftBudget && (
                       <button
+                        data-tour="dept-finance-submit"
                         onClick={handleSubmitAnnualBudget}
                         disabled={isSubmittingBudget}
                         className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1542,6 +1544,7 @@ export function DepartmentFinancePageV2({
                       </button>
                     )}
                     <button
+                      data-tour="dept-finance-vendors"
                       onClick={() => setShowVendorList(true)}
                       className="bg-white border border-slate-200/60 text-slate-600 px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-slate-50 active:scale-95 transition-all whitespace-nowrap"
                     >
@@ -1552,12 +1555,14 @@ export function DepartmentFinancePageV2({
                 {activeTab === 'extra' && (
                   <div className="flex gap-2">
                     <button
+                      data-tour="dept-finance-extra-request"
                       onClick={() => setShowExtraBudgetForm(true)}
                       className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
                     >
                       <Plus size={14} /> Extra Budget Request
                     </button>
                     <button
+                      data-tour="dept-finance-increase"
                       onClick={openIncreaseForm}
                       className="bg-[#2563EB] text-white px-4 py-2.5 rounded-2xl font-pmedium text-[10px] flex items-center gap-1.5 shadow-sm hover:bg-primary/95 active:scale-95 transition-all whitespace-nowrap"
                       title="Top-up an existing budget line that exceeded its projection"
@@ -1800,7 +1805,7 @@ export function DepartmentFinancePageV2({
                           <td className="px-5 py-4">
                             <span className={status.className}>{status.label}</span>
                           </td>
-                          <td className="px-5 py-4 text-center">
+                          <td data-tour="dept-finance-row-actions" className="px-5 py-4 text-center">
                             {approvedMonthExpenses.length > 0 ? (
                               <button
                                 onClick={() => navigate(`/extra-common-modules/finance-management/month/${encodeURIComponent(monthKeyNorm)}`, {
@@ -1858,7 +1863,7 @@ export function DepartmentFinancePageV2({
                           )}
                         </td>
                         <td className="px-5 py-4 font-pmedium text-slate-700">{request.createdAt || 'N/A'}</td>
-                        <td className="px-5 py-4 text-center">
+                        <td data-tour="dept-finance-row-actions" className="px-5 py-4 text-center">
                           <button
                             onClick={() => setViewingExtraRequest(request)}
                             className="mx-auto flex items-center justify-center p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
@@ -1927,7 +1932,7 @@ export function DepartmentFinancePageV2({
                               </div>
                             ) : <span className="font-pmedium text-slate-400">-</span>}
                           </td>
-                          <td className="px-5 py-4 text-center">
+                          <td data-tour="dept-finance-row-actions" className="px-5 py-4 text-center">
                             <button
                               onClick={() => setViewingExpense({ month, expense })}
                               className="mx-auto flex items-center justify-center p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"

@@ -39,8 +39,7 @@ import TodayAttendanceCard from "@/pages/Dashboard/FrontendDashboard/dashboard/T
 import DepartmentBudgetPanel from "@/pages/Dashboard/FrontendDashboard/dashboard/DepartmentBudgetPanel";
 import { TeamLiveStatusCard } from "@/pages/Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
 import { DepartmentVisitorsCard } from "@/pages/Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
-import { getITOverview } from "@/services/it";
-import { getRepairLogs } from "@/services/repair-logs";
+import { getITOverview, getITRepairLogs } from "@/services/it";
 
 /* ───────────────────────────── Types ───────────────────────────── */
 
@@ -165,7 +164,7 @@ export function ITDashboardWidgets() {
       try {
         const [overviewResponse, repairLogsResponse] = await Promise.allSettled([
           getITOverview(),
-          getRepairLogs({ limit: 200 }),
+          getITRepairLogs({ limit: 200 }),
         ]);
 
         if (!isMounted) {

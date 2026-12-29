@@ -5,6 +5,7 @@ import { Country, State, City } from "country-state-city";
 import { api } from "../../../../../utils/axios";
 import useWorkspacePreferences from "../../../../../hooks/useWorkspacePreferences";
 import { setActiveTemplateCurrency } from "./templateKit";
+import { keepShownFaqs } from "./draftFaqs";
 
 const LIVE_PREVIEW_DRAFT_STORAGE_KEY = "website_builder_live_preview_draft";
 
@@ -21,7 +22,7 @@ const readPreviewDraftRaw = (): string | null => {
 const parsePreviewDraft = (raw: string | null): any => {
   if (!raw) return null;
   try {
-    return JSON.parse(raw);
+    return keepShownFaqs(JSON.parse(raw));
   } catch (error) {
     console.error("Failed to parse preview draft", error);
     return null;

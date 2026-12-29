@@ -74,9 +74,18 @@ const InsightDonutChart = ({
     return lines.join("\n");
   };
 
+  const escapeHtml = (text: string) =>
+    text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
   const options = useMemo(() => {
     const palette = colors.length ? colors : DEFAULT_COLORS;
-    const displayLabels = labels.map((label) => wrapLabel(String(label)));
+    // ApexCharts puts the label into a CSS attribute selector
+    // (seriesName='...'), so a newline breaks its querySelector. Keep the
+    // series names single-line and add <br/> only in the visible legend.
+    const plainLabels = labels.map((label) => String(label ?? "").trim());
 
     return {
       chart: {
@@ -93,7 +102,7 @@ const InsightDonutChart = ({
           },
         },
       },
-      labels: displayLabels,
+      labels: plainLabels,
       colors: palette,
       stroke: { width: 0 },
       dataLabels: {
@@ -110,9 +119,7 @@ const InsightDonutChart = ({
           : { horizontal: 6, vertical: 2 },
         markers: { size: 6 },
         formatter: (seriesName: string, opts: any) => {
-          const index = opts?.seriesIndex ?? labels.findIndex(
-            (label) => wrapLabel(String(label)) === seriesName,
-          );
+          const index = opts?.seriesIndex ?? plainLabels.indexOf(seriesName);
           const fromGlobals = Number(opts?.w?.globals?.series?.[index] ?? 0);
           const value = fromGlobals || Number(series[index] ?? 0);
           const grandTotal = series.reduce(
@@ -120,7 +127,11 @@ const InsightDonutChart = ({
             0,
           );
           const share = grandTotal ? Math.round((value / grandTotal) * 100) : 0;
-          return `${seriesName.replace(/\n/g, " ")}  ${formatNumber(value)} (${share}%)`;
+          const rawName = plainLabels[index] ?? seriesName;
+          const displayName = wrapLabels
+            ? escapeHtml(wrapLabel(rawName)).replace(/\n/g, "<br/>")
+            : escapeHtml(rawName);
+          return `${displayName}  ${formatNumber(value)} (${share}%)`;
         },
       },
       plotOptions: {
@@ -188,7 +199,7 @@ const InsightDonutChart = ({
       {wrapLabels ? (
         <style>{`
           .insight-donut-wrap .apexcharts-legend-text {
-            white-space: pre-line !important;
+            white-space: normal !important;
             line-height: 1.25;
             text-align: center;
           }

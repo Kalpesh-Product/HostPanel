@@ -492,7 +492,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
               <div className="flex items-center gap-2 flex-wrap">
                 <UnitScopeSelector tourId="finance-unit-scope" value={unitScope} onChange={setUnitScope} />
                 {errorMessage && (
-                  <div className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-xs font-semibold border border-red-200">
+                  <div data-tour="finance-error" className="bg-red-50 text-red-600 px-4 py-2 rounded-lg text-xs font-semibold border border-red-200">
                     {errorMessage}
                   </div>
                 )}
@@ -570,6 +570,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
             <DataTable
               tableTourId="finance-table"
               searchTourId="finance-search"
+              rowActionsTourId="finance-row-actions"
               toolbarTourId="finance-filters"
               rows={visibleAnnualRequests}
               rowKey={(req) => String(req.id)}
@@ -661,6 +662,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
             <DataTable
               tableTourId="finance-table"
               searchTourId="finance-search"
+              rowActionsTourId="finance-row-actions"
               toolbarTourId="finance-filters"
               rows={visibleExtraRequests}
               rowKey={(req) => String(req.id)}
@@ -761,6 +763,7 @@ export function FinancePage({ modulePage }: { modulePage?: FinanceModulePage } =
             <DataTable
               tableTourId="finance-table"
               searchTourId="finance-search"
+              rowActionsTourId="finance-row-actions"
               toolbarTourId="finance-filters"
               rows={visibleDepartments}
               rowKey={(dept) => String(dept.id)}

@@ -1,9 +1,12 @@
 // @ts-nocheck
+import mongoose from "mongoose";
 import { getCurrentWorkspace } from "../services/core/hr.service.js";
+import Workspace from "../models/Workspace.js";
 import WorkspaceMember from "../models/WorkspaceMember.js";
 import Department from "../models/Department.js";
 import DepartmentDocument from "../models/DepartmentDocument.js";
 import { uploadFileToS3, deleteFileFromS3ByUrl, getFileFromS3ByUrl } from "../config/s3config.js";
+import { resolveMembershipByWorkspace } from "../utils/resolveMembership.js";
 
 const normalizeFileName = (value = "") =>
   String(value || "")
@@ -43,13 +46,30 @@ const getRoleBand = (role: any) => {
   return "employee";
 };
 
+// Defaults to the caller's active unit. `workspaceId` opens another unit, but
+// only one where the caller is owner/super_admin. Anything else is refused
+// rather than falling back, so a write can never land in the wrong unit.
 const resolveWorkspaceOrThrow = async (req, res) => {
   const { workspace } = await getCurrentWorkspace(req.user);
   if (!workspace) {
     res.status(404).json({ success: false, message: "Workspace not found for this user." });
     return null;
   }
-  return workspace;
+
+  const requestedId = String(req.query?.workspaceId || req.body?.workspaceId || "").trim();
+  if (!requestedId || requestedId === String(workspace._id)) return workspace;
+
+  const membership = mongoose.isValidObjectId(requestedId)
+    ? await resolveMembershipByWorkspace(requestedId, req.user)
+    : null;
+  const requestedWorkspace = ["owner", "super_admin"].includes(getRoleBand(membership?.role))
+    ? await Workspace.findById(requestedId).lean()
+    : null;
+  if (!requestedWorkspace) {
+    res.status(403).json({ success: false, message: "You do not have access to the selected unit." });
+    return null;
+  }
+  return requestedWorkspace;
 };
 
 const getActorMembership = async (req, workspace) =>

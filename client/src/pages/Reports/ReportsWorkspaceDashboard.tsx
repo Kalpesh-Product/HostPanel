@@ -286,11 +286,11 @@ export default function ReportsWorkspaceDashboard() {
         titleAccent="Dashboard"
         description="Report archive, generation activity, categories, formats, and download usage within your role and department scope."
         tags={["Archive", "Categories", "Formats", "Downloads"]}
-        rightSlot={<UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />}
+        rightSlot={<UnitScopeSelector tourId="reports-dashboard-unit-scope" value={unitScope} onChange={setUnitScope} variant="banner" />}
       />
 
       {loadError && !isLoading ? (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+        <div data-tour="reports-dashboard-load-error" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
           <AlertTriangle size={16} /> {loadError}
         </div>
       ) : null}

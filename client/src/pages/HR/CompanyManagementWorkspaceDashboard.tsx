@@ -272,7 +272,7 @@ export default function CompanyManagementWorkspaceDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <DashboardBanner
+        <DashboardBanner dataTour="company-management-banner"
           title="Company Management"
           description="A live workforce view across employee status, departments, leadership coverage, onboarding, and company records."
           tags={["Employees", "Departments", "Onboarding", "Access"]}
@@ -292,7 +292,7 @@ export default function CompanyManagementWorkspaceDashboard() {
         />
 
         {loadError && !isLoading ? (
-          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="company-management-load-error" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             {loadError}
           </div>
         ) : null}
@@ -369,12 +369,12 @@ export default function CompanyManagementWorkspaceDashboard() {
         {!isLoading ? (
           <>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <DashboardSection title="Workforce by department" subtitle="Employee coverage across active company departments.">
+              <DashboardSection dataTour="company-management-departments" title="Workforce by department" subtitle="Employee coverage across active company departments.">
                 {departmentRows.length ? (
                   <DonutChart centerLabel="Employees" labels={departmentRows.map(([name]) => name)} series={departmentRows.map(([, value]) => value)} colors={["#2563EB", "#0D9488", "#7C3AED", "#F59E0B", "#06B6D4", "#94A3B8"]} tooltipValue={departmentRows.map(([, value]) => `${value} employees`)} wrapLabels />
                 ) : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No department assignments recorded yet.</div>}
               </DashboardSection>
-              <DashboardSection title="Employment status" subtitle="Current workforce status and onboarding mix.">
+              <DashboardSection dataTour="company-management-employment-status" title="Employment status" subtitle="Current workforce status and onboarding mix.">
                 {statusRows.length ? (
                   <DonutChart centerLabel="Employees" labels={statusRows.map(([name]) => name)} series={statusRows.map(([, value]) => value)} colors={["#10B981", "#F59E0B", "#2563EB", "#EF4444", "#7C3AED", "#94A3B8"]} tooltipValue={statusRows.map(([, value]) => `${value} employees`)} wrapLabels />
                 ) : <div className="flex h-[280px] items-center justify-center text-[11px] text-slate-500">No employee status data recorded yet.</div>}
@@ -382,15 +382,15 @@ export default function CompanyManagementWorkspaceDashboard() {
             </div>
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <DashboardSection title="Six-month workforce growth" subtitle="Employees added to the company directory by joining month.">
+              <DashboardSection dataTour="company-management-growth" title="Six-month workforce growth" subtitle="Employees added to the company directory by joining month.">
                 <ReactApexChart type="area" height={310} options={growthChartOptions} series={[{ name: "Employees joined", data: monthlyGrowth.map((month) => month.joined) }]} />
               </DashboardSection>
-              <DashboardSection title="Active coverage by department" subtitle="Share of department records currently marked active.">
+              <DashboardSection dataTour="company-management-active-coverage" title="Active coverage by department" subtitle="Share of department records currently marked active.">
                 {departmentCoverage.length ? <ReactApexChart type="bar" height={310} options={coverageChartOptions} series={[{ name: "Active coverage", data: departmentCoverage.map((row) => row.coverage) }]} /> : <div className="flex h-[310px] items-center justify-center text-[11px] text-slate-500">No department coverage data is available yet.</div>}
               </DashboardSection>
             </div>
 
-            <DashboardSection title="Onboarding attention" subtitle="Employee records still awaiting activation, probation completion, or document coverage." bodyClassName="p-0">
+            <DashboardSection dataTour="company-management-onboarding" title="Onboarding attention" subtitle="Employee records still awaiting activation, probation completion, or document coverage." bodyClassName="p-0">
               {attentionEmployees.length ? <div className="divide-y divide-slate-100">{attentionEmployees.map((employee, index) => {
                 const status = employeeStatus(employee);
                 const hasDocuments = Array.isArray(employee.documents) && employee.documents.length > 0;
@@ -404,7 +404,7 @@ export default function CompanyManagementWorkspaceDashboard() {
             </DashboardSection>
 
             <div className="mt-4">
-            <DashboardSection title="Recent workforce records" subtitle="Latest employees added to the company directory." bodyClassName="max-h-[420px] overflow-auto p-0">
+            <DashboardSection dataTour="company-management-recent" title="Recent workforce records" subtitle="Latest employees added to the company directory." bodyClassName="max-h-[420px] overflow-auto p-0">
               <table className="w-full min-w-[760px] table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500"><tr><th className="w-[30%] px-5 py-3 font-pmedium">Employee</th><th className="w-[20%] px-3 py-3 font-pmedium">Department</th><th className="w-[20%] px-3 py-3 font-pmedium">Role</th><th className="w-[15%] px-3 py-3 font-pmedium">Work Mode</th><th className="w-[15%] px-3 py-3 text-center font-pmedium">Status</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">

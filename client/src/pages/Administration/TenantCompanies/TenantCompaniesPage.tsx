@@ -1451,6 +1451,7 @@ export default function AdministrationTenantCompaniesPage() {
 
         <DataTable
           tableTourId="admin-tenant-table"
+          rowActionsTourId="admin-tenant-row-actions"
           searchTourId="admin-tenant-search"
           rows={filteredCompanies}
           rowKey={(company) => company.recordId || company.id}

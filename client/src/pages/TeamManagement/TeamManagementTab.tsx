@@ -329,11 +329,13 @@ const TeamManagementTab = () => {
         searchPlaceholder="Search employee name, email, or ID..."
         searchTourId="team-mgmt-search"
         tableTourId="team-mgmt-table"
+        rowActionsTourId="team-mgmt-row-actions"
         emptyText="No employees match the current search."
         emptyIcon={Users}
         filters={(
           <div className="flex flex-wrap items-center gap-2">
             <select
+              data-tour="team-mgmt-status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
               aria-label="Filter by status"

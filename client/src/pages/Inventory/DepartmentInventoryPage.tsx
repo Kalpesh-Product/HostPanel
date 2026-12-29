@@ -876,10 +876,11 @@ export function DepartmentInventoryPage() {
           subtitle={`Manage stock, assignments, and transfers for the ${deptLabel} department.`}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
+              <ReportExportButton data-tour="dept-inventory-export" onClick={() => setShowExportModal(true)} />
               {roleBand !== 'employee' && (
                 <button
                   type="button"
+                  data-tour="dept-inventory-bulk-upload"
                   onClick={openBulkInventoryModal}
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-pmedium text-slate-600 transition hover:bg-slate-50"
                   title="Bulk upload"
@@ -889,6 +890,7 @@ export function DepartmentInventoryPage() {
               )}
               {roleBand !== 'employee' && (
                 <button
+                  data-tour="dept-inventory-update-btn"
                   onClick={() => setIsUpdateModalOpen(true)}
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-pmedium text-slate-600 transition hover:bg-slate-50"
                 >
@@ -915,7 +917,7 @@ export function DepartmentInventoryPage() {
         />
 
         {errorMessage && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600 flex items-center justify-between">
+          <div data-tour="dept-inventory-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600 flex items-center justify-between">
             <span>{errorMessage}</span>
             <button onClick={() => setErrorMessage('')} className="text-red-400 hover:text-red-600"><X size={14} /></button>
           </div>
@@ -933,6 +935,7 @@ export function DepartmentInventoryPage() {
         <DataTable
           tableTourId="dept-inventory-table"
           searchTourId="dept-inventory-search"
+          rowActionsTourId="dept-inventory-row-actions"
           rows={processedInventory}
           rowKey={(item) => String(item.recordId || item.id || item.inventoryCode || item.name)}
           searchValue={searchQuery}

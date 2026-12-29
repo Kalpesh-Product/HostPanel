@@ -6,23 +6,24 @@ import {
   CheckCircle2,
   Clock3,
   Plus,
-  Search,
   X,
   AlertCircle,
   Monitor,
   FileText,
+  Eye,
+  History,
+  User,
   Loader2,
-  Download,
 } from "lucide-react";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
 import useAuth from "../../hooks/useAuth";
-import {
-  getRepairLogs,
-  createRepairLog,
-  updateRepairLog,
-  getRepairLogOptions,
-} from "../../services/repair-logs";
-import PageFrame from "../../components/Pages/PageFrame";
+import { getITRepairLogs, createITRepairLog, updateITRepairLog } from "../../services/it";
+import { getRepairLogOptions } from "../../services/repair-logs";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import { createReport } from "../../services/reports";
 import { downloadReportFile } from "../../utils/report-download";
 import ExportReportModal, { type ExportParams } from "../../components/ExportReportModal";
@@ -38,11 +39,11 @@ const IT_ISSUE_TYPES = ["Hardware", "Software", "Network", "Peripheral", "Infras
 
 export type ITRepairLogModulePage = "active" | "my-work" | "history";
 
-const MODULE_PAGE_LABELS: Record<ITRepairLogModulePage, string> = {
-  active: "Active Logs",
-  "my-work": "My Work",
-  history: "History",
-};
+const MODULE_TABS: Array<{ id: ITRepairLogModulePage; label: string; icon: typeof Monitor; subtitle: string; emptyText: string }> = [
+  { id: "active", label: "Active Logs", icon: Monitor, subtitle: "Open and in-progress device, network, and system repairs.", emptyText: "No active repair logs." },
+  { id: "my-work", label: "My Work", icon: User, subtitle: "Repairs assigned to you, whatever their status.", emptyText: "No repairs are assigned to you." },
+  { id: "history", label: "History", icon: History, subtitle: "Resolved and closed repairs kept for reference.", emptyText: "No resolved or closed repair logs yet." },
+];
 
 function formatDate(dateStr?: string) {
   if (!dateStr) return "--";
@@ -74,6 +75,7 @@ type RepairLog = {
   assetCode?: string;
   assetName?: string;
   issueType?: string;
+  assigneeUserId?: string;
   issueDescription?: string;
   assignedTo?: string;
   requestedBy?: string;
@@ -83,6 +85,13 @@ type RepairLog = {
   createdAt?: string;
   updatedAt?: string;
   resolvedAt?: string;
+};
+
+/** The one "is this mine" rule, shared by the My Work list and the cards. */
+const isAssignedTo = (log: RepairLog, user: any) => {
+  const userId = String(user?._id || user?.id || "");
+  const names = [`${user?.firstName || ""} ${user?.lastName || ""}`.trim(), user?.name, user?.email].filter(Boolean);
+  return names.includes(log.assignedTo) || (userId !== "" && String(log.assigneeUserId || "") === userId);
 };
 
 const initialForm = { assetId: "", assetName: "", assetCode: "", issueType: "", issueDescription: "", assignedTo: "", requestedBy: "", notes: "" };
@@ -141,7 +150,7 @@ export default function ITRepairLogsPage({
       setLoading(true);
       setError("");
       try {
-        const data = await getRepairLogs({ limit: 200, ...scopeParams });
+        const data = await getITRepairLogs({ limit: 200, ...scopeParams });
         if (!active) return;
         setLogs(Array.isArray(data?.repairLogs ?? data) ? (data?.repairLogs ?? data) : []);
       } catch (e: any) {
@@ -156,7 +165,9 @@ export default function ITRepairLogsPage({
   }, [unitScope, canScopeUnits, accessibleUnits.length, activeUnitId]);
 
   useEffect(() => {
-    if (modulePage) setActiveTab(modulePage);
+    if (!modulePage) return;
+    setActiveTab(modulePage);
+    setStatusFilter("All");
   }, [modulePage]);
 
   const filteredLogs = useMemo(() => {
@@ -166,7 +177,7 @@ export default function ITRepairLogsPage({
       const matchesStatus = statusFilter === "All" || log.status === statusFilter;
 
       if (activeTab === "my-work") {
-        return matchesSearch && matchesStatus && (log.assignedTo === currentUser?.firstName + " " + currentUser?.lastName || log.assignedTo === currentUser?.email || log.assignedTo === currentUser?.name);
+        return matchesSearch && matchesStatus && isAssignedTo(log, currentUser);
       }
       if (activeTab === "history") {
         return matchesSearch && matchesStatus && (log.status === "Resolved" || log.status === "Closed");
@@ -224,33 +235,15 @@ export default function ITRepairLogsPage({
   const myEmail = currentUser?.email || "";
   const myId = currentUser?._id || currentUser?.id || "";
 
-  const tabs: Array<{ id: ITRepairLogModulePage; label: string }> = isManager
-    ? [
-        { id: "active", label: "Active Logs" },
-        { id: "my-work", label: "My Work" },
-        { id: "history", label: "History" },
-      ]
-    : [
-        { id: "my-work", label: "My Work" },
-        { id: "history", label: "History" },
-      ];
-  const activeTabLabel = MODULE_PAGE_LABELS[activeTab] || "Logs";
+  const tabs = MODULE_TABS.filter((tab) => isManager || tab.id !== "active");
+  const activeTabMeta = MODULE_TABS.find((tab) => tab.id === activeTab) || MODULE_TABS[0];
+  const activeTabLabel = activeTabMeta.label;
+  const statusOptions =
+    activeTab === "history" ? ["Resolved", "Closed"] : activeTab === "active" ? ["Open", "In Progress"] : ["Open", "In Progress", "Resolved", "Closed"];
 
-  const isMyLog = (log: RepairLog) => {
-    const name = `${currentUser?.firstName || ""} ${currentUser?.lastName || ""}`.trim();
-    const email = currentUser?.email || "";
-    const uid = currentUser?._id || currentUser?.id || "";
-    return (
-      log.assignedTo === name ||
-      log.assignedTo === email ||
-      log.assignedTo === currentUser?.name ||
-      String(log.assigneeUserId || "") === String(uid)
-    );
-  };
-
-  const stats = useMemo(() => {
+  const summaryCards: MetricCard[] = useMemo(() => {
     const activeLogs = logs.filter((l) => l.status === "Open" || l.status === "In Progress");
-    const myLogs = logs.filter((l) => isMyLog(l));
+    const myLogs = logs.filter((l) => isAssignedTo(l, currentUser));
     const myActiveLogs = myLogs.filter((l) => l.status === "Open" || l.status === "In Progress");
     const resolvedLogs = logs.filter((l) => l.status === "Resolved" || l.status === "Closed");
     const now = new Date();
@@ -265,38 +258,32 @@ export default function ITRepairLogsPage({
     });
 
     if (activeTab === "my-work") {
-      return {
-        cards: [
-          { key: "my-total", label: "My Total", value: String(myLogs.length), icon: Monitor },
-          { key: "my-open", label: "My Open", value: String(myLogs.filter((l) => l.status === "Open").length), icon: AlertCircle },
-          { key: "my-progress", label: "My In Progress", value: String(myActiveLogs.filter((l) => l.status === "In Progress").length), icon: Clock3 },
-          { key: "my-resolved", label: "My Resolved", value: String(myLogs.filter((l) => l.status === "Resolved" || l.status === "Closed").length), icon: CheckCircle2 },
-        ],
-      };
+      return [
+        { label: "My Total", value: myLogs.length, note: "Assigned to you", icon: Monitor, tone: "slate" },
+        { label: "My Open", value: myLogs.filter((l) => l.status === "Open").length, note: "Waiting to be started", icon: AlertCircle, tone: "amber" },
+        { label: "My In Progress", value: myActiveLogs.filter((l) => l.status === "In Progress").length, note: "You are working on these", icon: Clock3, tone: "blue" },
+        { label: "My Resolved", value: myLogs.filter((l) => l.status === "Resolved" || l.status === "Closed").length, note: "Resolved or closed", icon: CheckCircle2, tone: "emerald" },
+      ];
     }
     if (activeTab === "history") {
-      return {
-        cards: [
-          { key: "resolved", label: "Resolved", value: String(resolvedLogs.filter((l) => l.status === "Resolved").length), icon: CheckCircle2 },
-          { key: "closed", label: "Closed", value: String(resolvedLogs.filter((l) => l.status === "Closed").length), icon: CheckCircle2 },
-          { key: "this-month", label: "This Month", value: String(thisMonth.length), icon: Clock3 },
-          { key: "last-week", label: "Last 7 Days", value: String(lastWeek.length), icon: AlertCircle },
-        ],
-      };
+      return [
+        { label: "Resolved", value: resolvedLogs.filter((l) => l.status === "Resolved").length, note: "Fixed, not closed yet", icon: CheckCircle2, tone: "emerald" },
+        { label: "Closed", value: resolvedLogs.filter((l) => l.status === "Closed").length, note: "Finished and closed", icon: CheckCircle2, tone: "slate" },
+        { label: "This Month", value: thisMonth.length, note: "Completed this month", icon: Clock3, tone: "blue" },
+        { label: "Last 7 Days", value: lastWeek.length, note: "Completed recently", icon: AlertCircle, tone: "amber" },
+      ];
     }
-    return {
-      cards: [
-        { key: "active", label: "Total Active", value: String(activeLogs.length), icon: Monitor },
-        { key: "open", label: "Open", value: String(activeLogs.filter((l) => l.status === "Open").length), icon: AlertCircle },
-        { key: "progress", label: "In Progress", value: String(activeLogs.filter((l) => l.status === "In Progress").length), icon: Clock3 },
-        { key: "mine", label: "Assigned to Me", value: String(activeLogs.filter((l) => isMyLog(l)).length), icon: CheckCircle2 },
-      ],
-    };
+    return [
+      { label: "Total Active", value: activeLogs.length, note: "Open and in progress", icon: Monitor, tone: "slate" },
+      { label: "Open", value: activeLogs.filter((l) => l.status === "Open").length, note: "Waiting to be started", icon: AlertCircle, tone: "amber" },
+      { label: "In Progress", value: activeLogs.filter((l) => l.status === "In Progress").length, note: "Being worked on now", icon: Clock3, tone: "blue" },
+      { label: "Assigned to Me", value: activeLogs.filter((l) => isAssignedTo(l, currentUser)).length, note: "Active and yours", icon: CheckCircle2, tone: "emerald" },
+    ];
   }, [activeTab, logs, currentUser]);
 
   const refreshLogs = async () => {
     try {
-      const data = await getRepairLogs({ limit: 200, ...scopeParams });
+      const data = await getITRepairLogs({ limit: 200, ...scopeParams });
       setLogs(Array.isArray(data?.repairLogs ?? data) ? (data?.repairLogs ?? data) : []);
     } catch { /* ignore */ }
   };
@@ -327,7 +314,7 @@ export default function ITRepairLogsPage({
     try {
       const selectedAsset = formOptions.assets.find((a) => a._id === form.assetId);
       const assignedTo = form.assignedTo || `${currentUser?.firstName || ""} ${currentUser?.lastName || ""}`.trim() || "IT Staff";
-      await createRepairLog({
+      await createITRepairLog({
         ...form,
         assignedTo,
         assetName: selectedAsset?.assetName || selectedAsset?.name || form.assetName || "",
@@ -349,7 +336,7 @@ export default function ITRepairLogsPage({
     if (!id) return;
     setIsUpdating(true);
     try {
-      await updateRepairLog(id, { status: newStatus, resolutionNote: newStatus === "Resolved" ? `Resolved by ${currentUser?.firstName || "System"}` : undefined });
+      await updateITRepairLog(id, { status: newStatus, resolutionNote: newStatus === "Resolved" ? `Resolved by ${currentUser?.firstName || "System"}` : undefined });
       toast.success(`Status updated to ${newStatus}`);
       await refreshLogs();
       setSelectedSchedule(null);
@@ -372,72 +359,55 @@ export default function ITRepairLogsPage({
     return null;
   };
 
-  if (loading) {
-    return (
-      <div className="p-2 lg:p-2.5 animate-pulse">
-        <PageFrame>
-          <div className="flex flex-col gap-4">
-            <div className="h-7 w-64 bg-slate-100 rounded-xl" />
-            <div className="h-4 w-96 bg-slate-100 rounded-xl" />
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-              {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-24 bg-slate-100 rounded-[2rem]" />)}
-            </div>
-            <div className="rounded-2xl border border-slate-100 bg-white/80 overflow-hidden">
-              <div className="h-10 bg-slate-50/50 rounded-xl m-4" />
-              {Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-14 bg-slate-50/50 rounded-lg mx-4 mb-2" />)}
-            </div>
-          </div>
-        </PageFrame>
-      </div>
-    );
-  }
+  const columns: DataColumn<RepairLog>[] = [
+    {
+      key: "log",
+      header: "Log & Asset",
+      render: (log) => (
+        <>
+          <span className="text-[10px] text-[#2563EB]">{log.repairLogCode || "--"}</span>
+          <p className="text-slate-800">{log.assetName || "--"}</p>
+        </>
+      ),
+    },
+    { key: "issue", header: "Issue Type", render: (log) => log.issueType || "--" },
+    { key: "assigned", header: "Assigned To", render: (log) => log.assignedTo || "Unassigned" },
+    { key: "created", header: "Created", render: (log) => formatDate(log.createdAt) },
+    { key: "status", header: "Status", className: "text-center", render: (log) => getStatusBadge(log.status) },
+  ];
 
   return (
-    <div className="p-2 lg:p-2.5">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-          {/* Header */}
-          <div data-tour="it-repair-header" className="flex items-center justify-between">
-            <div>
-              <h1 className="text-title font-pmedium text-primary uppercase">
-                {modulePage ? activeTabLabel : "IT Repair Logs"}
-              </h1>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {modulePage
-                  ? `IT Department • ${activeTabLabel}`
-                  : "Track network, device, and system repairs for IT"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {canScopeUnits ? (
-                <div data-tour="it-repair-unit-scope">
-                  <UnitScopeSelector
-                    value={unitScope}
-                    onChange={setUnitScope}
-                    allowAllUnits={false}
-                  />
-                </div>
-              ) : null}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
-          </div>
+    <>
+      <PageShell>
+          <ModuleHeader
+            tourId="it-repair-header"
+            icon={modulePage ? activeTabMeta.icon : Monitor}
+            title={modulePage ? activeTabMeta.label : "IT Repair Logs"}
+            subtitle={activeTabMeta.subtitle}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {canScopeUnits ? (
+                  <UnitScopeSelector tourId="it-repair-page-unit-scope" value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                ) : null}
+                <ReportExportButton data-tour="it-repair-export-btn" onClick={() => setShowExportModal(true)} />
+              </div>
+            }
+          />
 
           {error ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 flex items-center gap-2 text-sm font-bold text-red-700">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              {error}
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-pmedium text-red-600">
+              <span>{error}</span>
             </div>
           ) : null}
 
-          {/* Pill Tabs */}
           {!modulePage ? (
-            <div data-tour="it-repair-tabs" className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="it-repair-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  onClick={() => { setActiveTab(tab.id); setStatusFilter("All"); }}
+                  className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
                     activeTab === tab.id
                       ? "bg-[#2563EB] text-white shadow-sm"
                       : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
@@ -449,129 +419,45 @@ export default function ITRepairLogsPage({
             </div>
           ) : null}
 
-          {/* Stat Cards */}
-          <div data-tour="it-repair-stats" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {stats.cards.map((card, idx) => {
-              const Icon = card.icon;
-              const borderColors = ['', 'border-l-4 border-l-amber-500', 'border-l-4 border-l-blue-500', 'border-l-4 border-l-emerald-500'];
-              const iconClasses = ['bg-slate-50 text-slate-600', 'bg-amber-50 text-amber-600', 'bg-blue-50 text-blue-600', 'bg-emerald-50 text-emerald-600'];
-              const labelColors = ['text-slate-400', 'text-amber-600', 'text-blue-600', 'text-emerald-600'];
-              return (
-                <div key={card.key} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${borderColors[idx] || ''}`}>
-                  <div className="min-w-0">
-                    <p className={`text-[10px] font-pmedium ${labelColors[idx] || 'text-slate-400'} uppercase tracking-widest mb-1`}>{card.label}</p>
-                    <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                  </div>
-                  <div className={`p-2 rounded-2xl ${iconClasses[idx] || 'bg-slate-50 text-slate-600'} shrink-0`}>
-                    <Icon size={16} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <MetricCardGrid tourId="it-repair-stats" cards={loading ? summaryCards.map((card) => ({ ...card, value: "--" })) : summaryCards} columns={4} />
 
-          {/* Data Panel */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
-            {/* Panel Header */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
-              <div data-tour="it-repair-status-filter" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {["All", "Open", "In Progress", "Resolved", "Closed"].map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-[12px] font-pmedium whitespace-nowrap transition-all ${
-                      statusFilter === status
-                        ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200"
-                        : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
-              </div>
-              <div data-tour="it-repair-search-create" className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
-                <div className="relative flex-1 min-w-[180px] xl:w-60">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search logs..."
-                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200/60 rounded-lg text-[12px] font-pmedium text-[#0F172A] focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] outline-none transition-all placeholder:text-slate-500"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleOpenCreate}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 whitespace-nowrap"
-                >
-                  <Plus className="w-4 h-4" />
-                  Log IT Repair
-                </button>
-              </div>
-            </div>
-
-            {/* Table */}
-            <div data-tour="it-repair-table" className="overflow-x-auto">
-              <table className="w-full table-auto text-left">
-                <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                  <tr>
-                    <th className="px-3 py-4 whitespace-nowrap">Log & Asset</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Issue Type</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Assigned To</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Status</th>
-                    <th className="px-3 py-4 whitespace-nowrap">Created</th>
-                    <th className="px-3 py-4 whitespace-nowrap text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100/60">
-                  {filteredLogs.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-3 py-16 text-center text-sm font-semibold text-slate-400">No repair logs found.</td>
-                    </tr>
-                  ) : (
-                    filteredLogs.map((log) => (
-                      <tr key={log._id || log.repairLogCode} className="hover:bg-blue-50/30 transition-all">
-                        <td className="px-3 py-4">
-                          <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-0.5">{log.repairLogCode || "--"}</p>
-                          <p className="font-bold text-slate-900 text-sm">{log.assetName || "--"}</p>
-                        </td>
-                        <td className="px-3 py-4">
-                          <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-pmedium text-slate-700">
-                            {log.issueType || "--"}
-                          </span>
-                        </td>
-                        <td className="px-3 py-4">
-                          <p className="text-xs font-bold text-slate-800">{log.assignedTo || "Unassigned"}</p>
-                        </td>
-                        <td className="px-3 py-4">{getStatusBadge(log.status)}</td>
-                        <td className="px-3 py-4">
-                          <p className="text-xs font-bold text-slate-500">{formatDate(log.createdAt)}</p>
-                        </td>
-                        <td className="px-3 py-4 text-center">
-                          <button
-                            data-tour="it-repair-view-btn"
-                            type="button"
-                            onClick={() => viewLog(log)}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 hover:bg-slate-50 transition-colors"
-                          >
-                            View
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="px-3 py-3 border-t border-slate-100/60 text-[10px] font-pmedium text-slate-400">
-              Showing {filteredLogs.length} of {logs.length} logs
-            </div>
-          </div>
-        </div>
-      </PageFrame>
+          <DataTable
+            key={activeTab}
+            tableTourId="it-repair-table"
+            searchTourId="it-repair-search"
+            rowActionsTourId="it-repair-row-actions"
+            columns={columns}
+            rows={filteredLogs}
+            rowKey={(log) => log._id || log.repairLogCode || ""}
+            loading={loading}
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search code, asset, issue, or person..."
+            emptyText={searchQuery || statusFilter !== "All" ? "No repair logs match the current search and filter." : activeTabMeta.emptyText}
+            emptyIcon={activeTabMeta.icon}
+            filters={
+              <FilterSelect
+                data-tour="it-repair-status-filter"
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="All">All Statuses</option>
+                {statusOptions.map((status) => <option key={status} value={status}>{status}</option>)}
+              </FilterSelect>
+            }
+            toolbarActions={
+              <button type="button" data-tour="it-repair-add-btn" onClick={handleOpenCreate} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95">
+                <Plus size={13} strokeWidth={3} /> Log IT repair
+              </button>
+            }
+            actions={(log) => (
+              <button type="button" onClick={() => viewLog(log)} title="View repair log" aria-label={`View repair log ${log.repairLogCode || ""}`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                <Eye size={15} strokeWidth={2.5} />
+              </button>
+            )}
+          />
+      </PageShell>
 
       {/* ─── View Detail Modal ───────────────────────────────────────────── */}
       <AnimatePresence>
@@ -807,6 +693,6 @@ export default function ITRepairLogsPage({
         defaultDataWindow="Monthly"
         onExport={handleExportReport}
       />
-    </div>
+    </>
   );
 }

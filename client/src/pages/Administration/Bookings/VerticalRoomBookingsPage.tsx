@@ -139,6 +139,7 @@ export default function VerticalRoomBookingsPage({
         ) : (
           <DataTable
             tableTourId="admin-vertical-room-bookings-table"
+            rowActionsTourId="admin-vertical-room-bookings-row-actions"
             searchTourId="admin-vertical-room-bookings-search"
             rows={displayedRows}
             rowKey={(row) => row._id}

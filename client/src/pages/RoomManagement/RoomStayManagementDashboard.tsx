@@ -1001,16 +1001,7 @@ export default function RoomStayManagementDashboard({
         )}
 
         <div className="mb-6">
-          <div className="mb-2 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setRefreshKey((key) => key + 1)}
-              className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-600 transition hover:border-blue-200 hover:text-blue-700"
-            >
-              <RefreshCw size={13} />
-              Refresh
-            </button>
-          </div>
+          
           <ModuleGridSection
             tourId={`${tourPrefix}-modules`}
             title={`Manage ${nounLower} operations`}

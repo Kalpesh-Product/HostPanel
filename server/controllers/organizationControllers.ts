@@ -3764,7 +3764,7 @@ export const transferOrganizationOwnership = async (req, res, next) => {
 // Use this endpoint to populate department dropdowns across the app (finance, tickets, HR, etc.).
 export const getDepartments = async (req, res) => {
   try {
-    const workspaceId = req.workspaceMembership?.workspace || req.query.workspaceId;
+    const workspaceId = (await resolveRequestedWorkspaceId(req)) || req.query.workspaceId;
 
     if (!workspaceId) {
       return res.status(400).json({

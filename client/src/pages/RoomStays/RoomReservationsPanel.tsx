@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { CalendarCheck, CalendarClock, ChevronDown, IdCard, Loader2, LogIn, Phone, Plus, Search, ShieldCheck, Upload, Wallet, X, XCircle } from "lucide-react";
+import { CalendarCheck, CalendarClock, IdCard, Loader2, LogIn, Phone, Plus, ShieldCheck, Upload, Wallet, X, XCircle } from "lucide-react";
 import { useAppConfirm } from "../../components/app/AppConfirmProvider";
 import DatePickerField from "../../components/ui/DatePickerField";
 import MetricCardGrid, { type MetricCard } from "../../components/page/MetricCardGrid";
 import DataTable from "../../components/page/DataTable";
+import FilterSelect from "../../components/page/FilterSelect";
+import { statusPillClass } from "../../lib/status-pill";
 import { getCities, getCountries, getStates } from "../../utils/locationApi";
 import {
   checkInRoomStayBooking,
@@ -42,29 +44,6 @@ const PRIMARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-50";
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50";
-const TOOLBAR =
-  "p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50";
-const TH = "px-3.5 py-2";
-const TD = "px-3.5 py-2 text-[12px] font-pmedium text-slate-900";
-
-const STATUS_TONE: Record<RoomStayStatus, "blue" | "emerald" | "slate" | "red"> = {
-  Booked: "blue",
-  "Checked-in": "emerald",
-  "Checked-out": "slate",
-  Cancelled: "red",
-};
-
-const pillClass = (tone: "emerald" | "amber" | "red" | "slate" | "blue") => {
-  const tones = {
-    emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    amber: "border-amber-200 bg-amber-50 text-amber-700",
-    red: "border-red-200 bg-red-50 text-red-700",
-    slate: "border-slate-200 bg-slate-100 text-slate-600",
-    blue: "border-blue-200 bg-blue-50 text-blue-700",
-  };
-  return `inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-pmedium uppercase tracking-widest ${tones[tone]}`;
-};
-
 // Shared by the hostel and co-living booking pages, so guide hooks carry the
 // prefix of the product the user opened.
 const stayTour = (roomType: string, element: string) =>
@@ -88,14 +67,6 @@ const dateKeyOf = (value: string | Date) => {
 // three reservation screens behave identically.
 const DATE_SCOPES = ["All", "Today", "Upcoming"] as const;
 type DateScope = (typeof DATE_SCOPES)[number];
-
-const emptyRow = (colSpan: number, message: string) => (
-  <tr>
-    <td colSpan={colSpan} className="bg-slate-50/50 py-20 text-center text-slate-400">
-      <p className="text-sm font-pmedium">{message}</p>
-    </td>
-  </tr>
-);
 
 // Shown identically on both the Management (owner) page and the Booking (front
 // desk) page for a vertical, the same way Cafe's reservations tab appears on
@@ -190,90 +161,87 @@ export default function RoomReservationsPanel({
     <div className="flex flex-col gap-4">
       <MetricCardGrid tourId={stayTour(roomType, "reservations-summary")} columns={4} cards={reservationCards} />
 
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
-        <div data-tour={stayTour(roomType, "reservations-toolbar")} className={TOOLBAR}>
-          <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
-            <div className="relative flex-1 min-w-[180px] xl:min-w-[220px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-              <input data-tour={stayTour(roomType, "reservations-search")} className={`${FIELD} pl-9`} placeholder="Search booking # or guest..." value={query} onChange={(event) => setQuery(event.target.value)} />
-            </div>
+      <DataTable
+        tableTourId={stayTour(roomType, "reservations-table")}
+        searchTourId={stayTour(roomType, "reservations-search")}
+        toolbarTourId={stayTour(roomType, "reservations-toolbar")}
+        rows={filtered}
+        rowKey={(booking) => booking._id}
+        loading={isLoading}
+        emptyIcon={CalendarClock}
+        emptyText={bookings.length === 0 ? "No reservations yet." : "No reservations match these filters."}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search booking # or guest..."
+        filters={
+          <>
             <DatePickerField value={dateFilter} onChange={setDateFilter} ariaLabel="Check-in date" placeholder="Check-in date" size="compact" className="w-[146px]" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Date</span>
+            <FilterSelect aria-label="Arrival dates" value={dateScope} onChange={(event) => setDateScope(event.target.value as DateScope)}>
               {DATE_SCOPES.map((value) => (
-                <button key={value} type="button" onClick={() => setDateScope(value)} className={`rounded-lg px-3 py-1.5 text-[11px] font-pmedium ${dateScope === value ? "bg-[#2563EB] text-white" : "bg-slate-100 text-slate-500"}`}>
-                  {value}
-                </button>
+                <option key={value} value={value}>{value === "All" ? "All dates" : value}</option>
               ))}
-            </div>
-            <span className="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Status</span>
+            </FilterSelect>
+            <FilterSelect aria-label="Reservation status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
               {(["All", "Booked", "Checked-in", "Cancelled"] as const).map((value) => (
-                <button key={value} type="button" onClick={() => setStatusFilter(value)} className={`rounded-lg px-3 py-1.5 text-[11px] font-pmedium ${statusFilter === value ? "bg-[#2563EB] text-white" : "bg-slate-100 text-slate-500"}`}>
-                  {value}
-                </button>
+                <option key={value} value={value}>{value === "All" ? "All statuses" : value}</option>
               ))}
-            </div>
-          </div>
-          <button data-tour={stayTour(roomType, "reservations-create")} type="button" onClick={() => setShowCreate(true)} className={PRIMARY_BUTTON}>
+            </FilterSelect>
+          </>
+        }
+        toolbarActions={
+          <button data-tour={stayTour(roomType, "reservations-create")} type="button" onClick={() => setShowCreate(true)} className={`${PRIMARY_BUTTON} shrink-0 whitespace-nowrap`}>
             <Plus size={14} /> New Reservation
           </button>
-        </div>
-        <div
-          data-tour={stayTour(roomType, "reservations-table")}
-          className="min-h-0 flex-1 overflow-auto"
-        >
-          <table className="min-w-[900px] w-full text-left">
-            <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
-              <tr>
-                <th className={TH}>Booking</th>
-                <th className={TH}>Guest</th>
-                <th className={TH}>{noun}</th>
-                <th className={TH}>Dates</th>
-                <th className={`${TH} text-right`}>Total</th>
-                <th className={`${TH} text-center`}>Status</th>
-                <th className={`${TH} text-center`}>Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {isLoading
-                ? emptyRow(7, "Loading...")
-                : filtered.length === 0
-                  ? emptyRow(7, bookings.length === 0 ? "No reservations yet." : "No reservations match these filters.")
-                  : filtered.map((booking) => (
-                      <tr key={booking._id} className="transition-all hover:bg-blue-50/30">
-                        <td className={TD}>#{booking.bookingNumber}</td>
-                        <td className={TD}>
-                          {booking.guestName}
-                          {booking.guestPhone && <span className="flex items-center gap-1 text-[10px] font-pmedium text-slate-400"><Phone size={10} /> {booking.guestPhone}</span>}
-                        </td>
-                        <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-600">{roomType === "Dorm" ? (booking.bedNumbers?.length ? `Beds ${booking.bedNumbers.join(", ")}` : booking.bedNumber ? `Bed ${booking.bedNumber}` : "—") : noun}</td>
-                        <td className="px-3.5 py-2 text-[12px] font-pmedium text-slate-500">{booking.checkIn.slice(0, 10)} → {booking.checkOut.slice(0, 10)} ({booking.nights}n)</td>
-                        <td className={`${TD} text-right`}>{formatCurrency(booking.total)}</td>
-                        <td className="px-3.5 py-2 text-center">
-                          <span className={pillClass(STATUS_TONE[booking.status])} title={booking.status === "Cancelled" && booking.cancelReason ? `Reason: ${booking.cancelReason}` : undefined}>
-                            {booking.status}
-                          </span>
-                        </td>
-                        <td className="px-3.5 py-2 text-center">
-                          {booking.status === "Booked" && (
-                            <div className="flex items-center justify-center gap-2">
-                              <button type="button" data-tour={stayTour(roomType, "reservations-action")} onClick={() => setCheckingIn(booking)} disabled={busyId === booking._id} className={SECONDARY_BUTTON} title="Check in">
-                                <LogIn size={13} /> Check-in
-                              </button>
-                              <button type="button" onClick={() => cancelReservation(booking)} disabled={busyId === booking._id} className="rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 hover:bg-rose-50">
-                                Cancel
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        }
+        columns={[
+          { key: "booking", header: "Booking", render: (booking) => <span className="text-slate-900">#{booking.bookingNumber}</span> },
+          {
+            key: "guest",
+            header: "Guest",
+            render: (booking) => (
+              <span className="text-slate-900">
+                {booking.guestName}
+                {booking.guestPhone && <span className="flex items-center gap-1 text-[10px] text-slate-400"><Phone size={10} /> {booking.guestPhone}</span>}
+              </span>
+            ),
+          },
+          {
+            key: "noun",
+            header: noun,
+            render: (booking) =>
+              roomType !== "Dorm"
+                ? noun
+                : booking.bedNumbers?.length
+                  ? `Beds ${booking.bedNumbers.join(", ")}`
+                  : booking.bedNumber
+                    ? `Bed ${booking.bedNumber}`
+                    : "—",
+          },
+          { key: "dates", header: "Dates", render: (booking) => `${booking.checkIn.slice(0, 10)} → ${booking.checkOut.slice(0, 10)} (${booking.nights}n)` },
+          { key: "total", header: "Total", className: "text-right", render: (booking) => <span className="text-slate-900">{formatCurrency(booking.total)}</span> },
+          {
+            key: "status",
+            header: "Status",
+            render: (booking) => (
+              <span className={statusPillClass(booking.status)} title={booking.status === "Cancelled" && booking.cancelReason ? `Reason: ${booking.cancelReason}` : undefined}>
+                {booking.status}
+              </span>
+            ),
+          },
+        ]}
+        actions={(booking) =>
+          booking.status === "Booked" ? (
+            <div data-tour={stayTour(roomType, "reservations-action")} className="flex items-center justify-center gap-2">
+              <button type="button" onClick={() => setCheckingIn(booking)} disabled={busyId === booking._id} className={SECONDARY_BUTTON} title="Check in">
+                <LogIn size={13} /> Check-in
+              </button>
+              <button type="button" onClick={() => cancelReservation(booking)} disabled={busyId === booking._id} className="rounded-2xl px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-rose-600 hover:bg-rose-50">
+                Cancel
+              </button>
+            </div>
+          ) : null
+        }
+      />
 
       {showCreate && (
         <CreateRoomReservationDialog

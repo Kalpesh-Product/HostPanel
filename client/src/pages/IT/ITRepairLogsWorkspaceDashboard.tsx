@@ -20,7 +20,8 @@ import ActivityPeriodChart from "@/components/graphs/ActivityPeriodChart";
 import PageFrame from "@/components/Pages/PageFrame";
 import useAuth from "@/hooks/useAuth";
 import itDashboardBannerImage from "@/assets/it-dashboard-banner.webp";
-import { getRepairLogOptions, getRepairLogs } from "@/services/repair-logs";
+import { getITRepairLogs } from "@/services/it";
+import { getRepairLogOptions } from "@/services/repair-logs";
 import UnitScopeSelector, {
   useUnitScopeOptions,
   type UnitScope,
@@ -161,7 +162,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
     Promise.all([
       Promise.allSettled(
         reads.map((read) =>
-          getRepairLogs({
+          getITRepairLogs({
             limit: 500,
             ...(read.workspaceId ? { workspaceId: read.workspaceId } : {}),
           }),
@@ -446,6 +447,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         <DashboardBanner
+          dataTour="it-repair-dashboard-banner"
           title="IT Repair Logs"
           description="Track device, network, and system repair requests from reporting to closure, monitor team workload, and keep aging issues in view."
           tags={["Device Repairs", "Issue Tracking", "Team Workload", "History"]}
@@ -464,7 +466,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
         />
 
         {loadError && !isLoading ? (
-          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="it-repair-dashboard-load-error" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             {loadError}
           </div>
         ) : null}
@@ -493,7 +495,6 @@ export default function ITRepairLogsWorkspaceDashboard() {
             tourId="it-repair-dashboard-modules"
             title="IT repair log modules"
             description="Open the exact repair-log workspace required for the current task."
-            columns={3}
             items={visibleModules.map((module) => {
               const Icon = module.icon;
               const meta: Record<string, string> = {
@@ -517,6 +518,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
           <>
             <div className="mb-4">
               <DashboardSection
+                dataTour="it-repair-dashboard-activity"
                 title="Repair activity"
                 subtitle="Switch between fiscal-year, month, and week views to see repairs raised versus completed."
               >
@@ -541,6 +543,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="it-repair-dashboard-status"
                 title="Repair log status"
                 subtitle="Current mix of open, active, resolved, and closed requests."
               >
@@ -562,6 +565,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="it-repair-dashboard-assets"
                 title="Repairs by asset"
                 subtitle="Which assets have needed the most repair logs."
               >
@@ -586,6 +590,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="it-repair-dashboard-issue-types"
                 title="Issues by type"
                 subtitle="Repair volume grouped by the reported IT issue category."
               >
@@ -614,6 +619,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
                 )}
               </DashboardSection>
               <DashboardSection
+                dataTour="it-repair-dashboard-workload"
                 title="Active workload by assignee"
                 subtitle="Open and in-progress repairs assigned to each technician."
               >
@@ -640,6 +646,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
             {agingLogs.length ? (
               <div className="mb-4">
                 <DashboardSection
+                  dataTour="it-repair-dashboard-aging"
                   title="Aging repair logs"
                   subtitle="Active work orders open for more than seven days."
                   bodyClassName="max-h-[360px] overflow-y-auto p-0"
@@ -689,6 +696,7 @@ export default function ITRepairLogsWorkspaceDashboard() {
             ) : null}
 
             <DashboardSection
+              dataTour="it-repair-dashboard-recent"
               title="Recent repair logs"
               subtitle="Latest IT repair requests raised across the workspace."
               bodyClassName="max-h-[430px] overflow-y-auto p-0"

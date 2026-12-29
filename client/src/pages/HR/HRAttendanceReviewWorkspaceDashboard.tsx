@@ -345,7 +345,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <DashboardBanner
+        <DashboardBanner dataTour="hr-attendance-review-banner"
           title="Attendance Review"
           description="A live HR view of daily attendance, punctuality, employee punches, correction requests, and review outcomes."
           tags={["Attendance", "Punctuality", "Corrections", "Review"]}
@@ -365,7 +365,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
         />
 
         {loadError && !isLoading ? (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
+          <div data-tour="hr-attendance-review-load-error" className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
             <AlertTriangle size={16} /> {loadError}
           </div>
         ) : null}
@@ -425,7 +425,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
         {!isLoading ? (
           <>
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <DashboardSection title="Today's attendance status" subtitle="Distribution of today’s available attendance records.">
+              <DashboardSection dataTour="hr-attendance-review-status" title="Today's attendance status" subtitle="Distribution of today’s available attendance records.">
                 {attendanceRows.length ? (
                   <DonutChart
                     centerLabel="Records"
@@ -440,7 +440,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
                 )}
               </DashboardSection>
 
-              <DashboardSection title="Correction outcomes" subtitle="Attendance-correction outcomes received within the latest seven days.">
+              <DashboardSection dataTour="hr-attendance-review-corrections" title="Correction outcomes" subtitle="Attendance-correction outcomes received within the latest seven days.">
                 {correctionRows.length ? (
                   <DonutChart
                     centerLabel="Requests"
@@ -458,6 +458,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <DashboardSection
+                dataTour="hr-attendance-review-movement"
                 title="Seven-day attendance movement"
                 subtitle="Daily on-time, late, and absent employee records across the latest week."
               >
@@ -483,6 +484,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
               </DashboardSection>
 
               <DashboardSection
+                dataTour="hr-attendance-review-coverage"
                 title="Today's department coverage"
                 subtitle="Share of each department covered by attendance, leave, or holiday records."
               >
@@ -507,6 +509,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
             </div>
 
             <DashboardSection
+              dataTour="hr-attendance-review-attention"
               title="Attendance attention queue"
               subtitle="Today’s absences, late arrivals, and half-day records that may need HR attention."
               bodyClassName="p-0"
@@ -557,7 +560,7 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
             </DashboardSection>
 
             <div className="mt-4">
-            <DashboardSection title="Recent attendance records" subtitle="Latest employee punches available to HR." bodyClassName="max-h-[420px] overflow-auto p-0">
+            <DashboardSection dataTour="hr-attendance-review-recent" title="Recent attendance records" subtitle="Latest employee punches available to HR." bodyClassName="max-h-[420px] overflow-auto p-0">
               <table className="w-full min-w-[820px] table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>

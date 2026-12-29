@@ -1,6 +1,7 @@
 // @ts-nocheck
 import mongoose from "mongoose";
 import { RepairLog } from "../models/RepairLog.js";
+import { repairLogTeamFilter } from "../utils/repairLogTeam.js";
 import { Asset } from "../models/Asset.js";
 
 const getCurrentWorkspaceId = (req) => {
@@ -46,6 +47,7 @@ export const createITRepairLog = async (req, res, next) => {
             ownerId: userId,
             repairLogNumber,
             repairLogCode,
+            team: "it",
         });
 
         return res.status(201).json({
@@ -66,7 +68,7 @@ export const getITRepairLogs = async (req, res, next) => {
         if (!workspaceId) return res.status(400).json({ message: "Workspace is required" });
 
         const { status, departmentId, assetId, search, page = 1, limit = 20 } = req.query;
-        const filter = { workspaceId };
+        const filter = { workspaceId, ...repairLogTeamFilter("it") };
 
         if (status) filter.status = status;
         if (departmentId) filter.departmentId = departmentId;
@@ -146,6 +148,7 @@ export const updateITRepairLog = async (req, res, next) => {
         delete req.body.workspaceId;
         delete req.body.ownerId;
         delete req.body.repairLogNumber;
+        delete req.body.team;
 
         const repairLog = await RepairLog.findOneAndUpdate(
             { _id: repairLogId, workspaceId },
@@ -191,7 +194,7 @@ export const getITOverview = async (req, res, next) => {
         if (!workspaceId) return res.status(400).json({ message: "Workspace is required" });
 
         const { departmentId } = req.query;
-        const filter = { workspaceId };
+        const filter = { workspaceId, ...repairLogTeamFilter("it") };
         if (departmentId) filter.departmentId = departmentId;
 
         const [openLogs, inProgressLogs, resolvedLogs, closedLogs, totalLogs] = await Promise.all([

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import {
-  Search, Check, X, Eye, CheckCircle2, XCircle, Ban,
+  Check, X, Eye, CheckCircle2, XCircle, Ban,
   CalendarClock, Calendar, UserCheck, Clock, ShieldAlert,
   FileText, FileSpreadsheet, Building, Users,
   Loader2, Plus, Tags, WalletCards, ChevronDown, Pencil, Trash2, MapPin, Upload, Download,
@@ -8,7 +8,11 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import useOpenReport from "@/hooks/useOpenReport";
 import { toast } from "sonner";
-import PageFrame from "@/components/Pages/PageFrame";
+import PageShell from "@/components/page/PageShell";
+import ModuleHeader from "@/components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard } from "@/components/page/MetricCardGrid";
+import DataTable, { type DataColumn } from "@/components/page/DataTable";
+import FilterSelect from "@/components/page/FilterSelect";
 import { HRLeaveRequestsProcessingSkeleton } from "@/components/ui/Skeleton";
 import { getStoredUser, normalizeUserRole } from "@/lib/auth-session";
 import { getLeaveRequests, updateLeaveRequest, getLeaveQuotas, updateLeaveQuota, getHolidays, createHoliday, updateHoliday, deleteHoliday, getLeaveTypes, createLeaveType, updateLeaveType } from "@/services/leave-requests";
@@ -111,12 +115,12 @@ interface HolidayEntry {
 
 type LeaveProcessingModulePage = "requests" | "current" | "master" | "quotas" | "holidays";
 
-const MAIN_TABS: Array<{ key: LeaveProcessingModulePage; label: string }> = [
-  { key: "requests", label: "Leave Requests" },
-  { key: "current", label: "Currently On Leave" },
-  { key: "master", label: "Leave Master" },
-  { key: "quotas", label: "Leave Quotas" },
-  { key: "holidays", label: "Holidays & Events" },
+const MAIN_TABS: Array<{ key: LeaveProcessingModulePage; label: string; icon: typeof FileText; subtitle: string }> = [
+  { key: "requests", label: "Leave Requests", icon: FileText, subtitle: "Review, approve, reject, and export employee leave requests." },
+  { key: "current", label: "Currently On Leave", icon: CalendarClock, subtitle: "Review employees whose approved leave is currently active." },
+  { key: "master", label: "Leave Master", icon: UserCheck, subtitle: "Configure leave types and leave-policy definitions." },
+  { key: "quotas", label: "Leave Quotas", icon: WalletCards, subtitle: "Manage employee leave balances, cycles, and carry-forward rules." },
+  { key: "holidays", label: "Holidays & Events", icon: Calendar, subtitle: "Manage company holidays, public holidays, and calendar events." },
 ];
 
 const HOLIDAY_TYPES = [
@@ -125,7 +129,7 @@ const HOLIDAY_TYPES = [
 ];
 
 const STATUS_PILLS = [
-  { key: "all", label: "All" },
+  { key: "all", label: "All Statuses" },
   { key: "pending", label: "Pending" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Rejected" },
@@ -328,6 +332,73 @@ function buildLeaveExportRows(records: Record<string, unknown>[], scopeLabel = "
     ...records.map((r, i) => ({
       label: `${i + 1}. ${r.name || r.employeeName || "Employee"}`,
       value: [r.type || "Leave Request", `Status: ${r.status || "Pending"}`, `Dept: ${r.departmentDisplay || r.department || "General"}`, `Dates: ${r.from || r.startDate || "-"} to ${r.to || r.endDate || "-"}`, r.days ? `Days: ${r.days}` : "", r.reason ? `Reason: ${r.reason}` : "", r.actionedBy ? `Actioned by: ${r.actionedBy}` : ""].filter(Boolean).join(" | "),
+    })),
+  ];
+}
+
+function buildQuotaExportRows(rows: LeaveQuotaRow[], year: number, departmentLabel: string, searchLabel: string) {
+  return [
+    { label: "Report Scope", value: `Leave Quotas ${year}` },
+    { label: "Department Filter", value: departmentLabel },
+    { label: "Search Filter", value: searchLabel || "All" },
+    { label: "Record Count", value: String(rows.length) },
+    ...rows.map((row, i) => ({
+      label: `${i + 1}. ${row.name || "Employee"}`,
+      value: [
+        `Emp ID: ${row.employeeId || "--"}`,
+        `Role: ${String(row.role || "employee").replace(/_/g, " ")}`,
+        `Dept: ${normalizeDepartmentList(row.departments).join(" / ") || "--"}`,
+        `Cycle: ${row.cycleType === "financial_year" ? "Financial year" : "Calendar year"}, ${row.carryForward ? `carry forward${row.carryForwardLimit != null ? ` (max ${row.carryForwardLimit})` : ""}` : "resets yearly"}`,
+        ...((row.assignedLeaveTypes || []).length
+          ? row.assignedLeaveTypes.map((type) => {
+              const remaining = Number(row.remaining?.[type.id] ?? 0);
+              return `${type.name}: allowed ${row.total?.[type.id] ?? 0}, used ${row.used?.[type.id] ?? 0}, remaining ${remaining < 0 ? "unlimited" : remaining}`;
+            })
+          : ["Leave types: Not assigned"]),
+      ].join(" | "),
+    })),
+  ];
+}
+
+function buildMasterExportRows(rows: Record<string, unknown>[], departmentLabel: string, searchLabel: string) {
+  return [
+    { label: "Report Scope", value: "Leave Master Panel" },
+    { label: "Department Filter", value: departmentLabel },
+    { label: "Search Filter", value: searchLabel || "All" },
+    { label: "Record Count", value: String(rows.length) },
+    ...rows.map((emp, i) => {
+      const balances = emp.balances as LeaveBalances;
+      return {
+        label: `${i + 1}. ${emp.name || "Employee"}`,
+        value: [
+          `Emp ID: ${emp.employeeId || "--"}`,
+          `Role: ${String(emp.role || "employee").replace(/_/g, " ")}`,
+          `Dept: ${getDepartmentDisplay(emp.departments)}`,
+          `Total leaves: ${balances.totalAllowed}`,
+          `Used: ${balances.totalTaken}`,
+          `Remaining: ${balances.remaining}`,
+          `Status: ${emp.status}`,
+        ].join(" | "),
+      };
+    }),
+  ];
+}
+
+function buildCalendarExportRows(entries: HolidayEntry[], isEvent: boolean, filterLabel: string, searchLabel: string) {
+  return [
+    { label: "Report Scope", value: isEvent ? "Company Events" : "Company Holidays" },
+    { label: "Entry Filter", value: filterLabel },
+    { label: "Search Filter", value: searchLabel || "All" },
+    { label: "Record Count", value: String(entries.length) },
+    ...entries.map((entry, i) => ({
+      label: `${i + 1}. ${entry.name}`,
+      value: [
+        `Date: ${formatDateLabel(entry.date)}`,
+        ...(isEvent
+          ? [`Time: ${formatClockTime(entry.time)}`, `Location: ${entry.location || "--"}`]
+          : [`Origin: ${entry.type === "public" ? "Public" : "Company"}`, `Recurring: ${entry.recurring ? "Yearly" : "Once"}`]),
+        entry.description ? `Description: ${entry.description}` : "",
+      ].filter(Boolean).join(" | "),
     })),
   ];
 }
@@ -732,61 +803,62 @@ export default function HRLeaveRequestsProcessingPage({
     return eventEntries.filter((entry) => entry.date >= todayKey).length;
   }, [eventEntries]);
 
-  const tabStatCards = useMemo(() => {
+  const tabStatCards: MetricCard[] = useMemo(() => {
     const onLeavePercent = employeeRoster.length > 0 ? Math.round((currentLeaves.length / employeeRoster.length) * 100) : 0;
     switch (activeTab) {
       case "current":
         return [
-          { label: "On Leave Today", value: currentLeaves.length, icon: <CalendarClock size={16} />, iconClass: "bg-blue-50 text-blue-600", labelClass: "text-blue-600", borderClass: "border-l-4 border-l-blue-500" },
-          { label: "On Leave %", value: `${onLeavePercent}%`, icon: <Users size={16} />, iconClass: "bg-amber-50 text-amber-600", labelClass: "text-amber-600", borderClass: "border-l-4 border-l-amber-500" },
-          { label: "Departments Affected", value: currentDeptCount, icon: <Building size={16} />, iconClass: "bg-slate-100 text-slate-600", labelClass: "text-slate-500", borderClass: "" },
-          { label: "Leave Types Today", value: currentLeaveTypeCount, icon: <Calendar size={16} />, iconClass: "bg-violet-50 text-violet-600", labelClass: "text-violet-600", borderClass: "border-l-4 border-l-violet-500" },
+          { label: "On Leave Today", value: currentLeaves.length, note: "Approved leave active now", icon: CalendarClock, tone: "blue" },
+          { label: "On Leave %", value: `${onLeavePercent}%`, note: "Share of all employees", icon: Users, tone: "amber" },
+          { label: "Departments Affected", value: currentDeptCount, note: "With someone away today", icon: Building, tone: "slate" },
+          { label: "Leave Types Today", value: currentLeaveTypeCount, note: "Different types in use", icon: Calendar, tone: "violet" },
         ];
       case "master":
         return [
-          { label: "Total Employees", value: employeeRoster.length, icon: <Users size={16} />, iconClass: "bg-emerald-50 text-emerald-600", labelClass: "text-emerald-600", borderClass: "border-l-4 border-l-emerald-500" },
-          { label: "With Leave Quota", value: rosterWithQuotaCount, icon: <Tags size={16} />, iconClass: "bg-blue-50 text-blue-600", labelClass: "text-blue-600", borderClass: "border-l-4 border-l-blue-500" },
-          { label: "Without Quota", value: rosterWithoutQuotaCount, icon: <WalletCards size={16} />, iconClass: "bg-amber-50 text-amber-600", labelClass: "text-amber-600", borderClass: "border-l-4 border-l-amber-500" },
-          { label: "On Leave Today", value: currentLeaves.length, icon: <CalendarClock size={16} />, iconClass: "bg-slate-100 text-slate-600", labelClass: "text-slate-500", borderClass: "" },
+          { label: "Total Employees", value: employeeRoster.length, note: "On the leave roster", icon: Users, tone: "emerald" },
+          { label: "With Leave Quota", value: rosterWithQuotaCount, note: "Balances configured", icon: Tags, tone: "blue" },
+          { label: "Without Quota", value: rosterWithoutQuotaCount, note: "Balances still to set", icon: WalletCards, tone: "amber" },
+          { label: "On Leave Today", value: currentLeaves.length, note: "Approved leave active now", icon: CalendarClock, tone: "slate" },
         ];
       case "quotas":
         return [
-          { label: "Employees", value: filteredQuotas.length, icon: <Users size={16} />, iconClass: "bg-blue-50 text-blue-600", labelClass: "text-blue-600", borderClass: "border-l-4 border-l-blue-500" },
-          { label: "Total Allowed Days", value: quotaTotals.allowed, icon: <Calendar size={16} />, iconClass: "bg-amber-50 text-amber-600", labelClass: "text-amber-600", borderClass: "border-l-4 border-l-amber-500" },
-          { label: "Total Used Days", value: quotaTotals.used, icon: <WalletCards size={16} />, iconClass: "bg-violet-50 text-violet-600", labelClass: "text-violet-600", borderClass: "border-l-4 border-l-violet-500" },
-          { label: "Total Remaining Days", value: quotaTotals.remaining, icon: <Tags size={16} />, iconClass: "bg-emerald-50 text-emerald-600", labelClass: "text-emerald-600", borderClass: "border-l-4 border-l-emerald-500" },
+          { label: "Employees", value: filteredQuotas.length, note: "In the current list", icon: Users, tone: "blue" },
+          { label: "Total Allowed Days", value: quotaTotals.allowed, note: "Assigned for the year", icon: Calendar, tone: "amber" },
+          { label: "Total Used Days", value: quotaTotals.used, note: "Taken so far", icon: WalletCards, tone: "violet" },
+          { label: "Total Remaining Days", value: quotaTotals.remaining, note: "Still available", icon: Tags, tone: "emerald" },
         ];
       case "holidays":
         return [
-          { label: "Total Holidays", value: holidayEntries.length, icon: <Calendar size={16} />, iconClass: "bg-blue-50 text-blue-600", labelClass: "text-blue-600", borderClass: "border-l-4 border-l-blue-500" },
-          { label: "Public Holidays", value: publicHolidaysCount, icon: <CalendarClock size={16} />, iconClass: "bg-amber-50 text-amber-600", labelClass: "text-amber-600", borderClass: "border-l-4 border-l-amber-500" },
-          { label: "Company Holidays", value: companyHolidaysCount, icon: <Building size={16} />, iconClass: "bg-emerald-50 text-emerald-600", labelClass: "text-emerald-600", borderClass: "border-l-4 border-l-emerald-500" },
-          { label: "Upcoming Events", value: upcomingEventsCount, icon: <Calendar size={16} />, iconClass: "bg-violet-50 text-violet-600", labelClass: "text-violet-600", borderClass: "border-l-4 border-l-violet-500" },
+          { label: "Total Holidays", value: holidayEntries.length, note: "Public and company", icon: Calendar, tone: "blue" },
+          { label: "Public Holidays", value: publicHolidaysCount, note: "National or regional", icon: CalendarClock, tone: "amber" },
+          { label: "Company Holidays", value: companyHolidaysCount, note: "Added by your company", icon: Building, tone: "emerald" },
+          { label: "Upcoming Events", value: upcomingEventsCount, note: "Scheduled from today", icon: Calendar, tone: "violet" },
         ];
       default:
         return [
-          { label: "Total Requests", value: leaveRequests.length, icon: <FileText size={16} />, iconClass: "bg-blue-50 text-blue-600", labelClass: "text-blue-600", borderClass: "border-l-4 border-l-blue-500" },
-          { label: "Pending Requests", value: pendingRequestsCount, icon: <Clock size={16} />, iconClass: "bg-amber-50 text-amber-600", labelClass: "text-amber-600", borderClass: "border-l-4 border-l-amber-500" },
-          { label: "Approved", value: approvedRequestsCount, icon: <CheckCircle2 size={16} />, iconClass: "bg-emerald-50 text-emerald-600", labelClass: "text-emerald-600", borderClass: "border-l-4 border-l-emerald-500" },
-          { label: "Rejected", value: rejectedRequestsCount, icon: <XCircle size={16} />, iconClass: "bg-red-50 text-red-600", labelClass: "text-red-600", borderClass: "border-l-4 border-l-red-500" },
+          { label: "Total Requests", value: leaveRequests.length, note: "All leave requests", icon: FileText, tone: "blue" },
+          { label: "Pending Requests", value: pendingRequestsCount, note: "Waiting for a decision", icon: Clock, tone: "amber" },
+          { label: "Approved", value: approvedRequestsCount, note: "Leave granted", icon: CheckCircle2, tone: "emerald" },
+          { label: "Rejected", value: rejectedRequestsCount, note: "Leave declined", icon: XCircle, tone: "rose" },
         ];
     }
   }, [activeTab, currentLeaves.length, currentDeptCount, currentLeaveTypeCount, employeeRoster.length, rosterWithQuotaCount, rosterWithoutQuotaCount, filteredQuotas, quotaTotals.allowed, quotaTotals.used, quotaTotals.remaining, holidayEntries.length, publicHolidaysCount, companyHolidaysCount, upcomingEventsCount, pendingRequestsCount, approvedRequestsCount, rejectedRequestsCount, leaveRequests.length]);
 
   const activeReportRows = useMemo(() => {
     if (activeTab === "current") return filteredCurrent;
-    if (activeTab === "master") return filteredMaster;
-    if (activeTab === "quotas" || activeTab === "holidays") return filteredRequests;
     return filteredRequests;
-  }, [activeTab, filteredCurrent, filteredMaster, filteredRequests]);
+  }, [activeTab, filteredCurrent, filteredRequests]);
+
+  // These two lists are balances, not dated records, so the export's date range does not apply.
+  const exportsFullList = activeTab === "quotas" || activeTab === "master";
 
   const activeReportScopeLabel = useMemo(() => {
     if (activeTab === "current") return "Current Leave Snapshot";
     if (activeTab === "master") return "Leave Master Panel";
     if (activeTab === "quotas") return "Leave Quota Panel";
-    if (activeTab === "holidays") return "Holidays & Events Calendar";
+    if (activeTab === "holidays") return holidaySubTab === "event" ? "Company Events" : "Company Holidays";
     return "Leave Requests Queue";
-  }, [activeTab]);
+  }, [activeTab, holidaySubTab]);
 
   const departmentSummaryCards: DeptSummaryCard[] = useMemo(() =>
     ["HR", "Sales", "Finance", "Administration", "Tech", "IT", "Maintenance"].map((deptName) => {
@@ -804,20 +876,47 @@ export default function HRLeaveRequestsProcessingPage({
 
   async function handleExportReport({ format, dataWindow, period, reportMonth, dateFrom, dateTo }: ExportParams) {
     const reportFormat = format === "Excel" ? "Excel" : "PDF";
-    const periodRows = activeReportRows.filter((row) => isDateInExportPeriod(row.startDate || row.createdAt || row.updatedAt, { dateFrom, dateTo }));
-    if (!periodRows.length) { toast.error("No leave records to export for the selected period."); return; }
+    const range = { dateFrom, dateTo };
+    let reportRows: Array<{ label: string; value: string }>;
+    let recordCount: number;
+    let reportPeriod = period || activeReportScopeLabel;
+    let filterLabel = departmentFilter;
+    if (activeTab === "quotas") {
+      reportRows = buildQuotaExportRows(filteredQuotas, quotaYear, departmentFilter, searchQuery);
+      recordCount = filteredQuotas.length;
+      reportPeriod = `Leave year ${quotaYear}`;
+    } else if (activeTab === "master") {
+      reportRows = buildMasterExportRows(filteredMaster, departmentFilter, searchQuery);
+      recordCount = filteredMaster.length;
+      reportPeriod = `As of ${formatDateLabel(toDateKey(new Date()))}`;
+    } else if (activeTab === "holidays") {
+      const isEvent = holidaySubTab === "event";
+      const entries = (isEvent ? filteredEventEntries : filteredHolidayEntries).filter((entry) => isDateInExportPeriod(entry.date, range));
+      filterLabel = isEvent ? `${eventEntryFilter} events` : `${holidayEntryFilter} holidays`;
+      reportRows = buildCalendarExportRows(entries, isEvent, filterLabel, searchQuery);
+      recordCount = entries.length;
+    } else {
+      const periodRows = activeReportRows.filter((row) => isDateInExportPeriod(row.startDate || row.createdAt || row.updatedAt, range));
+      reportRows = buildLeaveExportRows(periodRows, activeReportScopeLabel, departmentFilter, searchQuery);
+      recordCount = periodRows.length;
+    }
+    if (!recordCount) {
+      toast.error(exportsFullList ? "No employees in this list to export." : activeTab === "holidays" ? "No calendar entries to export for the selected period." : "No leave records to export for the selected period.");
+      return;
+    }
     setIsExportingReport(reportFormat);
     try {
       const response = await createReport({
         title: `${managerProfile.name} - ${activeReportScopeLabel}`,
         department: departmentFilter === "All Departments" ? "HR" : departmentFilter,
-        category: "Other", dataWindow,
-        reportMonth,
-        period: period || activeReportScopeLabel, generatedBy: managerProfile.name,
+        category: "Other",
+        dataWindow: exportsFullList ? "Annual" : dataWindow,
+        reportMonth: exportsFullList ? undefined : reportMonth,
+        period: reportPeriod, generatedBy: managerProfile.name,
         format: reportFormat,
-        description: `${activeReportScopeLabel} for ${departmentFilter}${searchQuery ? ` filtered by ${searchQuery}` : ""}.`,
+        description: `${activeReportScopeLabel} for ${filterLabel}${searchQuery ? ` filtered by ${searchQuery}` : ""}.`,
         sourceType: "custom", sourceRef: `leave-requests-${activeTab}`,
-        reportRows: buildLeaveExportRows(periodRows, activeReportScopeLabel, departmentFilter, searchQuery),
+        reportRows,
         monthlyData: [],
       });
       await downloadReportFile(response?.data?.download?.url, { openInNewTab: false });
@@ -1111,51 +1210,176 @@ export default function HRLeaveRequestsProcessingPage({
     });
     setIsCalendarEntryModalOpen(true);
   }
+
+  const employeeCell = (name: unknown, email: unknown) => (
+    <>
+      <div className="flex items-center gap-2 text-slate-800">
+        <UserCheck size={14} className="text-slate-400" />
+        {String(name || "")}
+      </div>
+      {email ? <p className="mt-0.5 text-[10px] text-slate-400">{String(email)}</p> : null}
+    </>
+  );
+  const medicalCertPending = (
+    <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/90 px-2 py-0.5 text-[9px] uppercase tracking-wider text-white shadow-sm">
+      <FileText size={10} strokeWidth={2.5} /> Medical Cert Pending
+    </span>
+  );
+
+  const masterColumns: DataColumn<(typeof filteredMaster)[number]>[] = [
+    { key: "id", header: "Emp ID", render: (emp) => String(emp.employeeId || "--") },
+    { key: "employee", header: "Employee", render: (emp) => employeeCell(emp.name, emp.email) },
+    { key: "role", header: "Role", render: (emp) => <span className="capitalize">{String(emp.role || "employee").replace(/_/g, " ")}</span> },
+    { key: "department", header: "Department", render: (emp) => getDepartmentDisplay(emp.departments) },
+    { key: "total", header: "Total Leaves", className: "text-center", render: (emp) => (emp.balances as LeaveBalances).totalAllowed },
+    { key: "used", header: "Used", className: "text-center", render: (emp) => <span className="text-amber-600">{(emp.balances as LeaveBalances).totalTaken}</span> },
+    { key: "remaining", header: "Remaining", className: "text-center", render: (emp) => <span className="text-emerald-600">{(emp.balances as LeaveBalances).remaining}</span> },
+    { key: "status", header: "Status", className: "text-center", render: (emp) => getRosterStatusBadge(String(emp.status)) },
+  ];
+
+  const currentColumns: DataColumn<(typeof filteredCurrent)[number]>[] = [
+    { key: "id", header: "Employee ID", render: (r) => r.employeeId || "-" },
+    { key: "employee", header: "Employee", render: (r) => employeeCell(r.name, r.email) },
+    { key: "role", header: "Role", render: (r) => formatRoleLabel(r.role) },
+    { key: "department", header: "Department", render: (r) => r.departmentDisplay },
+    { key: "type", header: "Type", render: (r) => r.leaveType || "Leave" },
+    { key: "from", header: "From", render: (r) => r.from },
+    { key: "to", header: "To", render: (r) => r.to },
+    { key: "days", header: "Days", className: "text-center", render: (r) => r.days ?? 0 },
+    {
+      key: "status",
+      header: "Status",
+      className: "text-center",
+      render: (r) => (
+        <div className="flex flex-col items-center gap-1">
+          {getStatusBadge("approved")}
+          {requiresMedicalCertificate(r) && !r.medicalCertAttached && medicalCertPending}
+        </div>
+      ),
+    },
+  ];
+
+  const requestColumns: DataColumn<(typeof filteredRequests)[number]>[] = [
+    { key: "id", header: "Employee ID", render: (req) => req.employeeId || "-" },
+    { key: "employee", header: "Employee", render: (req) => employeeCell(req.name, req.email) },
+    { key: "role", header: "Role", render: (req) => formatRoleLabel(req.role) },
+    { key: "department", header: "Department", render: (req) => req.departmentDisplay },
+    { key: "type", header: "Type", render: (req) => req.leaveType || "Leave" },
+    { key: "dates", header: "Dates", render: (req) => `${req.from} - ${req.to}` },
+    {
+      key: "status",
+      header: "Status",
+      className: "text-center",
+      render: (req) => (
+        <div className="flex flex-col items-center gap-1">
+          {getStatusBadge(req.status)}
+          {(req.statusCode === "pending" || normalizeStatus(req.status) === "pending") && requiresMedicalCertificate(req) && !req.medicalCertAttached && medicalCertPending}
+        </div>
+      ),
+    },
+  ];
+
+  const quotaColumns: DataColumn<LeaveQuotaRow>[] = [
+    { key: "id", header: "Emp ID", render: (row) => row.employeeId || "--" },
+    { key: "employee", header: "Employee", render: (row) => employeeCell(row.name, row.email) },
+    { key: "role", header: "Role", render: (row) => <span className="capitalize">{String(row.role || "employee").replace(/_/g, " ")}</span> },
+    { key: "department", header: "Department", render: (row) => normalizeDepartmentList(row.departments).join(" / ") || "--" },
+    {
+      key: "types",
+      header: "Assigned Leave Types",
+      render: (row) => (
+        <div className="flex max-w-[280px] flex-wrap gap-1.5">
+          {(row.assignedLeaveTypes || []).length === 0 ? <span className="text-[10px] text-amber-600">Not assigned</span> : row.assignedLeaveTypes.map((type) => (
+            <span key={type.id} className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[10px] text-blue-700">{type.name}</span>
+          ))}
+        </div>
+      ),
+    },
+    {
+      key: "cycle",
+      header: "Leave Cycle",
+      render: (row) => (
+        <>
+          <p>{row.cycleType === "financial_year" ? "Financial year" : "Calendar year"}</p>
+          <p className="mt-0.5 text-[10px] text-slate-400">{row.carryForward ? `Carry forward${row.carryForwardLimit != null ? ` · Max ${row.carryForwardLimit}` : ""}` : "Resets yearly"}</p>
+        </>
+      ),
+    },
+  ];
+
+  const holidayColumns: DataColumn<HolidayEntry>[] = [
+    {
+      key: "name",
+      header: "Holiday",
+      render: (holiday) => (
+        <>
+          <p className="text-slate-900">{holiday.name}</p>
+          {holiday.description ? <p className="mt-0.5 max-w-md truncate text-[10px] text-slate-400">{holiday.description}</p> : null}
+        </>
+      ),
+    },
+    { key: "date", header: "Date", render: (holiday) => formatDateLabel(holiday.date) },
+    { key: "origin", header: "Origin", render: (holiday) => <span className={statusPillClass(holiday.type === "public" ? "Public Holiday" : "Company Holiday")}>{holiday.type === "public" ? "Public" : "Company"}</span> },
+    { key: "recurring", header: "Recurring", render: (holiday) => (holiday.recurring ? "Yearly" : "Once") },
+  ];
+
+  const eventColumns: DataColumn<HolidayEntry>[] = [
+    { key: "name", header: "Event", render: (event) => <span className="text-slate-900">{event.name}</span> },
+    { key: "date", header: "Date", render: (event) => formatDateLabel(event.date) },
+    { key: "time", header: "Time", render: (event) => formatClockTime(event.time) },
+    { key: "location", header: "Location", render: (event) => event.location || "--" },
+    { key: "description", header: "Description", render: (event) => <p className="max-w-xs truncate">{event.description || "--"}</p> },
+  ];
+
+  const isEventTab = holidaySubTab === "event";
+  const entryLabel = isEventTab ? "event" : "holiday";
+  const activeTabMeta = MAIN_TABS.find((tab) => tab.key === activeTab) || MAIN_TABS[0];
+  const listSearch = {
+    searchTourId: "hr-leave-search",
+    searchValue: searchQuery,
+    onSearchChange: setSearchQuery,
+    searchPlaceholder: "Search name or role...",
+  };
+  const departmentSelect = (
+    <FilterSelect
+      data-tour="hr-leave-department-filter"
+      aria-label="Filter by department"
+      value={departmentFilter}
+      onChange={(e) => setDepartmentFilter(e.target.value)}
+    >
+      {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+    </FilterSelect>
+  );
+
   if (isLoading) return <HRLeaveRequestsProcessingSkeleton />;
 
   return (
     <>
-    <div className="min-h-full text-[#0F172A] font-sans text-[12px]">
-      <PageFrame>
-        <div className="flex flex-col gap-4">
-
-          {/* ── Header (DESIGN.md §3) ── */}
-          <div className="mb-3 flex flex-col md:flex-row justify-between items-start md:items-end gap-1.5">
-            <div>
-              <h2 className="text-title font-pmedium text-primary uppercase flex items-center gap-1.5">
-                {modulePage ? MAIN_TABS.find((tab) => tab.key === activeTab)?.label : "Leave Request Processing"}
-              </h2>
-              <p className="text-xs font-pmedium text-slate-500 mt-1">
-                {activeTab === "requests" && "Review, approve, reject, and export employee leave requests."}
-                {activeTab === "current" && "Review employees whose approved leave is currently active."}
-                {activeTab === "master" && "Configure leave types and leave-policy definitions."}
-                {activeTab === "quotas" && "Manage employee leave balances, cycles, and carry-forward rules."}
-                {activeTab === "holidays" && "Manage company holidays, public holidays, and calendar events."}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {isFounder ? (
-                <div data-tour="hr-leave-processing-page-unit-scope">
-                  <UnitScopeSelector
-                    value={unitScope}
-                    onChange={setUnitScope}
-                    allowAllUnits={false}
-                  />
-                </div>
-              ) : null}
-              <ReportExportButton onClick={() => setShowExportModal(true)} />
-            </div>
-          </div>
+      <PageShell>
+          <ModuleHeader
+            tourId="hr-leave-header"
+            icon={modulePage ? activeTabMeta.icon : CalendarClock}
+            title={modulePage ? activeTabMeta.label : "Leave Request Processing"}
+            subtitle={activeTabMeta.subtitle}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {isFounder ? (
+                  <UnitScopeSelector tourId="hr-leave-processing-page-unit-scope" value={unitScope} onChange={setUnitScope} allowAllUnits={false} />
+                ) : null}
+                <ReportExportButton data-tour="hr-leave-export-btn" onClick={() => setShowExportModal(true)} />
+              </div>
+            }
+          />
 
           {errorMessage && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-pmedium text-amber-800">
               {errorMessage}
             </div>
           )}
 
           {/* ── Main Pill Tabs (DESIGN.md §4) ── */}
           {!modulePage ? (
-            <div data-tour="hr-leave-tabs" data-active-tab={activeTab} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="hr-leave-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {MAIN_TABS.map((tab) => (
                 <button
                   key={tab.key}
@@ -1173,17 +1397,7 @@ export default function HRLeaveRequestsProcessingPage({
           ) : null}
 
           {/* ── Stat Cards (tab-specific) ── */}
-          <div data-tour="hr-leave-summary" className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-3 shrink-0">
-            {tabStatCards.map((card) => (
-              <div key={card.label} className={`bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md ${card.borderClass || ""}`}>
-                <div className="min-w-0">
-                  <p className={`text-[10px] font-pmedium uppercase tracking-widest mb-1 ${card.labelClass || "text-slate-400"}`}>{card.label}</p>
-                  <p className="text-[15px] font-pmedium text-slate-900">{card.value}</p>
-                </div>
-                <div className={`p-2 rounded-2xl ${card.iconClass} shrink-0`}>{card.icon}</div>
-              </div>
-            ))}
-          </div>
+          <MetricCardGrid tourId="hr-leave-summary" cards={tabStatCards} />
 
           {/* ── Department Snapshot (special section) ── */}
           {/* <div className="bg-white rounded-[2rem] border border-slate-100 shadow-sm p-5">
@@ -1216,406 +1430,215 @@ export default function HRLeaveRequestsProcessingPage({
             </div>
           </div> */}
 
-          {/* ── Data Panel (DESIGN.md §6-10) ── */}
-          <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+          {activeTab === "requests" && (
+            <DataTable
+              key="requests"
+              {...listSearch}
+              tableTourId="hr-leave-table"
+              rowActionsTourId="hr-leave-row-actions"
+              columns={requestColumns}
+              rows={filteredRequests}
+              rowKey={(req) => String(req.id)}
+              emptyText="No leave requests match your filters."
+              emptyIcon={FileText}
+              filters={
+                <>
+                  <FilterSelect
+                    data-tour="hr-leave-status-filters"
+                    aria-label="Filter by status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                  >
+                    {STATUS_PILLS.map((pill) => <option key={pill.key} value={pill.key}>{pill.label}</option>)}
+                  </FilterSelect>
+                  {departmentSelect}
+                </>
+              }
+              actions={(req) => (
+                <>
+                  <button type="button" onClick={() => setViewingRequest(req)} title="View request" aria-label={`View ${req.name}'s leave request`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                    <Eye size={15} strokeWidth={2.5} />
+                  </button>
+                  {req.statusCode === "pending" && req.canAction && (
+                    <>
+                      <button type="button" onClick={() => handleApproveRequest(req)} disabled={isReadOnly || isSavingDecision} title={readOnlyTooltip || "Approve"} aria-label={`Approve ${req.name}'s leave request`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-emerald-100 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                        <Check size={15} strokeWidth={2.5} />
+                      </button>
+                      <button type="button" onClick={() => setRejectingRequest(req)} disabled={isReadOnly || isSavingDecision} title={readOnlyTooltip || "Reject"} aria-label={`Reject ${req.name}'s leave request`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-red-100 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50">
+                        <X size={15} strokeWidth={2.5} />
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            />
+          )}
 
-            {/* Data Panel Header Row */}
-            {activeTab === "holidays" ? (
-              <div className="border-b border-slate-100/60">
-                <div className="flex overflow-x-auto border-b border-slate-100/60 bg-white p-1 shadow-sm [&::-webkit-scrollbar]:hidden">
-                  <div className="flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-1 shadow-sm [&::-webkit-scrollbar]:hidden" data-tour="hr-leave-calendar-subtabs">
-                    <button type="button" onClick={() => setHolidaySubTab("holiday")} className={`relative z-10 flex min-w-[150px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${holidaySubTab === "holiday" ? "text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}>
-                      {holidaySubTab === "holiday" && <motion.div layoutId="leaveCalendarTabs" className="absolute inset-0 z-[-1] rounded-full bg-[#2563EB] shadow-sm" />}
-                      Company Holidays
-                    </button>
-                    <button type="button" onClick={() => setHolidaySubTab("event")} className={`relative z-10 flex min-w-[150px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${holidaySubTab === "event" ? "text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}>
-                      {holidaySubTab === "event" && <motion.div layoutId="leaveCalendarTabs" className="absolute inset-0 z-[-1] rounded-full bg-[#2563EB] shadow-sm" />}
-                      Company Events
-                    </button>
-                  </div>
-                </div>
-                <div className="flex flex-col items-stretch gap-3 bg-slate-50/50 p-3 lg:flex-row lg:items-center lg:justify-between lg:p-5">
-                  <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden" data-tour="hr-leave-entry-filters">
-                    {holidaySubTab === "holiday" ? (
-                      <>
-                        {(["all", "public", "company"] as const).map((filter) => (
-                          <button key={filter} type="button" onClick={() => setHolidayEntryFilter(filter)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium capitalize transition-all ${holidayEntryFilter === filter ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700"}`}>
-                            {filter}
-                          </button>
-                        ))}
-                      </>
-                    ) : (
-                      <>
-                        {(["all", "upcoming", "past"] as const).map((filter) => (
-                          <button key={filter} type="button" onClick={() => setEventEntryFilter(filter)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium capitalize transition-all ${eventEntryFilter === filter ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700"}`}>
-                            {filter}
-                          </button>
-                        ))}
-                      </>
-                    )}
-                  </div>
-                  <div className="flex w-full flex-col items-stretch gap-2 sm:flex-row sm:items-center lg:w-auto">
-                    <div className="relative min-w-[210px] flex-1 sm:w-72" data-tour="hr-leave-calendar-search">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                      <input type="text" placeholder={holidaySubTab === "event" ? "Search company events..." : "Search company holidays..."} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-4 text-[11px] font-pmedium text-slate-900 outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100" />
-                    </div>
-                    {holidaySubTab === "holiday" && (
-                      <button type="button" onClick={() => { setIsPublicHolidayModalOpen(true); loadPublicHolidaySuggestions(); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB]">
-                        <Upload size={14} /> Import
+          {activeTab === "current" && (
+            <DataTable
+              key="current"
+              {...listSearch}
+              tableTourId="hr-leave-table"
+              rowActionsTourId="hr-leave-row-actions"
+              columns={currentColumns}
+              rows={filteredCurrent}
+              rowKey={(r) => String(r.recordId || r.id)}
+              emptyText="No employees are currently on leave."
+              emptyIcon={CalendarClock}
+              filters={departmentSelect}
+              actions={(r) => (
+                <button type="button" onClick={() => setViewingRequest(r)} title="View request" aria-label={`View ${r.name}'s leave request`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                  <Eye size={15} strokeWidth={2.5} />
+                </button>
+              )}
+            />
+          )}
+
+          {activeTab === "master" && (
+            <DataTable
+              key="master"
+              {...listSearch}
+              tableTourId="hr-leave-table"
+              rowActionsTourId="hr-leave-row-actions"
+              columns={masterColumns}
+              rows={filteredMaster}
+              rowKey={(emp) => String(emp.id)}
+              emptyText="No employees found."
+              emptyIcon={Users}
+              filters={departmentSelect}
+              actions={(emp) => (
+                <button type="button" onClick={() => setViewingEmployee(emp)} title="View leave details" aria-label={`View leave details for ${String(emp.name)}`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                  <Eye size={15} strokeWidth={2.5} />
+                </button>
+              )}
+            />
+          )}
+
+          {activeTab === "quotas" && (
+            <DataTable
+              key="quotas"
+              {...listSearch}
+              tableTourId="hr-leave-quota-table"
+              rowActionsTourId="hr-leave-row-actions"
+              columns={quotaColumns}
+              rows={filteredQuotas}
+              rowKey={(row) => row.userId || row.name}
+              emptyText="No employees found."
+              emptyIcon={WalletCards}
+              filters={
+                <>
+                  {departmentSelect}
+                  <FilterSelect
+                    data-tour="hr-leave-quota-year"
+                    aria-label="Leave year"
+                    value={quotaYear}
+                    onChange={(e) => setQuotaYear(Number(e.target.value) || new Date().getFullYear())}
+                  >
+                    {Array.from(new Set([new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1, ...leaveQuotas.map((q) => q.year).filter(Boolean)])).sort((a, b) => b - a).map((year) => <option key={year} value={year}>{year}</option>)}
+                  </FilterSelect>
+                </>
+              }
+              toolbarActions={
+                <button data-tour="hr-leave-configure-btn" type="button" onClick={() => setIsLeaveTypeModalOpen(true)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95">
+                  <Tags size={13} /> Configure leave types
+                </button>
+              }
+              actions={(row) => (
+                <>
+                  <button type="button" onClick={() => openAssignmentModal(row)} title="Add leave type" aria-label={`Add leave type for ${row.name}`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700">
+                    <Plus size={14} strokeWidth={2.5} />
+                  </button>
+                  <button type="button" onClick={() => openBalanceModal(row)} title="Add balance" aria-label={`Add balance for ${row.name}`} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-emerald-100 hover:text-emerald-700">
+                    <WalletCards size={14} strokeWidth={2.5} />
+                  </button>
+                </>
+              )}
+            />
+          )}
+
+          {activeTab === "holidays" && (
+            <>
+              <div data-tour="hr-leave-calendar-subtabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+              <button
+                type="button"
+                onClick={() => setHolidaySubTab("holiday")}
+                className={`min-w-[150px] flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                  holidaySubTab === "holiday" ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                }`}
+              >
+                Company Holidays
+              </button>
+              <button
+                type="button"
+                onClick={() => setHolidaySubTab("event")}
+                className={`min-w-[150px] flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                  holidaySubTab === "event" ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                }`}
+              >
+                Company Events
+              </button>
+              </div>
+              <DataTable
+                key={holidaySubTab}
+                tableTourId="hr-leave-calendar-table"
+                searchTourId="hr-leave-calendar-search"
+                rowActionsTourId="hr-leave-row-actions"
+                columns={isEventTab ? eventColumns : holidayColumns}
+                rows={isEventTab ? filteredEventEntries : filteredHolidayEntries}
+                rowKey={(entry) => entry.id}
+                searchValue={searchQuery}
+                onSearchChange={setSearchQuery}
+                searchPlaceholder={isEventTab ? "Search company events..." : "Search company holidays..."}
+                emptyText={isEventTab ? "No company events found." : "No company holidays found."}
+                emptyIcon={Calendar}
+                filters={
+                  isEventTab ? (
+                    <FilterSelect
+                      data-tour="hr-leave-entry-filters"
+                      aria-label="Filter events by date"
+                      value={eventEntryFilter}
+                      onChange={(e) => setEventEntryFilter(e.target.value as typeof eventEntryFilter)}
+                    >
+                      <option value="all">All Events</option>
+                      <option value="upcoming">Upcoming</option>
+                      <option value="past">Past</option>
+                    </FilterSelect>
+                  ) : (
+                    <FilterSelect
+                      data-tour="hr-leave-entry-filters"
+                      aria-label="Filter holidays by origin"
+                      value={holidayEntryFilter}
+                      onChange={(e) => setHolidayEntryFilter(e.target.value as typeof holidayEntryFilter)}
+                    >
+                      <option value="all">All Holidays</option>
+                      <option value="public">Public</option>
+                      <option value="company">Company</option>
+                    </FilterSelect>
+                  )
+                }
+                toolbarActions={
+                  <>
+                    {!isEventTab && (
+                      <button data-tour="hr-leave-import" type="button" onClick={() => { setIsPublicHolidayModalOpen(true); loadPublicHolidaySuggestions(); }} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-pmedium text-slate-600 shadow-sm transition hover:border-blue-300 hover:text-[#2563EB]">
+                        <Upload size={13} /> Import
                       </button>
                     )}
-                    <button type="button" data-tour="hr-leave-add-entry" onClick={() => openNewCalendarEntry(holidaySubTab)} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2.5 text-[10px] font-pmedium uppercase tracking-wider text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95">
-                      <Plus size={14} /> {holidaySubTab === "event" ? "Add Event" : "Add Holiday"}
+                    <button type="button" data-tour="hr-leave-add-entry" onClick={() => openNewCalendarEntry(holidaySubTab)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium text-white shadow-sm transition-all hover:bg-blue-700 active:scale-95">
+                      <Plus size={13} strokeWidth={3} /> Add {entryLabel}
                     </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-4 sm:p-4 xl:flex-row xl:items-center lg:p-5">
-                <div data-tour="hr-leave-status-filters" className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                  {STATUS_PILLS.map((pill) => (
-                    <button key={pill.key} onClick={() => setStatusFilter(pill.key)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[11px] font-pmedium transition-all sm:text-[12px] ${statusFilter === pill.key ? "bg-[#2563EB] text-white shadow-sm shadow-blue-200" : "bg-slate-100/70 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"}`}>
-                      {pill.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap xl:w-auto">
-                  <select data-tour="hr-leave-department-filter" className="min-w-[120px] cursor-pointer appearance-none rounded-lg border border-blue-100 bg-blue-50/50 py-2.5 pl-3 pr-8 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm outline-none hover:bg-blue-50" value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)}>
-                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                  <div className="relative min-w-[180px] flex-1">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                    <input data-tour="hr-leave-search" type="text" placeholder="Search name or role..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full rounded-lg border border-slate-200/60 bg-white py-2.5 pl-9 pr-4 text-[12px] font-pmedium text-[#0F172A] outline-none transition-all placeholder:text-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20" />
-                  </div>
-                </div>
-              </div>
-            )}
-            {/* SECTION A: Leave Master Table */}
-            {activeTab === "master" && (
-              <div className="overflow-x-auto font-pmedium">
-                <table data-tour="hr-leave-table" className="w-full min-w-[1120px] text-left font-pmedium">
-                  <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                    <tr>
-                      <th className="px-5 py-4">Emp ID</th>
-                      <th className="px-5 py-4">Employee</th>
-                      <th className="px-5 py-4">Role</th>
-                      <th className="px-5 py-4">Department</th>
-                      <th className="px-5 py-4 text-center">Total Leaves</th>
-                      <th className="px-5 py-4 text-center">Used</th>
-                      <th className="px-5 py-4 text-center">Remaining</th>
-                      <th className="px-5 py-4 text-center">Status</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredMaster.length === 0 ? (
-                      <tr><td colSpan={9} className="py-16 text-center font-pmedium text-slate-400">No employees found.</td></tr>
-                    ) : filteredMaster.map((emp) => {
-                      const balances = emp.balances as LeaveBalances;
-                      return (
-                        <tr key={String(emp.id)} className="group transition-colors hover:bg-slate-50/50">
-                          <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{String(emp.employeeId || "--")}</td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                              <UserCheck size={14} className="text-slate-400" />
-                              {String(emp.name)}
-                            </div>
-                            {emp.email ? <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{String(emp.email)}</p> : null}
-                          </td>
-                          <td className="px-5 py-4 text-[11px] font-pmedium capitalize text-slate-600">{String(emp.role || "employee").replace(/_/g, " ")}</td>
-                          <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{getDepartmentDisplay(emp.departments)}</td>
-                          <td className="px-5 py-4 text-center text-[12px] font-pmedium text-slate-800">{balances.totalAllowed}</td>
-                          <td className="px-5 py-4 text-center text-[12px] font-pmedium text-amber-600">{balances.totalTaken}</td>
-                          <td className="px-5 py-4 text-center text-[12px] font-pmedium text-emerald-600">{balances.remaining}</td>
-                          <td className="px-5 py-4 text-center">{getRosterStatusBadge(String(emp.status))}</td>
-                          <td className="px-5 py-4 text-center">
-                            <button type="button" onClick={() => setViewingEmployee(emp)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700" aria-label={`View ${String(emp.name)} leave record`} title="View leave record">
-                              <Eye size={15} strokeWidth={2.5} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {/* ── SECTION B: Currently On Leave ── */}
-            {activeTab === "current" && (
-              <div className="overflow-x-auto">
-                <table data-tour="hr-leave-table" className="w-full min-w-[1080px]">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4 text-left">Employee ID</th>
-                      <th className="px-5 py-4 text-left">Employee</th>
-                      <th className="px-5 py-4 text-left">Role</th>
-                      <th className="px-5 py-4 text-left">Department</th>
-                      <th className="px-5 py-4 text-left">Type</th>
-                      <th className="px-5 py-4 text-left">From</th>
-                      <th className="px-5 py-4 text-left">To</th>
-                      <th className="px-5 py-4 text-center">Days</th>
-                      <th className="px-5 py-4 text-center">Status</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredCurrent.length === 0 ? (
-                      <tr><td colSpan={10} className="text-center py-20 text-slate-400 font-pmedium">No employees are currently on leave.</td></tr>
-                    ) : filteredCurrent.map((r) => (
-                      <tr key={r.recordId} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700 whitespace-nowrap">{r.employeeId || "-"}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                            <UserCheck size={14} className="text-slate-400" />
-                            <span className="truncate text-[12px] text-slate-800">{r.name}</span>
-                          </div>
-                          {r.email ? <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{r.email}</p> : null}
-                        </td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium capitalize text-slate-600 whitespace-nowrap">{formatRoleLabel(r.role)}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{r.departmentDisplay}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{r.leaveType || "Leave"}</td>
-                        <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{r.from}</td>
-                        <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{r.to}</td>
-                        <td className="px-5 py-4 text-center text-[12px] font-pmedium text-slate-800">{r.days ?? 0}</td>
-                        <td className="px-5 py-4 text-center">
-                          <div className="flex flex-col items-center gap-1">
-                            {getStatusBadge("approved")}
-                            {requiresMedicalCertificate(r) && !r.medicalCertAttached && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/90 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-sm">
-                                <FileText size={10} strokeWidth={2.5} /> Medical Cert Pending
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 text-center">
-                          <button onClick={() => setViewingRequest(r)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all" aria-label={`View ${r.name} leave request`} title="View leave request">
-                            <Eye size={15} strokeWidth={2.5} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* ── SECTION C: Leave Requests Table ── */}
-            {activeTab === "requests" && (
-              <div className="overflow-x-auto">
-                <table data-tour="hr-leave-table" className="w-full min-w-[1140px]">
-                  <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
-                    <tr>
-                      <th className="px-5 py-4 text-left">Employee ID</th>
-                      <th className="px-5 py-4 text-left">Employee</th>
-                      <th className="px-5 py-4 text-left">Role</th>
-                      <th className="px-5 py-4 text-left">Department</th>
-                      <th className="px-5 py-4 text-left">Type</th>
-                      <th className="px-5 py-4 text-left">Dates</th>
-                      <th className="px-5 py-4 text-center">Status</th>
-                      <th className="px-5 py-4 text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100/60">
-                    {filteredRequests.length === 0 ? (
-                      <tr><td colSpan={8} className="text-center py-20 text-slate-400 font-pmedium">No leave requests match your filters.</td></tr>
-                    ) : filteredRequests.map((req) => (
-                      <tr key={req.id} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700 whitespace-nowrap">{req.employeeId || "-"}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2 font-pmedium text-slate-900">
-                            <UserCheck size={14} className="text-slate-400" />
-                            <span className="truncate text-[12px] text-slate-800">{req.name}</span>
-                          </div>
-                          {req.email ? <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{req.email}</p> : null}
-                        </td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{formatRoleLabel(req.role)}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{req.departmentDisplay}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600 whitespace-nowrap">{req.leaveType || "Leave"}</td>
-                        <td className="px-5 py-4 text-[12px] font-pmedium text-slate-700 whitespace-nowrap">{req.from} - {req.to}</td>
-                        <td className="px-5 py-4 text-center">
-                          <div className="flex flex-col items-center gap-1">
-                            {getStatusBadge(req.status)}
-                            {(req.statusCode === "pending" || normalizeStatus(req.status) === "pending") && requiresMedicalCertificate(req) && !req.medicalCertAttached && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/90 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-sm">
-                                <FileText size={10} strokeWidth={2.5} /> Medical Cert Pending
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 text-center">
-                          <div className="flex items-center justify-center gap-1.5">
-                            <button onClick={() => setViewingRequest(req)} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all">
-                              <Eye size={15} strokeWidth={2.5} />
-                            </button>
-                            {req.statusCode === "pending" && req.canAction && (
-                              <>
-                                <button onClick={() => handleApproveRequest(req)} disabled={isReadOnly || isSavingDecision} title={readOnlyTooltip} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 rounded-lg transition-all">
-                                  <Check size={15} strokeWidth={2.5} />
-                                </button>
-                                <button onClick={() => setRejectingRequest(req)} disabled={isReadOnly || isSavingDecision} title={readOnlyTooltip} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600 rounded-lg transition-all">
-                                  <X size={15} strokeWidth={2.5} />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* ── SECTION D: Leave Quotas ── */}
-            {activeTab === "quotas" && (
-              <div className="flex flex-col gap-3 font-pmedium">
-                <div className="flex flex-col gap-3 border-b border-slate-100 px-1 pb-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-2">
-                    <label className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Leave Year</label>
-                    <select data-tour="hr-leave-quota-year" className="rounded-lg border border-blue-100 bg-blue-50/50 px-3 py-2 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] outline-none" value={quotaYear} onChange={(e) => setQuotaYear(Number(e.target.value) || new Date().getFullYear())}>
-                      {Array.from(new Set([new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1, ...leaveQuotas.map((q) => q.year).filter(Boolean)])).sort((a, b) => b - a).map((year) => <option key={year} value={year}>{year}</option>)}
-                    </select>
-                    <span className="text-[10px] text-slate-400">{filteredQuotas.length} employees</span>
-                  </div>
-                  <button data-tour="hr-leave-configure-btn" type="button" onClick={() => setIsLeaveTypeModalOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-white transition-colors hover:bg-blue-700">
-                    <Tags size={14} /> Configure Leave Types
-                  </button>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table data-tour="hr-leave-quota-table" className="w-full min-w-[940px] text-left font-pmedium">
-                    <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                      <tr>
-                        <th className="px-5 py-4">Emp ID</th>
-                        <th className="px-5 py-4">Employee</th>
-                        <th className="px-5 py-4">Role</th>
-                        <th className="px-5 py-4">Department</th>
-                        <th className="px-5 py-4">Assigned Leave Types</th>
-                        <th className="px-5 py-4">Leave Cycle</th>
-                        <th className="px-5 py-4 text-center">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100/60">
-                      {filteredQuotas.length === 0 ? (
-                        <tr><td colSpan={7} className="py-16 text-center font-pmedium text-slate-400">No employees found.</td></tr>
-                      ) : filteredQuotas.map((row) => (
-                        <tr key={row.userId || row.name} className="group transition-colors hover:bg-slate-50/50">
-                          <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{row.employeeId || "--"}</td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-2 font-pmedium text-slate-900"><UserCheck size={14} className="text-slate-400" />{row.name}</div>
-                            {row.email ? <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{row.email}</p> : null}
-                          </td>
-                          <td className="px-5 py-4 font-pmedium capitalize text-slate-600">{String(row.role || "employee").replace(/_/g, " ")}</td>
-                          <td className="px-5 py-4 font-pmedium text-slate-600">{normalizeDepartmentList(row.departments).join(" / ") || "--"}</td>
-                          <td className="px-5 py-4">
-                            <div className="flex max-w-[280px] flex-wrap gap-1.5">
-                              {(row.assignedLeaveTypes || []).length === 0 ? <span className="text-[10px] font-pmedium text-amber-600">Not assigned</span> : row.assignedLeaveTypes.map((type) => (
-                                <span key={type.id} className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium text-blue-700">{type.name}</span>
-                              ))}
-                            </div>
-                          </td>
-                          <td className="px-5 py-4">
-                            <p className="text-[11px] font-pmedium text-slate-700">{row.cycleType === "financial_year" ? "Financial year" : "Calendar year"}</p>
-                            <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{row.carryForward ? `Carry forward${row.carryForwardLimit != null ? ` · Max ${row.carryForwardLimit}` : ""}` : "Resets yearly"}</p>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center justify-center gap-2">
-                              <button type="button" onClick={() => openAssignmentModal(row)} className="group/action relative inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700" aria-label="Add leave type">
-                                <Plus size={14} />
-                                <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[9px] font-pmedium text-white opacity-0 shadow-lg transition-opacity group-hover/action:opacity-100">Add Leave Type</span>
-                              </button>
-                              <button type="button" onClick={() => openBalanceModal(row)} className="group/action relative inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors hover:bg-emerald-100 hover:text-emerald-700" aria-label="Add balance">
-                                <WalletCards size={14} />
-                                <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[9px] font-pmedium text-white opacity-0 shadow-lg transition-opacity group-hover/action:opacity-100">Add Balance</span>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-            {/* SECTION E: Holidays & Events */}
-            {activeTab === "holidays" && (
-              <div className="font-pmedium">
-                {holidaySubTab === "holiday" ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] text-left">
-                      <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                        <tr>
-                          <th className="px-5 py-4">Holiday</th>
-                          <th className="px-5 py-4">Date</th>
-                          <th className="px-5 py-4">Origin</th>
-                          <th className="px-5 py-4">Recurring</th>
-                          <th className="px-5 py-4 text-center">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100/60">
-                        {filteredHolidayEntries.length === 0 ? (
-                          <tr><td colSpan={5} className="py-16 text-center text-[11px] font-pmedium text-slate-400">No company holidays found.</td></tr>
-                        ) : filteredHolidayEntries.map((holiday) => (
-                          <tr key={holiday.id} className="transition-colors hover:bg-slate-50/50">
-                            <td className="px-5 py-4">
-                              <p className="text-[12px] font-pmedium text-slate-900">{holiday.name}</p>
-                              {holiday.description ? <p className="mt-0.5 max-w-md truncate text-[10px] font-pmedium text-slate-400">{holiday.description}</p> : null}
-                            </td>
-                            <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{formatDateLabel(holiday.date)}</td>
-                            <td className="px-5 py-4"><span className={statusPillClass(holiday.type === "public" ? "Public Holiday" : "Company Holiday")}>{holiday.type === "public" ? "Public" : "Company"}</span></td>
-                            <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{holiday.recurring ? "Yearly" : "Once"}</td>
-                            <td className="px-5 py-4">
-                              <div className="flex justify-center gap-1.5">
-                                <button type="button" title="View holiday" aria-label="View holiday" onClick={() => startViewCalendarEntry(holiday)} className="rounded-lg bg-slate-100 p-1.5 text-slate-500 transition-colors hover:bg-blue-100 hover:text-blue-700"><Eye size={14} /></button>
-                                <button type="button" title="Edit holiday" aria-label="Edit holiday" onClick={() => startEditHoliday(holiday)} className="rounded-lg bg-slate-100 p-1.5 text-slate-500 transition-colors hover:bg-amber-100 hover:text-amber-700"><Pencil size={14} /></button>
-                                <button type="button" title="Delete holiday" aria-label="Delete holiday" onClick={() => handleDeleteHoliday(holiday)} className="rounded-lg bg-slate-100 p-1.5 text-slate-500 transition-colors hover:bg-red-100 hover:text-red-600"><Trash2 size={14} /></button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[940px] text-left">
-                      <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
-                        <tr>
-                          <th className="px-5 py-4">Event</th>
-                          <th className="px-5 py-4">Date</th>
-                          <th className="px-5 py-4">Time</th>
-                          <th className="px-5 py-4">Location</th>
-                          <th className="px-5 py-4">Description</th>
-                          <th className="px-5 py-4 text-center">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100/60">
-                        {filteredEventEntries.length === 0 ? (
-                          <tr><td colSpan={6} className="py-16 text-center text-[11px] font-pmedium text-slate-400">No company events found.</td></tr>
-                        ) : filteredEventEntries.map((event) => (
-                          <tr key={event.id} className="transition-colors hover:bg-slate-50/50">
-                            <td className="px-5 py-4 text-[12px] font-pmedium text-slate-900">{event.name}</td>
-                            <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{formatDateLabel(event.date)}</td>
-                            <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{formatClockTime(event.time)}</td>
-                            <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{event.location || "--"}</td>
-                            <td className="max-w-xs px-5 py-4 text-[11px] font-pmedium text-slate-500"><p className="truncate">{event.description || "--"}</p></td>
-                            <td className="px-5 py-4">
-                              <div className="flex justify-center gap-1.5">
-                                <button type="button" title="View event" aria-label="View event" onClick={() => startViewCalendarEntry(event)} className="rounded-lg bg-slate-100 p-1.5 text-slate-500 transition-colors hover:bg-blue-100 hover:text-blue-700"><Eye size={14} /></button>
-                                <button type="button" title="Edit event" aria-label="Edit event" onClick={() => startEditHoliday(event)} className="rounded-lg bg-slate-100 p-1.5 text-slate-500 transition-colors hover:bg-amber-100 hover:text-amber-700"><Pencil size={14} /></button>
-                                <button type="button" title="Delete event" aria-label="Delete event" onClick={() => handleDeleteHoliday(event)} className="rounded-lg bg-slate-100 p-1.5 text-slate-500 transition-colors hover:bg-red-100 hover:text-red-600"><Trash2 size={14} /></button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  </>
+                }
+                actions={(entry) => (
+                  <>
+                    <button type="button" title={`View ${entryLabel}`} aria-label={`View ${entry.name}`} onClick={() => startViewCalendarEntry(entry)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-blue-100 hover:text-blue-700"><Eye size={14} strokeWidth={2.5} /></button>
+                    <button type="button" title={`Edit ${entryLabel}`} aria-label={`Edit ${entry.name}`} onClick={() => startEditHoliday(entry)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-amber-100 hover:text-amber-700"><Pencil size={14} strokeWidth={2.5} /></button>
+                    <button type="button" title={`Delete ${entryLabel}`} aria-label={`Delete ${entry.name}`} onClick={() => handleDeleteHoliday(entry)} className="rounded-lg bg-slate-100 p-1.5 text-slate-600 transition-all hover:bg-red-100 hover:text-red-700"><Trash2 size={14} strokeWidth={2.5} /></button>
+                  </>
                 )}
-              </div>
-            )}          </div>
-        </div>
-      </PageFrame>
+              />
+            </>
+          )}
+      </PageShell>
       {/* Leave type setup */}
       <AnimatePresence>
         {isLeaveTypeModalOpen && (
@@ -2105,18 +2128,17 @@ export default function HRLeaveRequestsProcessingPage({
           </div>
         )}
       </AnimatePresence>
-    </div>
 
     <ExportReportModal
       isOpen={showExportModal}
       onClose={() => setShowExportModal(false)}
       title="Export Leave Report"
-      subtitle="Select format and date range to export."
+      subtitle={exportsFullList ? `Select a format. The full ${activeTab === "quotas" ? `${quotaYear} ` : ""}list is exported, whatever dates you pick.` : "Select format and date range to export."}
       department={departmentFilter === "All Departments" ? "HR" : departmentFilter}
       category="Other"
       sourceRef={`leave-requests-${activeTab}`}
       reportTitle={`${managerProfile.name} - ${activeReportScopeLabel}`}
-      defaultDataWindow="Custom"
+      defaultDataWindow={exportsFullList || activeTab === "holidays" ? "Annual" : "Custom"}
       onExport={handleExportReport}
     />
     </>
