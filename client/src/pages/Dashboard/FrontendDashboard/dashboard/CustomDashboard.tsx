@@ -907,10 +907,10 @@ const CustomDashboard = ({ access }: CustomDashboardProps) => {
 
       <PlanDowngradedNotice />
       <PlanExpiringNotice />
+      <BonusTrialOfferNotice />
 
       <WonoListingsCard />
       <VerifiedBadgeNotice />
-      <BonusTrialOfferNotice />
 
       <section
         data-tour="custom-overview"

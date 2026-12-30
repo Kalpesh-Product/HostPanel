@@ -198,6 +198,7 @@ export const getVerifyBusinessSummary = async (req, res) => {
             requestedTier: verification.requestedTier || null,
             verificationStartsAt: verification.verificationStartsAt || null,
             verificationExpiresAt: verification.verificationExpiresAt || null,
+            autopay: verification.autopay || null,
           }
         : null,
     });
@@ -262,6 +263,8 @@ export const submitVerifyBusinessRequest = async (req, res) => {
     const allowedPrefixes = [
       `host-setup-documents/${company.companyId}/`,
       `verification-documents/${effectiveNomadsCompanyId}/`,
+      // Uploaded before this company was linked to an existing one.
+      `verification-documents/${company.companyId}/`,
       `company-claim-documents/${company.companyId}/`,
     ];
     const keptDocuments = (Array.isArray(existingDocuments) ? existingDocuments : [])
@@ -388,6 +391,38 @@ export const payVerifyBusiness = async (req, res) => {
       .json({ message: error.response?.data?.message || error.message });
   }
 };
+
+// The two auto-pay calls only add the host's own company id and pass the
+// request on; the master panel owns Stripe.
+const forwardAutopayRequest = async (req, res, path, body = {}) => {
+  try {
+    const context = await resolveHostContext(req);
+    if (context.error) {
+      return res.status(context.error.status).json(context.error.body);
+    }
+    const response = await axios.post(
+      `${MASTER_PANEL_BASE_URL}/api/hostpanel/verification-requests/${path}`,
+      { ...body, companyId: context.effectiveNomadsCompanyId },
+      { headers: masterPanelHeaders() },
+    );
+    return res.status(200).json(response.data);
+  } catch (error) {
+    const status = error.response?.status || 500;
+    return res
+      .status(status)
+      .json({ message: error.response?.data?.message || error.message });
+  }
+};
+
+// POST /api/verify-business/autopay  { requestedTier } -> { paymentLinkUrl }
+export const startVerifyBusinessAutopay = (req, res) =>
+  forwardAutopayRequest(req, res, "autopay", {
+    requestedTier: req.body?.requestedTier,
+  });
+
+// POST /api/verify-business/autopay/portal -> { url } (change card, cancel, resume)
+export const openVerifyBusinessAutopayPortal = (req, res) =>
+  forwardAutopayRequest(req, res, "autopay/portal");
 
 // PATCH /api/verify-business/badge-visibility — display-only toggle for one
 // listing's blue badge. Body: { businessId, hidden }. Never touches the

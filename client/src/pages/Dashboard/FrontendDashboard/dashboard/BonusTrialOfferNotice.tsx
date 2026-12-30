@@ -1,114 +1,110 @@
 /**
- * Dashboard banner for a staff-granted extra Professional trial window,
- * specific to this company (Master Panel > Plan Pricing > trial companies).
- * Only appears while bonusTrialOffer.active is true and it hasn't been
- * claimed yet. Claiming reuses the same confirm step as the first-time free
- * trial, then reloads the page so the newly-unlocked plan/modules are
- * reflected everywhere (same convention AddModulesPage's handleStartTrial
- * uses).
+ * Banner for free days WoNo staff gave this company (Master Panel > Host
+ * Companies or Plan Pricing). They extend the plan the company is on, or bring
+ * back the one that expired. It takes the place of the dashboard's "plan
+ * expired" card, so paying and claiming sit side by side. The plan-expired
+ * popup has its own claim button (both use useFreeDaysClaim).
  *
  * Polls every 30s and refetches on tab focus so a staff-side toggle shows up
  * here on its own — the host doesn't have to refresh the page to see it.
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { Gift, ArrowRight } from "lucide-react";
+import { ArrowRight, Gift, Sparkles } from "lucide-react";
 import useAxiosPrivate from "../../../../hooks/useAxiosPrivate";
-import StartTrialConfirmModal from "../../../../components/StartTrialConfirmModal";
+import useFreeDaysClaim from "../../../../hooks/useFreeDaysClaim";
+import PlanRenewModal from "../../../../components/PlanRenewModal";
 
 const BonusTrialOfferNotice = ({
-  suppressed = false,
+  onUpgradeClick,
 }: {
-  suppressed?: boolean;
+  /** Opens the plan comparison (Basic dashboard); elsewhere it offers a renewal. */
+  onUpgradeClick?: () => void;
 }) => {
   const axiosPrivate = useAxiosPrivate();
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const [isClaiming, setIsClaiming] = useState(false);
+  const [isRenewOpen, setIsRenewOpen] = useState(false);
 
-  const { data: offer } = useQuery({
+  const { data: summary } = useQuery({
     queryKey: ["bonus-trial-offer"],
-    queryFn: async () => {
-      const { data } = await axiosPrivate.get("/api/plan-billing/summary");
-      return data?.data?.bonusTrialOffer || null;
-    },
+    queryFn: async () => (await axiosPrivate.get("/api/plan-billing/summary")).data?.data ?? null,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });
+  const freeDays = useFreeDaysClaim(summary);
 
-  if (suppressed || !offer?.active || offer?.claimedAt) return null;
+  if (!freeDays) return null;
 
-  const days = offer.durationDays;
-
-  const handleClaim = async () => {
-    // Claiming a bonus trial is a plan-billing write; a staff "View As"
-    // session can never complete it, so fail here instead of firing the
-    // request and showing a raw server error.
-    if (document.body.dataset.readonlySession === "true") {
-      toast.error(
-        "This is a read-only staff view session and cannot make changes.",
-        { id: "readonly-staff-view" },
-      );
-      return;
-    }
-    try {
-      setIsClaiming(true);
-      await axiosPrivate.post("/api/plan-billing/claim-bonus-trial");
-      toast.success("Bonus trial claimed!");
-      window.location.reload();
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message || "Failed to claim the bonus trial",
-      );
-      setIsClaiming(false);
-    }
-  };
+  const { daysLabel, endsOn, planLabel, openClaim, claimModal } = freeDays;
+  const isExpired = Boolean(summary.expiryState);
+  const canRenew = isExpired || summary.planStatus === "expiring_soon";
+  const secondary = onUpgradeClick
+    ? { label: isExpired ? "Upgrade Now" : "View Plans", onClick: onUpgradeClick }
+    : canRenew
+      ? { label: "Renew Now", onClick: () => setIsRenewOpen(true) }
+      : null;
 
   return (
     <>
       <div
         data-tour="dashboard-bonus-trial-notice"
-        role="button"
-        tabIndex={0}
-        data-readonly-write
-        onClick={() => setIsConfirmOpen(true)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") setIsConfirmOpen(true);
-        }}
-        className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-violet-300/60 bg-violet-50 p-4 transition-colors hover:bg-violet-100"
+        className="relative w-full overflow-hidden rounded-[1.75rem] bg-gradient-to-r from-[#1E3D73] via-[#2563EB] to-[#3B82F6] p-5 text-left text-white shadow-[0_14px_35px_rgba(37,99,235,0.24)] sm:p-6"
       >
-        <Gift size={18} className="flex-shrink-0 text-violet-600" />
-        <p className="min-w-0 text-content font-pmedium text-violet-800">
-          You've been offered{" "}
-          <strong>
-            {days
-              ? `${days} extra day${days === 1 ? "" : "s"}`
-              : "an extra trial window"}
-          </strong>{" "}
-          of the Professional plan — claim it before it's gone.
-        </p>
-        <span className="ml-auto flex-shrink-0 whitespace-nowrap rounded-full border bg-violet-600 border-violet-600 px-3 py-1 text-[10px] font-pmedium uppercase tracking-widest text-white">
-          Claim
-        </span>
-        <ArrowRight size={14} className="flex-shrink-0 text-violet-600" />
+        <div className="pointer-events-none absolute -right-8 -top-12 h-36 w-36 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -bottom-14 right-24 h-32 w-32 rounded-full bg-cyan-300/10" />
+
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+            <Gift size={23} />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.18em] ring-1 ring-white/20">
+              <Sparkles size={11} /> A gift from WoNo
+            </span>
+            <p className="text-lg font-pmedium sm:text-xl">
+              {isExpired ? "Get your" : "Enjoy the"} {planLabel} Plan{isExpired ? " back" : ""} with{" "}
+              <span className="text-cyan-200">{daysLabel}</span>
+            </p>
+            <p className="mt-1 text-xs font-pmedium leading-relaxed text-blue-100 sm:text-sm">
+              {isExpired ? `Your ${planLabel} Plan expired. ` : ""}
+              All modules and team access until {endsOn}, no payment needed.
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
+            {secondary ? (
+              <button
+                type="button"
+                onClick={secondary.onClick}
+                className="inline-flex items-center justify-center rounded-full border border-white/35 bg-white/10 px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-white transition hover:bg-white/20"
+              >
+                {secondary.label}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              data-readonly-write
+              onClick={openClaim}
+              className="group inline-flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-lg transition hover:bg-blue-50"
+            >
+              Claim {daysLabel}
+              <ArrowRight size={14} className="transition group-hover:translate-x-0.5" />
+            </button>
+          </div>
+        </div>
       </div>
 
-      <StartTrialConfirmModal
-        open={isConfirmOpen}
-        durationDays={days}
-        isStarting={isClaiming}
-        onConfirm={handleClaim}
-        onLater={() => !isClaiming && setIsConfirmOpen(false)}
-        title={`Claim your ${days ? `${days}-day ` : ""}bonus trial?`}
-        subtitle="Your company has been offered an extra Professional trial window."
-        confirmLabel="Claim now"
-        confirmingLabel="Claiming..."
-        bullets={[
-          "Professional modules unlock across all your business locations right away.",
-          "This bonus trial offer can only be claimed once.",
-          "Renew before it ends to keep Professional — otherwise you go back to the Basic plan.",
-        ]}
-      />
+      {isRenewOpen ? (
+        <PlanRenewModal
+          planId={summary.renewPlan || "professional"}
+          planLabel={`${planLabel} Plan`}
+          companyId={summary.companyId}
+          planExpiryDate={summary.planExpiryDate}
+          onClose={() => setIsRenewOpen(false)}
+        />
+      ) : null}
+
+      {claimModal}
     </>
   );
 };

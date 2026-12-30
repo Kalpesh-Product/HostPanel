@@ -74,6 +74,12 @@ const workspaceMemberSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    // Turned off by MasterPanel's plan-expiry job, not by the founder. A
+    // renewal turns these members back on.
+    disabledByPlanExpiry: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true },
 );

@@ -41,6 +41,8 @@ const PlanExpiringNotice = () => {
   });
 
   if (!data || data.isTrialing) return null;
+  // BonusTrialOfferNotice shows the renew button beside the claim instead.
+  if (data.bonusTrialOffer?.active) return null;
   if (data.planStatus !== "expiring_soon" || !data.planExpiryDate) return null;
 
   const planLabel = PLAN_LABELS[String(data.selectedPlan || "").toLowerCase()];
@@ -68,8 +70,11 @@ const PlanExpiringNotice = () => {
       >
         <Clock size={18} className="flex-shrink-0 text-violet-600" />
         <p className="min-w-0 text-content font-pmedium">
-          Your <strong>{planLabel} Plan</strong> ends on {formatDate(data.planExpiryDate)} (
-          {daysLeft} day{daysLeft === 1 ? "" : "s"} left). Renew to avoid being downgraded to Basic
+          Your <strong>{planLabel} Plan</strong>{" "}
+          {data.expiryState === "grace"
+            ? `expired on ${formatDate(data.planExpiryDate)}. Renew now`
+            : `ends on ${formatDate(data.planExpiryDate)} (${daysLeft} day${daysLeft === 1 ? "" : "s"} left). Renew`}{" "}
+          to avoid being downgraded to Basic
           {lostModules.length > 0 ? (
             <>
               {" "}

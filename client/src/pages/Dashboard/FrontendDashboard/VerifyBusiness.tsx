@@ -1,40 +1,36 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import PageShell from "../../../components/page/PageShell";
 import ModuleHeader from "../../../components/page/ModuleHeader";
+import MetricCardGrid, { type MetricCard, type MetricTone } from "../../../components/page/MetricCardGrid";
 import DataTable, { type DataColumn } from "../../../components/page/DataTable";
 import { toast } from "sonner";
 import { MdVerified } from "react-icons/md";
 import {
   AlertTriangle,
   BadgeCheck,
-  Ban,
   BadgeX,
-  CheckCircle2,
+  Ban,
+  CalendarClock,
   Clock,
   CreditCard,
   ExternalLink,
+  Eye,
   FileText,
   Layers,
   Loader2,
+  Receipt,
   RefreshCw,
-  Target,
-  XCircle,
 } from "lucide-react";
 import { statusPillClass } from "../../../lib/status-pill";
 import VerifyBusinessForm from "./VerifyBusinessForm";
+import { isAutopayLive, useBadgeAutopayPortal } from "../../../hooks/useBadgeAutopay";
 import VerifyBusinessPlanModal from "../../../components/VerifyBusinessPlanModal";
 import { TIER_OPTIONS } from "./verifyBusinessTiers";
 
-type Tab = "listings" | "status" | "history";
-
-const TAB_LABELS: Record<Tab, string> = {
-  listings: "Listings",
-  status: "Status",
-  history: "Payment History",
-};
+type Tab = "listings" | "documents" | "history";
 
 // Public page for a listing on wono.co — same helper/URL shape as the
 // Listings page's own "Open this listing live on wono.co" link.
@@ -82,9 +78,14 @@ const tierLabel = (value?: string | null) =>
 const VERIFY_DISABLED_REASON =
   "Add and activate a listing — or get your existing wono.co listings approved — to enable verification.";
 
-// Shared empty-state action styling — mirrors the CompanyLeads empty state.
-const EMPTY_PRIMARY_ACTION_CLASS =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-[11px] font-pmedium uppercase tracking-wider text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2";
+const NOTICE_TONES = {
+  blue: "border-blue-200 bg-blue-50 text-blue-800",
+  amber: "border-amber-200 bg-amber-50 text-amber-800",
+  rose: "border-rose-200 bg-rose-50 text-rose-800",
+};
+
+const isBadgeShown = (item: any) =>
+  item.verifiedBadgeVisible ?? (item.isVerified && !item.verifiedBadgeHidden);
 
 const VerifyBusiness = () => {
   const axiosPrivate = useAxiosPrivate();
@@ -93,6 +94,7 @@ const VerifyBusiness = () => {
   const [tab, setTab] = useState<Tab>("listings");
   const [formOpen, setFormOpen] = useState(false);
   const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const { data: overview, isPending, isError, refetch } = useQuery({
     queryKey: ["verify-business-overview"],
@@ -132,6 +134,8 @@ const VerifyBusiness = () => {
     },
   });
 
+  const autopayPortal = useBadgeAutopayPortal();
+
   const badgeVisibilityMutation = useMutation({
     mutationFn: async ({
       businessId,
@@ -158,537 +162,488 @@ const VerifyBusiness = () => {
 
   const verification = overview?.verification;
   const reqStatus: string | undefined = verification?.status;
-  const isPaid = verification?.paymentStatus === "paid";
-  const expired = Boolean(
-    verification?.verificationExpiresAt &&
-      new Date(verification.verificationExpiresAt) <= new Date(),
-  );
-  const listings = overview?.listings || [];
-  const paidHistory = history.filter((h: any) => h.status === "paid");
-  const canPay = reqStatus === "approved";
-  // First payment after approval uses the plan already chosen in the form —
-  // no second plan prompt. Renew / change plan (already paid before) still
-  // lets the host pick a different plan.
-  const firstPaymentDue = canPay && !isPaid;
-  const verifiedNow = isPaid && !expired;
+  const isApproved = reqStatus === "approved";
+  const isPaid = isApproved && verification?.paymentStatus === "paid";
+  const endsAt: string | null = verification?.verificationExpiresAt || null;
+  const daysLeft = endsAt
+    ? Math.ceil((new Date(endsAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
+    : 0;
+  const expired = isPaid && daysLeft <= 0;
+  // First payment after approval uses the plan already chosen in the form -
+  // no second plan prompt.
+  const firstPaymentDue = isApproved && !isPaid;
   // Every approved request starts with a free 3-month period (isFreePeriod);
   // the first paid renewal turns it off.
   const isFreePeriod = Boolean(verification?.isFreePeriod);
   const canVerify = Boolean(overview?.eligible);
-  const daysLeft = verification?.verificationExpiresAt
-    ? Math.ceil(
-        (new Date(verification.verificationExpiresAt).getTime() - Date.now()) /
-          (24 * 60 * 60 * 1000),
-      )
-    : null;
+  const autopay = verification?.autopay;
+  const autopayLive = isAutopayLive(autopay);
+  const chargeFailed = autopay?.status === "past_due";
+  const autopayCancelled = autopay?.status === "canceling";
+  const listings = overview?.listings || [];
+  const documents = verification?.proofDocuments || [];
+  const paidHistory = history.filter((entry: any) => entry.status === "paid");
 
-  let statusLabel = "Not Verified";
-  if (isPaid && !expired) {
-    statusLabel = `${isFreePeriod ? "Verified (free) until" : "Verified until"} ${formatDate(verification.verificationExpiresAt)}`;
-  } else if (isPaid && expired) {
-    statusLabel = "Expired";
-  } else if (reqStatus === "approved") {
-    statusLabel = "Approved — Payment Pending";
-  } else if (reqStatus === "pending") {
-    statusLabel = "Under Review";
-  } else if (reqStatus === "rejected") {
-    statusLabel = "Rejected";
-  }
+  const query = searchQuery.trim().toLowerCase();
+  const visibleListings = listings.filter((item: any) =>
+    [item.companyName, item.companyTitle, item.companyType, item.city, item.state, item.country].some((value) =>
+      String(value || "").toLowerCase().includes(query),
+    ),
+  );
 
   const openPlanModal = () => setPlanModalOpen(true);
 
   // Renewal emails, and HostPanel's post-login redirect for an
   // owner/super_admin whose company's verification has expired, link here
-  // with ?action=renew|change — land on Status and open the plan picker.
+  // with ?action=renew|change - open the plan picker straight away.
   useEffect(() => {
     const action = searchParams.get("action");
     if (!action || !overview) return;
-    if (isPaid && (action === "renew" || action === "change")) {
-      setTab("status");
-      openPlanModal();
-    }
+    if (isPaid && !autopayLive && (action === "renew" || action === "change")) openPlanModal();
     setSearchParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overview]);
 
   const handleEnableClick = (item: any) => {
     if (item.isVerified) {
-      // Already actively verified — just re-show the badge, no payment needed.
-      badgeVisibilityMutation.mutate({
-        businessId: item.businessId,
-        hidden: false,
-      });
-      return;
-    }
-    if (reqStatus === "pending") {
-      setTab("status");
-      return;
-    }
-    if (firstPaymentDue) {
+      // Already actively verified - just re-show the badge, no payment needed.
+      badgeVisibilityMutation.mutate({ businessId: item.businessId, hidden: false });
+    } else if (firstPaymentDue) {
       payMutation.mutate(verification?.requestedTier || "1m");
-      return;
-    }
-    if (canPay) {
+    } else if (isApproved) {
       openPlanModal();
-      return;
+    } else {
+      setFormOpen(true);
     }
-    setFormOpen(true);
-  };
-
-  const handleDisableClick = (item: any) => {
-    badgeVisibilityMutation.mutate({
-      businessId: item.businessId,
-      hidden: true,
-    });
   };
 
   const enableTitle = (item: any) => {
-    if (item.isVerified) return "Enable - show the verified badge on this listing";
-    if (reqStatus === "pending")
-      return "Pending review - see the Status tab";
-    if (firstPaymentDue)
-      return `Pay Now - ${tierLabel(verification?.requestedTier)} plan`;
-    if (canPay) return "Approved - choose a plan and pay";
-    return "Enable - submit this business for verification";
+    if (item.isVerified) return "Show the verified badge on this listing";
+    if (firstPaymentDue) return `Pay now - ${tierLabel(verification?.requestedTier)} plan`;
+    if (isApproved) return "Bring the badge back - choose a plan";
+    return "Submit this business for verification";
   };
+
+  const status: { value: string; tone: MetricTone } = expired
+    ? { value: "Expired", tone: "rose" }
+    : isPaid
+      ? { value: "Verified", tone: "emerald" }
+      : isApproved
+        ? { value: "Payment Due", tone: "amber" }
+        : reqStatus === "pending"
+          ? { value: "Under Review", tone: "amber" }
+          : reqStatus === "rejected"
+            ? { value: "Rejected", tone: "rose" }
+            : { value: "Not Verified", tone: "slate" };
+
+  const periodDays = isPaid
+    ? (new Date(endsAt || 0).getTime() -
+        new Date(verification.verificationStartsAt || verification.paidAt || 0).getTime()) /
+      (24 * 60 * 60 * 1000)
+    : 0;
+
+  const cards: MetricCard[] = [
+    {
+      label: "Badge Status",
+      value: status.value,
+      tone: status.tone,
+      icon: BadgeCheck,
+      note: verification
+        ? `Submitted ${formatDate(verification.createdAt || verification.updatedAt)}`
+        : "Not submitted yet",
+    },
+    {
+      label: "Badge Plan",
+      value: !isPaid ? "--" : isFreePeriod ? "Free" : tierLabel(verification.activeTier),
+      tone: "blue",
+      icon: Layers,
+      note: !isPaid
+        ? "First 3 months are free"
+        : `Since ${formatDate(verification.verificationStartsAt || verification.paidAt)}`,
+      badge: isPaid && isFreePeriod ? "3 months" : undefined,
+    },
+    {
+      label: expired ? "Ended On" : "Valid Until",
+      value: isPaid ? formatDate(endsAt) : "--",
+      tone: expired ? "rose" : "violet",
+      icon: CalendarClock,
+      note: !isPaid
+        ? "Starts when approved"
+        : expired
+          ? "Badge is off your listings"
+          : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`,
+      progress: isPaid && periodDays > 0 ? (daysLeft / periodDays) * 100 : 0,
+    },
+    {
+      label: "Auto-pay",
+      value: chargeFailed ? "Card Failed" : autopayLive ? "On" : autopayCancelled ? "Cancelled" : "Off",
+      tone: chargeFailed ? "rose" : autopayLive ? "emerald" : "cyan",
+      icon: CreditCard,
+      note: chargeFailed
+        ? "Update your card"
+        : autopayLive
+          ? `$${autopay.amount} on ${formatDate(autopay.nextChargeAt)}`
+          : autopayCancelled
+            ? "No more charges"
+            : isPaid
+              ? "Turn it on anytime"
+              : "Available once verified",
+    },
+  ];
+
+  const every = autopay?.tier === "1y" ? "year" : "month";
+  const notice: { tone: "blue" | "amber" | "rose"; text: string } = !verification
+    ? canVerify
+      ? {
+          tone: "blue",
+          text: "Your verified badge is free for the first 3 months once our team approves your documents. You can turn on auto-pay then.",
+        }
+      : { tone: "amber", text: VERIFY_DISABLED_REASON }
+    : reqStatus === "pending"
+      ? {
+          tone: "amber",
+          text: "Our team is reviewing your details and documents. Once approved, your verified badge is free for 3 months.",
+        }
+      : reqStatus === "rejected"
+        ? {
+            tone: "rose",
+            text: `Your request was rejected: ${verification.rejectionReason || "no reason was provided"}. Fix it and submit again.`,
+          }
+        : firstPaymentDue
+          ? {
+              tone: "amber",
+              text: `Approved. Pay for your ${tierLabel(verification.requestedTier)} plan to get your verified badge. The payment link is also emailed to ${verification.email}.`,
+            }
+          : chargeFailed
+            ? {
+                tone: "rose",
+                text: `Your last auto-pay charge failed. Update your card to ${expired ? "bring the badge back" : "keep the badge"}.`,
+              }
+            : expired
+              ? {
+                  tone: "rose",
+                  text: "Your verified badge has expired. Turn on auto-pay or pay once to bring it back on your listings.",
+                }
+              : autopayLive
+                ? {
+                    tone: "blue",
+                    text: `Auto-pay is on. We'll charge $${autopay.amount} on ${formatDate(autopay.nextChargeAt)}, then every ${every}. Cancel anytime from Manage Auto-pay.`,
+                  }
+                : autopayCancelled
+                  ? {
+                      tone: "amber",
+                      text: `Auto-pay is cancelled, so your card won't be charged again. The badge stays until ${formatDate(endsAt)}.`,
+                    }
+                  : {
+                      tone: daysLeft <= 30 && isFreePeriod ? "amber" : "blue",
+                      text: `Your ${isFreePeriod ? "free " : ""}badge is live until ${formatDate(endsAt)}. Turn on auto-pay to keep it after that: ${TIER_OPTIONS.map((t) => `$${t.price} for ${t.label}`).join(" or ")}${autopay?.firstChargeAt ? ", and you pay $0 today" : ""}.`,
+                    };
+
+  const primaryAction = !verification
+    ? { label: "Verify Business", icon: BadgeCheck, disabled: !canVerify, onClick: () => setFormOpen(true) }
+    : reqStatus === "rejected"
+      ? { label: "Edit & Resubmit", icon: BadgeCheck, onClick: () => setFormOpen(true) }
+      : firstPaymentDue
+        ? {
+            label: `Pay Now - ${tierLabel(verification.requestedTier)}`,
+            icon: CreditCard,
+            disabled: payMutation.isPending,
+            onClick: () => payMutation.mutate(verification.requestedTier || "1m"),
+          }
+        : isApproved
+          ? { label: autopayLive ? "Change Plan" : "Turn On Auto-pay", icon: RefreshCw, onClick: openPlanModal }
+          : null;
 
   const listingColumns: DataColumn<any>[] = [
     {
-      key: "srNo",
-      header: "Sr No",
-      className: "whitespace-nowrap",
-      render: (_item, index) => <span className="text-[12px] font-pmedium text-slate-400">{index + 1}</span>,
-    },
-    {
-      key: "companyName",
-      header: "Company Name",
-      className: "whitespace-nowrap",
-      render: (item) => {
-        const badgeVisible = item.verifiedBadgeVisible ?? (item.isVerified && !item.verifiedBadgeHidden);
-        return (
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-[9px] font-pmedium text-white shadow-sm">
-              {getInitials(item.companyName)}
-            </div>
-            <p className="flex items-center gap-1 text-[12px] font-pmedium text-slate-900">
-              {item.companyName || "—"}
-              {badgeVisible && (
-                <span
-                  title={item.verificationExpiresAt ? `Verified · expires ${formatDate(item.verificationExpiresAt)}` : "Verified"}
-                  className="inline-flex items-center"
-                >
-                  <MdVerified size={14} className="text-[#1d9bf0]" />
-                </span>
-              )}
-            </p>
+      key: "company",
+      header: "Company",
+      render: (item) => (
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-[9px] font-pmedium text-white">
+            {getInitials(item.companyName)}
           </div>
-        );
-      },
+          <span className="inline-flex items-center gap-1 text-slate-900">
+            {item.companyName || "--"}
+            {isBadgeShown(item) ? <MdVerified size={14} className="text-[#1d9bf0]" /> : null}
+          </span>
+        </div>
+      ),
     },
-    { key: "companyTitle", header: "Title", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium text-slate-600">{item.companyTitle || "—"}</span> },
-    { key: "companyType", header: "Type", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium capitalize text-slate-600">{item.companyType || "—"}</span> },
-    { key: "country", header: "Country", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium text-slate-600">{item.country || "—"}</span> },
-    { key: "state", header: "State", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium text-slate-600">{item.state || "—"}</span> },
-    { key: "city", header: "City", className: "whitespace-nowrap", render: (item) => <span className="text-[12px] font-pmedium text-slate-600">{item.city || "—"}</span> },
+    { key: "title", header: "Title", render: (item) => item.companyTitle || "--" },
+    { key: "type", header: "Type", render: (item) => <span className="capitalize">{item.companyType || "--"}</span> },
     {
-      key: "masterStatus",
+      key: "location",
+      header: "Location",
+      render: (item) => [item.city, item.state, item.country].filter(Boolean).join(" · ") || "--",
+    },
+    {
+      key: "master",
       header: "Master Status",
-      className: "whitespace-nowrap",
-      render: (item) => <span className={statusPillClass(item.isActive ? "Active" : "Inactive")}>{item.isActive ? "Active" : "Inactive"}</span>,
+      render: (item) => (
+        <span className={statusPillClass(item.isActive ? "Active" : "Inactive")}>{item.isActive ? "Active" : "Inactive"}</span>
+      ),
     },
     {
       key: "visibility",
       header: "Visibility",
-      className: "whitespace-nowrap",
-      render: (item) => <span className={statusPillClass(item.isPublic ? "Active" : "Inactive")}>{item.isPublic ? "Active" : "Inactive"}</span>,
+      render: (item) => (
+        <span className={statusPillClass(item.isPublic ? "Active" : "Inactive")}>{item.isPublic ? "Public" : "Hidden"}</span>
+      ),
+    },
+    {
+      key: "badge",
+      header: "Verified Badge",
+      render: (item) =>
+        isBadgeShown(item) ? (
+          <span className={statusPillClass("Active")}>Showing</span>
+        ) : (
+          <span className={statusPillClass("")}>{item.isVerified ? "Turned off" : "Not verified"}</span>
+        ),
+    },
+  ];
+
+  const listingActions = (item: any) => {
+    const isBusy =
+      (badgeVisibilityMutation.isPending && badgeVisibilityMutation.variables?.businessId === item.businessId) ||
+      (firstPaymentDue && !item.isVerified && payMutation.isPending);
+    if (!item.isActive || !item.isPublic) {
+      return (
+        <span title="Not eligible - activate and publish this listing first" className="inline-flex p-2 text-slate-300">
+          <Ban size={14} />
+        </span>
+      );
+    }
+    return (
+      <>
+        {getLiveListingUrl(item) ? (
+          <a
+            href={getLiveListingUrl(item)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open live listing"
+            aria-label="Open live listing"
+            className="rounded-lg bg-emerald-50 p-2 text-emerald-600 hover:bg-emerald-100"
+          >
+            <ExternalLink size={14} />
+          </a>
+        ) : null}
+        {isBadgeShown(item) ? (
+          <button
+            type="button"
+            data-readonly-write
+            disabled={isBusy}
+            onClick={() => badgeVisibilityMutation.mutate({ businessId: item.businessId, hidden: true })}
+            title="Hide the verified badge on this listing"
+            aria-label="Hide the verified badge on this listing"
+            className="rounded-lg bg-rose-50 p-2 text-rose-600 hover:bg-rose-100 disabled:opacity-50"
+          >
+            {isBusy ? <Loader2 size={14} className="animate-spin" /> : <BadgeX size={14} />}
+          </button>
+        ) : !item.isVerified && reqStatus === "pending" ? (
+          <span title="Under review by our team" className="inline-flex rounded-lg bg-amber-50 p-2 text-amber-600">
+            <Clock size={14} />
+          </span>
+        ) : (
+          <button
+            type="button"
+            data-readonly-write
+            disabled={isBusy}
+            onClick={() => handleEnableClick(item)}
+            title={enableTitle(item)}
+            aria-label={enableTitle(item)}
+            className="rounded-lg bg-blue-50 p-2 text-[#2563EB] hover:bg-blue-100 disabled:opacity-50"
+          >
+            {isBusy ? <Loader2 size={14} className="animate-spin" /> : <BadgeCheck size={14} />}
+          </button>
+        )}
+      </>
+    );
+  };
+
+  const openLink = (url: string, label: string) => (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={label}
+      aria-label={label}
+      className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-blue-100 hover:text-blue-700"
+    >
+      <Eye size={14} />
+    </a>
+  );
+
+  const documentColumns: DataColumn<any>[] = [
+    {
+      key: "name",
+      header: "Document",
+      render: (doc) => (
+        <span className="inline-flex items-center gap-2 text-slate-900">
+          <FileText size={14} className="text-slate-400" /> {doc.label || "Document"}
+        </span>
+      ),
+    },
+    {
+      key: "submitted",
+      header: "Submitted On",
+      render: () => formatDate(verification?.createdAt || verification?.updatedAt),
+    },
+    {
+      key: "review",
+      header: "Review",
+      render: () => (
+        <span className={statusPillClass(reqStatus)}>{reqStatus === "pending" ? "Under review" : reqStatus}</span>
+      ),
     },
   ];
 
   const historyColumns: DataColumn<any>[] = [
-    { key: "date", header: "Date", render: (entry) => <span className="text-[12px] font-pmedium text-slate-700">{formatDate(entry.paidAt)}</span> },
-    { key: "type", header: "Type", render: (entry) => <span className="text-[12px] font-pmedium capitalize text-slate-700">{entry.changeType}</span> },
-    { key: "plan", header: "Plan", render: (entry) => <span className="text-[12px] font-pmedium text-slate-700">{tierLabel(entry.tier)}</span> },
-    { key: "amount", header: "Amount", render: (entry) => <span className="text-[12px] font-pmedium text-slate-700">${entry.amount}</span> },
-    {
-      key: "invoice",
-      header: "Invoice",
-      render: (entry) =>
-        entry.hostedInvoiceUrl || entry.invoicePdfUrl ? (
-          <a href={entry.hostedInvoiceUrl || entry.invoicePdfUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 underline">
-            Invoice <ExternalLink size={11} />
-          </a>
-        ) : (
-          <span className="text-slate-400">--</span>
-        ),
-    },
+    { key: "date", header: "Paid On", render: (entry) => formatDate(entry.paidAt) },
+    { key: "plan", header: "Plan", render: (entry) => tierLabel(entry.tier) },
+    { key: "type", header: "Type", render: (entry) => <span className="capitalize">{entry.changeType}</span> },
+    { key: "amount", header: "Amount", render: (entry) => `$${entry.amount}` },
+    { key: "valid", header: "Valid Until", render: (entry) => formatDate(entry.verificationExpiresAt) },
+  ];
+
+  const tabs: { key: Tab; label: string; icon: typeof Layers }[] = [
+    { key: "listings", label: `Listings (${listings.length})`, icon: Layers },
+    { key: "documents", label: `Documents (${documents.length})`, icon: FileText },
+    { key: "history", label: "Payment History", icon: Receipt },
   ];
 
   return (
     <>
       <PageShell>
-        <ModuleHeader icon={BadgeCheck} title="Verify Business" subtitle="Get a blue verified badge on your active, public Nomads listings." />
-
-          {isPending ? (
-            <div className="flex justify-center py-16">
-              <Loader2 className="animate-spin text-slate-300" size={28} />
-            </div>
-          ) : isError ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-100 bg-white px-6 py-16 text-center shadow-sm">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-50 text-amber-500"><AlertTriangle size={28} /></div>
-              <p className="text-[15px] font-pmedium text-slate-900">Couldn&apos;t load your verification status</p>
-              <p className="mx-auto max-w-md text-[12px] font-pmedium leading-relaxed text-slate-500">
-                We couldn&apos;t confirm your verification status just now. This doesn&apos;t mean nothing is set up — try again or open your listings.
-              </p>
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                <button type="button" onClick={() => refetch()} className={EMPTY_PRIMARY_ACTION_CLASS}>
-                  Try Again
-                </button>
-                <Link to="/key-apps/nomad-listings" className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[11px] font-pmedium text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2">
-                  <Layers size={14} /> Open Listings
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <>
-              {/* STATUS BAR */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
-                <div>
-                  <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500 mb-1">
-                    {overview?.companyName}
-                  </p>
-                  <span
-                    className={statusPillClass(
-                      isPaid ? (expired ? "expired" : "active") : reqStatus || "not verified",
-                    )}
+        <ModuleHeader
+          tourId="verify-header"
+          icon={BadgeCheck}
+          title="Verify Business"
+          subtitle="Get a blue verified badge on your active, public Nomads listings."
+          actions={
+            primaryAction ? (
+              <div data-tour="verify-actions" className="flex flex-wrap items-center gap-2">
+                {autopayLive || autopayCancelled ? (
+                  <button
+                    type="button"
+                    data-readonly-write
+                    disabled={autopayPortal.isPending}
+                    onClick={() => autopayPortal.mutate()}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[11px] font-pmedium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                   >
-                    {statusLabel}
-                  </span>
-                </div>
-                {!verification && (
-                  <div className="flex flex-col items-start gap-1 sm:items-end">
-                    <button
-                      type="button"
-                      disabled={!canVerify}
-                      title={canVerify ? undefined : VERIFY_DISABLED_REASON}
-                      onClick={() => setFormOpen(true)}
-                      className="bg-[#2563EB] text-white px-5 py-2.5 rounded-2xl font-pmedium text-[11px] shadow-sm hover:bg-blue-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#2563EB]"
-                    >
-                      Verify Business
-                    </button>
-                    {!canVerify && (
-                      <p className="max-w-[280px] text-[10px] font-pmedium text-slate-500 sm:text-right">
-                        {VERIFY_DISABLED_REASON}
-                      </p>
-                    )}
-                  </div>
-                )}
+                    <CreditCard size={13} />
+                    {autopayPortal.isPending ? "Opening..." : chargeFailed ? "Update Card" : "Manage Auto-pay"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  data-readonly-write
+                  disabled={primaryAction.disabled}
+                  onClick={primaryAction.onClick}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-[11px] font-pmedium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <primaryAction.icon size={13} />
+                  {primaryAction.label}
+                </button>
               </div>
+            ) : null
+          }
+        />
 
-              {/* TABS - same pill style as the shared TabLayout */}
-              <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
-                {(Object.keys(TAB_LABELS) as Tab[]).map((key) => (
+        {isPending ? (
+          <div className="flex justify-center py-16">
+            <Loader2 className="animate-spin text-slate-300" size={28} />
+          </div>
+        ) : isError ? (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-100 bg-white px-6 py-16 text-center shadow-sm">
+            <AlertTriangle size={28} className="text-amber-500" />
+            <p className="text-[15px] text-slate-900">Couldn&apos;t load your verification status</p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="rounded-xl bg-[#2563EB] px-4 py-2.5 text-[11px] font-pmedium text-white transition hover:bg-blue-700"
+            >
+              Try Again
+            </button>
+          </div>
+        ) : (
+          <>
+            <div data-tour="verify-notice" className={`rounded-2xl border px-4 py-3 text-[12px] ${NOTICE_TONES[notice.tone]}`}>
+              {notice.text}
+            </div>
+
+            <MetricCardGrid tourId="verify-summary" columns={4} cards={cards} />
+
+            <div data-tour="verify-tabs" data-active-tab={tab} className="rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3" role="tablist" aria-label="Verify business sections">
+                {tabs.map(({ key, label, icon: Icon }) => (
                   <button
                     key={key}
                     type="button"
+                    role="tab"
+                    aria-selected={tab === key}
                     onClick={() => setTab(key)}
-                    className={`flex-1 min-w-[120px] rounded-xl px-4 py-2 text-center text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                    className={`flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2.5 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
                       tab === key
                         ? "bg-[#2563EB] text-white shadow-sm"
                         : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                     }`}
                   >
-                    {TAB_LABELS[key]}
+                    <Icon size={14} className="shrink-0" /> {label}
                   </button>
                 ))}
               </div>
+            </div>
 
-              {tab === "listings" && (
-                <DataTable
-                  compact
-                  columns={listingColumns}
-                  rows={listings}
-                  rowKey={(item: any) => String(item._id || item.businessId)}
-                  emptyText="Verification applies to your active, public Nomads listings. Add a listing, then activate and publish it to enable verification."
-                  emptyIcon={Target}
-                  actions={(item: any) => {
-                    const eligible = item.isActive && item.isPublic;
-                    const badgeVisible = item.verifiedBadgeVisible ?? (item.isVerified && !item.verifiedBadgeHidden);
-                    const isMutatingThisRow =
-                      (badgeVisibilityMutation.isPending && badgeVisibilityMutation.variables?.businessId === item.businessId) ||
-                      (firstPaymentDue && !item.isVerified && payMutation.isPending);
-                    const pendingReview = !item.isVerified && reqStatus === "pending";
-                    return (
-                      <>
-                        {item.isActive && item.isPublic && getLiveListingUrl(item) ? (
-                          <a
-                            href={getLiveListingUrl(item)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Open this listing live on wono.co"
-                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-all"
-                          >
-                            <ExternalLink size={15} strokeWidth={2.5} />
-                          </a>
-                        ) : null}
-                        {!eligible ? (
-                          <span title="Not eligible - activate and publish this listing first" className="inline-flex p-1.5 text-slate-300">
-                            <Ban size={15} strokeWidth={2.5} />
-                          </span>
-                        ) : (
-                          <>
-                            {badgeVisible ? (
-                              <button
-                                type="button"
-                                disabled={isMutatingThisRow}
-                                onClick={() => handleDisableClick(item)}
-                                title="Disable - hide the verified badge on this listing"
-                                aria-label="Disable verified badge"
-                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-all disabled:opacity-50"
-                              >
-                                {isMutatingThisRow ? <Loader2 size={15} className="animate-spin" /> : <BadgeX size={15} strokeWidth={2.5} />}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={isMutatingThisRow}
-                                onClick={() => handleEnableClick(item)}
-                                title={enableTitle(item)}
-                                aria-label={enableTitle(item)}
-                                className={`p-1.5 rounded-lg transition-all disabled:opacity-50 ${
-                                  pendingReview ? "bg-amber-50 text-amber-600 hover:bg-amber-100" : "bg-blue-50 text-[#2563EB] hover:bg-blue-100"
-                                }`}
-                              >
-                                {isMutatingThisRow ? (
-                                  <Loader2 size={15} className="animate-spin" />
-                                ) : pendingReview ? (
-                                  <Clock size={15} strokeWidth={2.5} />
-                                ) : firstPaymentDue && !item.isVerified ? (
-                                  <CreditCard size={15} strokeWidth={2.5} />
-                                ) : (
-                                  <BadgeCheck size={15} strokeWidth={2.5} />
-                                )}
-                              </button>
-                            )}
-                            {item.isVerified && (
-                              <button
-                                type="button"
-                                disabled={isMutatingThisRow}
-                                onClick={() => openPlanModal()}
-                                title="Renew / Change Plan"
-                                aria-label="Renew or change plan"
-                                className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all disabled:opacity-50"
-                              >
-                                <RefreshCw size={15} strokeWidth={2.5} />
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </>
-                    );
-                  }}
-                />
-              )}
-
-              {tab === "status" && (
-                <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
-                  {!verification ? (
-                    <div className="py-10 text-center">
-                      <BadgeCheck size={32} className="mx-auto text-slate-300 mb-3" />
-                      <p className="text-slate-500 font-pmedium mb-4">
-                        You haven't submitted this business for verification yet.
-                      </p>
-                      <button
-                        type="button"
-                        disabled={!canVerify}
-                        onClick={() => setFormOpen(true)}
-                        title={canVerify ? undefined : VERIFY_DISABLED_REASON}
-                        className="bg-[#2563EB] text-white px-5 py-2.5 rounded-2xl font-pmedium text-[11px] shadow-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Verify Business
-                      </button>
-                      {!canVerify && (
-                        <p className="mx-auto mt-3 max-w-sm text-[11px] font-pmedium text-slate-500">
-                          {VERIFY_DISABLED_REASON}
-                        </p>
-                      )}
-                      {canVerify && (
-                        <p className="mx-auto mt-3 max-w-sm text-[11px] font-pmedium text-emerald-700">
-                          Your verified badge is free for the first 3 months once approved.
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-5">
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-2">
-                          {reqStatus === "approved" ? (
-                            <CheckCircle2 size={18} className="text-emerald-500" />
-                          ) : reqStatus === "rejected" ? (
-                            <XCircle size={18} className="text-rose-500" />
-                          ) : (
-                            <Clock size={18} className="text-amber-500" />
-                          )}
-                          <span className={statusPillClass(reqStatus || "pending")}>
-                            {reqStatus === "pending" ? "Pending Review" : reqStatus}
-                          </span>
-                        </div>
-                        <p className="text-[11px] font-pmedium text-slate-500">
-                          Submitted {formatDate(verification.updatedAt || verification.createdAt)}
-                        </p>
-                      </div>
-
-                      {isPaid && (
-                        <div
-                          className={`rounded-xl border p-4 ${
-                            isFreePeriod && !expired && daysLeft !== null && daysLeft <= 30
-                              ? "border-amber-200 bg-amber-50/60"
-                              : expired
-                                ? "border-rose-200 bg-rose-50/60"
-                                : "border-slate-100 bg-slate-50/60"
-                          }`}
-                        >
-                          <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500 mb-3">
-                            Verification period
-                          </p>
-                          <dl className="grid grid-cols-2 gap-3 text-[12px] font-pmedium sm:grid-cols-4">
-                            <div>
-                              <dt className="text-slate-500">Plan</dt>
-                              <dd className="text-slate-900">
-                                {isFreePeriod ? "Free · 3 months" : tierLabel(verification.activeTier)}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-slate-500">Started</dt>
-                              <dd className="text-slate-900">
-                                {formatDate(verification.verificationStartsAt || verification.paidAt)}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-slate-500">Ends</dt>
-                              <dd className="text-slate-900">{formatDate(verification.verificationExpiresAt)}</dd>
-                            </div>
-                            <div>
-                              <dt className="text-slate-500">Time left</dt>
-                              <dd className={expired ? "text-rose-600" : "text-slate-900"}>
-                                {expired
-                                  ? "Expired"
-                                  : daysLeft !== null
-                                    ? `${daysLeft} day${daysLeft === 1 ? "" : "s"}`
-                                    : "--"}
-                              </dd>
-                            </div>
-                          </dl>
-                          {isFreePeriod && !expired && (
-                            <p className="mt-3 text-[11px] font-pmedium text-slate-600">
-                              The badge is free for the first 3 months. Renew for{" "}
-                              {TIER_OPTIONS.map((t) => `${t.label} ($${t.price})`).join(" or ")}{" "}
-                              before it ends to keep it — we&apos;ll remind you a month ahead.
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {reqStatus === "pending" && (
-                        <p className="text-[12px] font-pmedium text-slate-600">
-                          Our team is reviewing your details and documents. Once
-                          approved, your verified badge is activated free for 3 months.
-                        </p>
-                      )}
-
-                      {reqStatus === "rejected" && (
-                        <div className="rounded-xl border border-rose-100 bg-rose-50/60 p-4">
-                          <p className="text-[10px] font-pmedium uppercase tracking-widest text-rose-500 mb-1">
-                            Reason
-                          </p>
-                          <p className="text-[12px] font-pmedium text-rose-700">
-                            {verification.rejectionReason || "No reason was provided."}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => setFormOpen(true)}
-                            className="mt-3 bg-[#2563EB] text-white px-4 py-2 rounded-xl font-pmedium text-[11px] shadow-sm hover:bg-blue-700"
-                          >
-                            Edit &amp; Resubmit
-                          </button>
-                        </div>
-                      )}
-
-                      {reqStatus === "approved" && (
-                        <div className="flex flex-col gap-3 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                          <p className="text-[12px] font-pmedium text-emerald-800">
-                            {verifiedNow
-                              ? isFreePeriod
-                                ? `Your free verified badge is active until ${formatDate(verification.verificationExpiresAt)}. Renew before then to keep it.`
-                                : `Verified until ${formatDate(verification.verificationExpiresAt)}.`
-                              : expired
-                                ? "Your verified badge has expired. Renew to bring it back."
-                                : `Approved. Pay for your ${tierLabel(verification.requestedTier)} plan to get your verified badge. The payment link is also emailed to ${verification.email}.`}
-                          </p>
-                          <button
-                            type="button"
-                            disabled={payMutation.isPending}
-                            onClick={() =>
-                              firstPaymentDue
-                                ? payMutation.mutate(verification?.requestedTier || "1m")
-                                : openPlanModal()
-                            }
-                            className="inline-flex items-center gap-2 bg-[#2563EB] text-white px-4 py-2 rounded-xl font-pmedium text-[11px] shadow-sm hover:bg-blue-700 disabled:opacity-60"
-                          >
-                            {payMutation.isPending && firstPaymentDue ? (
-                              <Loader2 size={13} className="animate-spin" />
-                            ) : null}
-                            {isPaid
-                              ? isFreePeriod
-                                ? "Renew"
-                                : "Renew / Change Plan"
-                              : `Pay Now — ${tierLabel(verification?.requestedTier)}`}
-                          </button>
-                        </div>
-                      )}
-
-                      <div>
-                        <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-500 mb-2">
-                          Submitted Documents
-                        </p>
-                        {Array.isArray(verification.proofDocuments) &&
-                        verification.proofDocuments.length ? (
-                          <div className="flex flex-col gap-1.5">
-                            {verification.proofDocuments.map((doc: any) => (
-                              <a
-                                key={doc.url}
-                                href={doc.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex w-max items-center gap-1.5 text-[12px] font-pmedium text-blue-600 underline"
-                              >
-                                <FileText size={13} /> {doc.label || "Document"}
-                                <ExternalLink size={11} />
-                              </a>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-[12px] font-pmedium text-slate-400">
-                            No documents on file.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {tab === "history" && (
-                <DataTable
-                  compact
-                  loading={isHistoryPending}
-                  columns={historyColumns}
-                  rows={paidHistory}
-                  rowKey={(entry: any) => String(entry._id)}
-                  emptyText="No payments yet."
-                />
-              )}
-            </>
-          )}
+            {tab === "listings" ? (
+              <DataTable
+                key="listings"
+                tableTourId="verify-listings-table"
+                searchTourId="verify-search"
+                columns={listingColumns}
+                rows={visibleListings}
+                rowKey={(item: any) => String(item._id || item.businessId)}
+                searchValue={searchQuery}
+                onSearchChange={setSearchQuery}
+                searchPlaceholder="Search by name, type, city..."
+                emptyIcon={Layers}
+                emptyText={
+                  listings.length
+                    ? "No listings match your search."
+                    : "The badge shows on your active, public listings. Add a listing first."
+                }
+                emptyAction={listings.length ? undefined : { label: "Open Listings", to: "/key-apps/nomad-listings" }}
+                actions={listingActions}
+              />
+            ) : tab === "documents" ? (
+              <DataTable
+                key="documents"
+                tableTourId="verify-documents-table"
+                columns={documentColumns}
+                rows={documents}
+                rowKey={(doc: any) => String(doc.url)}
+                emptyIcon={FileText}
+                emptyText="No documents submitted yet."
+                actions={(doc: any) => openLink(doc.url, "Open document")}
+              />
+            ) : (
+              <DataTable
+                key="history"
+                tableTourId="verify-history-table"
+                loading={isHistoryPending}
+                columns={historyColumns}
+                rows={paidHistory}
+                rowKey={(entry: any) => String(entry._id)}
+                emptyIcon={Receipt}
+                emptyText="No badge payments yet."
+                actions={(entry: any) => {
+                  const invoiceUrl = entry.hostedInvoiceUrl || entry.invoicePdfUrl;
+                  return invoiceUrl ? openLink(invoiceUrl, "Open invoice") : <span className="text-slate-300">--</span>;
+                }}
+              />
+            )}
+          </>
+        )}
       </PageShell>
 
       {formOpen && overview ? (
@@ -700,7 +655,6 @@ const VerifyBusiness = () => {
           onClose={() => setFormOpen(false)}
           onSubmitted={() => {
             setFormOpen(false);
-            setTab("status");
             queryClient.invalidateQueries({ queryKey: ["verify-business-overview"] });
           }}
         />

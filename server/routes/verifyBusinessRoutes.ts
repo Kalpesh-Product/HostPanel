@@ -7,6 +7,8 @@ import {
   getVerifyBusinessSummary,
   submitVerifyBusinessRequest,
   payVerifyBusiness,
+  startVerifyBusinessAutopay,
+  openVerifyBusinessAutopayPortal,
   setVerifyBusinessBadgeVisibility,
   getVerifyBusinessHistory,
 } from "../controllers/verifyBusinessControllers.js";
@@ -17,6 +19,8 @@ router.get("/overview", getVerifyBusinessOverview);
 router.get("/summary", getVerifyBusinessSummary);
 router.post("/request", uploadDocuments.any(), submitVerifyBusinessRequest);
 router.post("/pay", payVerifyBusiness);
+router.post("/autopay", startVerifyBusinessAutopay);
+router.post("/autopay/portal", openVerifyBusinessAutopayPortal);
 router.patch("/badge-visibility", setVerifyBusinessBadgeVisibility);
 router.get("/history", getVerifyBusinessHistory);
 

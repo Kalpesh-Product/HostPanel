@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import MuiModal from "../../../components/MuiModal";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -325,341 +326,325 @@ const VerifyBusinessForm = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 px-4 py-6">
-      <div className="flex max-h-full w-full max-w-3xl flex-col rounded-2xl border border-slate-100 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.22)]">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
-          <div>
-            <p className="text-[14px] font-pmedium text-slate-950">
-              Verify {companyName || "your business"}
-            </p>
-            <p className="mt-0.5 text-[12px] font-pmedium text-slate-500">
-              Our team reviews your details and documents before the verified
-              badge can be purchased.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            title="Close"
-          >
-            <X size={16} />
-          </button>
-        </div>
+    <MuiModal
+      open
+      onClose={onClose}
+      variant="workspace"
+      title={`Verify ${companyName || "your business"}`}
+      subtitle="Our team reviews your details before the badge goes live"
+    >
+      <div ref={formRef}>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field label="Full Name *" error={showError("fullName")}>
+            <input
+              type="text"
+              value={fields.fullName}
+              onChange={(e) => setField("fullName", e.target.value)}
+              onBlur={() => touch("fullName")}
+              className={controlClass("fullName")}
+            />
+          </Field>
 
-        <div ref={formRef} className="flex-1 overflow-y-auto px-6 py-5">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Field label="Full Name *" error={showError("fullName")}>
+          <Field
+            label="Email *"
+            error={showError("email")}
+            hint="We'll send the payment link to this email address."
+          >
+            <input
+              type="email"
+              value={fields.email}
+              onChange={(e) => setField("email", e.target.value)}
+              onBlur={() => touch("email")}
+              className={controlClass("email")}
+            />
+          </Field>
+
+          <Field label="Country *" error={showError("companyCountry")}>
+            <select
+              value={fields.companyCountry}
+              onChange={(e) => handleCountryChange(e.target.value)}
+              onBlur={() => touch("companyCountry")}
+              className={controlClass("companyCountry")}
+            >
+              <option value="">Select country</option>
+              {allCountries.map((c) => (
+                <option key={c.isoCode} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Mobile *" error={showError("mobile")}>
+            <div className="mt-1 flex gap-2">
+              <select
+                value={phoneIso}
+                onChange={(e) => setPhoneIso(e.target.value)}
+                className={`w-[110px] shrink-0 rounded-xl border bg-white px-2 py-2.5 text-[13px] font-pmedium text-[#0F172A] outline-none focus:ring-2 ${
+                  showError("mobile") ? errBorder : okBorder
+                }`}
+              >
+                <option value="">Code</option>
+                {allCountries.map((c) => (
+                  <option key={c.isoCode} value={c.isoCode}>
+                    {c.isoCode} +{callingCode(c.isoCode)}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="tel"
+                inputMode="numeric"
+                value={phoneNumber}
+                onChange={(e) =>
+                  setPhoneNumber(e.target.value.replace(/\D/g, ""))
+                }
+                onBlur={() => touch("mobile")}
+                placeholder="Phone number"
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-[13px] font-pmedium text-[#0F172A] outline-none focus:ring-2 ${
+                  showError("mobile") ? errBorder : okBorder
+                }`}
+              />
+            </div>
+          </Field>
+
+          <Field label="State *" error={showError("companyState")}>
+            {states.length ? (
+              <select
+                value={fields.companyState}
+                onChange={(e) => handleStateChange(e.target.value)}
+                onBlur={() => touch("companyState")}
+                className={controlClass("companyState")}
+              >
+                <option value="">Select state</option>
+                {states.map((s) => (
+                  <option key={s.isoCode} value={s.name}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
               <input
                 type="text"
-                value={fields.fullName}
-                onChange={(e) => setField("fullName", e.target.value)}
-                onBlur={() => touch("fullName")}
-                className={controlClass("fullName")}
+                value={fields.companyState}
+                disabled={!countryIso}
+                placeholder={countryIso ? "State / Region" : "Select a country first"}
+                onChange={(e) => handleStateChange(e.target.value)}
+                onBlur={() => touch("companyState")}
+                className={controlClass("companyState")}
               />
-            </Field>
+            )}
+          </Field>
 
-            <Field
-              label="Email *"
-              error={showError("email")}
-              hint="We'll send the payment link to this email address."
-            >
-              <input
-                type="email"
-                value={fields.email}
-                onChange={(e) => setField("email", e.target.value)}
-                onBlur={() => touch("email")}
-                className={controlClass("email")}
-              />
-            </Field>
-
-            <Field label="Country *" error={showError("companyCountry")}>
+          <Field label="City *" error={showError("companyCity")}>
+            {cityOptions.length ? (
               <select
-                value={fields.companyCountry}
-                onChange={(e) => handleCountryChange(e.target.value)}
-                onBlur={() => touch("companyCountry")}
-                className={controlClass("companyCountry")}
+                value={fields.companyCity}
+                onChange={(e) => setField("companyCity", e.target.value)}
+                onBlur={() => touch("companyCity")}
+                className={controlClass("companyCity")}
               >
-                <option value="">Select country</option>
-                {allCountries.map((c) => (
-                  <option key={c.isoCode} value={c.name}>
+                <option value="">Select city</option>
+                {cityOptions.map((c) => (
+                  <option key={c.name} value={c.name}>
                     {c.name}
                   </option>
                 ))}
               </select>
-            </Field>
-
-            <Field label="Mobile *" error={showError("mobile")}>
-              <div className="mt-1 flex gap-2">
-                <select
-                  value={phoneIso}
-                  onChange={(e) => setPhoneIso(e.target.value)}
-                  className={`w-[110px] shrink-0 rounded-xl border bg-white px-2 py-2.5 text-[13px] font-pmedium text-[#0F172A] outline-none focus:ring-2 ${
-                    showError("mobile") ? errBorder : okBorder
-                  }`}
-                >
-                  <option value="">Code</option>
-                  {allCountries.map((c) => (
-                    <option key={c.isoCode} value={c.isoCode}>
-                      {c.isoCode} +{callingCode(c.isoCode)}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  value={phoneNumber}
-                  onChange={(e) =>
-                    setPhoneNumber(e.target.value.replace(/\D/g, ""))
-                  }
-                  onBlur={() => touch("mobile")}
-                  placeholder="Phone number"
-                  className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-[13px] font-pmedium text-[#0F172A] outline-none focus:ring-2 ${
-                    showError("mobile") ? errBorder : okBorder
-                  }`}
-                />
-              </div>
-            </Field>
-
-            <Field label="State *" error={showError("companyState")}>
-              {states.length ? (
-                <select
-                  value={fields.companyState}
-                  onChange={(e) => handleStateChange(e.target.value)}
-                  onBlur={() => touch("companyState")}
-                  className={controlClass("companyState")}
-                >
-                  <option value="">Select state</option>
-                  {states.map((s) => (
-                    <option key={s.isoCode} value={s.name}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  value={fields.companyState}
-                  disabled={!countryIso}
-                  placeholder={countryIso ? "State / Region" : "Select a country first"}
-                  onChange={(e) => handleStateChange(e.target.value)}
-                  onBlur={() => touch("companyState")}
-                  className={controlClass("companyState")}
-                />
-              )}
-            </Field>
-
-            <Field label="City *" error={showError("companyCity")}>
-              {cityOptions.length ? (
-                <select
-                  value={fields.companyCity}
-                  onChange={(e) => setField("companyCity", e.target.value)}
-                  onBlur={() => touch("companyCity")}
-                  className={controlClass("companyCity")}
-                >
-                  <option value="">Select city</option>
-                  {cityOptions.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  value={fields.companyCity}
-                  disabled={!fields.companyState}
-                  placeholder={fields.companyState ? "City" : "Select a state first"}
-                  onChange={(e) => setField("companyCity", e.target.value)}
-                  onBlur={() => touch("companyCity")}
-                  className={controlClass("companyCity")}
-                />
-              )}
-            </Field>
-
-            <Field label="Your Role *" error={showError("role")}>
-              <select
-                value={fields.role}
-                onChange={(e) => setField("role", e.target.value)}
-                onBlur={() => touch("role")}
-                className={controlClass("role")}
-              >
-                <option value="">Select role</option>
-                {roleOptions.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            <Field
-              label="Registered Company Name *"
-              error={showError("registeredCompanyName")}
-            >
+            ) : (
               <input
                 type="text"
-                value={fields.registeredCompanyName}
-                onChange={(e) => setField("registeredCompanyName", e.target.value)}
-                onBlur={() => touch("registeredCompanyName")}
-                className={controlClass("registeredCompanyName")}
+                value={fields.companyCity}
+                disabled={!fields.companyState}
+                placeholder={fields.companyState ? "City" : "Select a state first"}
+                onChange={(e) => setField("companyCity", e.target.value)}
+                onBlur={() => touch("companyCity")}
+                className={controlClass("companyCity")}
+              />
+            )}
+          </Field>
+
+          <Field label="Your Role *" error={showError("role")}>
+            <select
+              value={fields.role}
+              onChange={(e) => setField("role", e.target.value)}
+              onBlur={() => touch("role")}
+              className={controlClass("role")}
+            >
+              <option value="">Select role</option>
+              {roleOptions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field
+            label="Registered Company Name *"
+            error={showError("registeredCompanyName")}
+          >
+            <input
+              type="text"
+              value={fields.registeredCompanyName}
+              onChange={(e) => setField("registeredCompanyName", e.target.value)}
+              onBlur={() => touch("registeredCompanyName")}
+              className={controlClass("registeredCompanyName")}
+            />
+          </Field>
+
+          <div className="md:col-span-2">
+            <Field label="Website (optional)" error={showError("websiteUrl")}>
+              <input
+                type="text"
+                value={fields.websiteUrl}
+                onChange={(e) => setField("websiteUrl", e.target.value)}
+                onBlur={() => touch("websiteUrl")}
+                placeholder="https://example.com"
+                className={controlClass("websiteUrl")}
               />
             </Field>
-
-            <div className="md:col-span-2">
-              <Field label="Website (optional)" error={showError("websiteUrl")}>
-                <input
-                  type="text"
-                  value={fields.websiteUrl}
-                  onChange={(e) => setField("websiteUrl", e.target.value)}
-                  onBlur={() => touch("websiteUrl")}
-                  placeholder="https://example.com"
-                  className={controlClass("websiteUrl")}
-                />
-              </Field>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <label className={labelClass}>
-              Industry / Type of Vertical (from your listings)
-            </label>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {industry.length ? (
-                industry.map((i) => (
-                  <span
-                    key={i}
-                    className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-pmedium text-slate-600"
-                  >
-                    {i}
-                  </span>
-                ))
-              ) : (
-                <span className="text-[12px] font-pmedium text-slate-400">
-                  None detected
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-5" data-invalid={submitted && errors.docs ? "true" : undefined}>
-            <label className={labelClass}>
-              Proof Documents<span className="text-rose-500"> *</span>
-            </label>
-            <p className="mt-1 text-[11px] font-pmedium text-slate-400">
-              {docs.some((doc) => doc.source === "setup")
-                ? "We've pulled in the business documents you uploaded during setup. "
-                : ""}
-              Add any document that verifies your business — up to {MAX_DOCUMENTS} in total. PDF,
-              Word or image, up to 10MB each.
-            </p>
-            <div className="mt-2 flex flex-col gap-2.5">
-              {docs.map((doc) => (
-                <div
-                  key={doc.key}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/60 px-3.5 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 truncate text-[12px] font-pmedium text-slate-900">
-                      <FileText size={13} className="shrink-0 text-slate-500" />
-                      <span className="truncate">{doc.name}</span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] font-pmedium text-slate-500">
-                      {doc.source === "setup"
-                        ? "From your setup"
-                        : doc.source === "previous"
-                          ? "On file from your last submission"
-                          : "New"}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      title="Preview"
-                      onClick={() =>
-                        window.open(
-                          doc.file ? URL.createObjectURL(doc.file) : doc.url,
-                          "_blank",
-                          "noopener,noreferrer",
-                        )
-                      }
-                      className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                    >
-                      <Eye size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      title="Remove"
-                      onClick={() => removeDoc(doc.key)}
-                      className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-              <input
-                ref={addInputRef}
-                type="file"
-                hidden
-                multiple
-                accept={ALLOWED_EXTENSIONS.map((e) => `.${e}`).join(",")}
-                onChange={(e) => handleAddFiles(e.target.files)}
-              />
-              <button
-                type="button"
-                disabled={docs.length >= MAX_DOCUMENTS}
-                onClick={() => addInputRef.current?.click()}
-                className={`inline-flex w-max items-center gap-1.5 rounded-full border bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-wider text-[#2563EB] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 ${
-                  submitted && errors.docs ? "border-rose-400" : "border-[#2563EB]/30"
-                }`}
-              >
-                <Upload size={12} />
-                {docs.length >= MAX_DOCUMENTS
-                  ? `Maximum ${MAX_DOCUMENTS} documents`
-                  : docs.length
-                    ? "Add another document"
-                    : "Add a document"}
-              </button>
-              {submitted && errors.docs ? (
-                <p className="text-[11px] font-pmedium text-rose-600">{errors.docs}</p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-[12px] font-pmedium text-emerald-800">
-            <BadgeCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" />
-            <p>
-              Your verified badge is <b>free for the first 3 months</b> once our team approves
-              your documents. After that you can renew for 1 month or 1 year.
-            </p>
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-[12px] font-pmedium text-slate-600 transition hover:bg-slate-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={submitMutation.isPending}
-            onClick={handleSubmit}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 text-[12px] font-pmedium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {submitMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {submitMutation.isPending
-              ? "Submitting..."
-              : previous
-                ? "Resubmit for Review"
-                : "Submit for Review"}
-          </button>
+        <div className="mt-4">
+          <label className={labelClass}>
+            Industry / Type of Vertical (from your listings)
+          </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {industry.length ? (
+              industry.map((i) => (
+                <span
+                  key={i}
+                  className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-pmedium text-slate-600"
+                >
+                  {i}
+                </span>
+              ))
+            ) : (
+              <span className="text-[12px] font-pmedium text-slate-400">
+                None detected
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-5" data-invalid={submitted && errors.docs ? "true" : undefined}>
+          <label className={labelClass}>
+            Proof Documents<span className="text-rose-500"> *</span>
+          </label>
+          <p className="mt-1 text-[11px] font-pmedium text-slate-400">
+            {docs.some((doc) => doc.source === "setup")
+              ? "We've pulled in the business documents you uploaded during setup. "
+              : ""}
+            Add any document that verifies your business — up to {MAX_DOCUMENTS} in total. PDF,
+            Word or image, up to 10MB each.
+          </p>
+          <div className="mt-2 flex flex-col gap-2.5">
+            {docs.map((doc) => (
+              <div
+                key={doc.key}
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/60 px-3.5 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 truncate text-[12px] font-pmedium text-slate-900">
+                    <FileText size={13} className="shrink-0 text-slate-500" />
+                    <span className="truncate">{doc.name}</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-pmedium text-slate-500">
+                    {doc.source === "setup"
+                      ? "From your setup"
+                      : doc.source === "previous"
+                        ? "On file from your last submission"
+                        : "New"}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    title="Preview"
+                    onClick={() =>
+                      window.open(
+                        doc.file ? URL.createObjectURL(doc.file) : doc.url,
+                        "_blank",
+                        "noopener,noreferrer",
+                      )
+                    }
+                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                  >
+                    <Eye size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Remove"
+                    onClick={() => removeDoc(doc.key)}
+                    className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              </div>
+            ))}
+            <input
+              ref={addInputRef}
+              type="file"
+              hidden
+              multiple
+              accept={ALLOWED_EXTENSIONS.map((e) => `.${e}`).join(",")}
+              onChange={(e) => handleAddFiles(e.target.files)}
+            />
+            <button
+              type="button"
+              disabled={docs.length >= MAX_DOCUMENTS}
+              onClick={() => addInputRef.current?.click()}
+              className={`inline-flex w-max items-center gap-1.5 rounded-full border bg-white px-3 py-1.5 text-[10px] font-pmedium uppercase tracking-wider text-[#2563EB] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 ${
+                submitted && errors.docs ? "border-rose-400" : "border-[#2563EB]/30"
+              }`}
+            >
+              <Upload size={12} />
+              {docs.length >= MAX_DOCUMENTS
+                ? `Maximum ${MAX_DOCUMENTS} documents`
+                : docs.length
+                  ? "Add another document"
+                  : "Add a document"}
+            </button>
+            {submitted && errors.docs ? (
+              <p className="text-[11px] font-pmedium text-rose-600">{errors.docs}</p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-[12px] font-pmedium text-emerald-800">
+          <BadgeCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" />
+          <p>
+            Your verified badge is <b>free for the first 3 months</b> once our team approves
+            your documents. After that you can turn on auto-pay or pay by hand for 1 month or 1 year.
+          </p>
         </div>
       </div>
-    </div>
+
+      <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-[12px] font-pmedium text-slate-600 transition hover:bg-slate-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={submitMutation.isPending}
+          onClick={handleSubmit}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 text-[12px] font-pmedium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {submitMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {submitMutation.isPending
+            ? "Submitting..."
+            : previous
+              ? "Resubmit for Review"
+              : "Submit for Review"}
+        </button>
+      </div>
+    </MuiModal>
   );
 };
 

@@ -11,6 +11,7 @@ import {
   MODULE_LABEL_BY_ID,
   MODULE_SECTION_BY_ID,
 } from "../config/workspaceModuleCatalog.js";
+import { getPlanExpiryState } from "../utils/planExpiry.js";
 
 const MASTER_PANEL_BASE_URL = String(
   process.env.MASTER_PANEL_BASE_URL || "http://localhost:5007",
@@ -80,17 +81,36 @@ export const getPlanBillingSummary = async (req, res, next) => {
       return res.status(404).json({ message: "Workspace not found for this user." });
     }
 
-    // Modules that would be (or were) lost on a downgrade to Basic — same
-    // "plan default set minus Basic's default set" MasterPanel's
-    // reminder/downgrade cron jobs compute, so the banner and the emails
-    // always agree.
+    // hasUsedTrial/isTrialing drive the Add Modules upgrade modal's "Start
+    // Free Trial" CTA (hide it once used, or once this workspace is already
+    // trialing) — read from the shared hostleadcompanies collection
+    // MasterPanel's start-trial endpoint writes to.
+    const leadCompany = await HostLeadCompany.findOne({ companyId: workspace.companyId }).lean();
+    const { renewPlan, expiryState } = getPlanExpiryState(workspace, leadCompany);
+
+    // Modules that would be (or were) lost on a downgrade to Basic: what a
+    // Custom plan added, the unit's vertical modules and the plan's defaults,
+    // minus Basic's defaults. Uses renewPlan because selectedPlan is already
+    // "basic" once downgraded. Ids without a label are permissions, not modules.
     const planIds = new Set(getDefaultEnabledModuleIdsForPlan(workspace.selectedPlan));
     const basicIds = new Set(getDefaultEnabledModuleIdsForPlan("basic"));
     const modulesLostOnDowngrade: string[] = [];
-    for (const id of planIds) {
-      if (basicIds.has(id)) continue;
-      modulesLostOnDowngrade.push(MODULE_LABEL_BY_ID[id] || id);
+    const lostBySection: Record<string, string[]> = {};
+    for (const id of new Set([
+      ...(renewPlan === "custom" ? workspace.customPlanModuleIds || [] : []),
+      ...(renewPlan ? getVerticalModuleIds(getWorkspaceVerticalKeys(workspace.businessTypes)) : []),
+      ...getDefaultEnabledModuleIdsForPlan(renewPlan || workspace.selectedPlan),
+    ])) {
+      if (basicIds.has(id) || !MODULE_LABEL_BY_ID[id]) continue;
+      modulesLostOnDowngrade.push(MODULE_LABEL_BY_ID[id]);
+      // Same exception as includedModules below.
+      const section =
+        id === "tenant-companies-sales" ? "Sales Department" : MODULE_SECTION_BY_ID[id] || "Other";
+      (lostBySection[section] ||= []).push(MODULE_LABEL_BY_ID[id]);
     }
+    const lostModuleGroups = Object.entries(lostBySection)
+      .map(([section, modules]) => ({ section, modules }))
+      .sort((a, b) => sectionOrderIndex(a.section) - sectionOrderIndex(b.section));
 
     // Paid add-ons belong only to Custom plans. enabledModuleIds (the raw
     // field) can contain ad-hoc operational grants for every tier that
@@ -149,17 +169,17 @@ export const getPlanBillingSummary = async (req, res, next) => {
       })
       .sort((a, b) => sectionOrderIndex(a.section) - sectionOrderIndex(b.section) || a.label.localeCompare(b.label));
 
-    // hasUsedTrial/isTrialing drive the Add Modules upgrade modal's "Start
-    // Free Trial" CTA (hide it once used, or once this workspace is already
-    // trialing) — read from the shared hostleadcompanies collection
-    // MasterPanel's start-trial endpoint writes to.
-    const leadCompany = await HostLeadCompany.findOne({ companyId: workspace.companyId }).lean();
-
     return res.status(200).json({
       data: {
         selectedPlan: workspace.selectedPlan,
         purchasedPlan: workspace.purchasedPlan,
         planStatus: workspace.planStatus,
+        renewPlan,
+        expiryState,
+        // Who the expiry popup is for: people who can act on it.
+        canRenewPlan: ["founder", "owner", "super_admin", "super-admin", "super admin"].includes(
+          String(req.workspaceMembership?.role || "").trim().toLowerCase(),
+        ),
         planStartDate: workspace.planStartDate,
         planExpiryDate: workspace.planExpiryDate,
         planLastPaidAt: workspace.planLastPaidAt,
@@ -167,6 +187,7 @@ export const getPlanBillingSummary = async (req, res, next) => {
         customPlanMonthlyPriceUsd: workspace.customPlanMonthlyPriceUsd,
         companyId: workspace.companyId,
         modulesLostOnDowngrade,
+        lostModuleGroups,
         includedModules,
         isTrialing: Boolean(workspace.isTrialing),
         hasUsedTrial: Boolean(leadCompany?.hasUsedTrial),
@@ -331,6 +352,29 @@ export const createBillingPortalSession = async (req, res, next) => {
     const { data } = await axios.post(
       `${MASTER_PANEL_BASE_URL}/api/hosts/billing-portal`,
       { companyId: workspace.companyId },
+      { headers: masterPanelHeaders() },
+    );
+    return res.status(200).json(data);
+  } catch (error) {
+    if (error?.response) {
+      return res.status(error.response.status || 502).json(error.response.data);
+    }
+    next(error);
+  }
+};
+
+// POST /api/plan-billing/renewal-quote  { extraModuleIds? } — proxies to
+// MasterPanel, which owns pricing: the Custom plan's current modules, the ones
+// that can still be added, and the total for the current pick.
+export const getRenewalQuote = async (req, res, next) => {
+  try {
+    const workspace = await resolveCurrentWorkspace(req);
+    if (!workspace) {
+      return res.status(404).json({ message: "Workspace not found for this user." });
+    }
+    const { data } = await axios.post(
+      `${MASTER_PANEL_BASE_URL}/api/hostpanel/plan/${encodeURIComponent(workspace.companyId)}/renewal-quote`,
+      { extraModuleIds: req.body?.extraModuleIds },
       { headers: masterPanelHeaders() },
     );
     return res.status(200).json(data);

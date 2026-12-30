@@ -135,6 +135,12 @@ const hostCompanySchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Set by master panel staff: blocks every user of this company, tenant
+    // employees included, from the panel.
+    isAccessDisabled: {
+      type: Boolean,
+      default: false,
+    },
     isWebsiteTemplate: {
       type: Boolean,
       default: false,

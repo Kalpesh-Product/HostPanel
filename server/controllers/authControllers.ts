@@ -15,6 +15,7 @@ import {
   resolveAccessibleWorkspaceMemberships,
   resolveActiveWorkspaceMembership,
 } from "../utils/resolveMembership.js";
+import { findAccessBlock, memberDisabledResponse } from "../utils/companyAccess.js";
 import { syncAccountWorkspacePlans } from "../utils/accountPlan.js";
 import { resolveFrontendBaseUrl } from "../utils/frontendUrl.js";
 import { ensureEmployeeProfileForMember } from "../services/core/hr.service.js";
@@ -525,11 +526,7 @@ export const login = async (req, res, next) => {
 
       if (disabledByFounder) {
         const founderEmail = await getFounderEmailForWorkspace(lastMembership?.workspace);
-        return res.status(403).json({
-          code: "ACCOUNT_DISABLED",
-          founderEmail: founderEmail || "",
-          message: "Account access disabled by founder.",
-        });
+        return res.status(403).json(memberDisabledResponse(lastMembership, founderEmail));
       }
 
       // Legacy accounts can have setup flag true with no active workspace.
@@ -555,6 +552,13 @@ export const login = async (req, res, next) => {
 
     if (!isPasswordValid)
       return res.status(400).json({ message: "Invalid password" });
+
+    const accessBlock = await findAccessBlock(
+      user,
+      tenantEmp?.workspaceId || activeMembership?.workspace,
+      Boolean(tenantEmp),
+    );
+    if (accessBlock) return res.status(403).json(accessBlock);
 
     const workspaceMembership = activeMembership;
 
