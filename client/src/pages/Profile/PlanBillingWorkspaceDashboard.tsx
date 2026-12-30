@@ -192,6 +192,9 @@ export default function PlanBillingWorkspaceDashboard() {
 
   const subscriptionStatus = String(summary?.subscriptionStatus || "").toLowerCase();
   const isSubscriptionCancelled = ["canceling", "canceled"].includes(subscriptionStatus);
+  // Expired, but not moved to Basic yet.
+  const isInGrace = summary?.expiryState === "grace";
+  const isOnBasicAfterExpiry = summary?.expiryState === "expired";
   const billingPortalLinked = stats.hasBillingPortal && !isSubscriptionCancelled;
   const downgradeModuleList = Array.isArray(summary?.modulesLostOnDowngrade)
     ? summary.modulesLostOnDowngrade.join(", ")
@@ -303,7 +306,9 @@ export default function PlanBillingWorkspaceDashboard() {
       icon: ShieldCheck,
       label: "Current Plan",
       value: stats.plan,
-      note: stats.isTrialing ? "Free trial in progress" : "Active subscription",
+      note: isInGrace
+        ? stats.isTrialing ? "Free trial ended" : "Plan ended"
+        : stats.isTrialing ? "Free trial in progress" : "Active subscription",
       badge: stats.isTrialing ? "Trial" : "Current",
       progress: 100,
       tone: "blue",
@@ -311,8 +316,10 @@ export default function PlanBillingWorkspaceDashboard() {
     {
       icon: BadgeCheck,
       label: "Plan Status",
-      value: titleCase(stats.status),
-      note: isSubscriptionCancelled
+      value: isInGrace ? "Expired" : titleCase(stats.status),
+      note: isInGrace
+        ? "Renew now to keep access"
+        : isSubscriptionCancelled
         ? "Payment cancelled — renewal off"
         : stats.status === "active"
           ? "Subscription running normally"
@@ -370,14 +377,16 @@ export default function PlanBillingWorkspaceDashboard() {
     },
     {
       icon: AlertCircle,
-      label: "Plan Expires",
+      label: isInGrace ? "Plan Expired" : "Plan Expires",
       value: planId === "basic" ? "--" : formatDate(stats.expiryDate),
-      note: isSubscriptionCancelled
+      note: isInGrace
+        ? "Not renewed yet"
+        : isSubscriptionCancelled
         ? "Will not renew after this date"
         : stats.lostOnDowngrade
           ? `${stats.lostOnDowngrade} modules affected on downgrade`
           : "Next renewal or expiry date",
-      badge: stats.status === "expiring_soon" ? "Soon" : "Renewal",
+      badge: isInGrace ? "Expired" : stats.status === "expiring_soon" ? "Soon" : "Renewal",
       progress: planId === "basic" ? 0 : 100,
       tone: stats.status === "expiring_soon" ? "amber" : "blue",
     },
@@ -436,7 +445,16 @@ export default function PlanBillingWorkspaceDashboard() {
           <MetricCardGrid tourId="plan-billing-stats" columns={4} cards={metricCards} />
         )}
 
-        {!isLoading && isSubscriptionCancelled ? (
+        {!isLoading && isInGrace ? (
+          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-[11px] leading-5 text-rose-800">
+            <AlertCircle size={18} className="mt-0.5 shrink-0 text-rose-600" />
+            <p>
+              Your {stats.plan} expired on <b>{formatDate(stats.expiryDate)}</b>. Renew now
+              to keep all modules and access active. Otherwise your workspace moves to the Basic plan, and your team and tenants can't sign in.
+            </p>
+          </div>
+        ) : null}
+        {!isLoading && isSubscriptionCancelled && !isInGrace && !isOnBasicAfterExpiry ? (
           <div className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-[11px] leading-5 text-amber-800">
             <AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-600" />
             <div>
@@ -444,7 +462,7 @@ export default function PlanBillingWorkspaceDashboard() {
                 Payment cancelled — auto renewal is off.
               </p>
               <p className="mt-1">
-                Your {stats.plan} plan is still active, but it will not renew after expiry on{" "}
+                Your {stats.plan} is still active, but it will not renew after expiry on{" "}
                 <b>{formatDate(stats.expiryDate)}</b>. Your workspace will then move to the Basic plan
                 {downgradeModuleList ? (
                   <>

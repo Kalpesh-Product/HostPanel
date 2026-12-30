@@ -58,9 +58,9 @@ const FreeTrialOfferNotice = ({
     offer?.durationDays && offer.durationDays > 0 ? offer.durationDays : null;
   const offerLabel = days ? `${days} Days Free` : "Free Trial";
 
-  // A staff-granted bonus trial is the more specific offer. Let its dedicated
-  // notice own the plan-message slot instead of stacking two promotions.
-  if (offer?.bonusTrialActive && !isExpiredDowngrade) return null;
+  // Free days from staff are the more specific offer. Their own card takes this
+  // slot, with the upgrade button beside the claim, instead of stacking two.
+  if (offer?.bonusTrialActive) return null;
 
   const handleStartTrial = async () => {
     // Starting a trial opens a Stripe checkout and flips the plan — a write.

@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import Footer from "../../components/Footer";
+import PlanCelebration from "../../components/PlanCelebration";
+import type { ModuleGroup } from "../../components/PlanModuleList";
 import logo from "../../assets/WONO_LOGO_Black_TP.svg";
 
 const MASTER_PANEL_BASE_URL =
@@ -15,6 +17,9 @@ const MAX_WAIT_MS = 90_000;
 type PaymentStatus = {
   status: "confirmed" | "processing" | "unpaid";
   companyName: string;
+  plan: string;
+  fromPlan: string;
+  unlockedModuleGroups?: ModuleGroup[];
   planLabel: string;
   billingCycle: "monthly" | "annual";
   changeType: string;
@@ -138,6 +143,8 @@ export default function PaymentSuccessPage() {
       ]
     : [];
 
+  const goToDashboard = useCallback(() => navigate("/dashboard", { replace: true }), [navigate]);
+
   const iconWrap = "w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-5";
   const headingClass = "text-[24px] md:text-[28px] font-bold text-[#102a56] mb-2";
   const bodyClass = "text-[14px] md:text-[15px] leading-relaxed text-[#4b5e80] max-w-[460px] mx-auto";
@@ -152,8 +159,8 @@ export default function PaymentSuccessPage() {
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-xl rounded-[24px] border border-[#d9e6ff] bg-[linear-gradient(180deg,#ffffff_0%,#f5f9ff_100%)] shadow-[0_16px_50px_rgba(23,73,182,0.14)] px-5 md:px-8 py-9 text-center">
+      <main className="flex-1 flex items-center justify-center px-4 py-6">
+        <div className="w-full max-w-xl rounded-[24px] border border-[#d9e6ff] bg-[linear-gradient(180deg,#ffffff_0%,#f5f9ff_100%)] shadow-[0_16px_50px_rgba(23,73,182,0.14)] px-5 md:px-8 py-7 text-center">
           {view === "confirming" ? (
             <>
               <div className={`${iconWrap} bg-[#e8f1ff]`}>
@@ -172,55 +179,23 @@ export default function PaymentSuccessPage() {
 
           {view === "confirmed" && payment ? (
             <>
-              {/* An existing company's first-ever PAID plan (changeType "initial" with
-                  hasWorkspace true) only happens one way today: a free-Basic company
-                  paying for Professional for the first time — i.e. the self-serve
-                  upgrade flow. A brand-new signup's first payment also reports
-                  "initial" but hasWorkspace is false then (no Workspace exists yet),
-                  so the two never collide. */}
-              {payment.hasWorkspace && payment.changeType === "initial" ? (
-                <>
-                  <div className={`${iconWrap} bg-emerald-50`}>
-                    <CheckCircle2 className="text-emerald-600" size={36} strokeWidth={2.5} />
-                  </div>
-                  <h1 className={headingClass}>
-                    Congratulations — you&apos;re now on {planName(payment.planLabel)}!
-                  </h1>
-                  <p className={bodyClass}>
-                    Your plan has been upgraded from Basic to {payment.planLabel}
-                    {payment.email ? ` and a receipt is on its way to ${payment.email}` : ""}. Every{" "}
-                    {planName(payment.planLabel)} feature is unlocked.
-                  </p>
-
-                  <dl className="mt-6 divide-y divide-[#e4ecf8] rounded-2xl border border-[#e4ecf8] bg-white px-5 text-left text-[13px]">
-                    {rows.map(([label, value]) => (
-                      <div key={label} className="flex justify-between gap-4 py-3">
-                        <dt className="text-[#6b7fa7]">{label}</dt>
-                        <dd className="font-semibold text-[#102a56] text-right">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-
-                  <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-                    {payment.hostedInvoiceUrl ? (
-                      <a
-                        href={payment.hostedInvoiceUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#c8d6f2] bg-white px-5 text-[13px] font-semibold text-[#2d67f0] hover:bg-[#eef3ff]"
-                      >
-                        View invoice <ExternalLink size={14} />
-                      </a>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => navigate("/dashboard", { replace: true })}
-                      className="h-10 rounded-xl bg-[#2d67f0] px-6 text-[13px] font-semibold text-white hover:bg-[#2558d5]"
-                    >
-                      Go to Dashboard
-                    </button>
-                  </div>
-                </>
+              {payment.hasWorkspace ? (
+                <PlanCelebration
+                  fromPlan={payment.fromPlan}
+                  plan={payment.plan}
+                  title={
+                    payment.fromPlan === payment.plan
+                      ? `Your ${payment.planLabel} is renewed!`
+                      : `You're now on ${planName(payment.planLabel)}!`
+                  }
+                  message={`Your payment has been received${
+                    payment.email ? ` and a receipt is on its way to ${payment.email}` : ""
+                  }.`}
+                  groups={payment.unlockedModuleGroups}
+                  details={rows}
+                  invoiceUrl={payment.hostedInvoiceUrl}
+                  onDone={goToDashboard}
+                />
               ) : (
                 <>
                   <div className={`${iconWrap} bg-emerald-50`}>
@@ -243,14 +218,10 @@ export default function PaymentSuccessPage() {
 
                   <div className="mt-6 rounded-2xl bg-[#eef4ff] px-5 py-4 text-left text-[13px] leading-relaxed text-[#35507d]">
                     <p className="font-semibold text-[#102a56] mb-1">What happens next</p>
-                    {payment.hasWorkspace ? (
-                      <p>Your plan is active. You can review it any time under Plan &amp; Billing.</p>
-                    ) : (
-                      <p>
-                        Our team will now send you an invitation email to complete your WONO signup.
-                        Keep an eye on your inbox.
-                      </p>
-                    )}
+                    <p>
+                      Our team will now send you an invitation email to complete your WONO signup.
+                      Keep an eye on your inbox.
+                    </p>
                   </div>
 
                   <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -264,22 +235,12 @@ export default function PaymentSuccessPage() {
                         View invoice <ExternalLink size={14} />
                       </a>
                     ) : null}
-                    {payment.hasWorkspace ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate("/profile/plan-billing", { replace: true })}
-                        className="h-10 rounded-xl bg-[#2d67f0] px-6 text-[13px] font-semibold text-white hover:bg-[#2558d5]"
-                      >
-                        Go to Plan &amp; Billing
-                      </button>
-                    ) : (
-                      <a
-                        href="https://host.wono.co"
-                        className="inline-flex h-10 items-center rounded-xl bg-[#2d67f0] px-6 text-[13px] font-semibold text-white hover:bg-[#2558d5]"
-                      >
-                        Back to WONO
-                      </a>
-                    )}
+                    <a
+                      href="https://host.wono.co"
+                      className="inline-flex h-10 items-center rounded-xl bg-[#2d67f0] px-6 text-[13px] font-semibold text-white hover:bg-[#2558d5]"
+                    >
+                      Back to WONO
+                    </a>
                   </div>
                 </>
               )}

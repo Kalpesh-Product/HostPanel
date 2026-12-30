@@ -153,8 +153,12 @@ const PlanBillingTab = ({
 
   const planId = summary?.selectedPlan || "basic";
   const planLabel = PLAN_LABELS[planId] || planId;
+  // The plan "Renew Now" buys: the current one, or the one that expired.
+  const renewPlanId = summary?.renewPlan || "";
   const planStatus = summary?.planStatus || "none";
   const isTrialing = Boolean(summary?.isTrialing);
+  // Expired, but not moved to Basic yet.
+  const isInGrace = summary?.expiryState === "grace";
   const isSubscriptionCancelled = ["canceling", "canceled"].includes(
     String(summary?.subscriptionStatus || "").toLowerCase(),
   );
@@ -224,7 +228,9 @@ const PlanBillingTab = ({
       icon: ShieldCheck,
       label: "Current Plan",
       value: planLabel,
-      note: isTrialing ? "Free trial in progress" : "Workspace subscription",
+      note: isInGrace
+        ? isTrialing ? "Free trial ended" : "Plan ended"
+        : isTrialing ? "Free trial in progress" : "Workspace subscription",
       badge: isTrialing ? "Trial" : "Current",
       progress: 100,
       tone: "blue",
@@ -233,8 +239,10 @@ const PlanBillingTab = ({
       icon: CreditCard,
       label: "Status",
       // Readable label: "none" -> "None", "expiring_soon" -> "Expiring Soon".
-      value: planStatus.replace(/_/g, " ").replace(/\b\w/g, (letter: string) => letter.toUpperCase()),
-      note: isSubscriptionCancelled ? "Auto renewal is off" : "Current billing state",
+      value: isInGrace ? "Expired" : planStatus.replace(/_/g, " ").replace(/\b\w/g, (letter: string) => letter.toUpperCase()),
+      note: isInGrace
+        ? "Renew now to keep access"
+        : isSubscriptionCancelled ? "Auto renewal is off" : "Current billing state",
       badge: planStatus === "active" ? "Active" : "Review",
       progress: planStatus === "active" ? 100 : planStatus === "none" ? 0 : 50,
       tone: statusMetricTone(planStatus),
@@ -347,7 +355,7 @@ const PlanBillingTab = ({
               {isOpeningBillingPortal ? "Opening..." : "Manage Subscription"}
             </button>
           ) : null}
-          {planId !== "basic" ? (
+          {renewPlanId ? (
             <button
               type="button"
               onClick={() => setIsRenewModalOpen(true)}
@@ -381,7 +389,13 @@ const PlanBillingTab = ({
           )}
         </div>
       )} */}
-      {isTrialing && planStatus !== "expiring_soon" && (
+      {isInGrace && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] text-rose-800">
+          Your {planLabel} expired on <b>{formatDate(summary?.planExpiryDate)}</b>. Renew now to keep
+          all modules and access active. Otherwise your workspace moves to the Basic plan, and your team and tenants can't sign in.
+        </div>
+      )}
+      {isTrialing && !isInGrace && planStatus !== "expiring_soon" && (
         <div
           className={`rounded-2xl border px-4 py-3 text-[12px] ${
             isSubscriptionCancelled
@@ -397,11 +411,11 @@ const PlanBillingTab = ({
               : " Renew now to continue on this plan after the trial ends."}
         </div>
       )}
-      {!isTrialing && isSubscriptionCancelled && (
+      {!isTrialing && isSubscriptionCancelled && !isInGrace && planStatus !== "expired_downgraded" && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] text-amber-800">
           <p className="font-pmedium text-amber-900">Payment cancelled — auto renewal is off.</p>
           <p className="mt-1">
-            Your {planLabel} plan is still active, but it will not renew after expiry on{" "}
+            Your {planLabel} is still active, but it will not renew after expiry on{" "}
             <b>{formatDate(summary?.planExpiryDate)}</b>. Your workspace will then move to the Basic plan
             and lose access to:{" "}
             {(summary?.modulesLostOnDowngrade || []).join(", ") || "the modules included in this plan"}.
@@ -410,8 +424,8 @@ const PlanBillingTab = ({
       )}
       {planStatus === "expired_downgraded" && (
         <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-[12px] text-red-700">
-          Your plan expired and this workspace is now on Basic. Your data is safe. Renew to restore
-          access to: {(summary?.modulesLostOnDowngrade || []).join(", ") || "your previous modules"}.
+          Your plan expired and this workspace is now on Basic, and your team and tenants can't sign in.
+          Your data is safe. Renew to bring back their access and: {(summary?.modulesLostOnDowngrade || []).join(", ") || "your previous modules"}.
         </div>
       )}
 
@@ -565,8 +579,8 @@ const PlanBillingTab = ({
 
       {isRenewModalOpen && (
         <PlanRenewModal
-          planId={planId}
-          planLabel={planLabel}
+          planId={renewPlanId}
+          planLabel={PLAN_LABELS[renewPlanId]}
           companyId={summary?.companyId}
           planExpiryDate={summary?.planExpiryDate}
           onClose={() => setIsRenewModalOpen(false)}

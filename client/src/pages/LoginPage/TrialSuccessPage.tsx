@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import Footer from "../../components/Footer";
+import PlanCelebration from "../../components/PlanCelebration";
+import type { ModuleGroup } from "../../components/PlanModuleList";
 import logo from "../../assets/WONO_LOGO_Black_TP.svg";
 
 const MASTER_PANEL_BASE_URL =
@@ -17,6 +19,7 @@ type TrialStatus = {
   companyName?: string;
   trialEndAt?: string | null;
   hostedInvoiceUrl?: string | null;
+  unlockedModuleGroups?: ModuleGroup[];
 };
 
 type ViewState = "confirming" | "confirmed" | "timed-out" | "not-found";
@@ -97,6 +100,8 @@ export default function TrialSuccessPage() {
     setAttempt((n) => n + 1);
   }, []);
 
+  const goToDashboard = useCallback(() => navigate("/dashboard", { replace: true }), [navigate]);
+
   const iconWrap = "w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-5";
   const headingClass = "text-[24px] md:text-[28px] font-bold text-[#102a56] mb-2";
   const bodyClass = "text-[14px] md:text-[15px] leading-relaxed text-[#4b5e80] max-w-[460px] mx-auto";
@@ -111,8 +116,8 @@ export default function TrialSuccessPage() {
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-xl rounded-[24px] border border-[#d9e6ff] bg-[linear-gradient(180deg,#ffffff_0%,#f5f9ff_100%)] shadow-[0_16px_50px_rgba(23,73,182,0.14)] px-5 md:px-8 py-9 text-center">
+      <main className="flex-1 flex items-center justify-center px-4 py-6">
+        <div className="w-full max-w-xl rounded-[24px] border border-[#d9e6ff] bg-[linear-gradient(180deg,#ffffff_0%,#f5f9ff_100%)] shadow-[0_16px_50px_rgba(23,73,182,0.14)] px-5 md:px-8 py-7 text-center">
           {view === "confirming" ? (
             <>
               <div className={`${iconWrap} bg-[#e8f1ff]`}>
@@ -130,45 +135,20 @@ export default function TrialSuccessPage() {
           ) : null}
 
           {view === "confirmed" && trial ? (
-            <>
-              <div className={`${iconWrap} bg-emerald-50`}>
-                <CheckCircle2 className="text-emerald-600" size={36} strokeWidth={2.5} />
-              </div>
-              <h1 className={headingClass}>Your free trial has started!</h1>
-              <p className={bodyClass}>
-                Every Professional feature is unlocked for{" "}
-                {trial.companyName || "your company"} right now — nothing has been charged.
-              </p>
-
-              <div className="mt-6 rounded-2xl bg-[#eef4ff] px-5 py-4 text-left text-[13px] leading-relaxed text-[#35507d]">
-                <p className="font-semibold text-[#102a56] mb-1">What happens next</p>
-                <p>
-                  Your trial runs until <b className="text-[#102a56]">{formatDate(trial.trialEndAt)}</b>.
-                  The card you entered will be charged automatically on that date unless you cancel
-                  first — you can cancel anytime from Plan &amp; Billing in Profile.
-                </p>
-              </div>
-
-              <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-                {trial.hostedInvoiceUrl ? (
-                  <a
-                    href={trial.hostedInvoiceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#c8d6f2] bg-white px-5 text-[13px] font-semibold text-[#2d67f0] hover:bg-[#eef3ff]"
-                  >
-                    View $0 invoice <ExternalLink size={14} />
-                  </a>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => navigate("/dashboard", { replace: true })}
-                  className="h-10 rounded-xl bg-[#2d67f0] px-6 text-[13px] font-semibold text-white hover:bg-[#2558d5]"
-                >
-                  Go to Dashboard
-                </button>
-              </div>
-            </>
+            <PlanCelebration
+              fromPlan="basic"
+              plan="professional"
+              title="Your free trial has started!"
+              message={`Every Professional feature is unlocked for ${
+                trial.companyName || "your company"
+              } until ${formatDate(
+                trial.trialEndAt,
+              )}. Nothing has been charged. Your card will be charged automatically on that date unless you cancel first in Plan & Billing.`}
+              groups={trial.unlockedModuleGroups}
+              invoiceUrl={trial.hostedInvoiceUrl}
+              invoiceLabel="View $0 invoice"
+              onDone={goToDashboard}
+            />
           ) : null}
 
           {view === "timed-out" ? (

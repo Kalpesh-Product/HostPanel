@@ -241,6 +241,9 @@ export default function usePageTour() {
   );
   const currentTour = useMemo(
     () => {
+      // The pages Stripe returns to only confirm a payment; nothing to guide.
+      if (/\/payment-result\/?$/.test(location.pathname)) return null;
+
       // Tenant portal users get the tenant registry — their pages are not
       // plan-gated like host workspaces.
       if (user?.tenantRole) return getTenantPageTour(location.pathname);

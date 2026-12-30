@@ -3,6 +3,7 @@ import { Router } from "express";
 import {
   getPlanBillingSummary,
   getPlanBillingInvoices,
+  getRenewalQuote,
   getProfessionalPlanPrice,
   startTrial,
   startTrialCheckout,
@@ -14,6 +15,7 @@ const router = Router();
 
 router.get("/summary", getPlanBillingSummary);
 router.get("/invoices", getPlanBillingInvoices);
+router.post("/renewal-quote", getRenewalQuote);
 router.get("/professional-price", getProfessionalPlanPrice);
 router.post("/start-trial", startTrial);
 router.post("/start-trial-checkout", startTrialCheckout);

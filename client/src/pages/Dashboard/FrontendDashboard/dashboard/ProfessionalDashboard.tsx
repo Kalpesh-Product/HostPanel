@@ -919,9 +919,9 @@ const ProfessionalDashboard = ({
         </a>
       )} */}
 
+      <BonusTrialOfferNotice />
       <WonoListingsCard />
       <VerifiedBadgeNotice />
-      <BonusTrialOfferNotice />
 
       <section
         data-tour="professional-overview"

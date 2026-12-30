@@ -10,6 +10,7 @@ import {
   resolveAccessibleWorkspaceMemberships,
   resolveActiveWorkspaceMembership,
 } from "../utils/resolveMembership.js";
+import { findAccessBlock, memberDisabledResponse } from "../utils/companyAccess.js";
 
 const buildAuthUserPayload = (
   user: any,
@@ -209,11 +210,7 @@ const refreshTokenController = async (req, res, next) => {
           sameSite: "None",
           secure: true,
         });
-        return res.status(403).json({
-          code: "ACCOUNT_DISABLED",
-          founderEmail: founderEmail || "",
-          message: "Account access disabled by founder.",
-        });
+        return res.status(403).json(memberDisabledResponse(lastMembership, founderEmail));
       }
       hasCompletedWorkspaceSetupForSession = false;
     }
@@ -229,6 +226,20 @@ const refreshTokenController = async (req, res, next) => {
       getAccessibleWorkspaces(user._id),
       findActiveTenantEmployeeForUser(user),
     ]);
+
+    const accessBlock = await findAccessBlock(
+      user,
+      tenantEmp?.workspaceId || activeMembership?.workspace,
+      Boolean(tenantEmp),
+    );
+    if (accessBlock) {
+      res.clearCookie("clientCookie", {
+        httpOnly: true,
+        sameSite: "None",
+        secure: true,
+      });
+      return res.status(403).json(accessBlock);
+    }
 
     // Check if user is a tenant employee
     let tenantRole = null;

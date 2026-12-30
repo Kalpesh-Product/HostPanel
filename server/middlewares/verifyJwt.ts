@@ -6,6 +6,7 @@ import Workspace from "../models/Workspace.js";
 import TenantEmployee from "../models/TenantEmployee.js";
 import { TenantCompany } from "../models/TenantCompany.js";
 import { resolveActiveWorkspaceMembership } from "../utils/resolveMembership.js";
+import { findAccessBlock, memberDisabledResponse } from "../utils/companyAccess.js";
 
 const getFounderEmailForWorkspace = async (workspaceId: any) => {
   if (!workspaceId) return "";
@@ -58,6 +59,14 @@ const verifyJwt = (req, res, next) => {
         });
       }
 
+      // Staff "View As" sessions stay open so support can still look into a
+      // disabled company.
+      const continueIfCompanyEnabled = async (workspaceId = null, isTenant = false) => {
+        const block = req.isImpersonated ? null : await findAccessBlock(user, workspaceId, isTenant);
+        if (block) return res.status(403).json(block);
+        return next();
+      };
+
       // For tenant users, resolve workspace from TenantEmployee → TenantCompany regardless of hasCompletedWorkspaceSetup
       if (user?.email) {
         const tenantEmp = await TenantEmployee.findOne({ email: user.email, status: "Active" })
@@ -77,14 +86,14 @@ const verifyJwt = (req, res, next) => {
               isPrimary: false,
             };
             req.user = userId;
-            return next();
+            return await continueIfCompanyEnabled(company.workspaceId, true);
           }
         }
       }
 
       if (!user.hasCompletedWorkspaceSetup) {
         req.user = userId;
-        return next();
+        return await continueIfCompanyEnabled();
       }
 
       const activeMembership = await resolveActiveWorkspaceMembership(user);
@@ -101,16 +110,12 @@ const verifyJwt = (req, res, next) => {
             String(lastMembership.status || "").toLowerCase() === "disabled");
 
         if (disabledByFounder) {
-          return res.status(403).json({
-            code: "ACCOUNT_DISABLED",
-            founderEmail: founderEmail || "",
-            message: "Account access disabled by founder.",
-          });
+          return res.status(403).json(memberDisabledResponse(lastMembership, founderEmail));
         }
 
         req.user = userId;
         req.userNeedsWorkspaceSetup = true;
-        return next();
+        return await continueIfCompanyEnabled();
       }
 
       req.workspaceMembership = {
@@ -128,7 +133,7 @@ const verifyJwt = (req, res, next) => {
           : [],
       };
       req.user = userId;
-      next();
+      return await continueIfCompanyEnabled(activeMembership.workspace);
     } catch (error) {
       return next(error);
     }

@@ -1883,6 +1883,30 @@ export const toggleOrganizationMemberStatus = async (req, res, next) => {
         ? false
         : !member.isActive;
 
+    // Basic covers the founder plus one Super Admin. After a plan expired the
+    // rest of the team is still listed here, so it can't be switched back on.
+    if (nextIsActive && !member.isActive && isBasicPlan(workspace)) {
+      if (toId(workspace.owner) !== toId(req.user)) {
+        return res.status(403).json({ message: "Only the founder can enable users on the Basic plan." });
+      }
+      if (getRoleBand(member.role) !== "super_admin") {
+        return res.status(400).json({
+          message: "The Basic plan allows only the founder and one Super Admin. Renew your plan to enable other users.",
+        });
+      }
+      const otherActiveUsers = await countActiveAccountUsers(workspace.owner, {
+        excludeMembershipId: member._id,
+      });
+      const alreadyActiveElsewhere = await isAccountUserAlreadyActive(workspace.owner, member.user, {
+        excludeMembershipId: member._id,
+      });
+      if (!alreadyActiveElsewhere && otherActiveUsers >= 2) {
+        return res.status(400).json({
+          message: "The Basic plan allows only one Super Admin. Disable the active one first.",
+        });
+      }
+    }
+
     if (nextIsActive && !member.isActive && isProfessionalPlan(workspace)) {
       // Re-enabling doesn't consume a slot if this person is already active in
       // another unit in the account — only block it if they'd be a genuinely
@@ -1959,6 +1983,7 @@ export const toggleOrganizationMemberStatus = async (req, res, next) => {
 
     member.isActive = nextIsActive;
     member.status = member.isActive ? "joined" : "disabled";
+    member.disabledByPlanExpiry = false;
 
     if (member.isActive && (!Array.isArray(member.grantedModules) || member.grantedModules.length === 0)) {
       const linkedProfile = await EmployeeProfile.findOne({
@@ -2078,19 +2103,12 @@ export const inviteOrganizationMember = async (req, res, next) => {
         });
       }
 
-      const activeMembers = await WorkspaceMember.find({
+      const hasAdditionalUser = await WorkspaceMember.exists({
         workspace: workspace._id,
+        user: { $ne: workspace.owner },
         isActive: true,
-      })
-        .select("role")
-        .lean()
-        .exec();
-
-      const activeSuperAdmins = activeMembers.filter(
-        (member) => getRoleBand(member?.role || "") === "super_admin",
-      ).length;
-
-      if (activeSuperAdmins >= 1) {
+      });
+      if (hasAdditionalUser) {
         return res.status(400).json({
           message: "Basic plan limit reached. Only one additional user can be added.",
         });

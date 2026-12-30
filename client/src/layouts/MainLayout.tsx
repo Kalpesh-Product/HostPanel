@@ -19,6 +19,8 @@ import { queryClient } from "../main";
 import usePageTour from "../tours/usePageTour";
 import PageGuideButton from "../tours/PageGuideButton";
 import PlanExpiryBanner from "../components/PlanExpiryBanner";
+import PlanExpiredPopup from "../components/PlanExpiredPopup";
+import PlanCelebrationPopup from "../components/PlanCelebrationPopup";
 import { getPlanExpiryReminderThreshold } from "../utils/plan-expiry-reminder";
 import { RotateCw, Smartphone } from "lucide-react";
 
@@ -256,6 +258,8 @@ const MainLayoutContent = () => {
         </div>
       </div>
       <AiChat />
+      <PlanExpiredPopup summary={planSummary} />
+      <PlanCelebrationPopup />
 
       {/* {showFooter && (
         <footer
