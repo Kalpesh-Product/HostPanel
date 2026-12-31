@@ -21,6 +21,7 @@ import OrchardTemplate from "./orchard/OrchardTemplate";
 import RealtyTemplate from "./realty/RealtyTemplate";
 import RealstoTemplate from "./realsto/RealstoTemplate";
 import FlexTemplate from "./flex/FlexTemplate";
+import SantaiTemplate from "./santai/SantaiTemplate";
 import DestinflowTemplate from "./destinflow/DestinflowTemplate";
 import TastycTemplate from "./tastyc/TastycTemplate";
 import GrandBarTemplate from "./grandbar/GrandBarTemplate";
@@ -371,6 +372,21 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
       fg: "#111111",
       accent: "#dd7659",
       font: "'Newsreader', serif",
+    },
+    recommendedFor: ["meeting"],
+    supportsBooking: true,
+  },
+  santai: {
+    id: "santai",
+    name: "Santai",
+    description:
+      "Calm black and white style: very round photos sliding past a large centred name, soft gradient cards, a room picker and booking steps that fly off a pile as you scroll. Inspired by Santai Space, works for any service.",
+    component: SantaiTemplate,
+    swatch: {
+      bg: "#ffffff",
+      fg: "#0d0d0d",
+      accent: "#eccbbb",
+      font: "'Inter Tight', sans-serif",
     },
     recommendedFor: ["meeting"],
     supportsBooking: true,

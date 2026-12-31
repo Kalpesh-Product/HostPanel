@@ -40,6 +40,7 @@ const TEMPLATE_KIND: Record<string, ServiceKind> = {
   realty: "hostel",
   realsto: "hostel",
   flex: "meeting",
+  santai: "meeting",
   haven: "coLiving",
   camelia: "coLiving",
   tulum: "coLiving",
@@ -2122,6 +2123,70 @@ const FLEX_DEMO_BUSINESS: DemoBusiness = (() => {
   };
 })();
 
+const SANTAI_PHOTOS = {
+  hero: ["photo-1765371513492-264506c3ad09", "photo-1797611881478-a9173959a021", "photo-1764810815228-b7f9432eec5c"],
+  house: ["photo-1797611586520-64c55b3dd1c9", "photo-1766330977451-de1b64b5e641", "photo-1512972972907-6d71529c5e92", "photo-1769738468486-3de85d2dc6b2", "photo-1685602730160-433a00abe668", "photo-1553487164-47dd19cf0a72", "photo-1770816307670-5c33373d8cfc", "photo-1644554331498-727654d97793", "photo-1797608750137-8f5d6cb5d5f9"],
+  about: ["photo-1797605772651-278668c7aca8", "photo-1766330977451-de1b64b5e641", "photo-1584993809420-a2e3f7948e07"],
+  pod: ["photo-1797611881478-a9173959a021", "photo-1797611881486-d0018c897d56", "photo-1797612457155-5e97c1d75726"],
+  corner: ["photo-1765371514288-56aea621fbb1", "photo-1765371513492-264506c3ad09", "photo-1765371514743-45bd8e6c0a28"],
+  lounge: ["photo-1786259533762-e3f3bdcfe45d", "photo-1758990274400-2db2c6260cb1", "photo-1759691554837-be93ac47760b"],
+  timber: ["photo-1764810815228-b7f9432eec5c", "photo-1766802981801-4b4a9a1d8f1c", "photo-1765371512992-843e6a92d7e6"],
+  green: ["photo-1638786246810-39870f0e77d9", "photo-1462826303086-329426d1aef5"],
+  skyline: ["photo-1431540015161-0bf868a2d407", "photo-1745920770891-b46fc1799646"],
+  workshop: ["photo-1772751541531-e084e8f56630", "photo-1553487164-47dd19cf0a72", "photo-1685602805987-043a1d78f28c"],
+};
+
+const SANTAI_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.meeting;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per hour",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Mellow Rooms",
+    title: "Mellow Rooms",
+    subTitle: "Quiet meeting rooms by the hour",
+    heroImages: SANTAI_PHOTOS.hero.map((id) => photo(id, 1300)),
+    gallery: SANTAI_PHOTOS.house.map((id) => photo(id, 1300)),
+    aboutImages: SANTAI_PHOTOS.about.map((id) => photo(id, 1700)),
+    address: "7 Rest House Crescent, Bengaluru 560001",
+    aboutTitle: "Meetings, without the rush",
+    about: [
+      "We opened Mellow Rooms because most meetings happen in places nobody would choose to sit in. Ours have daylight, soft floors, good chairs and doors that close properly. Come for an hour or stay until dinner.",
+      "There are seven rooms on two floors, from a pod for two to a workshop for thirty. Each one is set before you arrive, and there is always someone downstairs if you need a hand.",
+    ],
+    aboutPageStory:
+      "The building was a furniture workshop until 2016. We kept the timber, planted a tree in the middle of the ground floor and built the first three rooms around it.",
+    aboutPageMission: "To give every conversation a calm place to happen, for a price you can see before you ask.",
+    aboutPageValues: "Set the room early. Keep the noise out. Say yes to small requests.",
+    aboutPageTeamHeading: "The people downstairs",
+    founders: base.founders.map((founder) => ({ ...founder, highlights: "Ten years designing workplaces\nOpened Mellow Rooms in 2017" })),
+    page: {
+      ...base.page,
+      heroHeading: "Seven quiet rooms",
+      heroSubHeading: "Pick a size, look at the photos and send a request. We confirm the same working day.",
+      heroImage: "",
+      cardImage: photo(SANTAI_PHOTOS.timber[0], 1200),
+      inclusions: ["high-speed-internet", "tea-coffee", "receptionist", "it-support", "air-condition", "housekeeping", "car-bike-bus", "secure"],
+    },
+    extra: {
+      ...base.extra,
+      meetingRooms: [
+        room(SANTAI_PHOTOS.pod, { title: "The Pod", price: "₹450", capacity: 2, badge: "Popular", description: "A soundproof glass pod with two seats, made for interviews and long calls.", features: ["Wi-Fi", "Soundproof", "Power at the seat"] }),
+        room(SANTAI_PHOTOS.corner, { title: "The Corner Table", price: "₹700", capacity: 4, description: "A round table, fresh flowers and a sliding timber door between you and everyone else.", features: ["Wi-Fi", "Tea & coffee", "Screen"] }),
+        room(SANTAI_PHOTOS.lounge, { title: "The Lounge", price: "₹850", capacity: 6, description: "Armchairs instead of a table, for the talks that go better without one.", features: ["Wi-Fi", "Tea & coffee", "Natural light"] }),
+        room(SANTAI_PHOTOS.timber, { title: "The Timber Room", price: "₹1,200", capacity: 8, badge: "New", description: "Warm wood on every wall, a long oval table and a screen that connects first time.", features: ["Wi-Fi", "Video conferencing", "Tea & coffee"] }),
+        room(SANTAI_PHOTOS.green, { title: "The Green Room", price: "₹1,350", capacity: 10, description: "A farmhouse table behind frosted glass, with botanical prints for company.", features: ["Wi-Fi", "Whiteboard", "Catering on request"] }),
+        room(SANTAI_PHOTOS.skyline, { title: "The Skyline Room", price: "₹2,400", capacity: 16, description: "Windows on three sides and a table for sixteen. Best booked for the late afternoon.", features: ["Wi-Fi", "Video conferencing", "Catering on request"] }),
+        room(SANTAI_PHOTOS.workshop, { title: "The Workshop", price: "₹3,200", capacity: 30, description: "An open, pale room with stools and benches you can move wherever you like.", features: ["Wi-Fi", "Projector", "Movable seating"] }),
+      ],
+    },
+  };
+})();
+
 const AROMATICA_PHOTOS = {
   hero: [
     "photo-1528605248644-14dd04022da1",
@@ -2602,6 +2667,7 @@ const demoBusinessFor = (
   if (themeVariant === "brixspace" && kind === "meeting")
     return BRIXSPACE_DEMO_BUSINESS;
   if (themeVariant === "flex" && kind === "meeting") return FLEX_DEMO_BUSINESS;
+  if (themeVariant === "santai" && kind === "meeting") return SANTAI_DEMO_BUSINESS;
   if (themeVariant === "worpace" && kind === "workspace")
     return WORPACE_DEMO_BUSINESS;
   if (themeVariant === "qerja" && kind === "workspace")
