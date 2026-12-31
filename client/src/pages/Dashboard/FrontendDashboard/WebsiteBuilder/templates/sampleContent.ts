@@ -37,6 +37,7 @@ export const SAMPLE_TEMPLATE_IDS = [
   "destinflow",
   "realty",
   "realsto",
+  "flex",
   "tulum",
   "tinyhome",
   "cabin",

@@ -39,6 +39,7 @@ const TEMPLATE_KIND: Record<string, ServiceKind> = {
   destinflow: "hostel",
   realty: "hostel",
   realsto: "hostel",
+  flex: "meeting",
   haven: "coLiving",
   camelia: "coLiving",
   tulum: "coLiving",
@@ -2057,6 +2058,70 @@ const REALSTO_DEMO_BUSINESS: DemoBusiness = (() => {
   };
 })();
 
+const FLEX_PHOTOS = {
+  hero: ["photo-1790213317822-af247272f213", "photo-1774803685883-6767138dd892", "photo-1798620550188-13baad2c3d02"],
+  house: ["photo-1657978837873-5a6938c382ec", "photo-1771154136777-44bc715a3bba", "photo-1631249073981-35567d93a0d1", "photo-1766802981831-8baf453bb1ee", "photo-1797611881474-7612662602eb", "photo-1714974528693-f77f6fcc56af", "photo-1798620550188-13baad2c3d02", "photo-1758691737543-09a1b2b715fa", "photo-1754847567948-6edcc3e03544", "photo-1686100510540-4c29a46de6e9", "photo-1594125675297-a8dee22b0350", "photo-1765371512971-9d4da531d004"],
+  about: ["photo-1771154136777-44bc715a3bba", "photo-1611095790444-1dfa35e37b52", "photo-1622675363311-3e1904dc1885"],
+  nook: ["photo-1594125675297-a8dee22b0350", "photo-1798665241341-79c59826dd55", "photo-1754847567948-6edcc3e03544"],
+  terrace: ["photo-1560264401-b76ed96f3134", "photo-1797611881474-7612662602eb", "photo-1631249073981-35567d93a0d1"],
+  studio: ["photo-1709000724284-c38463263d59", "photo-1700241956197-0b13f96fd69e", "photo-1631249073981-35567d93a0d1"],
+  orchard: ["photo-1687945727613-a4d06cc41024", "photo-1622675363311-3e1904dc1885", "photo-1754847567948-6edcc3e03544"],
+  walnut: ["photo-1794415287131-2b8bbb5e06b5", "photo-1794415286919-b9178fea600f", "photo-1568992688065-536aad8a12f6"],
+  panelled: ["photo-1649211612005-6f7728fecbd0", "photo-1774803685883-6767138dd892", "photo-1798620550188-13baad2c3d02"],
+  hall: ["photo-1686100511314-7d4a52987f2f", "photo-1798273830140-6e9679388d39", "photo-1632835221568-8f6e715f7c54"],
+};
+
+const FLEX_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.meeting;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per hour",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Alder & Row",
+    title: "Great meetings start with the right room",
+    subTitle: "Seven characterful rooms in a restored townhouse. Take one for an hour, or keep it for the day.",
+    heroImages: FLEX_PHOTOS.hero.map((id) => photo(id, 2000)),
+    gallery: FLEX_PHOTOS.house.map((id) => photo(id, 1300)),
+    aboutImages: FLEX_PHOTOS.about.map((id) => photo(id, 1500)),
+    address: "14 Lavelle Road, Bengaluru 560001",
+    aboutTitle: "A townhouse made for good meetings",
+    about: [
+      "Alder & Row is a set of meeting rooms in an old townhouse near the park. Every room has its own colour, its own furniture and a proper door, so you can choose the one that suits the conversation you need to have.",
+      "Book for an hour or take the whole day. We set the table, test the screen and put the kettle on before you arrive, then leave you to it.",
+    ],
+    aboutPageStory:
+      "The house was a printing office for sixty years. We kept the timber floors and the tall windows, put in quiet air conditioning and good chairs, and opened the first three rooms in 2018.",
+    aboutPageMission: "To give people a calm, well-kept place to meet, at a price that is easy to understand.",
+    aboutPageValues: "Start on time. Keep the coffee hot. Fix small problems before anyone notices them.",
+    aboutPageTeamHeading: "The people who look after the house",
+    founders: base.founders.map((founder) => ({ ...founder, highlights: "12 years in consulting\nOpened Alder & Row in 2018" })),
+    page: {
+      ...base.page,
+      heroHeading: "Meeting rooms at Alder & Row",
+      heroSubHeading: "Tell us how many people are coming and when. We'll show the rooms that fit and confirm your booking the same day.",
+      heroImage: "",
+      cardImage: photo(FLEX_PHOTOS.orchard[0], 1200),
+      inclusions: ["high-speed-internet", "tea-coffee", "receptionist", "it-support", "air-condition", "housekeeping", "car-bike-bus", "secure", "cafeteria", "events"],
+    },
+    extra: {
+      ...base.extra,
+      meetingRooms: [
+        room(FLEX_PHOTOS.nook, { title: "The Printer's Nook", price: "₹550", capacity: 2, description: "A quiet corner room with two good chairs and a small table. People book it for interviews, coaching and the calls they would rather not take at a desk.", features: ["Wi-Fi", "Tea & coffee", "Natural light"] }),
+        room(FLEX_PHOTOS.terrace, { title: "The Terrace Room", price: "₹750", capacity: 4, badge: "Popular", description: "Four chairs around a round table, with tall windows on two sides. It gets the best of the morning light.", features: ["Wi-Fi", "Tea & coffee", "Natural light", "Whiteboard"] }),
+        room(FLEX_PHOTOS.studio, { title: "The Ochre Studio", price: "₹1,100", capacity: 8, description: "A warm, relaxed room for team days. The table seats eight and there is a whole wall to write on.", features: ["Wi-Fi", "Tea & coffee", "Whiteboard", "Projector"] }),
+        room(FLEX_PHOTOS.orchard, { title: "The Orchard Room", price: "₹1,300", capacity: 10, badge: "New", description: "A long table beside a bright yellow wall, with room to walk about. A cheerful place to plan the next three months.", features: ["Wi-Fi", "Tea & coffee", "Video conferencing", "Whiteboard"] }),
+        room(FLEX_PHOTOS.walnut, { title: "The Walnut Boardroom", price: "₹1,900", capacity: 14, description: "Our classic boardroom, with a walnut table, a camera that follows the speaker and lunch served in the room if you would like it.", features: ["Wi-Fi", "Tea & coffee", "Video conferencing", "Catering on request"] }),
+        room(FLEX_PHOTOS.panelled, { title: "The Panelled Room", price: "₹2,600", capacity: 20, description: "Dark panelling, a chandelier and a table for twenty. Used for annual meetings, tastings and the occasional very good dinner.", features: ["Wi-Fi", "Tea & coffee", "Projector", "Catering on request"] }),
+        room(FLEX_PHOTOS.hall, { title: "The Long Hall", price: "₹3,800", capacity: 40, description: "The full width of the house, with movable seating for talks, training and launches.", features: ["Wi-Fi", "Tea & coffee", "Projector", "Sound system", "Catering on request"] }),
+      ],
+    },
+  };
+})();
+
 const AROMATICA_PHOTOS = {
   hero: [
     "photo-1528605248644-14dd04022da1",
@@ -2536,6 +2601,7 @@ const demoBusinessFor = (
     return WORKHUB_DEMO_BUSINESS;
   if (themeVariant === "brixspace" && kind === "meeting")
     return BRIXSPACE_DEMO_BUSINESS;
+  if (themeVariant === "flex" && kind === "meeting") return FLEX_DEMO_BUSINESS;
   if (themeVariant === "worpace" && kind === "workspace")
     return WORPACE_DEMO_BUSINESS;
   if (themeVariant === "qerja" && kind === "workspace")

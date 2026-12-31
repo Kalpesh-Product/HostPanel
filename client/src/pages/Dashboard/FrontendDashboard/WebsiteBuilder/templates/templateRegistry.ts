@@ -20,6 +20,7 @@ import CaliHostelTemplate from "./caliHostel/CaliHostelTemplate";
 import OrchardTemplate from "./orchard/OrchardTemplate";
 import RealtyTemplate from "./realty/RealtyTemplate";
 import RealstoTemplate from "./realsto/RealstoTemplate";
+import FlexTemplate from "./flex/FlexTemplate";
 import DestinflowTemplate from "./destinflow/DestinflowTemplate";
 import TastycTemplate from "./tastyc/TastycTemplate";
 import GrandBarTemplate from "./grandbar/GrandBarTemplate";
@@ -357,6 +358,21 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
       font: "'Urbanist', sans-serif",
     },
     recommendedFor: ["hostel"],
+    supportsBooking: true,
+  },
+  flex: {
+    id: "flex",
+    name: "Flex",
+    description:
+      "Elegant meeting room style: a light serif over a dark photo, clay bands, a mustard quote panel and a room search that fills in the booking form. Inspired by Flex by Grosvenor, works for any service.",
+    component: FlexTemplate,
+    swatch: {
+      bg: "#ffffff",
+      fg: "#111111",
+      accent: "#dd7659",
+      font: "'Newsreader', serif",
+    },
+    recommendedFor: ["meeting"],
     supportsBooking: true,
   },
   haven: {

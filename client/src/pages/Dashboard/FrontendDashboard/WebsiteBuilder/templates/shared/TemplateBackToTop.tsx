@@ -36,6 +36,7 @@ const BACK_TO_TOP_SPECS: Record<string, BackToTopSpec> = {
   orchard: { bg: "#fafaf9", fg: "#353b41", border: "#9aa88f", radius: "50%", shadow: "0 16px 34px rgba(53,59,65,.16)", font: "'Outfit', sans-serif" },
   realty: { bg: "#2c2c2c", fg: "#ffffff", border: "#ffffff", radius: "50%", shadow: "0 16px 34px rgba(44,44,44,.24)", font: "'Plus Jakarta Sans', sans-serif" },
   realsto: { bg: "#1a2767", fg: "#ffffff", border: "#ffffff", radius: "50%", shadow: "0 16px 34px rgba(26,39,103,.24)", font: "'Urbanist', sans-serif" },
+  flex: { bg: "#111111", fg: "#ffffff", border: "#ffffff", radius: "50%", shadow: "0 16px 34px rgba(17,17,17,.24)", font: "'Libre Franklin', sans-serif" },
   destinflow: { bg: "#151819", fg: "#ffffff", border: "#3ba7da", radius: "0", shadow: "0 16px 34px rgba(21,24,25,.28)", font: "'Alegreya Sans', sans-serif" },
 };
 
