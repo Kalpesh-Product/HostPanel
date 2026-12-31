@@ -40,6 +40,7 @@ import DepartmentBudgetPanel from "@/pages/Dashboard/FrontendDashboard/dashboard
 import { TeamLiveStatusCard } from "@/pages/Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
 import { DepartmentVisitorsCard } from "@/pages/Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { getITOverview, getITRepairLogs } from "@/services/it";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 /* ───────────────────────────── Types ───────────────────────────── */
 
@@ -182,7 +183,7 @@ export function ITDashboardWidgets() {
           repairLogs: Array.isArray(repairLogsData) ? (repairLogsData as RepairLogRecord[]) : [],
         });
 
-        const failures = [overviewResponse, repairLogsResponse].filter((result) => result.status === "rejected");
+        const failures = [overviewResponse, repairLogsResponse].filter(isLoadFailure);
         setError(failures.length > 0 ? ((failures[0] as PromiseRejectedResult).reason?.message || "Some IT data could not be loaded.") : "");
       } catch (loadError) {
         if (!isMounted) {

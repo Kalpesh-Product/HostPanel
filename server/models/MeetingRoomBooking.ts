@@ -93,6 +93,12 @@ export interface IMeetingRoomBooking extends Document {
     emergencyContactName?: string;
     emergencyContactPhone?: string;
 
+    invoiceNumber?: string;
+    invoiceStatus?: "Pending" | "Generated" | "Sent";
+    invoiceGeneratedAt?: Date | null;
+    invoiceSentAt?: Date | null;
+    invoiceSentToEmail?: string;
+
     // For recurring bookings (future extension)
     isRecurring?: boolean;
     recurrenceRule?: string; // e.g., "FREQ=WEEKLY;INTERVAL=1"
@@ -228,6 +234,12 @@ const meetingRoomBookingSchema = new Schema<IMeetingRoomBooking>(
         paymentRequiresProof: { type: Boolean, default: false },
         transactionId: String,
         paymentProofUrl: String,
+
+        invoiceNumber: { type: String, trim: true, default: "" },
+        invoiceStatus: { type: String, enum: ["Pending", "Generated", "Sent"], default: "Pending" },
+        invoiceGeneratedAt: { type: Date, default: null },
+        invoiceSentAt: { type: Date, default: null },
+        invoiceSentToEmail: { type: String, trim: true, default: "" },
 
         status: {
             type: String,

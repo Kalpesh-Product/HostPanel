@@ -1342,6 +1342,10 @@ const CreateWebsite = () => {
   // Last draft that failed to save, so the same content is not re-sent every
   // 1.2s while the server is down.
   const failedDraftRef = useRef<{ snapshot: string; at: number }>({ snapshot: "", at: 0 });
+  /** The <name>.wono.co saved on this website, and the one picked here when the company's own name is taken. */
+  const [savedSiteName, setSavedSiteName] = useState("");
+  const [pickedSiteName, setPickedSiteName] = useState("");
+  const [nameTakenMessage, setNameTakenMessage] = useState("");
   const uploadedDraftFileKeysRef = useRef<Set<string>>(new Set());
   const pendingDraftFileKeysRef = useRef<string[]>([]);
   // Holds the currently-scheduled (not yet fired) autosave timer, so an
@@ -1541,7 +1545,7 @@ const CreateWebsite = () => {
   const [editingLockPending, setEditingLockPending] = useState(false);
   const [editingConflict, setEditingConflict] = useState<any>(null);
   const editingLockKey = String(
-    editWebsiteSearchKey || toSearchKey(prefillCompanyName),
+    editWebsiteSearchKey || pickedSiteName || savedSiteName || toSearchKey(prefillCompanyName),
   ).trim();
 
   useEffect(() => {
@@ -1893,6 +1897,7 @@ const CreateWebsite = () => {
               String(found?.deployedUrl || found?.publishedProjectUrl || "").trim(),
             );
           }
+          setSavedSiteName(String(found?.searchKey || "").trim());
           const websiteSlug = found.searchKey || found.companyName || "";
           const canResumeDraft =
             (found?.isDraft === true && found?.isPublished !== true) ||
@@ -2653,6 +2658,8 @@ const CreateWebsite = () => {
 
     // âœ… Add companyId here
     fd.set("companyName", finalCompanyName);
+    // The server checks the edit lock under this name, so it has to be the one the lock was taken with.
+    if (editingLockKey) fd.set("searchKey", editingLockKey);
     fd.set("companyId", values.companyId || prefillCompanyId || "");
     fd.append("workspaceId", workspaceId || "");
     fd.set("pageNavItems", JSON.stringify(values.pageNavItems || []));
@@ -3297,6 +3304,8 @@ const CreateWebsite = () => {
       setDraftTemplateId(String(data?.template?._id || ""));
       setDraftUpdatedAt(data?.template?.draftUpdatedAt || null);
       setDraftStatus("saved");
+      setSavedSiteName(String(data?.template?.searchKey || "").trim());
+      setNameTakenMessage("");
 
       // Sync back persisted images from the saved template so the form reflects S3 URLs
       // (founder images, logo carousel logos, sub-product images) rather than keeping
@@ -3309,6 +3318,9 @@ const CreateWebsite = () => {
     onError: (error: any) => {
       if (error?.response?.status === 413) {
         draftFileByteBudgetRef.current = 700 * 1024;
+      }
+      if (error?.response?.data?.code === "WEBSITE_NAME_TAKEN") {
+        setNameTakenMessage(error.response.data.message);
       }
       failedDraftRef.current = { snapshot: pendingDraftSnapshotRef.current, at: Date.now() };
       pendingDraftSnapshotRef.current = "";
@@ -3360,7 +3372,7 @@ const CreateWebsite = () => {
         "registeredCompanyName",
         String(draftData?.registeredCompanyName || companyName).trim(),
       );
-      fd.set("searchKey", toSearchKey(companyName));
+      fd.set("searchKey", pickedSiteName || toSearchKey(companyName));
       fd.set("draftData", JSON.stringify(draftData));
 
       const pendingFileKeys: string[] = [];
@@ -3503,6 +3515,7 @@ const CreateWebsite = () => {
     workspaceId,
     selectedVertical,
     getPreviewPayloadFromValues,
+    pickedSiteName,
   ]);
 
   const { mutate: createWebsite, isPending: isCreateWebsiteLoading } =
@@ -3589,6 +3602,9 @@ const CreateWebsite = () => {
           return;
         }
 
+        if (err?.response?.data?.code === "WEBSITE_NAME_TAKEN") {
+          setNameTakenMessage(err.response.data.message);
+        }
         toast.error(err?.response?.data?.message || "Failed to create website");
         console.log(err?.response?.data?.message || err.message);
       },
@@ -4203,6 +4219,46 @@ const CreateWebsite = () => {
                   Fill with sample content
                 </button>
               </div>
+            ) : null}
+            {nameTakenMessage ? (
+              <form
+                data-tour="wb-editor-name-taken"
+                className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const name = String(new FormData(e.currentTarget).get("websiteName") || "");
+                  if (!name) return;
+                  setPickedSiteName(name);
+                  setNameTakenMessage("");
+                  // Save again right away instead of waiting out the failed attempt.
+                  failedDraftRef.current = { snapshot: "", at: 0 };
+                }}
+              >
+                <label htmlFor="websiteName" role="alert" className="min-w-0 flex-1 font-semibold leading-relaxed">
+                  {nameTakenMessage}
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="websiteName"
+                    name="websiteName"
+                    required
+                    maxLength={40}
+                    autoComplete="off"
+                    placeholder="Letters and numbers"
+                    onInput={(e) => {
+                      e.currentTarget.value = e.currentTarget.value.toLowerCase().replace(/[^a-z0-9]/g, "");
+                    }}
+                    className="w-44 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-slate-900"
+                  />
+                  <span>.wono.co</span>
+                  <button
+                    type="submit"
+                    className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold transition hover:bg-amber-100"
+                  >
+                    Use this name
+                  </button>
+                </div>
+              </form>
             ) : null}
             {sampleFilling ? (
               <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-900">

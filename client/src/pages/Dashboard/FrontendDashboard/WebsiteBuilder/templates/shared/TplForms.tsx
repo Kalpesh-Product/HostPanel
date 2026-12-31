@@ -69,7 +69,7 @@ export const ReviewModal: React.FC<{ panelBackground?: string }> = ({ panelBackg
     <AnimatePresence>
       {t.reviewModalOpen ? (
         <motion.div className="fixed inset-0 z-[60] flex items-center justify-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-modal="true" aria-label="Write a review">
-          <div className="absolute inset-0" style={{ background: "rgba(10,8,6,.6)", backdropFilter: "blur(4px)" }} onClick={() => t.setReviewModalOpen(false)} />
+          <div className="absolute inset-0" style={{ background: "rgba(10,8,6,.6)", backdropFilter: "blur(4px)" }} />
           <motion.form
             onSubmit={t.submitReviewForm}
             initial={{ y: 30, opacity: 0 }}

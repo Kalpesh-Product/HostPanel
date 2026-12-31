@@ -43,6 +43,7 @@ import { getWebsiteLeads } from "@/services/sales-leads";
 import { getTenantCompanies } from "@/services/tenant-companies";
 import { getPricingPackages } from "@/services/pricing-packages";
 import { getVisitorManagementOverview } from "@/services/visitors";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 /* ───────────────────────────── Types ───────────────────────────── */
 
@@ -236,7 +237,7 @@ export function SalesDashboardWidgets() {
           liveVisitors: Array.isArray(visitorsOverview?.liveVisitors) ? (visitorsOverview.liveVisitors as VisitorRecord[]) : [],
         });
 
-        const failures = [leadsResponse, tenantsResponse, packagesResponse, visitorsResponse].filter((result) => result.status === "rejected");
+        const failures = [leadsResponse, tenantsResponse, packagesResponse, visitorsResponse].filter(isLoadFailure);
         setError(
           failures.length > 0
             ? ((failures[0] as PromiseRejectedResult).reason?.message || "Some sales data could not be loaded.")

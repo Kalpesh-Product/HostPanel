@@ -41,6 +41,7 @@ import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboa
 import { isFounderFinanceRole } from "./FinanceManagementWorkspaceDashboard";
 import { DashboardBanner } from "../Administration/AdministrationModuleDashboardShared";
 import { FinanceDashboardFrame, FinanceDashboardLoading, financeShare, mergeFinanceSnapshotsAcrossUnits } from "./FinanceModuleDashboardShared";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 type Row = Record<string, any>;
 type DashboardData = {
@@ -339,7 +340,7 @@ export default function FinanceWorkspaceDashboardPage() {
         revenue: list(get(5)?.entries || get(5)?.records || get(5)),
         payroll: list(payroll?.currentCycle?.employees || payroll?.employees),
       };
-      return { data, failed: results.some((result) => result.status === "rejected") };
+      return { data, failed: results.some(isLoadFailure) };
     };
 
     const units = user?.accessibleWorkspaces ?? [];

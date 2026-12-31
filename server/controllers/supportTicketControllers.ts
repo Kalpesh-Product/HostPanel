@@ -5,6 +5,7 @@ import HostUser from "../models/HostUser.js";
 import Workspace from "../models/Workspace.js";
 import { createNotification } from "../utils/notify.js";
 import {
+  resolveAllowedWorkspaceIds,
   resolveRequestedWorkspaceId,
   resolveWorkspaceScopeIds,
 } from "../utils/workspaceScope.js";
@@ -314,10 +315,16 @@ export const updateSupportTicket = async (req, res, next) => {
   }
 };
 
+const ownsTicket = async (req, ticket) =>
+  String(ticket.requestedBy || "") === String(req.user) ||
+  (await resolveAllowedWorkspaceIds(req)).map(String).includes(String(ticket.workspace || ""));
+
 export const closeSupportTicket = async (req, res, next) => {
   try {
     const ticket = await SupportTicket.findById(req.params.ticketId).exec();
-    if (!ticket) return res.status(404).json({ message: "Support ticket not found." });
+    if (!ticket || !(await ownsTicket(req, ticket))) {
+      return res.status(404).json({ message: "Support ticket not found." });
+    }
     if (normalizeStatus(ticket.status) !== "Resolved") {
       return res
         .status(400)
@@ -336,7 +343,9 @@ export const closeSupportTicket = async (req, res, next) => {
 export const createFollowUpTicket = async (req, res, next) => {
   try {
     const parent = await SupportTicket.findById(req.params.ticketId).exec();
-    if (!parent) return res.status(404).json({ message: "Support ticket not found." });
+    if (!parent || !(await ownsTicket(req, parent))) {
+      return res.status(404).json({ message: "Support ticket not found." });
+    }
     if (normalizeStatus(parent.status) !== "Resolved") {
       return res
         .status(400)

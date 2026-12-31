@@ -12,19 +12,34 @@ import {
     releaseResourceSeatAssignment,
     updateResource,
 } from "../controllers/resourceController.js";
+import requireModule, { requireModuleInSessionUnit } from "../middlewares/requireModule.js";
 
 const router = express.Router();
 
+// Module locks: at least one of these must be switched on.
+const resources = requireModuleInSessionUnit(
+  "co-living-management",
+  "co-working-management",
+  "hostel-management",
+  "meeting-room-management",
+  "resource-management",
+  "resource-pricing",
+);
+const resourceManagement = requireModuleInSessionUnit("resource-management");
+const salesArchitecture = requireModuleInSessionUnit("sales-architecture");
+const salesArchitectureInUnit = requireModule("sales-architecture");
+const tenantCompaniesSales = requireModule("tenant-companies-sales");
+
 router.get("/", listResources);
-router.post("/", createResource);
-router.get("/seat-summary", getResourceSeatSummary);
-router.get("/seat-assignments", getResourceSeatAssignments);
-router.get("/:resourceId/seats", listResourceSeats);
-router.patch("/:resourceId/seats/:seatNumber/assignment", assignResourceSeat);
-router.delete("/:resourceId/seats/:seatNumber/assignment", releaseResourceSeatAssignment);
-router.patch("/:resourceId", updateResource);
-router.patch("/:resourceId/assignment", assignResource);
-router.delete("/:resourceId/assignment", releaseResourceAssignment);
-router.delete("/:resourceId", deleteResource);
+router.post("/", resources, createResource);
+router.get("/seat-summary", tenantCompaniesSales, getResourceSeatSummary);
+router.get("/seat-assignments", salesArchitectureInUnit, getResourceSeatAssignments);
+router.get("/:resourceId/seats", salesArchitecture, listResourceSeats);
+router.patch("/:resourceId/seats/:seatNumber/assignment", salesArchitecture, assignResourceSeat);
+router.delete("/:resourceId/seats/:seatNumber/assignment", salesArchitecture, releaseResourceSeatAssignment);
+router.patch("/:resourceId", resources, updateResource);
+router.patch("/:resourceId/assignment", salesArchitecture, assignResource);
+router.delete("/:resourceId/assignment", salesArchitecture, releaseResourceAssignment);
+router.delete("/:resourceId", resourceManagement, deleteResource);
 
 export default router;

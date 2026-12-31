@@ -21,7 +21,10 @@ import {
   updateDayPassStatus,
 } from "../controllers/dayPassBookingController.js";
 import { uploadDocuments } from "../config/multerConfig.js";
+import ownCompanyOnly from "../middlewares/ownCompanyOnly.js";
 const router = Router();
+
+router.use(ownCompanyOnly);
 
 router.patch("/update-lead", updateLeads);
 router.get("/get-leads", getLeads);
@@ -29,7 +32,7 @@ router.get("/preview-payment", previewLeadPayment);
 router.get("/booking-prefill", previewLeadBookingPrefill);
 router.post("/finalize-booking", finalizeLeadBooking);
 router.post("/notify-slot-unavailable", notifySlotUnavailable);
-router.post("/send-onboarding-docs", uploadDocuments.array("documents", 5), sendLeadOnboardingDocuments);
+router.post("/send-onboarding-docs", uploadDocuments.array("documents", 5), ownCompanyOnly, sendLeadOnboardingDocuments);
 router.get("/plan-limit", getLeadPlanLimit);
 router.post("/request-more-leads", requestMoreLeads);
 router.post("/send-invoice-to-wono", sendInvoiceToWono);

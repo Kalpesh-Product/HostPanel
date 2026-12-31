@@ -15,8 +15,14 @@ import {
     updateMaintenanceRepairLog,
     deleteMaintenanceRepairLog,
 } from "../controllers/maintenanceController.js";
+import { requireModuleInSessionUnit } from "../middlewares/requireModule.js";
 
 const router = Router();
+
+// Module locks: at least one of these must be switched on.
+const maintenanceRepairLogs = requireModuleInSessionUnit("maintenance-repair-logs");
+const maintenance = requireModuleInSessionUnit("amc-maintenance-scheduler", "maintenance-repair-logs");
+const amcMaintenanceScheduler = requireModuleInSessionUnit("amc-maintenance-scheduler");
 
 // The dashboard unit switcher reads one unit at a time by passing its id as
 // `workspaceId`. Only a founder of more than one unit may widen that, only on
@@ -38,19 +44,19 @@ const maintenanceReadUnitScope = async (req: any, _res: any, next: any) => {
 
 router.use(maintenanceReadUnitScope);
 
-router.get("/overview", getMaintenanceOverview);
+router.get("/overview", maintenance, getMaintenanceOverview);
 
-router.get("/schedules", getMaintenanceSchedules);
-router.post("/schedules", createMaintenanceSchedule);
-router.get("/schedules/:scheduleId", getMaintenanceScheduleById);
-router.patch("/schedules/:scheduleId", updateMaintenanceSchedule);
-router.patch("/schedules/:scheduleId/complete", completeMaintenanceSchedule);
-router.delete("/schedules/:scheduleId", deleteMaintenanceSchedule);
+router.get("/schedules", amcMaintenanceScheduler, getMaintenanceSchedules);
+router.post("/schedules", amcMaintenanceScheduler, createMaintenanceSchedule);
+router.get("/schedules/:scheduleId", maintenance, getMaintenanceScheduleById);
+router.patch("/schedules/:scheduleId", maintenance, updateMaintenanceSchedule);
+router.patch("/schedules/:scheduleId/complete", amcMaintenanceScheduler, completeMaintenanceSchedule);
+router.delete("/schedules/:scheduleId", maintenance, deleteMaintenanceSchedule);
 
-router.get("/repair-logs", getMaintenanceRepairLogs);
-router.post("/repair-logs", createMaintenanceRepairLog);
-router.get("/repair-logs/:repairLogId", getMaintenanceRepairLogById);
-router.patch("/repair-logs/:repairLogId", updateMaintenanceRepairLog);
-router.delete("/repair-logs/:repairLogId", deleteMaintenanceRepairLog);
+router.get("/repair-logs", maintenanceRepairLogs, getMaintenanceRepairLogs);
+router.post("/repair-logs", maintenanceRepairLogs, createMaintenanceRepairLog);
+router.get("/repair-logs/:repairLogId", maintenance, getMaintenanceRepairLogById);
+router.patch("/repair-logs/:repairLogId", maintenanceRepairLogs, updateMaintenanceRepairLog);
+router.delete("/repair-logs/:repairLogId", maintenance, deleteMaintenanceRepairLog);
 
 export default router;

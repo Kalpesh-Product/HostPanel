@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { Router } from "express";
 import upload from "../config/multerConfig.js";
+import ownCompanyOnly from "../middlewares/ownCompanyOnly.js";
 
 import {
   activateProduct,
@@ -21,8 +22,10 @@ import {
 } from "../controllers/existingCompanyClaimControllers.js";
 const router = Router();
 
-router.post("/add-company-listing", upload.any(), createCompanyListing);
-router.patch("/edit-company-listing", upload.any(), editCompanyListing);
+router.use(ownCompanyOnly);
+
+router.post("/add-company-listing", upload.any(), ownCompanyOnly, createCompanyListing);
+router.patch("/edit-company-listing", upload.any(), ownCompanyOnly, editCompanyListing);
 router.patch("/activate-product", activateProduct);
 router.patch("/set-listing-visibility", setListingVisibility);
 router.patch("/delete-listing", deleteListing);

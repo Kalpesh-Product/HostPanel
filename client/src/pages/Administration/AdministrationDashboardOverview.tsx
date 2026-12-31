@@ -45,6 +45,7 @@ import { getMeetingRoomBookings } from "@/services/meeting-room-bookings";
 import { getResources } from "@/services/resources";
 import { getHousekeepingOverview } from "@/services/housekeeping";
 import { getVisitorManagementOverview } from "@/services/visitors";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 /* ───────────────────────────── Types ───────────────────────────── */
 
@@ -307,7 +308,7 @@ export function AdministrationDashboardWidgets() {
           liveVisitors: Array.isArray(visitorsOverview?.liveVisitors) ? (visitorsOverview.liveVisitors as VisitorRecord[]) : [],
         });
 
-        const failures = [tenantsResponse, bookingsResponse, resourcesResponse, housekeepingResponse, visitorsResponse].filter((result) => result.status === "rejected");
+        const failures = [tenantsResponse, bookingsResponse, resourcesResponse, housekeepingResponse, visitorsResponse].filter(isLoadFailure);
         setError(failures.length > 0 ? ((failures[0] as PromiseRejectedResult).reason?.message || "Some Administration data could not be loaded.") : "");
       } catch (loadError) {
         if (!isMounted) {

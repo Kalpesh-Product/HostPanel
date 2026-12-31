@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireModuleInSessionUnit } from "../middlewares/requireModule.js";
 import { resolveRequestedWorkspaceId } from "../utils/workspaceScope.js";
 import {
   completeResignationRequest,
@@ -36,17 +37,20 @@ const resignationReadUnitScope = async (req: any, _res: any, next: any) => {
 
 router.use(resignationReadUnitScope);
 
-router.get("/settings", getResignationSettings);
-router.patch("/settings", updateResignationSettings);
-router.get("/requests", listResignationRequests);
+// Employees' own requests from Profile stay open.
+const exitManagement = requireModuleInSessionUnit("exit-management");
+
+router.get("/settings", exitManagement, getResignationSettings);
+router.patch("/settings", exitManagement, updateResignationSettings);
+router.get("/requests", exitManagement, listResignationRequests);
 router.get("/requests/me", getMyResignationRequests);
-router.get("/requests/:requestId", getResignationRequest);
+router.get("/requests/:requestId", exitManagement, getResignationRequest);
 router.post("/requests", createResignationRequest);
 router.patch("/requests/:requestId", updateResignationRequest);
-router.patch("/requests/:requestId/review", reviewResignationRequest);
-router.patch("/requests/:requestId/decision", reviewResignationRequest);
-router.patch("/requests/:requestId/checklist", updateResignationChecklist);
-router.patch("/requests/:requestId/extend-notice", extendResignationNotice);
-router.post("/requests/:requestId/complete", completeResignationRequest);
+router.patch("/requests/:requestId/review", exitManagement, reviewResignationRequest);
+router.patch("/requests/:requestId/decision", exitManagement, reviewResignationRequest);
+router.patch("/requests/:requestId/checklist", exitManagement, updateResignationChecklist);
+router.patch("/requests/:requestId/extend-notice", exitManagement, extendResignationNotice);
+router.post("/requests/:requestId/complete", exitManagement, completeResignationRequest);
 
 export default router;

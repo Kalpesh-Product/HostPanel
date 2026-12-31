@@ -122,6 +122,7 @@ const TodayAttendanceCard = ({
           : [];
     },
     staleTime: 60 * 1000,
+    enabled: access.hasModule("attendance"),
   });
 
   const todayKey = getWorkspaceDateKey(

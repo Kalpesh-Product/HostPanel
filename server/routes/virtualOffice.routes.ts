@@ -8,14 +8,19 @@ import {
   deleteVirtualOffice,
   recordVirtualOfficeRentPayment,
 } from "../controllers/virtualOfficeController.js";
+import requireModule, { requireModuleInSessionUnit } from "../middlewares/requireModule.js";
 
 const router = express.Router();
 
-router.get("/", listVirtualOffices);
-router.post("/", createVirtualOffice);
-router.get("/:id", getVirtualOffice);
-router.patch("/:id", updateVirtualOffice);
-router.delete("/:id", deleteVirtualOffice);
-router.post("/:id/rent-payments", recordVirtualOfficeRentPayment);
+// Module locks: at least one of these must be switched on.
+const virtualOfficeSales = requireModuleInSessionUnit("virtual-office-sales");
+const virtualOfficesInUnit = requireModule("sales-architecture", "virtual-office-sales");
+
+router.get("/", virtualOfficesInUnit, listVirtualOffices);
+router.post("/", virtualOfficeSales, createVirtualOffice);
+router.get("/:id", virtualOfficeSales, getVirtualOffice);
+router.patch("/:id", virtualOfficeSales, updateVirtualOffice);
+router.delete("/:id", virtualOfficeSales, deleteVirtualOffice);
+router.post("/:id/rent-payments", virtualOfficeSales, recordVirtualOfficeRentPayment);
 
 export default router;

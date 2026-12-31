@@ -31,8 +31,45 @@ import {
   getMyTenantCompanyRent,
   submitMyTenantCompanyRentPayment,
 } from "../controllers/tenant-company.controller.js";
+import requireModule, { requireModuleInSessionUnit } from "../middlewares/requireModule.js";
 
 const router = express.Router();
+
+// Module locks: at least one of these must be switched on.
+const tenantCompaniesSales = requireModuleInSessionUnit("tenant-companies-sales");
+const tenantCompanyDetails = requireModuleInSessionUnit(
+  "printout-management",
+  "tenant-companies-admin",
+  "tenant-companies-sales",
+);
+const tenantCompanies = requireModuleInSessionUnit("tenant-companies-admin", "tenant-companies-sales");
+const creditRequests = requireModuleInSessionUnit("billing-payments", "tenant-companies-sales");
+const tenantCompanyUsers = requireModuleInSessionUnit(
+  "accounting",
+  "billing-payments",
+  "bookings",
+  "co-working-management",
+  "finance-budget",
+  "meeting-room-system",
+  "printout-management",
+  "sales-architecture",
+  "tenant-companies-admin",
+  "tenant-companies-sales",
+  "tickets",
+);
+const tenantCompanyUsersInUnit = requireModule(
+  "accounting",
+  "billing-payments",
+  "bookings",
+  "co-working-management",
+  "finance-budget",
+  "meeting-room-system",
+  "printout-management",
+  "sales-architecture",
+  "tenant-companies-admin",
+  "tenant-companies-sales",
+  "tickets",
+);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // Self-service routes for tenant users (must precede /:id routes)
@@ -48,43 +85,43 @@ router.get("/my/rent", getMyTenantCompanyRent);
 router.post("/my/rent/:rentId/payment", upload.single("paymentProof"), submitMyTenantCompanyRentPayment);
 
 // Pending payment verifications (must precede /:id routes)
-router.get("/pending-payments", getPendingPaymentVerifications);
+router.get("/pending-payments", tenantCompanyUsersInUnit, getPendingPaymentVerifications);
 
 // Sectors
-router.get("/sectors", getTenantCompanySectors);
+router.get("/sectors", tenantCompanies, getTenantCompanySectors);
 
 // CRUD
-router.get("/", listTenantCompanies);
-router.post("/", createTenantCompany);
-router.get("/:id", getTenantCompany);
-router.patch("/:id", updateTenantCompany);
+router.get("/", tenantCompanyUsers, listTenantCompanies);
+router.post("/", tenantCompaniesSales, createTenantCompany);
+router.get("/:id", tenantCompanyDetails, getTenantCompany);
+router.patch("/:id", tenantCompanies, updateTenantCompany);
 
 // Renew
-router.post("/:id/renew", renewTenantCompany);
+router.post("/:id/renew", tenantCompanies, renewTenantCompany);
 
 // Deactivate (early exit post lock-in) / Reactivate (new space assignment)
-router.post("/:id/deactivate", deactivateTenantCompany);
-router.post("/:id/reactivate", reactivateTenantCompany);
+router.post("/:id/deactivate", tenantCompaniesSales, deactivateTenantCompany);
+router.post("/:id/reactivate", tenantCompaniesSales, reactivateTenantCompany);
 
 // Space
-router.post("/:id/space", assignTenantCompanySpace);
+router.post("/:id/space", tenantCompanyUsers, assignTenantCompanySpace);
 
 // Employees
-router.post("/:id/employees", addTenantCompanyEmployee);
-router.post("/:id/employees/:employeeId/send-invite", sendTenantCompanyEmployeeInvite);
-router.patch("/:id/employees/:employeeId", updateTenantCompanyEmployee);
-router.patch("/:id/employees/:employeeId/status", updateTenantCompanyEmployeeStatus);
-router.delete("/:id/employees/:employeeId", deleteTenantCompanyEmployee);
+router.post("/:id/employees", tenantCompanies, addTenantCompanyEmployee);
+router.post("/:id/employees/:employeeId/send-invite", tenantCompanies, sendTenantCompanyEmployeeInvite);
+router.patch("/:id/employees/:employeeId", tenantCompanies, updateTenantCompanyEmployee);
+router.patch("/:id/employees/:employeeId/status", tenantCompanies, updateTenantCompanyEmployeeStatus);
+router.delete("/:id/employees/:employeeId", tenantCompanies, deleteTenantCompanyEmployee);
 
 // Manager (per-department) / Admin (company-wide, unique)
-router.patch("/:id/manager", assignTenantCompanyManager);
-router.patch("/:id/admin", assignTenantCompanyAdmin);
+router.patch("/:id/manager", tenantCompaniesSales, assignTenantCompanyManager);
+router.patch("/:id/admin", tenantCompanies, assignTenantCompanyAdmin);
 
 // Agreement documents
-router.post("/:id/agreement-documents", upload.array("documents"), uploadTenantCompanyAgreementDocuments);
+router.post("/:id/agreement-documents", upload.array("documents"), tenantCompanies, uploadTenantCompanyAgreementDocuments);
 
 // Credit requests
-router.patch("/:id/credit-requests/:requestId", updateTenantCompanyCreditRequest);
-router.patch("/:id/credit-requests/:requestId/confirm-payment", confirmTenantCreditRequestPayment);
+router.patch("/:id/credit-requests/:requestId", creditRequests, updateTenantCompanyCreditRequest);
+router.patch("/:id/credit-requests/:requestId/confirm-payment", tenantCompanyUsers, confirmTenantCreditRequestPayment);
 
 export default router;

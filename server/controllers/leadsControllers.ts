@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { getAccessibleWorkspaceIds } from "../utils/resolveMembership.js";
 import axios from "axios";
 import Company from "../models/Company.js";
 import WebsiteTemplate from "../models/website/WebsiteTemplate.js";
@@ -1026,9 +1027,9 @@ export const finalizeLeadBooking = async (req, res) => {
       return res.status(404).json({ message: "Lead not found" });
     }
     if (
-      hostWorkspaceId &&
-      sanitizeValue(lead.escalatedWorkspaceId) !== hostWorkspaceId &&
-      sanitizeValue(lead.workspaceId) !== hostWorkspaceId
+      !hostWorkspaceId ||
+      (sanitizeValue(lead.escalatedWorkspaceId) !== hostWorkspaceId &&
+      sanitizeValue(lead.workspaceId) !== hostWorkspaceId)
     ) {
       return res
         .status(403)
@@ -3237,6 +3238,19 @@ export const updateLeads = async (req, res, next) => {
       });
     }
 
+    // Pending, Closed and comment-only updates. The Nomads list also shows leads
+    // of the founder's other units, so any unit they belong to counts.
+    const localLead = await WebsiteLead.findById(leadId).exec();
+    const ownUnitIds = localLead ? await getAccessibleWorkspaceIds(req.user) : [];
+    if (
+      localLead &&
+      ![localLead.escalatedWorkspaceId, localLead.workspaceId].some((id) => ownUnitIds.includes(sanitizeValue(id)))
+    ) {
+      return res
+        .status(403)
+        .json({ message: "Lead does not belong to this HostPanel workspace" });
+    }
+
     let sharedLead = null;
     try {
       const leads = await axios.patch(
@@ -3281,7 +3295,6 @@ export const updateLeads = async (req, res, next) => {
       });
     }
 
-    const localLead = await WebsiteLead.findById(leadId).exec();
     if (localLead) {
       if (normalizedHostStatus) {
         localLead.hostPanelStatus = normalizedHostStatus;

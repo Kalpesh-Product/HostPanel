@@ -21,12 +21,7 @@ export const GrandBarBooking: React.FC<{
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
       >
-        <button
-          type="button"
-          className="gb-booking-backdrop"
-          aria-label="Close booking form"
-          onClick={onClose}
-        />
+        <div className="gb-booking-backdrop" aria-hidden="true" />
         <motion.div
           className="gb-booking"
           initial={{ opacity: 0, y: 42, scale: 0.985 }}

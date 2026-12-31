@@ -1,4 +1,5 @@
 import axios from "axios";
+import { shareInFlightGets } from "./shareInFlightGets";
 
 const baseURL = import.meta.env.MODE === "production"
   ? import.meta.env.VITE_PROD_LINK
@@ -20,3 +21,11 @@ axiosPrivate.interceptors.response.use(undefined, (error) => {
   if (typeof message === "string" && message && error.response.status !== 500) error.message = message;
   return Promise.reject(error);
 });
+
+// The sidebar, header and page each load these on their own at the same moment.
+shareInFlightGets(axiosPrivate, [api], [
+  "/api/profile/me",
+  "/api/workspaces/module-access-map",
+  "/api/workspaces/settings",
+  "/api/organization/overview",
+]);

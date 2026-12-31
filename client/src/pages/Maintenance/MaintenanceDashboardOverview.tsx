@@ -41,6 +41,7 @@ import { TeamLiveStatusCard } from "@/pages/Dashboard/FrontendDashboard/dashboar
 import { DepartmentVisitorsCard } from "@/pages/Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { getMaintenanceOverview } from "@/services/maintenance";
 import { getRepairLogs } from "@/services/repair-logs";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 /* ───────────────────────────── Types ───────────────────────────── */
 
@@ -196,7 +197,7 @@ export function MaintenanceDashboardWidgets() {
           repairLogs: Array.isArray(repairLogsList) ? repairLogsList : [],
         });
 
-        const failures = [overviewResponse, repairLogsResponse].filter((result) => result.status === "rejected");
+        const failures = [overviewResponse, repairLogsResponse].filter(isLoadFailure);
         setError(failures.length > 0 ? ((failures[0] as PromiseRejectedResult).reason?.message || "Some maintenance data could not be loaded.") : "");
       } catch (loadError) {
         if (!isMounted) {

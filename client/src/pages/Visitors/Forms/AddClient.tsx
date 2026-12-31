@@ -38,13 +38,13 @@ const AddClient = () => {
         email: data.email.trim(),
         company: clientType === 'company' ? data.companyName.trim() : '',
         notes: data.notes.trim(),
-        source: 'direct-add',
       });
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: ({ existed }) => {
       reset();
-      toast.success('Client added successfully.');
+      if (existed) toast.info('This client already exists. Nothing was changed.');
+      else toast.success('Client added successfully.');
       navigate(-1);
     },
     onError: (error: any) => {

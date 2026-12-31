@@ -35,6 +35,8 @@ export const SAMPLE_TEMPLATE_IDS = [
   "cali-hostel",
   "orchard",
   "destinflow",
+  "realty",
+  "realsto",
   "tulum",
   "tinyhome",
   "cabin",

@@ -8,6 +8,12 @@ type LoaderSpec = {
   fg: string;
   accent: string;
   font: string;
+  /** How long the loader stays mounted, when it is not the standard 1.32s. */
+  duration?: number;
+  /** When the page starts to show behind the loader, for templates that time their hero to it. */
+  revealAt?: number;
+  /** Play again on every visit to Home, not only once per page load. */
+  replayOnHome?: boolean;
 };
 
 const LOADER_SPECS: Record<string, LoaderSpec> = {
@@ -29,10 +35,24 @@ const LOADER_SPECS: Record<string, LoaderSpec> = {
   lodge: { label: "Lodge", kicker: "Settle in", motif: "lodge", bg: "#f5f3ee", fg: "#1c1f21", accent: "#7fa388", font: "'Inter', sans-serif" },
   "cali-hostel": { label: "Cali Hostel", kicker: "Checking in", motif: "cali", bg: "#f2eadb", fg: "#171711", accent: "#e86d43", font: "'Instrument Serif', Georgia, serif" },
   orchard: { label: "Orchard Living", kicker: "Welcome home", motif: "lodge", bg: "#fafaf9", fg: "#353b41", accent: "#9aa88f", font: "'Outfit', sans-serif" },
+  realty: { label: "Realty", kicker: "", motif: "realty", bg: "#2c2c2c", fg: "#ffffff", accent: "#ffffff", font: "'Plus Jakarta Sans', sans-serif", duration: 2800, revealAt: 1600, replayOnHome: true },
   destinflow: { label: "DestinFlow", kicker: "Your stay is waiting", motif: "lodge", bg: "#ffffff", fg: "#666b73", accent: "#3ba7da", font: "'Cormorant Garamond', Georgia, serif" },
 };
 
-const playedLoaders = new Set<string>();
+const playedLoaders = new Map<string, number>();
+
+const HOME_PATH = /\/(website-preview|live-demo|page\/home)\/?$/;
+
+/** Whether opening this path should play the template's loader again. */
+export const replaysIntro = (themeVariant: string, pathname: string): boolean =>
+  Boolean(LOADER_SPECS[themeVariant]?.replayOnHome) && HOME_PATH.test(pathname);
+
+/** Seconds until a template's loader starts to open; 0 once it has, or when the template has none. */
+export const introDelay = (themeVariant: string): number => {
+  const revealAt = LOADER_SPECS[themeVariant]?.revealAt || 0;
+  const startedAt = playedLoaders.get(themeVariant);
+  return Math.max(0, startedAt === undefined ? revealAt : startedAt + revealAt - Date.now()) / 1000;
+};
 
 const LOADER_CSS = String.raw`
   .template-intro-loader{--til-bg:#fff;--til-fg:#111;--til-accent:#2563eb;position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;background:var(--til-bg);color:var(--til-fg);animation:tilExit .24s ease 1.02s both}
@@ -59,22 +79,33 @@ const LOADER_CSS = String.raw`
   .til--emerald .til-symbol::before{content:"";position:absolute;inset:8px;background:linear-gradient(135deg,var(--til-accent),color-mix(in srgb,var(--til-accent) 18%,transparent));clip-path:polygon(50% 0,100% 35%,78% 100%,22% 100%,0 35%);animation:tilGem .85s ease both}.til--emerald .til-symbol::after{content:"";position:absolute;inset:20px;border:1px solid var(--til-bg);clip-path:polygon(50% 0,100% 35%,78% 100%,22% 100%,0 35%)}
   .til--lodge .til-symbol::before{content:"";position:absolute;inset:4px;background:var(--til-fg);clip-path:polygon(50% 0,100% 92%,94% 92%,50% 12%,6% 92%,0 92%);animation:tilRise .6s ease both}.til--lodge .til-symbol::after{content:"";position:absolute;left:19px;right:19px;top:44px;height:2px;background:var(--til-accent);animation:tilLine .55s .15s ease both}
   .til--cali .til-symbol{display:grid;place-items:center;border:2px solid var(--til-fg);border-radius:50%;animation:tilStamp .55s ease both}.til--cali .til-symbol::before{content:"STAY";display:grid;place-items:center;position:absolute;inset:6px;border:1px dashed var(--til-fg);border-radius:50%;font:800 14px/1 inherit;letter-spacing:.12em;color:var(--til-accent)}
+  .til--realty{background:none;animation:none;pointer-events:none}
+  .template-intro-loader.til--realty::before,.til--realty::after{content:"";position:absolute;inset:0 0 calc(50% - 1px);background:var(--til-bg);animation:tilSplit 1.1s cubic-bezier(.76,0,.24,1) 1.6s both}
+  .til--realty::after{inset:calc(50% - 1px) 0 0;--til-split:100%}
+  .til--realty .til-stage{z-index:1;overflow:hidden}.til--realty .til-kicker,.til--realty .til-symbol,.til--realty .til-progress{display:none}
+  .til--realty .til-name{font-weight:600;font-size:clamp(26px,3vw,38px);line-height:1.3;letter-spacing:-.02em;animation:tilLift .6s cubic-bezier(.22,1,.36,1) .15s both,tilFade .3s ease 1.15s forwards}
+  @keyframes tilSplit{to{transform:translateY(var(--til-split,-100%))}}@keyframes tilLift{from{transform:translateY(110%)}to{transform:none}}@keyframes tilFade{to{opacity:0}}
   @keyframes tilExit{to{opacity:0;visibility:hidden}}@keyframes tilBreathe{0%{transform:scale(.75);opacity:0}100%{transform:scale(1);opacity:1}}@keyframes tilRise{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:none}}@keyframes tilProgress{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes tilLine{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes tilDot{from{transform:scale(0)}to{transform:scale(1)}}@keyframes tilRing{from{opacity:.8;transform:scale(.45)}to{opacity:0;transform:scale(1)}}@keyframes tilLeaf{from{opacity:0;transform:scale(.25) rotate(-18deg)}to{opacity:1}}@keyframes tilTravel{from{left:0}to{left:64px}}@keyframes tilStamp{0%{opacity:0;transform:scale(1.45) rotate(-8deg)}65%{opacity:1;transform:scale(.94) rotate(-8deg)}100%{transform:scale(1) rotate(-8deg)}}@keyframes tilDoor{from{transform:scaleX(1)}to{transform:scaleX(.18)}}@keyframes tilTurn{from{opacity:0;transform:rotate(-70deg) scale(.55)}to{opacity:1;transform:none}}@keyframes tilTile{from{opacity:0;transform:translateY(12px) scale(.8)}to{opacity:1;transform:none}}@keyframes tilHand{from{transform:rotate(-140deg)}to{transform:rotate(30deg)}}@keyframes tilGem{0%{opacity:0;transform:rotate(-25deg) scale(.65)}70%{opacity:1;transform:rotate(4deg) scale(1.05)}100%{transform:none}}
-  @media (prefers-reduced-motion:reduce){.template-intro-loader,.template-intro-loader::before,.template-intro-loader *{animation:none!important}.template-intro-loader{opacity:1}.til-progress i{transform:none}}
+  @media (prefers-reduced-motion:reduce){.template-intro-loader,.template-intro-loader::before,.template-intro-loader::after,.template-intro-loader *{animation:none!important}.template-intro-loader{opacity:1}.til-progress i{transform:none}}
 `;
 
 type TemplateIntroLoaderProps = {
   themeVariant?: string | null;
   companyName?: string | null;
+  replay?: boolean;
 };
 
 const TemplateIntroLoader: React.FC<TemplateIntroLoaderProps> = ({
   themeVariant,
   companyName,
+  replay,
 }) => {
   const key = String(themeVariant || "default").trim() || "default";
   const spec = LOADER_SPECS[key];
-  const [visible, setVisible] = useState(() => Boolean(spec && !playedLoaders.has(key)));
+  const [visible, setVisible] = useState(() => {
+    if (replay) playedLoaders.delete(key);
+    return Boolean(spec && !playedLoaders.has(key));
+  });
   const displayName = useMemo(() => {
     const name = String(companyName || "").trim();
     return name && name !== "Website Preview" ? name : spec?.label;
@@ -82,10 +113,17 @@ const TemplateIntroLoader: React.FC<TemplateIntroLoaderProps> = ({
 
   useEffect(() => {
     if (!visible || !spec) return undefined;
-    playedLoaders.add(key);
+    if (!playedLoaders.has(key)) playedLoaders.set(key, Date.now());
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setVisible(false), reducedMotion ? 220 : 1320);
-    return () => window.clearTimeout(timer);
+    // Counted from the first painted frame, so a slow first render cannot use up the loader's time unseen.
+    let timer = 0;
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setVisible(false), reducedMotion ? 220 : spec.duration || 1320);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [key, spec, visible]);
 
   if (!visible || !spec) return null;

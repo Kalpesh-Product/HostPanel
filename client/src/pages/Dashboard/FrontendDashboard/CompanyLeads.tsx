@@ -10,6 +10,7 @@ import { useSelector } from "react-redux";
 import useAxiosPrivate from "../../../hooks/useAxiosPrivate";
 import useAuth from "../../../hooks/useAuth";
 import useDashboardAccess from "../../../hooks/useDashboardAccess";
+import useCanOpenRoute from "../../../hooks/useCanOpenRoute";
 import useWorkspacePreferences from "../../../hooks/useWorkspacePreferences";
 import { canExportReports } from "../../../utils/workspacePlanAccess";
 import PageFrame from "../../../components/Pages/PageFrame";
@@ -204,6 +205,7 @@ function isSameCompanyWebsite(website, companyId, workspaceId, companyName) {
 export default function CompanyLeads({ leadScope = "website", payoutPage = false }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const canOpenRoute = useCanOpenRoute();
   const selectedCompany = useSelector((state) => state.company.selectedCompany);
   const axiosPrivate = useAxiosPrivate();
   const { auth } = useAuth();
@@ -1702,14 +1704,14 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                                         ><UserCheck size={14} /> Create a Visit</button>
                                       )
                                     )}
-                                    {isDayPassBooking && (
+                                    {isDayPassBooking && canOpenRoute("/key-apps/co-working-management/day-passes") && (
                                       <button type="button"
                                         onClick={() => navigate("/key-apps/co-working-management/day-passes")}
                                         disabled={isBusy}
                                         className={`${actionButton} border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-60`}
                                       ><Ticket size={14} /> View in Coworking Register</button>
                                     )}
-                                    {isCafeReservation && (
+                                    {isCafeReservation && canOpenRoute("/key-apps/cafe-management/reservations") && (
                                       <button type="button"
                                         onClick={() => navigate("/key-apps/cafe-management/reservations")}
                                         disabled={isBusy}
@@ -1718,7 +1720,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                                     )}
                                     {/* Hostel dorm stay — lands straight on the
                                         Reservations tab where the check-in row is. */}
-                                    {isHostelBooking && (
+                                    {isHostelBooking && canOpenRoute("/common-modules/hostel-booking") && (
                                       <button type="button"
                                         onClick={() => navigate("/common-modules/hostel-booking/list?tab=reservations")}
                                         disabled={isBusy}
@@ -1726,7 +1728,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                                       ><Bed size={14} /> View in Hostel Bookings</button>
                                     )}
                                     {/* Co-living room stay. */}
-                                    {isCoLivingBooking && (
+                                    {isCoLivingBooking && canOpenRoute("/common-modules/room-booking") && (
                                       <button type="button"
                                         onClick={() => navigate("/common-modules/room-booking/list?tab=reservations")}
                                         disabled={isBusy}

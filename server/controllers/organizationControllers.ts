@@ -19,26 +19,9 @@ import {
   COMMON_MODULE_IDS,
   EXTRA_COMMON_MODULE_IDS,
   getDefaultDepartmentModuleIds,
-  getEffectiveEnabledModuleIds,
-  getWorkspaceVerticalKeys,
+  effectiveWorkspaceEnabledModuleIds,
 } from "../config/workspaceModuleCatalog.js";
 
-// Same union getWorkspaceModuleAccessMap uses: the workspace's own stored
-// enabledModuleIds plus the current plan's defaults (e.g. org_tab_departments
-// on Professional). Reading workspace.enabledModuleIds alone goes stale right
-// after a plan upgrade/trial start, since that raw field is only updated by
-// whatever wrote it last, not by the plan change itself.
-const effectiveWorkspaceEnabledModuleIds = (workspace) => {
-  const storedIds = Array.isArray(workspace?.enabledModuleIds) ? workspace.enabledModuleIds : [];
-  return Array.from(new Set([
-    ...storedIds,
-    ...getEffectiveEnabledModuleIds({
-      selectedPlan: workspace?.selectedPlan || "basic",
-      existingEnabledModuleIds: storedIds,
-      verticalKeys: getWorkspaceVerticalKeys(workspace?.businessTypes),
-    }),
-  ]));
-};
 import {
   ORGANIZATION_MEMBER_GRANT_ALIASES,
   ORGANIZATION_PERMISSION_KEYS,

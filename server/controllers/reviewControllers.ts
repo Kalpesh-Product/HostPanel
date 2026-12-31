@@ -7,6 +7,7 @@ import Company from "../models/Company.js";
 import WebsiteTemplate from "../models/website/WebsiteTemplate.js";
 import Workspace from "../models/Workspace.js";
 import WebsiteReview from "../models/WebsiteReview.js";
+import { getOwnIds } from "../utils/ownCompany.js";
 
 const REVIEW_API_BASE_URL =
   process.env.REVIEW_API_BASE_URL || "https://wono.co";
@@ -532,9 +533,13 @@ export const updateReviewStatus = async (req, res, next) => {
       return res.status(400).json({ message: "Invalid review status" });
     }
 
+    const own = await getOwnIds(req.user);
     if (/^[a-f\d]{24}$/i.test(String(reviewId || ""))) {
       const localReview = await WebsiteReview.findById(reviewId).exec();
       if (localReview) {
+        if (!own.companyIds.includes(localReview.companyId) && !own.unitIds.includes(localReview.workspaceId)) {
+          return res.status(404).json({ message: "Review not found" });
+        }
         if (hasVisibilityUpdate && localReview.status !== "approved") {
           return res.status(400).json({
             message: "Only approved reviews can be enabled or disabled",
@@ -588,6 +593,20 @@ export const updateReviewStatus = async (req, res, next) => {
     let response;
 
     try {
+      // The review service updates by id alone, so confirm it is one of ours first.
+      const lists = await Promise.all(
+        own.companyIds.map((companyId) =>
+          requestReviewApi({ method: "get", url: "/api/review", params: { companyId } }).catch((error) => {
+            // A linked company has two ids and Nomads may only know one of them.
+            if (error?.response?.status === 404) return null;
+            throw error;
+          }),
+        ),
+      );
+      if (!lists.flatMap(parseReviewList).some((review) => sanitizeValue(review?._id) === reviewId)) {
+        return res.status(404).json({ message: "Review not found" });
+      }
+
       response = await requestReviewApi({
         method: "patch",
         url: `/api/review/website-review/${reviewId}`,

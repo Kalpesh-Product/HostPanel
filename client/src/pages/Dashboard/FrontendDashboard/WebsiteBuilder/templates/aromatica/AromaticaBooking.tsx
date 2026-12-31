@@ -21,12 +21,7 @@ export const AromaticaBooking: React.FC<{
         aria-modal="true"
         aria-label="Reserve a table"
       >
-        <button
-          type="button"
-          className="aroma-modal-backdrop"
-          onClick={onClose}
-          aria-label="Close reservation"
-        />
+        <div className="aroma-modal-backdrop" aria-hidden="true" />
         <motion.div
           className="aroma-modal-panel"
           initial={{ y: 42, opacity: 0, scale: 0.98 }}

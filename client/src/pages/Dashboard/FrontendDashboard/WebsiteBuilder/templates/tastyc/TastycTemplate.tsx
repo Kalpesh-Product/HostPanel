@@ -77,12 +77,7 @@ const TastycReservation: React.FC<{
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
-          <button
-            type="button"
-            className="tc-reservation-backdrop"
-            aria-label="Close reservation"
-            onClick={onClose}
-          />
+          <div className="tc-reservation-backdrop" aria-hidden="true" />
           <motion.div
             className="tc-reservation-modal"
             initial={{ opacity: 0, y: 42, scale: 0.97 }}

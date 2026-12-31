@@ -6,6 +6,7 @@
 import type { CSSProperties, ElementType, ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import useCanOpenRoute from "@/hooks/useCanOpenRoute";
 import InsightDonutChart from "./InsightDonutChart";
 import BarGraph from "../../../../components/graphs/BarGraph";
 
@@ -286,6 +287,8 @@ export const MetricTile = ({
   color = "#2563EB",
 }: MetricTileProps) => {
   const navigate = useNavigate();
+  const canOpenRoute = useCanOpenRoute();
+  if (route && !canOpenRoute(route)) return null;
   return (
     <button
       type="button"
@@ -335,6 +338,8 @@ export const QuickActionTile = ({
   route,
 }: QuickLinkItem) => {
   const navigate = useNavigate();
+  const canOpenRoute = useCanOpenRoute();
+  if (!canOpenRoute(route)) return null;
   return (
     <button
       type="button"

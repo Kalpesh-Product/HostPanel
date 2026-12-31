@@ -660,7 +660,7 @@ textarea.wx .tp-input, .wx textarea.tp-input { resize: vertical; min-height: 92p
 
 /* ── booking modal ── */
 .wx-modal { position: fixed; inset: 0; z-index: 250; display: grid; place-items: center; padding: 14px; }
-.wx-modal-backdrop { position: absolute; inset: 0; width: 100%; border: 0; background: rgba(12,12,15,.66); backdrop-filter: blur(4px); cursor: pointer; }
+.wx-modal-backdrop { position: absolute; inset: 0; width: 100%; border: 0; background: rgba(12,12,15,.66); backdrop-filter: blur(4px); }
 .wx-modal-panel {
   position: relative;
   display: grid;

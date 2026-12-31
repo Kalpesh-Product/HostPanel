@@ -34,13 +34,7 @@ export const CoboxLeadModal: React.FC<{
             if (event.key === "Escape") onClose();
           }}
         >
-          <button
-            className="cbx-modal-shade"
-            tabIndex={-1}
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-          />
+          <div className="cbx-modal-shade" aria-hidden="true" />
           <Motion.div
             className="cbx-modal-panel"
             initial={{ y: 44, opacity: 0, scale: 0.98 }}

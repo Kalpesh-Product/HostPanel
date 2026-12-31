@@ -1163,6 +1163,14 @@ const BREADCRUMB_MATCHERS: BreadcrumbMatcher[] = [
     ],
   },
   {
+    pattern: "/key-apps/website-builder/dynamic/select-template",
+    crumbs: [
+      { label: SECTION_LABELS.keyApps, path: "/key-apps" },
+      { label: "Website Builder", path: "/key-apps/website-builder" },
+      { label: "Choose Template" },
+    ],
+  },
+  {
     pattern: "/key-apps/website-builder/dynamic/create-website",
     crumbs: [
       { label: SECTION_LABELS.keyApps, path: "/key-apps" },

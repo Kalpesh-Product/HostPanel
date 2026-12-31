@@ -2009,7 +2009,6 @@ export const BRIXSPACE_CSS = String.raw`
   border: 0;
   background: rgba(8,10,9,.76);
   backdrop-filter: blur(8px);
-  cursor: pointer;
 }
 
 .bx-modal-panel {

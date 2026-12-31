@@ -9,8 +9,12 @@ import {
     deleteITRepairLog,
     getITOverview,
 } from "../controllers/itController.js";
+import { requireModuleInSessionUnit } from "../middlewares/requireModule.js";
 
 const router = Router();
+
+// Module locks: at least one of these must be switched on.
+const itRepairLogs = requireModuleInSessionUnit("it-repair-logs");
 
 // The dashboard unit switcher reads one unit at a time by passing its id as
 // `workspaceId`. Only a founder of more than one unit may widen that, only on
@@ -33,13 +37,13 @@ const itReadUnitScope = async (req: any, _res: any, next: any) => {
 router.use(itReadUnitScope);
 
 // ─── Overview ───────────────────────────────────────────────────────────────
-router.get("/overview", getITOverview);
+router.get("/overview", itRepairLogs, getITOverview);
 
 // ─── Repair Logs ────────────────────────────────────────────────────────────
-router.get("/repair-logs", getITRepairLogs);
-router.post("/repair-logs", createITRepairLog);
-router.get("/repair-logs/:repairLogId", getITRepairLogById);
-router.patch("/repair-logs/:repairLogId", updateITRepairLog);
-router.delete("/repair-logs/:repairLogId", deleteITRepairLog);
+router.get("/repair-logs", itRepairLogs, getITRepairLogs);
+router.post("/repair-logs", itRepairLogs, createITRepairLog);
+router.get("/repair-logs/:repairLogId", itRepairLogs, getITRepairLogById);
+router.patch("/repair-logs/:repairLogId", itRepairLogs, updateITRepairLog);
+router.delete("/repair-logs/:repairLogId", itRepairLogs, deleteITRepairLog);
 
 export default router;

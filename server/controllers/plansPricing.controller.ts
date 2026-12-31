@@ -33,9 +33,7 @@ export async function listPricingPackages(request: AuthenticatedRequest, respons
         // The dashboard unit switcher reads one unit at a time by passing its id
         // as `workspaceId`. Only a founder of more than one unit may widen that,
         // and only to a unit they belong to — writes keep the session unit.
-        const workspaceId = request.query?.workspaceId
-            ? await resolveRequestedWorkspaceId(request)
-            : getWorkspaceId(request);
+        const workspaceId = await resolveRequestedWorkspaceId(request);
         const ownerId = getUserId(request);
         const result = await listPlansPricingForOwner(workspaceId, ownerId);
 

@@ -24,6 +24,14 @@ const MODULE_ID_EQUIVALENTS: Record<string, string[]> = {
   // on which UI granted it, so the route guard needs to accept both too).
   "website-builder": ["website-builder", "tech-website-builder"],
   "tech-website-builder": ["website-builder", "tech-website-builder"],
+  // Finance pages that ride on a parent grant (Sidebar.tsx's
+  // FINANCE_CHILD_MODULE_IDS). One-way: the child never unlocks its parent.
+  "landlord-payables": ["landlord-payables", "billing-payments"],
+  "statutory-payments": ["statutory-payments", "billing-payments"],
+  "client-invoices": ["client-invoices", "billing-payments"],
+  cashflow: ["cashflow", "accounting"],
+  insights: ["insights", "accounting"],
+  vendors: ["vendors", "finance-budget"],
 };
 
 export const hasEquivalentModuleId = (ids: Set<string>, moduleId: string): boolean => {

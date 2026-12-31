@@ -8,15 +8,19 @@ import {
   transferInventory,
   deleteInventory,
 } from "../controllers/inventoryController.js";
+import requireModule from "../middlewares/requireModule.js";
 
 const router = express.Router();
 
-router.get("/", listInventory);
-router.post("/", createInventory);
-router.patch("/:inventoryId", updateInventory);
-router.patch("/:inventoryId/allocate", allocateInventory);
-router.patch("/:inventoryId/transfer", transferInventory);
-router.delete("/:inventoryId", deleteInventory);
+// Module locks: at least one of these must be switched on.
+const inventory = requireModule("department-inventory", "inventory");
+
+router.get("/", inventory, listInventory);
+router.post("/", inventory, createInventory);
+router.patch("/:inventoryId", inventory, updateInventory);
+router.patch("/:inventoryId/allocate", inventory, allocateInventory);
+router.patch("/:inventoryId/transfer", inventory, transferInventory);
+router.delete("/:inventoryId", inventory, deleteInventory);
 
 export default router;
 

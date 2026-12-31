@@ -127,6 +127,8 @@ export const THEME_DEFAULTS: Record<string, ThemeDefaults> = {
     accent: "#3ba7da",
     surfaceUp: true,
   },
+  realty: { bg: "#ffffff", text: "#2c2c2c", accent: "#2c2c2c", surfaceUp: true },
+  realsto: { bg: "#fdfdfd", text: "#030303", accent: "#1a2767", surfaceUp: true },
   haven: { bg: "#f4f1ea", text: "#26312b", accent: "#5b7f6a", surfaceUp: true },
   camelia: {
     bg: "#f6f3ec",
