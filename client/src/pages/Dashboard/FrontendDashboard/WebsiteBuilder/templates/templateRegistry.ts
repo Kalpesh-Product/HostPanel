@@ -22,6 +22,7 @@ import RealtyTemplate from "./realty/RealtyTemplate";
 import RealstoTemplate from "./realsto/RealstoTemplate";
 import FlexTemplate from "./flex/FlexTemplate";
 import SantaiTemplate from "./santai/SantaiTemplate";
+import Space128Template from "./space128/Space128Template";
 import DestinflowTemplate from "./destinflow/DestinflowTemplate";
 import TastycTemplate from "./tastyc/TastycTemplate";
 import GrandBarTemplate from "./grandbar/GrandBarTemplate";
@@ -387,6 +388,21 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
       fg: "#0d0d0d",
       accent: "#eccbbb",
       font: "'Inter Tight', sans-serif",
+    },
+    recommendedFor: ["meeting"],
+    supportsBooking: true,
+  },
+  space128: {
+    id: "space128",
+    name: "Space 128",
+    description:
+      "Bold orange, black and sand style built from squares: photos that assemble tile by tile, black name tabs, a highlighted sentence and a price list that works out the total for the hours you need. Inspired by Coworking 128, works for any service.",
+    component: Space128Template,
+    swatch: {
+      bg: "#ffffff",
+      fg: "#0b0b0b",
+      accent: "#ff8000",
+      font: "'Albert Sans', sans-serif",
     },
     recommendedFor: ["meeting"],
     supportsBooking: true,

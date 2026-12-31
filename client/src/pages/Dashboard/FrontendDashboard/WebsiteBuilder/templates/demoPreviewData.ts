@@ -41,6 +41,7 @@ const TEMPLATE_KIND: Record<string, ServiceKind> = {
   realsto: "hostel",
   flex: "meeting",
   santai: "meeting",
+  space128: "meeting",
   haven: "coLiving",
   camelia: "coLiving",
   tulum: "coLiving",
@@ -2187,6 +2188,71 @@ const SANTAI_DEMO_BUSINESS: DemoBusiness = (() => {
   };
 })();
 
+const SPACE128_PHOTOS = {
+  hero: ["photo-1571624436279-b272aff752b5", "photo-1765728614529-4749706523d9", "photo-1790213306585-0b1417e681a0"],
+  house: ["photo-1586936893354-362ad6ae47ba", "photo-1543892607-04657ef3a279", "photo-1594235046256-90e5572fd5f9", "photo-1631247869033-a8b88c0be391", "photo-1771147372627-7fffe86cf00b", "photo-1776039230119-6e69e241512d", "photo-1623652554515-91c833e3080e", "photo-1625250564384-a46e5eb9d89c", "photo-1637665599155-abfcf9fc3f78"],
+  about: ["photo-1553632168-eb4237620881", "photo-1564808868420-8aff5890528b"],
+  booth: ["photo-1594235045856-a6315f0c4083", "photo-1594235046256-90e5572fd5f9"],
+  studio: ["photo-1758711516684-e7a87556015e", "photo-1620325867502-221cfb5faa5f"],
+  lounge: ["photo-1765728614529-4749706523d9", "photo-1625250564384-a46e5eb9d89c"],
+  round: ["photo-1571624436279-b272aff752b5", "photo-1771147372634-976f022c0033", "photo-1771147372627-7fffe86cf00b"],
+  black: ["photo-1794415287161-30edac5974c6", "photo-1656646424292-cf207f3f1749"],
+  board: ["photo-1790213306585-0b1417e681a0", "photo-1582653291997-079a1c04e5a1", "photo-1740933084056-078fac872bff"],
+  hall: ["photo-1766476210492-824c8a4b79b2", "photo-1777326587610-1ddcce610a5c"],
+};
+
+const SPACE128_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.meeting;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per hour",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Square One",
+    title: "Meet, decide and get on with your day",
+    subTitle:
+      "has seven meeting rooms in the middle of the city. Take a booth for one call or the whole hall for a launch. Every room is set, tested and ready ten minutes before you are.",
+    heroImages: SPACE128_PHOTOS.hero.map((id) => photo(id, 2000)),
+    gallery: SPACE128_PHOTOS.house.map((id) => photo(id, 1300)),
+    aboutImages: SPACE128_PHOTOS.about.map((id) => photo(id, 1700)),
+    address: "128 Residency Road, Bengaluru 560025",
+    aboutTitle: "A plain idea, done properly",
+    about: [
+      "Square One began with a simple complaint: too many meetings lose their first fifteen minutes to cables, missing chairs and closed doors. So we built rooms where none of that happens.",
+      "There are seven rooms on two floors. The tables are the right size, the screens connect first time, and the person at the desk knows your name and how you take your coffee.",
+    ],
+    aboutPageStory:
+      "We opened in 2019 on the ground floor of an old print works, with two rooms and one kettle. The rest of the building followed, a room at a time.",
+    aboutPageMission: "To give every team a room that works from the first minute, at a price they can see before they book.",
+    aboutPageValues: "Test it before the guest does. Say the price out loud. Tidy up as if we were next in.",
+    aboutPageTeamHeading: "The people at the desk",
+    founders: base.founders.map((founder) => ({ ...founder, highlights: "Fourteen years running events\nOpened Square One in 2019" })),
+    page: {
+      ...base.page,
+      heroHeading: "Seven rooms, one building",
+      heroSubHeading: "Choose by size, compare the details and send a request. You will have an answer the same day.",
+      heroImage: "",
+      cardImage: photo(SPACE128_PHOTOS.round[0], 1200),
+      inclusions: ["high-speed-internet", "tea-coffee", "receptionist", "it-support", "air-condition", "housekeeping", "car-bike-bus", "secure"],
+    },
+    extra: {
+      ...base.extra,
+      meetingRooms: [
+        room(SPACE128_PHOTOS.round, { title: "The Orange Room", price: "₹1,200", capacity: 8, badge: "Popular", description: "Our best-known room, with a big round table and eight chairs you will not want to leave.", features: ["Wi-Fi", "Video conferencing", "Tea & coffee"] }),
+        room(SPACE128_PHOTOS.booth, { title: "The Booth", price: "₹400", capacity: 2, description: "A glass box for two. Close the door and the office outside goes quiet.", features: ["Wi-Fi", "Soundproof", "Power at the seat"] }),
+        room(SPACE128_PHOTOS.studio, { title: "The Studio", price: "₹900", capacity: 6, description: "Bright and informal, with pens, paper and a wall to stick things on.", features: ["Wi-Fi", "Whiteboard", "Tea & coffee"] }),
+        room(SPACE128_PHOTOS.lounge, { title: "The Lounge", price: "₹750", capacity: 4, badge: "New", description: "Sofas, low tables and tall windows, for a talk that should not feel like a meeting.", features: ["Wi-Fi", "Natural light", "Tea & coffee"] }),
+        room(SPACE128_PHOTOS.black, { title: "The Black Table", price: "₹1,600", capacity: 10, description: "A serious table for serious conversations, with a door that locks.", features: ["Wi-Fi", "Screen", "Catering on request"] }),
+        room(SPACE128_PHOTOS.board, { title: "The Boardroom", price: "₹2,400", capacity: 16, description: "Leather chairs, a long walnut table and a camera that follows whoever is speaking.", features: ["Wi-Fi", "Video conferencing", "Catering on request"] }),
+        room(SPACE128_PHOTOS.hall, { title: "The Hall", price: "₹4,500", capacity: 60, description: "A high timber ceiling and room for sixty. Made for training days, talks and launches.", features: ["Wi-Fi", "Projector", "Sound system"] }),
+      ],
+    },
+  };
+})();
+
 const AROMATICA_PHOTOS = {
   hero: [
     "photo-1528605248644-14dd04022da1",
@@ -2668,6 +2734,7 @@ const demoBusinessFor = (
     return BRIXSPACE_DEMO_BUSINESS;
   if (themeVariant === "flex" && kind === "meeting") return FLEX_DEMO_BUSINESS;
   if (themeVariant === "santai" && kind === "meeting") return SANTAI_DEMO_BUSINESS;
+  if (themeVariant === "space128" && kind === "meeting") return SPACE128_DEMO_BUSINESS;
   if (themeVariant === "worpace" && kind === "workspace")
     return WORPACE_DEMO_BUSINESS;
   if (themeVariant === "qerja" && kind === "workspace")

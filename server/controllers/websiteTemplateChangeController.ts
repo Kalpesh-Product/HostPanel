@@ -177,6 +177,12 @@ const DEFAULT_TEMPLATE_SETTINGS = {
       allowedPlans: ["basic", "professional", "custom"],
     },
     {
+      templateId: "space128",
+      enabled: true,
+      visible: true,
+      allowedPlans: ["basic", "professional", "custom"],
+    },
+    {
       templateId: "haven",
       enabled: true,
       visible: true,
