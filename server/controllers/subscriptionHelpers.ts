@@ -65,7 +65,7 @@ const buildCandidateClauses = ({
 };
 
 // The company that owns a workspace/unit — the key of its shared credit pool.
-// Used by the admin/dev reset endpoints, which only receive a workspaceId.
+// Used by the admin reset endpoint, which only receives a workspaceId.
 export const resolveCompanyKeyFromWorkspace = async (workspaceId?: string) => {
   const normalizedWorkspaceId = String(workspaceId || "").trim();
   if (!normalizedWorkspaceId || !/^[a-f0-9]{24}$/i.test(normalizedWorkspaceId)) {

@@ -21,12 +21,7 @@ export const WorkhubBooking: React.FC<{
         aria-modal="true"
         aria-label="Book a room"
       >
-        <button
-          type="button"
-          className="wh-modal-backdrop"
-          onClick={onClose}
-          aria-label="Close booking form"
-        />
+        <div className="wh-modal-backdrop" aria-hidden="true" />
         <motion.div
           className="wh-modal-panel"
           initial={{ y: 34, opacity: 0, scale: 0.98 }}

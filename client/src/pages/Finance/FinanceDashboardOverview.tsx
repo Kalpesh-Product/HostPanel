@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { DashboardSkeleton } from "@/components/ui/Skeleton";
 import InsightDonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
+import useCanOpenRoute from "@/hooks/useCanOpenRoute";
 import useDashboardAccess from "@/hooks/useDashboardAccess";
 import useWorkspacePreferences from "@/hooks/useWorkspacePreferences";
 import { useFreshCurrentUser } from "@/hooks/useFreshCurrentUser";
@@ -42,6 +43,7 @@ import { DepartmentVisitorsCard } from "@/pages/Dashboard/FrontendDashboard/dash
 import { getTenantBillingSnapshot, getPayrollSnapshot } from "@/services/finance";
 import { getFinanceCashflow } from "@/services/financeOps";
 import { DEFAULT_FISCAL_YEAR } from "@/features/finance/utils/fiscalYear";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 /* ───────────────────────────── Types ───────────────────────────── */
 
@@ -161,6 +163,7 @@ export function FinanceDashboardWidgets() {
   const [error, setError] = useState("");
   const [dashboard, setDashboard] = useState<DashboardState>(DEFAULT_DASHBOARD);
   const workspacePreferences = useWorkspacePreferences();
+  const canOpenCashflow = useCanOpenRoute()("/department-accesses/finance-department/cashflow");
 
   useEffect(() => {
     let isMounted = true;
@@ -197,7 +200,7 @@ export function FinanceDashboardWidgets() {
 
         setDashboard({ billing, payrollEmployees, cashflowSummary });
 
-        const failures = [billingResponse, payrollResponse, cashflowResponse].filter((result) => result.status === "rejected");
+        const failures = [billingResponse, payrollResponse, cashflowResponse].filter(isLoadFailure);
         setError(failures.length > 0 ? ((failures[0] as PromiseRejectedResult).reason?.message || "Some finance data could not be loaded.") : "");
       } catch (loadError) {
         if (!isMounted) {
@@ -318,7 +321,7 @@ export function FinanceDashboardWidgets() {
                 </h3>
               </div>
             </div>
-            <ViewAllButton route="/department-accesses/finance-department/cashflow" />
+            {canOpenCashflow && <ViewAllButton route="/department-accesses/finance-department/cashflow" />}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <MetricTile
@@ -326,7 +329,7 @@ export function FinanceDashboardWidgets() {
               label="Receivables Outstanding"
               value={fmtINR(Number(cashflowSummary.receivablesOutstanding || 0), workspacePreferences.currency)}
               sub="Tenant rent still unpaid"
-              route="/department-accesses/finance-department/cashflow/ledger"
+              route={canOpenCashflow ? "/department-accesses/finance-department/cashflow/ledger" : undefined}
               color="#22c55e"
             />
             <MetricTile
@@ -334,7 +337,7 @@ export function FinanceDashboardWidgets() {
               label="Landlord Outstanding"
               value={fmtINR(Number(cashflowSummary.landlordOutstanding || 0), workspacePreferences.currency)}
               sub="Rent owed to property owners"
-              route="/department-accesses/finance-department/cashflow/ledger"
+              route={canOpenCashflow ? "/department-accesses/finance-department/cashflow/ledger" : undefined}
               color="#f59e0b"
             />
             <MetricTile
@@ -342,7 +345,7 @@ export function FinanceDashboardWidgets() {
               label="Statutory Pending"
               value={fmtINR(Number(cashflowSummary.statutoryPending || 0), workspacePreferences.currency)}
               sub="Unpaid GST / TDS / PF / ESI"
-              route="/department-accesses/finance-department/cashflow/ledger"
+              route={canOpenCashflow ? "/department-accesses/finance-department/cashflow/ledger" : undefined}
               color="#e11d48"
             />
           </div>

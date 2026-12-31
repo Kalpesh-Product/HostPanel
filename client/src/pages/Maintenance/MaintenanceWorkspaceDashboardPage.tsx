@@ -42,6 +42,7 @@ import { getRepairLogs } from "../../services/repair-logs";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
 import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 type Row = Record<string, any>;
 type DashboardData = {
@@ -279,7 +280,7 @@ export default function MaintenanceWorkspaceDashboardPage() {
     ]).then(([unitResults, finance]) => {
       if (cancelled) return;
       const failed = unitResults.some((unit) =>
-        unit.results.some((result) => result.status === "rejected"),
+        unit.results.some(isLoadFailure),
       );
       const overviews = unitResults.map((unit) =>
         unit.results[0].status === "fulfilled"
@@ -773,7 +774,7 @@ export default function MaintenanceWorkspaceDashboardPage() {
         </section>
         {!loading && !access.isLoading ? (
           <>
-            <div className="mb-4">
+            {access.hasModule("finance-management") ? (<div className="mb-4">
               <Panel
                 dataTour="maintenance-dept-budget"
                 title="Maintenance Budget: Projected vs Actual Spent"
@@ -808,7 +809,7 @@ export default function MaintenanceWorkspaceDashboardPage() {
                   </Empty>
                 )}
               </Panel>
-            </div>
+            </div>) : null}
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <Panel
                 dataTour="maintenance-dept-repair-trend"

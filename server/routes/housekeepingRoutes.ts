@@ -18,8 +18,12 @@ import {
     getHousekeepingStaffPerformance,
     getHousekeepingEmployees,
 } from "../controllers/housekeepingController.js";
+import { requireModuleInSessionUnit } from "../middlewares/requireModule.js";
 
 const router = Router();
+
+// Module locks: at least one of these must be switched on.
+const houseKeeping = requireModuleInSessionUnit("house-keeping");
 
 // The dashboard unit switcher reads one unit at a time by passing its id as
 // `workspaceId`. Only a founder of more than one unit may widen that, only on
@@ -41,23 +45,23 @@ const housekeepingReadUnitScope = async (req: any, _res: any, next: any) => {
 
 router.use(housekeepingReadUnitScope);
 
-router.get("/employees", getHousekeepingEmployees);
+router.get("/employees", houseKeeping, getHousekeepingEmployees);
 
-router.get("/tasks", getHousekeepingTasks);
-router.post("/tasks", createHousekeepingTask);
-router.get("/tasks/:taskId", getHousekeepingTaskById);
-router.patch("/tasks/:taskId", updateHousekeepingTask);
-router.patch("/tasks/:taskId/requirements", updateHousekeepingTaskRequirements);
-router.patch("/tasks/:taskId/complete", completeHousekeepingTask);
-router.delete("/tasks/:taskId", deleteHousekeepingTask);
+router.get("/tasks", houseKeeping, getHousekeepingTasks);
+router.post("/tasks", houseKeeping, createHousekeepingTask);
+router.get("/tasks/:taskId", houseKeeping, getHousekeepingTaskById);
+router.patch("/tasks/:taskId", houseKeeping, updateHousekeepingTask);
+router.patch("/tasks/:taskId/requirements", houseKeeping, updateHousekeepingTaskRequirements);
+router.patch("/tasks/:taskId/complete", houseKeeping, completeHousekeepingTask);
+router.delete("/tasks/:taskId", houseKeeping, deleteHousekeepingTask);
 
-router.get("/staff/performance", getHousekeepingStaffPerformance);
-router.get("/staff", getHousekeepingStaff);
-router.post("/staff", createHousekeepingStaff);
-router.get("/staff/:staffId", getHousekeepingStaffById);
-router.patch("/staff/:staffId", updateHousekeepingStaff);
-router.patch("/staff/:staffId/attendance", toggleHousekeepingStaffAttendance);
-router.delete("/staff/:staffId", deleteHousekeepingStaff);
+router.get("/staff/performance", houseKeeping, getHousekeepingStaffPerformance);
+router.get("/staff", houseKeeping, getHousekeepingStaff);
+router.post("/staff", houseKeeping, createHousekeepingStaff);
+router.get("/staff/:staffId", houseKeeping, getHousekeepingStaffById);
+router.patch("/staff/:staffId", houseKeeping, updateHousekeepingStaff);
+router.patch("/staff/:staffId/attendance", houseKeeping, toggleHousekeepingStaffAttendance);
+router.delete("/staff/:staffId", houseKeeping, deleteHousekeepingStaff);
 
 export default router;
 

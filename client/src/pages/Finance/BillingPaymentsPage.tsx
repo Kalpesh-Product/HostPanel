@@ -1289,8 +1289,7 @@ export function BillingPaymentsPage() {
     if (isProcessingAction) return;
     setIsProcessingAction(true);
     try {
-      const res = await generateMeetingRoomInvoice(booking.recordId || booking.id);
-      const updated = res?.data?.data || res?.data || {};
+      const updated = (await generateMeetingRoomInvoice(booking.recordId || booking.id)) || {};
       setBookingRecords((prev) => prev.map((b) => (b.id === booking.id ? { ...b, invoiceNumber: updated.invoiceNumber || b.invoiceNumber, invoiceFileUrl: updated.invoiceFileUrl || b.invoiceFileUrl, invoiceStatus: 'Generated' } : b)));
       if (viewingBooking?.id === booking.id) setViewingBooking((prev) => prev ? { ...prev, invoiceNumber: updated.invoiceNumber || prev.invoiceNumber, invoiceFileUrl: updated.invoiceFileUrl || prev.invoiceFileUrl, invoiceStatus: 'Generated' } : null);
       toast.success(`Invoice generated for booking ${booking.bookingCode || booking.id}.`);

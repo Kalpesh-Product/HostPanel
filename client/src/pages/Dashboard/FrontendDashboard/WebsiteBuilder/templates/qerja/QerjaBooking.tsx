@@ -20,12 +20,7 @@ export const QerjaLeadModal: React.FC<{
         role="dialog"
         aria-modal="true"
       >
-        <button
-          className="qj-modal-shade"
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-        />
+        <div className="qj-modal-shade" aria-hidden="true" />
         <motion.div
           className="qj-modal-panel"
           initial={{ y: 50, opacity: 0, scale: 0.98 }}

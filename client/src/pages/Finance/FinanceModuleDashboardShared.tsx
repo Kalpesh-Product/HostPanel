@@ -18,6 +18,7 @@ import {
   type UnitOption,
   type UnitScope,
 } from "@/components/UnitScopeSelector";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 export type FinanceRow = Record<string, any>;
 
@@ -282,7 +283,7 @@ async function fetchFinanceModuleDataForUnit(workspaceId?: string): Promise<{
         })),
       ),
     },
-    failed: results.some((result) => result.status === "rejected"),
+    failed: results.some(isLoadFailure),
   };
 }
 

@@ -57,7 +57,7 @@ const AUTHORIZED_CHILD_PAGES: Array<{
   },
   // Select/Preview Website Theme removed: those legacy pages list themes from
   // /api/editor/templates, which the server no longer routes (always empty).
-  // Create Website has its own template picker.
+  // Create Website opens the template picker, which forwards to the builder when a site exists.
   {
     parentModuleId: "website-builder",
     title: "Website Live Demo",
@@ -67,7 +67,7 @@ const AUTHORIZED_CHILD_PAGES: Array<{
   {
     parentModuleId: "website-builder",
     title: "Create Website",
-    route: "/key-apps/website-builder/dynamic/create-website",
+    route: "/key-apps/website-builder/dynamic/select-template",
     section: "Website Builder",
   },
   {

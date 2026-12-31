@@ -50,6 +50,7 @@ import { getRecruitmentOverview } from "@/services/recruitment";
 import { getLeaveRequests } from "@/services/leave-requests";
 import { getHrAttendanceReview, getTeamAttendance } from "@/services/attendance";
 import { getResignationRequests } from "@/services/resignation-management";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 /* ───────────────────────────── Types ───────────────────────────── */
 
@@ -475,6 +476,7 @@ function DashboardResignationsCard({ requests }: { requests: ResignationRecord[]
  */
 export function HRDashboardWidgets() {
   const navigate = useNavigate();
+  const hasAttendanceReview = useDashboardAccess().hasModule("attendance-review");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [dashboard, setDashboard] = useState<DashboardState>(DEFAULT_DASHBOARD);
@@ -537,7 +539,7 @@ export function HRDashboardWidgets() {
               ],
         });
 
-        const failures = [employeeResponse, recruitmentResponse, leaveResponse, attendanceResponse, teamAttendanceResponse, payrollResponse, resignationResponse].filter((result) => result.status === "rejected");
+        const failures = [employeeResponse, recruitmentResponse, leaveResponse, attendanceResponse, teamAttendanceResponse, payrollResponse, resignationResponse].filter(isLoadFailure);
         setError(failures.length > 0 ? (failures[0].reason?.message || "Some HR data could not be loaded.") : "");
       } catch (loadError) {
         if (!isMounted) {
@@ -561,6 +563,7 @@ export function HRDashboardWidgets() {
   }, []);
 
   useEffect(() => {
+    if (!hasAttendanceReview) return;
     let isMounted = true;
 
     const months: string[] = [];
@@ -589,7 +592,7 @@ export function HRDashboardWidgets() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [hasAttendanceReview]);
 
   const summary = dashboard.employeeSummary || {};
   const recruitmentSummary = dashboard.recruitmentSummary || {};

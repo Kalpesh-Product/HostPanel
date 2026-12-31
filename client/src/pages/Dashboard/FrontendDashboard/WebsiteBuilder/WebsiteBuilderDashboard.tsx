@@ -1,6 +1,5 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
@@ -23,9 +22,10 @@ import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDon
 import GroupedBarGraph from "../../../../components/graphs/GroupedBarGraph";
 import techBannerImage from "../../../../assets/tech-dashboard-banner.webp";
 import useAxiosPrivate from "../../../../hooks/useAxiosPrivate";
-import useAuth from "../../../../hooks/useAuth";
+import useCompanyWebsite from "../../../../hooks/useCompanyWebsite";
 import { useActivityPeriods, type ActivityBand, type ActivityPeriod } from "../../../../hooks/useActivityPeriods";
 import { getRecruitmentOverview } from "../../../../services/recruitment";
+import { TemplatePicker } from "./SelectWebsiteTemplate";
 
 const DONUT_PALETTE = ["#2563EB", "#7C3AED", "#F59E0B", "#10B981", "#EF4444", "#64748B"];
 
@@ -110,45 +110,16 @@ function RecordCountChip({ count }: { count: number }) {
 
 const WebsiteBuilderDashboard = () => {
   const axiosPrivate = useAxiosPrivate();
-  const { auth } = useAuth();
   const navigate = useNavigate();
-  const user = auth?.user;
-  const selectedCompany = useSelector(
-    (state: { company?: { selectedCompany?: { companyId?: string; workspaceId?: string; companyName?: string } } }) =>
-      state.company?.selectedCompany,
-  );
-
-  const companyId = String(selectedCompany?.companyId || user?.companyId || "");
-  const workspaceId = String(
-    selectedCompany?.workspaceId ||
-      user?.primaryWorkspace ||
-      (user?.workspaceMembership as { workspace?: string } | undefined)?.workspace ||
-      user?.workspaceId ||
-      "",
-  );
-  const companyName = String(selectedCompany?.companyName || user?.companyName || "");
-
-  // Same lookup CompanyLeads / WebsiteBuilderReviews use, so "has a website"
-  // always agrees with the create/edit entry point and the leads/reviews pages.
-  const { data: website = null, isPending: isWebsitePending, isError: isWebsiteError } = useQuery({
-    queryKey: ["companyWebsite", companyId, workspaceId, companyName],
-    enabled: Boolean(companyId || workspaceId || companyName),
-    queryFn: async () => {
-      const response = await axiosPrivate.get("/api/editor/get-websites", {
-        params: { companyId, workspaceId, businessName: companyName },
-      });
-      const websites = Array.isArray(response?.data) ? response.data : [];
-      const matches = (site: any) => {
-        const siteCompanyId = String(site?.companyId || "").trim();
-        const siteWorkspaceId = String(site?.workspaceId || "").trim();
-        const siteCompanyName = String(site?.companyName || "").trim().toLowerCase();
-        if (companyId && siteCompanyId) return siteCompanyId === companyId.trim();
-        if (workspaceId && siteWorkspaceId) return siteWorkspaceId === workspaceId.trim();
-        return Boolean(companyName) && siteCompanyName === companyName.trim().toLowerCase();
-      };
-      return websites.find(matches) || null;
-    },
-  });
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  const {
+    website,
+    companyId,
+    workspaceId,
+    isPending: isWebsitePending,
+    isError: isWebsiteError,
+    isChecked: isWebsiteChecked,
+  } = useCompanyWebsite();
 
   const isWebsitePublished = Boolean(
     website?.isPublished === true || website?.deployedUrl || website?.publishedProjectUrl,
@@ -297,10 +268,15 @@ const WebsiteBuilderDashboard = () => {
   const canEditExistingWebsite = Boolean(website) || hasResumableDraft;
   const isDraftOnly =
     website?.isDraft === true && website?.isPublished !== true && !website?.draftData;
-  const createOrEditRoute =
-    !canEditExistingWebsite || isDraftOnly || !websiteSearchKey
+  const createOrEditRoute = !canEditExistingWebsite
+    ? `${builderBasePath}/dynamic/select-template`
+    : isDraftOnly || !websiteSearchKey
       ? `${builderBasePath}/dynamic/create-website`
       : `${builderBasePath}/edit-website/${encodeURIComponent(websiteSearchKey)}`;
+  // A new website starts with the template picker. Until the lookup has confirmed there is no
+  // website, the card links to the picker page instead, which waits for that answer itself.
+  const openTemplatePicker =
+    !website && isWebsiteChecked && !isWebsiteError ? () => setTemplatePickerOpen(true) : undefined;
   const createOrEditState =
     !canEditExistingWebsite || isDraftOnly || !websiteSearchKey
       ? { fromSection: "website-builder" }
@@ -325,6 +301,7 @@ const WebsiteBuilderDashboard = () => {
       meta: website ? (isWebsitePublished ? "Live site" : "Saved draft") : "No site yet",
       tourId: "wb-create-edit",
       state: createOrEditState,
+      onClick: openTemplatePicker,
     },
     {
       icon: <Magnet size={19} />,
@@ -620,7 +597,7 @@ const WebsiteBuilderDashboard = () => {
                     {!website ? (
                       <button
                         type="button"
-                        onClick={() => navigate(createOrEditRoute, { state: createOrEditState })}
+                        onClick={openTemplatePicker ?? (() => navigate(createOrEditRoute, { state: createOrEditState }))}
                         className="mt-3 inline-flex items-center justify-center rounded-lg bg-[#2563EB] px-4 py-2.5 text-[11px] font-pmedium uppercase tracking-wider text-white transition-colors hover:bg-blue-700"
                       >
                         Create Website
@@ -632,6 +609,8 @@ const WebsiteBuilderDashboard = () => {
             </div>
           </>
         ) : null}
+
+      {templatePickerOpen ? <TemplatePicker onClose={() => setTemplatePickerOpen(false)} /> : null}
     </PageShell>
   );
 };

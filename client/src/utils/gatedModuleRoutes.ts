@@ -14,6 +14,16 @@ export const GATED_MODULE_ROUTES: Array<{ route: string; moduleId: string }> = [
   { route: "/key-apps/all-leads", moduleId: "website-leads" },
   { route: "/key-apps/reviews", moduleId: "website-review" },
 
+  // Vertical modules (Professional+, or enabled per workspace)
+  { route: "/key-apps/cafe-management", moduleId: "cafe-management" },
+  { route: "/key-apps/hostel-management", moduleId: "hostel-management" },
+  { route: "/key-apps/co-living-management", moduleId: "co-living-management" },
+  { route: "/key-apps/co-working-management", moduleId: "co-working-management" },
+  { route: "/key-apps/meeting-room-management", moduleId: "meeting-room-management" },
+  { route: "/common-modules/cafe-orders", moduleId: "cafe-orders" },
+  { route: "/common-modules/hostel-booking", moduleId: "hostel-booking" },
+  { route: "/common-modules/room-booking", moduleId: "room-booking" },
+
   // Core Modules (Professional+)
   { route: "/common-modules/tickets", moduleId: "tickets" },
   { route: "/common-modules/meeting-room-booking", moduleId: "meeting-room-system" },
@@ -33,6 +43,12 @@ export const GATED_MODULE_ROUTES: Array<{ route: string; moduleId: string }> = [
   { route: "/department-accesses/finance-department/expenses-budget", moduleId: "finance-budget" },
   { route: "/department-accesses/finance-department/billing-payments", moduleId: "billing-payments" },
   { route: "/department-accesses/finance-department/accounting", moduleId: "accounting" },
+  { route: "/department-accesses/finance-department/landlord-payables", moduleId: "landlord-payables" },
+  { route: "/department-accesses/finance-department/statutory-payments", moduleId: "statutory-payments" },
+  { route: "/department-accesses/finance-department/cashflow", moduleId: "cashflow" },
+  { route: "/department-accesses/finance-department/vendors", moduleId: "vendors" },
+  { route: "/department-accesses/finance-department/client-invoices", moduleId: "client-invoices" },
+  { route: "/department-accesses/finance-department/insights", moduleId: "insights" },
 
   // HR Department (Custom-only)
   { route: "/department-accesses/hr-department/company-management", moduleId: "employee-management" },
@@ -55,6 +71,7 @@ export const GATED_MODULE_ROUTES: Array<{ route: string; moduleId: string }> = [
   { route: "/department-accesses/administration-department/bookings", moduleId: "bookings" },
   { route: "/department-accesses/administration-department/resource-management", moduleId: "resource-management" },
   { route: "/department-accesses/administration-department/house-keeping", moduleId: "house-keeping" },
+  { route: "/department-accesses/administration-department/printouts", moduleId: "printout-management" },
 
   // Maintenance Department (Custom-only)
   { route: "/department-accesses/maintenance-department/repair-logs", moduleId: "maintenance-repair-logs" },
@@ -72,6 +89,7 @@ export const GATED_MODULE_ROUTES: Array<{ route: string; moduleId: string }> = [
   { route: "/extra-common-modules/finance-management", moduleId: "finance-management" },
   { route: "/extra-common-modules/team-management", moduleId: "team-management" },
   { route: "/extra-common-modules/reports", moduleId: "reports" },
+  { route: "/reports", moduleId: "reports" },
   { route: "/common-modules/tasks", moduleId: "tasks" },
   { route: "/common-modules/leave-requests", moduleId: "leave-requests" },
 

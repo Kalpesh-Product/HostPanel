@@ -41,6 +41,7 @@ import { getLeaveRequests } from "@/services/leave-requests";
 import { getAssets } from "@/services/assets";
 import { getMyBookings } from "@/services/meeting-room-bookings";
 import { getMyCalendar } from "@/services/calendar";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 /* ───────────────────────────── Types ───────────────────────────── */
 
@@ -343,7 +344,7 @@ export function EmployeeDashboardOverview() {
           calendarEvents: calendarEventsList,
         });
 
-        const failures = [tasksResponse, ticketsResponse, leaveResponse].filter((result) => result.status === "rejected");
+        const failures = [tasksResponse, ticketsResponse, leaveResponse].filter(isLoadFailure);
         setError(failures.length > 0 ? ((failures[0] as PromiseRejectedResult).reason?.message || "Some data could not be loaded.") : "");
       } catch (loadError) {
         if (!isMounted) {

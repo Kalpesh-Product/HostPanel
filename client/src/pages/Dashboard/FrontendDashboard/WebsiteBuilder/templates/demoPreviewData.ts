@@ -37,6 +37,8 @@ const TEMPLATE_KIND: Record<string, ServiceKind> = {
   "cali-hostel": "hostel",
   orchard: "hostel",
   destinflow: "hostel",
+  realty: "hostel",
+  realsto: "hostel",
   haven: "coLiving",
   camelia: "coLiving",
   tulum: "coLiving",
@@ -1916,6 +1918,145 @@ const ORCHARD_DEMO_BUSINESS: DemoBusiness = (() => {
   };
 })();
 
+const REALTY_PHOTOS = {
+  hero: ["photo-1618221195710-dd6b41faaea6", "photo-1616486338812-3dadae4b4ace", "photo-1615529182904-14819c35db37", "photo-1618219908412-a29a1bb7b86e"],
+  shared: [
+    "photo-1764006195843-e6f9a5781500",
+    "photo-1615873968403-89e068629265",
+    "photo-1516197067152-381321bc78e1",
+    "photo-1616046229478-9901c5536a45",
+    "photo-1774280898104-d329acaae7b7",
+    "photo-1618220179428-22790b461013",
+    "photo-1556911220-bff31c812dba",
+    "photo-1598928506311-c55ded91a20c",
+    "photo-1493663284031-b7e3aefcae8e",
+  ],
+  sixBed: ["photo-1722247520369-7f1495e79245", "photo-1555854877-bab0e564b8d5", "photo-1718711621245-9c18514277cc"],
+  fourBed: ["photo-1718711621245-9c18514277cc", "photo-1722247520369-7f1495e79245", "photo-1643867144950-a2af9f6d5dc8"],
+  garden: ["photo-1615874959474-d609969a20ed", "photo-1618220179428-22790b461013", "photo-1643867144950-a2af9f6d5dc8"],
+  corner: ["photo-1616594039964-ae9021a400a0", "photo-1586023492125-27b2c045efd7", "photo-1618219908412-a29a1bb7b86e"],
+  loft: ["photo-1727706572437-4fcda0cbd66f", "photo-1773423391716-04e278b07b1b", "photo-1643867144950-a2af9f6d5dc8"],
+  studio: ["photo-1617325247661-675ab4b64ae2", "photo-1635247049915-dff57098ea0f", "photo-1493663284031-b7e3aefcae8e"],
+};
+
+const REALTY_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.hostel;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per night",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Common House",
+    title: "Find a room you'll look forward to coming back to",
+    subTitle:
+      "Shared dorms and private rooms in a bright, well-kept house. Come for a weekend or settle in for a month, with good company whenever you want it.",
+    heroImages: REALTY_PHOTOS.hero.map((id) => photo(id, 1600)),
+    gallery: [...REALTY_PHOTOS.shared, ...REALTY_PHOTOS.hero.slice(1)].map((id) => photo(id, 1300)),
+    aboutImages: [REALTY_PHOTOS.shared[7], REALTY_PHOTOS.shared[0], REALTY_PHOTOS.shared[1]].map((id) => photo(id, 1500)),
+    address: "14 Lake View Road, Indiranagar, Bengaluru 560038",
+    aboutTitle: "A house that runs on good company",
+    about: [
+      "Common House is a hostel for people who like their own space and enjoy finding a full table downstairs.",
+      "We keep the rooms calm, the kitchen stocked and the living room open late. Some guests stay two nights, others stay two months, and most of them leave with somebody's phone number.",
+    ],
+    aboutPageStory:
+      "We took over a quiet corner building in 2018 with six beds and one long dining table. The table is still here. Around it we have added dorms, private rooms, a proper kitchen and a rooftop for slow evenings.",
+    aboutPageTeamHeading: "Our team",
+    page: {
+      ...base.page,
+      heroHeading: "Find your room",
+      heroSubHeading: "Compare our dorms and private rooms, then send us your dates. We'll confirm availability and hold your bed.",
+      heroImage: "",
+      cardImage: photo(REALTY_PHOTOS.garden[0], 1200),
+    },
+    extra: {
+      ...base.extra,
+      dorms: [
+        room(REALTY_PHOTOS.garden, { title: "The Garden Room", price: "₹2,400", badge: "Popular", roomKind: "private", bathroom: "ensuite", description: "A soft green double with plants on every shelf, a queen bed and its own bathroom. It faces the garden, so mornings are quiet.", features: ["Queen bed", "Desk", "Garden view", "Fast Wi-Fi"] }),
+        room(REALTY_PHOTOS.sixBed, { title: "Six-bed Shared Dorm", price: "₹650", badge: "Best value", capacity: 6, roomKind: "dorm", bedType: "bunk", genderPolicy: "mixed", bathroom: "shared", description: "Bright bunks with fresh linen, a drawer each and good light from two sides. The easiest way to meet everyone in the house.", features: ["Locker", "Reading light", "Fast Wi-Fi"] }),
+        room(REALTY_PHOTOS.corner, { title: "The Corner King", price: "₹3,600", roomKind: "private", bathroom: "ensuite", description: "Our largest room, with a king bed, full-length curtains and a sitting corner by the window.", features: ["King bed", "Balcony", "Desk", "Fast Wi-Fi"] }),
+        room(REALTY_PHOTOS.fourBed, { title: "Four-bed Women's Dorm", price: "₹750", capacity: 4, roomKind: "dorm", bedType: "bunk", genderPolicy: "female", bathroom: "ensuite", description: "A calm room for four women with a reading chair, a shared bookshelf and a private bathroom.", features: ["Locker", "Reading light", "Reading corner", "Fast Wi-Fi"] }),
+        room(REALTY_PHOTOS.loft, { title: "The Loft Twin", price: "₹2,100", capacity: 2, roomKind: "private", bedType: "single", bathroom: "shared", description: "Two beds under a timber ceiling, with a writing desk and a skylight. A good fit for friends travelling together.", features: ["Twin beds", "Desk", "Fast Wi-Fi"] }),
+        room(REALTY_PHOTOS.studio, { title: "The Quiet Studio", price: "₹2,900", roomKind: "private", bathroom: "ensuite", description: "A pale, uncluttered studio at the back of the house for longer stays, with a low platform bed and room to work.", features: ["Queen bed", "Desk", "Weekly housekeeping", "Fast Wi-Fi"] }),
+      ],
+    },
+  };
+})();
+
+const REALSTO_PHOTOS = {
+  hero: ["photo-1600585154340-be6161a56a0c", "photo-1529156069898-49953e39b3ac", "photo-1517457373958-b7bdd4587205"],
+  house: [
+    "photo-1600566753086-00f18fb6b3ea",
+    "photo-1600210492486-724fe5c67fb0",
+    "photo-1522708323590-d24dbb6b0267",
+    "photo-1600566753190-17f0baa2a6c3",
+    "photo-1580587771525-78b9dba3b914",
+    "photo-1568605114967-8130f3a36994",
+    "photo-1523240795612-9a054b0db644",
+    "photo-1600585154526-990dced4db0d",
+    "photo-1564013799919-ab600027ffc6",
+  ],
+  about: ["photo-1600047509807-ba8f99d2cdde", "photo-1600596542815-ffad4c1539a9", "photo-1512917774080-9991f1c4c750"],
+  queen: ["photo-1609766857041-ed402ea8069a", "photo-1600210492486-724fe5c67fb0", "photo-1522708323590-d24dbb6b0267"],
+  timber: ["photo-1520277739336-7bf67edfa768", "photo-1555854877-bab0e564b8d5", "photo-1523240795612-9a054b0db644"],
+  king: ["photo-1540518614846-7eded433c457", "photo-1631049307264-da0ec9d70304", "photo-1600566753086-00f18fb6b3ea"],
+  city: ["photo-1555854877-bab0e564b8d5", "photo-1520277739336-7bf67edfa768", "photo-1600210492486-724fe5c67fb0"],
+  twin: ["photo-1623625434462-e5e42318ae49", "photo-1522708323590-d24dbb6b0267", "photo-1600566753086-00f18fb6b3ea"],
+  white: ["photo-1595526114035-0d45ed16cfbf", "photo-1600607687644-c7171b42498f", "photo-1522708323590-d24dbb6b0267"],
+};
+
+const REALSTO_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.hostel;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per night",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Duskline",
+    title: "Your home base for the best week of the trip",
+    openingHours: DEMO_BUSINESSES.menu.openingHours,
+    subTitle: "Dorms and private rooms in a modern house with a garden, ten minutes from the old town.",
+    heroImages: REALSTO_PHOTOS.hero.map((id) => photo(id, 1800)),
+    gallery: REALSTO_PHOTOS.house.map((id) => photo(id, 1300)),
+    aboutImages: REALSTO_PHOTOS.about.map((id) => photo(id, 1500)),
+    address: "18 Assagao Road, Goa 403507",
+    aboutTitle: "A modern house with an old habit of making friends",
+    about: [
+      "Duskline is a small hostel with big windows, a long garden and a kitchen that is rarely empty.",
+      "We keep it to a handful of rooms so the house never feels crowded. There is space to work in the morning, a hammock for the afternoon and usually somebody lighting the grill by seven.",
+    ],
+    aboutPageStory:
+      "Two friends took over a quiet house at the edge of town in 2019 and put six bunks in the front room. The bunks are still there. The house around them now has private rooms, a garden and a proper kitchen.",
+    aboutPageMission: "To give travellers a comfortable bed, a fair price and an easy way to meet the people around them.",
+    aboutPageValues: "Keep it clean. Keep it honest. Learn people's names. Leave the garden light on for whoever is coming home late.",
+    aboutPageTeamHeading: "The people who run the house",
+    page: {
+      ...base.page,
+      heroHeading: "Find your room at Duskline",
+      heroSubHeading: "Compare our dorms and private rooms, then send us your dates. We'll confirm availability and hold your bed.",
+      heroImage: "",
+      cardImage: photo(REALSTO_PHOTOS.queen[0], 1200),
+    },
+    extra: {
+      ...base.extra,
+      dorms: [
+        room(REALSTO_PHOTOS.queen, { title: "The Garden Queen", price: "₹2,600", badge: "Popular", roomKind: "private", bathroom: "ensuite", description: "A queen bed under tall windows, with a reading lamp on each side and its own bathroom. It looks out over the garden, so mornings are quiet.", features: ["Queen bed", "Garden view", "Desk", "Fast Wi-Fi"] }),
+        room(REALSTO_PHOTOS.timber, { title: "The Timber Dorm", price: "₹750", badge: "Best value", capacity: 6, roomKind: "dorm", bedType: "bunk", genderPolicy: "mixed", bathroom: "shared", description: "Six solid timber bunks with curtains, a shelf and a reading light each. Dark, cool and easy to sleep in.", features: ["Privacy curtain", "Locker", "Reading light", "Fast Wi-Fi"] }),
+        room(REALSTO_PHOTOS.king, { title: "The Sunset King", price: "₹3,400", roomKind: "private", bathroom: "ensuite", description: "Our largest room, with a king bed, a big west-facing window and room to spread out.", features: ["King bed", "Balcony", "Desk", "Fast Wi-Fi"] }),
+        room(REALSTO_PHOTOS.city, { title: "The Women's Dorm", price: "₹850", capacity: 4, roomKind: "dorm", bedType: "bunk", genderPolicy: "female", bathroom: "ensuite", description: "A bright room for four women with a window seat, lockers and a private bathroom.", features: ["Locker", "Window seat", "Reading light", "Fast Wi-Fi"] }),
+        room(REALSTO_PHOTOS.twin, { title: "The Friends Twin", price: "₹1,900", capacity: 2, roomKind: "private", bedType: "single", bathroom: "shared", description: "Two single beds and air conditioning, made for friends travelling together.", features: ["Twin beds", "Air conditioning", "Fast Wi-Fi"] }),
+        room(REALSTO_PHOTOS.white, { title: "The White Room", price: "₹2,900", roomKind: "private", bathroom: "ensuite", description: "A pale, calm double at the back of the house, with a chair by the window and enough quiet to get work done.", features: ["Queen bed", "Desk", "Weekly housekeeping", "Fast Wi-Fi"] }),
+      ],
+    },
+  };
+})();
+
 const AROMATICA_PHOTOS = {
   hero: [
     "photo-1528605248644-14dd04022da1",
@@ -2407,6 +2548,10 @@ const demoBusinessFor = (
   if (themeVariant === "lodge" && kind === "hostel") return LODGE_DEMO_BUSINESS;
   if (themeVariant === "destinflow" && kind === "hostel")
     return DESTINFLOW_DEMO_BUSINESS;
+  if (themeVariant === "realty" && kind === "hostel")
+    return REALTY_DEMO_BUSINESS;
+  if (themeVariant === "realsto" && kind === "hostel")
+    return REALSTO_DEMO_BUSINESS;
   if (themeVariant === "cali-hostel" && kind === "hostel")
     return CALI_HOSTEL_DEMO_BUSINESS;
   if (themeVariant === "orchard" && kind === "hostel")

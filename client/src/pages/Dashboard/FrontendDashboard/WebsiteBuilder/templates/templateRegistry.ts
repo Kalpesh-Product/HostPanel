@@ -18,6 +18,8 @@ import GrindelwaldTemplate from "./grindelwald/GrindelwaldTemplate";
 import LodgeTemplate from "./lodge/LodgeTemplate";
 import CaliHostelTemplate from "./caliHostel/CaliHostelTemplate";
 import OrchardTemplate from "./orchard/OrchardTemplate";
+import RealtyTemplate from "./realty/RealtyTemplate";
+import RealstoTemplate from "./realsto/RealstoTemplate";
 import DestinflowTemplate from "./destinflow/DestinflowTemplate";
 import TastycTemplate from "./tastyc/TastycTemplate";
 import GrandBarTemplate from "./grandbar/GrandBarTemplate";
@@ -323,6 +325,36 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
       fg: "#666b73",
       accent: "#3ba7da",
       font: "'Cormorant Garamond', Georgia, serif",
+    },
+    recommendedFor: ["hostel"],
+    supportsBooking: true,
+  },
+  realty: {
+    id: "realty",
+    name: "Realty",
+    description:
+      "Bright, photo-led hostel style: a bento photo hero, soft grey cards, pill buttons and a room list guests can filter. Inspired by Realty, works for any service.",
+    component: RealtyTemplate,
+    swatch: {
+      bg: "#ffffff",
+      fg: "#2c2c2c",
+      accent: "#2c2c2c",
+      font: "'Plus Jakarta Sans', sans-serif",
+    },
+    recommendedFor: ["hostel"],
+    supportsBooking: true,
+  },
+  realsto: {
+    id: "realsto",
+    name: "Realsto",
+    description:
+      "Calm navy and lavender hostel style: a wide photo hero with a room finder, large room cards, rolling figures and steps over a photo. Inspired by Realsto, works for any service.",
+    component: RealstoTemplate,
+    swatch: {
+      bg: "#fdfdfd",
+      fg: "#030303",
+      accent: "#1a2767",
+      font: "'Urbanist', sans-serif",
     },
     recommendedFor: ["hostel"],
     supportsBooking: true,

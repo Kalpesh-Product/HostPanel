@@ -22,12 +22,7 @@ export const WavexBooking: React.FC<{
         aria-modal="true"
         aria-label={service.profile.labels.leadTitle}
       >
-        <button
-          type="button"
-          className="wx-modal-backdrop"
-          onClick={onClose}
-          aria-label="Close booking form"
-        />
+        <div className="wx-modal-backdrop" aria-hidden="true" />
         <motion.div
           className="wx-modal-panel"
           initial={{ opacity: 0, y: 28, scale: 0.98 }}

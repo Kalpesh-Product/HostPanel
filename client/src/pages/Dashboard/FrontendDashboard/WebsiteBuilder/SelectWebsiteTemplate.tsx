@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import PageFrame from "../../../../components/Pages/PageFrame";
+import Skeleton from "../../../../components/ui/Skeleton";
 import useAxiosPrivate from "../../../../hooks/useAxiosPrivate";
+import useCompanyWebsite from "../../../../hooks/useCompanyWebsite";
 import useWorkspacePreferences from "../../../../hooks/useWorkspacePreferences";
 import {
   TEMPLATE_REGISTRY,
@@ -397,7 +399,20 @@ export const TemplatePicker = ({ onClose }: { onClose?: () => void }) => {
   );
 };
 
-/** The full-page version, kept for direct links to /select-template. */
-const SelectWebsiteTemplate = () => <TemplatePicker />;
+/**
+ * The full-page version, used by the header search and direct links. A company that already has
+ * a website goes to the builder instead, which loads that site with its saved template.
+ */
+const SelectWebsiteTemplate = () => {
+  const { website, isChecked } = useCompanyWebsite();
+  if (!isChecked)
+    return (
+      <div className="p-4" role="status" aria-label="Checking website availability">
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  if (website) return <Navigate to="../dynamic/create-website" replace />;
+  return <TemplatePicker />;
+};
 
 export default SelectWebsiteTemplate;

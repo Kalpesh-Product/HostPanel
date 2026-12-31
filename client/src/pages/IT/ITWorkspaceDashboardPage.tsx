@@ -39,6 +39,7 @@ import { getITOverview, getITRepairLogs } from "../../services/it";
 import { DepartmentVisitorsCard } from "../Dashboard/FrontendDashboard/dashboard/DepartmentVisitorsCard";
 import { TeamLiveStatusCard } from "../Dashboard/FrontendDashboard/dashboard/TeamLiveStatusCard";
 import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboardUtils";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 type Row = Record<string, any>;
 type DashboardData = {
@@ -295,7 +296,7 @@ export default function ITWorkspaceDashboardPage() {
     ]).then(([unitResults, finance]) => {
       if (cancelled) return;
       const failed = unitResults.some((unit) =>
-        unit.results.some((result) => result.status === "rejected"),
+        unit.results.some(isLoadFailure),
       );
       const repairs = unitResults.flatMap((unit) =>
         unit.results[1].status === "fulfilled"
@@ -800,7 +801,7 @@ export default function ITWorkspaceDashboardPage() {
 
         {!loading && !access.isLoading ? (
           <>
-            <div className="mb-4">
+            {access.hasModule("finance-management") ? (<div className="mb-4">
               <Panel
                 dataTour="it-dept-budget"
                 title="IT Budget: Projected vs Actual Spent"
@@ -835,7 +836,7 @@ export default function ITWorkspaceDashboardPage() {
                   </Empty>
                 )}
               </Panel>
-            </div>
+            </div>) : null}
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <Panel
                 dataTour="it-dept-repair-trend"

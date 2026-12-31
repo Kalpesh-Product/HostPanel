@@ -237,7 +237,9 @@ const CustomDashboard = ({ access }: CustomDashboardProps) => {
     : DEFAULT_SECTION_ROUTES["bookings"];
   const ticketsRoute = DEFAULT_SECTION_ROUTES["tickets"];
   const reportsRoute = DEFAULT_SECTION_ROUTES["reports"];
-  const billingRoute = DEFAULT_SECTION_ROUTES["billing-payments"];
+  const billingRoute = canUse("billing-payments")
+    ? DEFAULT_SECTION_ROUTES["billing-payments"]
+    : DEFAULT_SECTION_ROUTES["finance-budget"];
 
   // ── Data fetching (conditional, but hooks must always run) ────────────────
 
@@ -307,7 +309,7 @@ const CustomDashboard = ({ access }: CustomDashboardProps) => {
     queryKey: ["dashboard-payroll"],
     queryFn: () => getPayrollSnapshot(),
     staleTime: 5 * 60 * 1000,
-    enabled: showHR,
+    enabled: showFinance && showHR,
   });
 
   const { data: leadsRaw = [] } = useQuery({

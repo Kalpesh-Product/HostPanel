@@ -1,5 +1,7 @@
 // @ts-nocheck
 import WebsiteEditLock from "../../models/website/WebsiteEditLock.js";
+import WebsiteTemplate from "../../models/website/WebsiteTemplate.js";
+import { filterOwnWebsites } from "../../utils/ownCompany.js";
 
 const SOURCE = "host-panel";
 const LEASE_MS = 90_000;
@@ -19,6 +21,12 @@ export const acquireWebsiteEditLock = async (req, res, next) => {
     const editorSessionId = String(req.body?.editorSessionId || "").trim();
     if (!lockKey || !editorSessionId) {
       return res.status(400).json({ message: "lockKey and editorSessionId are required" });
+    }
+
+    // Holding the lock keeps everyone else from saving, so it is only given on our own or a not yet owned site.
+    const sites = await WebsiteTemplate.find({ searchKey: lockKey }).select("companyId workspaceId").lean().exec();
+    if (sites.some((site) => site.companyId || site.workspaceId) && !(await filterOwnWebsites(req.user, sites)).length) {
+      return res.status(403).json({ message: "This website belongs to another company." });
     }
 
     const now = new Date();

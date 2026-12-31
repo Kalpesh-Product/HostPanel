@@ -45,6 +45,7 @@ import {
   tagUnitRows,
   unitScopeReads,
 } from "../../utils/unitScopeReads";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 type DataRecord = Record<string, any>;
 type AdministrationDashboardData = {
@@ -456,7 +457,7 @@ export default function AdministrationWorkspaceDashboardPage() {
       });
       setLoadError(
         [...results, ...unitResults.flatMap(({ results: unitReads }) => unitReads)].some(
-          (result) => result.status === "rejected",
+          isLoadFailure,
         )
           ? "Some tenant, booking, visitor, facilities, housekeeping, printout, or budget data could not be refreshed."
           : "",

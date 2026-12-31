@@ -226,6 +226,7 @@ export const TeamLiveStatusCard = ({
       return Array.isArray(records) ? (records as AttendanceRecord[]) : [];
     },
     staleTime: 60 * 1000,
+    enabled: attendanceEnabled,
   });
 
   const liveTeamRoster = useMemo<RosterEntry[]>(() => {

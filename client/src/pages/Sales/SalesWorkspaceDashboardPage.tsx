@@ -48,6 +48,7 @@ import { isModuleUsable } from "../Dashboard/FrontendDashboard/dashboard/dashboa
 import UnitScopeSelector from "../../components/UnitScopeSelector";
 import useUnitReadScope from "../../hooks/useUnitReadScope";
 import { tagUnitRows } from "../../utils/unitScopeReads";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 type LeadRecord = {
   id?: string;
@@ -280,6 +281,9 @@ const statusTone = (status?: string) => {
 export default function SalesWorkspaceDashboardPage() {
   const access = useDashboardAccess();
   const showAttendance = !access.isLoading && access.hasModule("attendance");
+  const showFinance =
+    !access.isLoading &&
+    ["accounting", "billing-payments", "finance-budget"].some(access.hasModule);
   const [data, setData] = useState<DashboardData>(EMPTY_DATA);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -355,7 +359,7 @@ export default function SalesWorkspaceDashboardPage() {
         revenueEntries: from(revenueResult, ["records", "entries"]),
       });
 
-      const failures = results.filter((result) => result.status === "rejected");
+      const failures = results.filter(isLoadFailure);
       setLoadError(
         failures.length
           ? "Some pipeline, tenant, pricing, or inventory data could not be refreshed."
@@ -923,7 +927,7 @@ export default function SalesWorkspaceDashboardPage() {
           </section>
         ) : null}
 
-        {!isLoading && !access.isLoading ? (
+        {!isLoading && showFinance ? (
           <div data-tour="sales-dept-finance" className="mb-6">
             <div className="mb-3">
               <p className="text-sm font-pmedium text-slate-900">
@@ -1036,7 +1040,7 @@ export default function SalesWorkspaceDashboardPage() {
 
         {!isLoading && !access.isLoading ? (
           <>
-            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            {showFinance ? (<div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <ChartCard
                 dataTour="sales-dept-revenue-trend"
                 title="Sales Revenue Trend"
@@ -1073,7 +1077,7 @@ export default function SalesWorkspaceDashboardPage() {
                   <Empty>No collected sales revenue is available yet.</Empty>
                 )}
               </ChartCard>
-            </div>
+            </div>) : null}
 
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <ChartCard

@@ -35,7 +35,10 @@ const resolveOwnedListing = async (companyId: unknown, businessId: unknown) => {
     return { error: { status: 400, body: { message: "Business Id missing" } } };
   }
 
-  const company = await HostCompany.findOne({ companyId: normalizedCompanyId });
+  // The listings page sends the linked Nomads id when the company has one.
+  const company =
+    (await HostCompany.findOne({ companyId: normalizedCompanyId })) ||
+    (await HostCompany.findOne({ linkedNomadsCompanyId: normalizedCompanyId }));
   if (!company) {
     return { error: { status: 404, body: { message: "Company not found" } } };
   }
@@ -50,15 +53,18 @@ const resolveOwnedListing = async (companyId: unknown, businessId: unknown) => {
     );
     existingListings = Array.isArray(listingsResponse.data) ? listingsResponse.data : [];
   } catch (error) {
-    console.error(
-      "Failed to load listings for ownership check:",
-      axios.isAxiosError(error)
-        ? { status: error.response?.status, data: error.response?.data }
-        : error,
-    );
-    return {
-      error: { status: 502, body: { message: "Unable to verify this listing. Please try again." } },
-    };
+    // Nomads answers 404 for a company with no listings yet; that is not an outage.
+    if (!axios.isAxiosError(error) || error.response?.status !== 404) {
+      console.error(
+        "Failed to load listings for ownership check:",
+        axios.isAxiosError(error)
+          ? { status: error.response?.status, data: error.response?.data }
+          : error,
+      );
+      return {
+        error: { status: 502, body: { message: "Unable to verify this listing. Please try again." } },
+      };
+    }
   }
 
   const listing = existingListings.find(
@@ -68,7 +74,7 @@ const resolveOwnedListing = async (companyId: unknown, businessId: unknown) => {
     return { error: { status: 404, body: { message: "Listing not found for this company." } } };
   }
 
-  return { listing, normalizedBusinessId };
+  return { listing, normalizedBusinessId, existingListings };
 };
 
 // Nomads review records key the rating off `starCount`. Add/Edit forms have
@@ -493,13 +499,9 @@ export const editCompanyListing = async (req, res) => {
       typeof reviews === "string" ? JSON.parse(reviews) : reviews,
     );
 
-    // FIX: Search by both businessId and companyId
-    const company = await HostCompany.findOne({
-      companyId: companyId?.trim(),
-    });
-
-    if (!company) {
-      return res.status(404).json({ message: "Company not found" });
+    const { error: ownershipError } = await resolveOwnedListing(companyId, businessId);
+    if (ownershipError) {
+      return res.status(ownershipError.status).json(ownershipError.body);
     }
 
     const normalizedCountry = String(country || "").trim();
@@ -666,6 +668,11 @@ export const activateProduct = async (req, res, next) => {
       });
     }
 
+    const { error: ownershipError } = await resolveOwnedListing(req.body.companyId, businessId);
+    if (ownershipError) {
+      return res.status(ownershipError.status).json(ownershipError.body);
+    }
+
     const response = await axios.patch(
       `${NOMADS_API_BASE_URL}/activate-product`,
       {
@@ -695,53 +702,15 @@ export const setListingVisibility = async (req, res) => {
   try {
     const { businessId, companyId, isPublic } = req.body;
 
-    const normalizedBusinessId = String(businessId || "").trim();
-    if (!normalizedBusinessId) {
-      return res.status(400).json({ message: "Business Id missing" });
-    }
     if (typeof isPublic !== "boolean") {
       return res.status(400).json({ message: "isPublic must be true/false" });
     }
 
-    const normalizedCompanyId = String(companyId || "").trim();
-    if (!normalizedCompanyId) {
-      return res.status(400).json({ message: "Company is required" });
-    }
-
-    const company = await HostCompany.findOne({ companyId: normalizedCompanyId });
-    if (!company) {
-      return res.status(404).json({ message: "Company not found" });
-    }
-
-    const effectiveNomadsCompanyId = company.linkedNomadsCompanyId || company.companyId;
-
-    let existingListings = [];
-    try {
-      const listingsResponse = await axios.get(
-        `${NOMADS_API_BASE_URL}/get-listings/${encodeURIComponent(effectiveNomadsCompanyId)}`,
-        { params: { t: Date.now() } },
-      );
-      existingListings = Array.isArray(listingsResponse.data) ? listingsResponse.data : [];
-    } catch (error) {
-      console.error(
-        "Failed to load listings before visibility toggle:",
-        axios.isAxiosError(error)
-          ? { status: error.response?.status, data: error.response?.data }
-          : error,
-      );
-      return res.status(502).json({
-        message: "Unable to verify this listing. Please try again.",
-      });
-    }
-
-    // Confirms the listing actually belongs to this host's company before
-    // touching it — businessId alone isn't scoped to a company upstream.
-    const listing = existingListings.find(
-      (l) => String(l?.businessId || "") === normalizedBusinessId,
+    const { listing, normalizedBusinessId, existingListings, error } = await resolveOwnedListing(
+      companyId,
+      businessId,
     );
-    if (!listing) {
-      return res.status(404).json({ message: "Listing not found for this company." });
-    }
+    if (error) return res.status(error.status).json(error.body);
 
     if (isPublic && !listing.isActive) {
       return res.status(409).json({

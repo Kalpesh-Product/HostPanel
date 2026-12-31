@@ -22,7 +22,8 @@ export default function AuthLayout() {
     };
 
     verifyActiveAccess();
-    const timer = window.setInterval(verifyActiveAccess, 5000);
+    // Every other request also signs a disabled user out; this only covers an idle page.
+    const timer = window.setInterval(verifyActiveAccess, 60_000);
 
     return () => {
       isMounted = false;

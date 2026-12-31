@@ -45,6 +45,7 @@ import { getResignationRequests } from "../../services/resignation-management";
 import UnitScopeSelector from "@/components/UnitScopeSelector";
 import useHrUnitScope from "@/hooks/useHrUnitScope";
 import { tagUnitRows } from "@/utils/unitScopeReads";
+import { isLoadFailure } from "@/utils/loadFailure";
 
 type DataRecord = Record<string, any>;
 type HRDashboardData = {
@@ -324,6 +325,7 @@ function RecordsTable({
 
 export default function HRWorkspaceDashboardPage() {
   const access = useDashboardAccess();
+  const showFinance = access.hasModule("finance-management");
   const [data, setData] = useState<HRDashboardData>(EMPTY_DATA);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -437,7 +439,7 @@ export default function HRWorkspaceDashboardPage() {
           financePayload?.data?.data || financePayload?.data || financePayload,
       });
       setLoadError(
-        results.some((result) => result.status === "rejected")
+        results.some(isLoadFailure)
           ? "Some HR, documents, payroll, attendance, or budget data could not be refreshed."
           : "",
       );
@@ -1029,20 +1031,18 @@ export default function HRWorkspaceDashboardPage() {
         </section>
         {!isLoading ? (
           <>
-            <div className="mb-4">
+            {showFinance ? (<div className="mb-4">
               <ChartCard
                 dataTour="hr-dept-budget"
                 title="HR Budget: Projected vs Actual Spent"
                 subtitle={`${DEFAULT_FISCAL_YEAR} monthly Finance Management plan for HR.`}
                 action={
-                  access.hasModule("finance-management") ? (
-                    <Link
-                      to="/extra-common-modules/finance-management"
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[9px] uppercase tracking-[0.06em] text-slate-600 hover:border-blue-200 hover:text-blue-700"
-                    >
-                      Finance Management
-                    </Link>
-                  ) : undefined
+                  <Link
+                    to="/extra-common-modules/finance-management"
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[9px] uppercase tracking-[0.06em] text-slate-600 hover:border-blue-200 hover:text-blue-700"
+                  >
+                    Finance Management
+                  </Link>
                 }
               >
                 {budget.hasData ? (
@@ -1066,7 +1066,7 @@ export default function HRWorkspaceDashboardPage() {
                   </Empty>
                 )}
               </ChartCard>
-            </div>
+            </div>) : null}
             <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <ChartCard
                 dataTour="hr-dept-activity"

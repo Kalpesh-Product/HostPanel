@@ -17,9 +17,7 @@ export const listVirtualOffices = async (req: Request, res: Response, next: Next
     // as `workspaceId`. Only a founder of more than one unit may widen that,
     // and only to a unit they belong to — writes keep the session unit.
     const query = { ...(req.query as Record<string, any>) };
-    if (query.workspaceId) {
-      query.workspaceId = await resolveRequestedWorkspaceId(req);
-    }
+    query.workspaceId = await resolveRequestedWorkspaceId(req);
     const result = await listVirtualOfficesForCurrentUser(getUserId(req), query);
     return res.status(200).json(result);
   } catch (error: any) {

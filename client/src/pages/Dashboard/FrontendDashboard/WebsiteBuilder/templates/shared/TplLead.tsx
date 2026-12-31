@@ -215,7 +215,7 @@ export const LeadModal: React.FC<{ open: boolean; onClose: () => void; service: 
         aria-modal="true"
         aria-label={service.profile.labels.leadTitle}
       >
-        <div className="absolute inset-0" style={{ background: "rgba(10,8,6,.6)", backdropFilter: "blur(4px)" }} onClick={onClose} />
+        <div className="absolute inset-0" style={{ background: "rgba(10,8,6,.6)", backdropFilter: "blur(4px)" }} />
         <motion.div
           initial={{ y: 40, opacity: 0, scale: 0.98 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}

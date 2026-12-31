@@ -1,5 +1,6 @@
 // @ts-nocheck
 import WorkspaceSubscription from "../models/WorkspaceSubscription.js";
+import { ownsAllIds } from "../utils/ownCompany.js";
 import {
   MONTHLY_BASE_CREDITS,
   creditsForPlan,
@@ -25,6 +26,10 @@ export const getSubscription = async (req, res, next) => {
 
     if (!routeId && !companyId && !workspaceId) {
       return res.status(400).json({ error: "companyId or workspaceId is required" });
+    }
+
+    if (!(await ownsAllIds(req.user, [routeId, queryCompanyId, queryWorkspaceId]))) {
+      return res.status(403).json({ message: "You do not have access to this company's credits." });
     }
 
     let subscription = await findWorkspaceSubscription({
@@ -82,47 +87,6 @@ export const resetCredits = async (req, res, next) => {
     }
 
     // Resetting a unit resets the company's shared pool — there is only one.
-    const companyId = await resolveCompanyKeyFromWorkspace(workspaceId);
-    let subscription = await findWorkspaceSubscription({
-      companyId,
-      workspaceId,
-      routeId: workspaceId,
-    });
-
-    if (!subscription) {
-      const plan = await resolveWorkspacePlan({ workspaceId, companyId });
-      subscription = await WorkspaceSubscription.create({
-        companyId: companyId || undefined,
-        workspaceId,
-        plan,
-        creditsLimit: creditsForPlan(plan),
-        creditsUsed: 0,
-        addOnCreditsPurchased: 0,
-        creditsResetDate: getFirstDayOfNextMonthUtc(),
-      });
-    } else {
-      subscription.creditsLimit = creditsForPlan(subscription.plan);
-      subscription.creditsUsed = 0;
-      subscription.creditsResetDate = getFirstDayOfNextMonthUtc();
-      await subscription.save();
-    }
-
-    const doc = subscription.toObject({ virtuals: true });
-    return res.status(200).json(doc);
-  } catch (error) {
-    return next(error);
-  }
-};
-
-// DEV ONLY - REMOVE BEFORE PRODUCTION.
-export const devResetCredits = async (req, res, next) => {
-  try {
-    const workspaceId = req.params?.workspaceId || req.query?.workspaceId;
-
-    if (!workspaceId) {
-      return res.status(400).json({ error: "workspaceId is required" });
-    }
-
     const companyId = await resolveCompanyKeyFromWorkspace(workspaceId);
     let subscription = await findWorkspaceSubscription({
       companyId,

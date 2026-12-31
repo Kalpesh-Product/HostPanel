@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { MeetingRoom } from "../models/MeetingRoom.js";
 import mongoose from "mongoose";
+import { getActiveWorkspaceId } from "../utils/workspaceScope.js";
 
 interface AuthenticatedRequest extends Request {
     user?: {
@@ -26,12 +27,16 @@ export const createMeetingRoom = async (
     next: NextFunction
 ) => {
     try {
-        const { workspaceId, name } = req.body;
+        const { name } = req.body;
+        const workspaceId = getActiveWorkspaceId(req);
 
         if (!workspaceId || !name) {
             return res.status(400).json({
                 message: "Workspace ID and name are required",
             });
+        }
+        if (req.body.workspaceId && String(req.body.workspaceId) !== String(workspaceId)) {
+            return res.status(403).json({ message: "Workspace access denied" });
         }
 
         const existingRoom = await MeetingRoom.findOne({
@@ -66,12 +71,10 @@ export const getMeetingRooms = async (
     next: NextFunction
 ) => {
     try {
-        const workspaceId = req.params.workspaceId || req.user?.activeWorkspaceId;
+        const workspaceId = getActiveWorkspaceId(req);
 
-        if (!workspaceId) {
-            return res.status(400).json({
-                message: "Workspace ID is required",
-            });
+        if (!workspaceId || String(req.params.workspaceId) !== String(workspaceId)) {
+            return res.status(403).json({ message: "Workspace access denied" });
         }
 
         const { status, type } = req.query;
@@ -109,7 +112,7 @@ export const getMeetingRoomById = async (
             return res.status(400).json({ message: "Invalid room ID" });
         }
 
-        const room = await MeetingRoom.findById(id).lean().exec();
+        const room = await MeetingRoom.findOne({ _id: id, workspaceId: getActiveWorkspaceId(req) }).lean().exec();
 
         if (!room) {
             return res.status(404).json({ message: "Meeting room not found" });
@@ -137,9 +140,10 @@ export const updateMeetingRoom = async (
             return res.status(400).json({ message: "Invalid room ID" });
         }
 
-        const room = await MeetingRoom.findByIdAndUpdate(
-            id,
-            req.body,
+        const workspaceId = getActiveWorkspaceId(req);
+        const room = await MeetingRoom.findOneAndUpdate(
+            { _id: id, workspaceId },
+            { $set: { ...req.body, workspaceId } }, // An edit can't move the room to another company.
             { new: true, runValidators: true }
         ).lean().exec();
 
@@ -169,8 +173,8 @@ export const deleteMeetingRoom = async (
             return res.status(400).json({ message: "Invalid room ID" });
         }
 
-        const room = await MeetingRoom.findByIdAndUpdate(
-            id,
+        const room = await MeetingRoom.findOneAndUpdate(
+            { _id: id, workspaceId: getActiveWorkspaceId(req) },
             { isActive: false, status: "Disabled" },
             { new: true }
         ).lean().exec();

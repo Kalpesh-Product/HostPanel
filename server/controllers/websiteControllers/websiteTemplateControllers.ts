@@ -20,6 +20,7 @@ import recordWebsiteCreditEvent from "../../utils/websiteCreditLedger.js";
 import { findWorkspaceSubscription } from "../subscriptionHelpers.js";
 import { assertWebsiteEditLock } from "./websiteEditLockControllers.js";
 import { runExclusive } from "../../utils/keyedMutex.js";
+import { filterOwnWebsites, getOwnIds } from "../../utils/ownCompany.js";
 import {
   parseJsonField,
   sanitizeItemExtras,
@@ -659,6 +660,22 @@ const ensureNomadsCompanyRecord = async ({
   }
 };
 
+// Public sites are found by this name alone, so a new one can't be a name another company uses.
+// Returns the name to save: a website that already has one keeps it when the wanted one is taken. "" means taken.
+// shortcut: two first saves in the same instant can both pass, add a unique index once existing duplicates are gone.
+const resolveSearchKey = async (userId, template, wanted) => {
+  if (template?.searchKey === wanted) return wanted;
+  const sites = await WebsiteTemplate.find({ searchKey: wanted }).select("companyId workspaceId").lean().exec();
+  const ownSites = await filterOwnWebsites(userId, sites);
+  return ownSites.length === sites.length ? wanted : template?.searchKey || "";
+};
+
+const refuseTakenName = (res, name) =>
+  res.status(409).json({
+    code: "WEBSITE_NAME_TAKEN",
+    message: `The website name "${name}" is already used by another company. Please choose a different one.`,
+  });
+
 const saveTemplateDraftHandler = async (req, res) => {
   try {
     const parsedDraftData =
@@ -674,13 +691,9 @@ const saveTemplateDraftHandler = async (req, res) => {
       req.body?.registeredCompanyName,
       draftData?.companyName,
     );
-    const searchKey = String(
-      req.body?.searchKey ||
-        draftData?.searchKey ||
-        normalizeSearchKeyFromName(resolvedCompanyName),
-    )
-      .trim()
-      .toLowerCase();
+    const searchKey = normalizeSearchKeyFromName(
+      String(req.body?.searchKey || draftData?.searchKey || resolvedCompanyName).trim(),
+    );
 
     if (!resolvedCompanyName || !searchKey) {
       return res.status(400).json({
@@ -713,6 +726,11 @@ const saveTemplateDraftHandler = async (req, res) => {
       ),
     );
 
+    // Without a company id the lookup goes by name, which can land on another company's website.
+    if (template && !(await filterOwnWebsites(req.user, [template])).length) template = null;
+    const savedSearchKey = await resolveSearchKey(req.user, template, searchKey);
+    if (!savedSearchKey) return refuseTakenName(res, searchKey);
+
     if (!template) {
       template = new WebsiteTemplate({
         searchKey,
@@ -725,7 +743,7 @@ const saveTemplateDraftHandler = async (req, res) => {
       });
     }
 
-    template.searchKey = searchKey;
+    template.searchKey = savedSearchKey;
     template.companyName = resolvedCompanyName;
     template.companyId =
       String(req.body?.companyId || template.companyId || "").trim() || undefined;
@@ -1741,7 +1759,10 @@ const createTemplateHandler = async (req, res, next) => {
       return res.status(400).json({ message: validationError });
     }
 
+    // Matching by name alone could pick another company, so only the user's own are searched.
+    const { companyIds: ownCompanyIds } = await getOwnIds(req.user);
     const hostCompanyExists = await HostCompany.findOne({
+      companyId: { $in: ownCompanyIds },
       $or: [
         {
           companyName: {
@@ -1777,7 +1798,7 @@ const createTemplateHandler = async (req, res, next) => {
       hostCompanyExists?.companyName,
     );
     req.body.companyName = resolvedCompanyName;
-    const searchKey = formatCompanyName(resolvedCompanyName);
+    const searchKey = normalizeSearchKeyFromName(req.body.searchKey || "") || formatCompanyName(resolvedCompanyName);
     const baseFolder = `hosts/template/${searchKey}`;
 
     if (searchKey === "") {
@@ -1791,6 +1812,10 @@ const createTemplateHandler = async (req, res, next) => {
         req.body?.companyId,
       ),
     );
+
+    // Without a company id the lookup goes by name, which can land on another company's website.
+    if (template && !(await filterOwnWebsites(req.user, [template])).length) template = null;
+    if (!(await resolveSearchKey(req.user, template, searchKey))) return refuseTakenName(res, searchKey);
 
     const canPromoteExistingDraft =
       Boolean(template) && template.isDraft === true && template.isPublished !== true;
@@ -2614,12 +2639,7 @@ const createTemplateHandler = async (req, res, next) => {
       }
 
       const updateHostCompany = await HostCompany.findOneAndUpdate(
-        {
-          $or: [
-            { companyId: req.body.companyId },
-            { companyName: new RegExp(`^${String(req.body.companyName || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") },
-          ],
-        },
+        { _id: hostCompanyExists._id },
         updateOps,
       );
 
@@ -2640,7 +2660,8 @@ const createTemplateHandler = async (req, res, next) => {
       void axios.patch(
         "https://wono.co/api/company/add-template-link",
         {
-          companyName: req.body.companyName,
+          // Nomads matches on this name alone, so send the registered one, not the typed one.
+          companyName: updateHostCompany.companyName,
           link: `https://${savedTemplate.searchKey}.wono.co/`,
         },
       ).catch(() => {});
@@ -2680,7 +2701,7 @@ export const getTemplate = async (req, res) => {
       buildTemplateLookupByCompanyAndVertical(searchKey, vertical),
     );
 
-    if (!template) {
+    if (!template || !(await filterOwnWebsites(req.user, [template])).length) {
       return res.status(200).json([]);
     }
     // The public website reads this payload, so the price currency is attached
@@ -2704,7 +2725,7 @@ export const getInActiveTemplate = async (req, res) => {
       isActive: false,
     });
 
-    if (!template) {
+    if (!template || !(await filterOwnWebsites(req.user, [template])).length) {
       return res.status(200).json([]);
     }
     res.json(serializeWebsiteTemplateForClient(template));
@@ -2817,11 +2838,17 @@ export const getTemplates = async (req, res) => {
       appendUnique(await WebsiteTemplate.find({ isActive: true }).lean().exec());
     }
 
-    if (!candidates.length) {
+    // Older sites have no owner saved; they are only listed when asked for by name.
+    const ownSites = await filterOwnWebsites(req.user, candidates);
+    const visibleSites = candidates.filter(
+      (site) => ownSites.includes(site) || (hadScopingParam && !site.companyId && !site.workspaceId),
+    );
+
+    if (!visibleSites.length) {
       return res.status(200).json([]);
     }
 
-    let sanitizedTemplates = candidates.map((template) => {
+    let sanitizedTemplates = visibleSites.map((template) => {
       return serializeWebsiteTemplateForClient(template);
     });
 
@@ -2839,7 +2866,7 @@ export const getTemplates = async (req, res) => {
 
 export const getInActiveTemplates = async (req, res) => {
   try {
-    const templates = await WebsiteTemplate.find({ isActive: false });
+    const templates = await filterOwnWebsites(req.user, await WebsiteTemplate.find({ isActive: false }));
 
     if (!templates.length) {
       return res.status(200).json([]);
@@ -2853,19 +2880,15 @@ export const getInActiveTemplates = async (req, res) => {
 
 export const activateTemplate = async (req, res) => {
   try {
-    const { searchKey } = req.query;
-    const template = await WebsiteTemplate.findOneAndUpdate(
-      {
-        searchKey,
-      },
-      {
-        isActive: true,
-      },
-    );
+    // The page sends the key in the body.
+    const searchKey = String(req.body?.searchKey || req.query?.searchKey || "").trim().toLowerCase();
+    // Two companies can share a searchKey, so pick ours among the matches.
+    const [template] = await filterOwnWebsites(req.user, await WebsiteTemplate.find({ searchKey }));
 
     if (!template) {
       return res.status(400).json({ message: "Failed to activate website" });
     }
+    await WebsiteTemplate.updateOne({ _id: template._id }, { isActive: true });
 
     return res.status(200).json({ message: "Website activated successfully" });
   } catch (error) {
@@ -3079,6 +3102,9 @@ const editTemplateHandler = async (req, res, next) => {
     );
     if (!template) {
       return res.status(404).json({ message: "Template not found" });
+    }
+    if (!(await filterOwnWebsites(req.user, [template])).length) {
+      return res.status(403).json({ message: "This website belongs to another company." });
     }
 
     const uploadImages = async (files = [], folder, limit = Infinity) => {
@@ -3991,6 +4017,9 @@ export const publishWebsite = async (req, res, next) => {
     const template = await WebsiteTemplate.findById(websiteId);
     if (!template) {
       return res.status(404).json({ error: "Website template not found" });
+    }
+    if (!(await filterOwnWebsites(req.user, [template])).length) {
+      return res.status(403).json({ message: "This website belongs to another company." });
     }
 
     const resolvedWorkspaceId = String(workspaceId || template.workspaceId || "").trim();

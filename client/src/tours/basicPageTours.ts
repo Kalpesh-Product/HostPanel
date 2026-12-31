@@ -467,12 +467,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-website-builder-editor",
-    version: 12,
+    version: 13,
     title: "Website editor",
     description: "Build and update your website. Each tab controls a different page. Your work is autosaved as a draft while you build.",
     steps: [
       { editorPage: "home", selector: '[data-tour="wb-editor-header"]', title: "Editor header", description: "The heading shows whether you are creating a new website or editing an existing one. The badge on the right confirms the active editor mode." },
       { editorPage: "home", selector: '[data-tour="wb-editor-draft-status"]', title: "Draft autosave", description: "Your progress is automatically saved as a draft while you work. If you leave and return later, your previous work is restored so you can continue where you left off." },
+      { editorPage: "home", selector: '[data-tour="wb-editor-name-taken"]', title: "Choose a website name", description: "Another company already uses your company's name as its website address. Type a different name here and select Use this name. Your website will open at that name followed by .wono.co." },
       { editorPage: "home", selector: '[data-tour="wb-editor-page-tabs"]', title: "Website page tabs", description: "Each tab represents a page on your website. Click a tab to edit that page's content. The Home tab is always first. Other tabs like About Us, Products, Gallery, Testimonials, Contact, Partner, and Careers can be enabled or disabled from here." },
       { editorPage: "home", selector: '[data-tour="wb-editor-hero-section"]', title: "Hero section", description: "The Hero section is the first thing visitors see. Set your company name, tagline, CTA button text, logo, and hero images here. Upload multiple images for a carousel or one image for a static banner." },
       { editorPage: "home", selector: '[data-tour="wb-editor-about-section"]', title: "About section", description: "Introduce your business with a section heading and one or more paragraphs. Use the section toggle to control whether this introduction appears on the Home page." },
@@ -597,13 +598,13 @@ const BASIC_PAGE_TOURS: TourRoute[] = [
   },
   {
     id: "basic-website-builder",
-    version: 11,
+    version: 12,
     title: "Website Builder",
     description: "Create your hosted website, manage its leads and reviews, and set up career openings from one place.",
     introSelector: '[data-tour="wb-dashboard-banner"]',
     steps: [
       { selector: '[data-tour="wb-dashboard-stats"]', title: "Website summary", description: "Eight live tiles summarize the module: website status (Not created, Draft, or Live with its published address), website leads and how many await follow-up, closed leads and your response rate, guest reviews with how many are approved, reviews pending moderation, and careers postings with the active count." },
-      { selector: '[data-tour="wb-dashboard-modules"]', title: "Manage website builder", description: "These cards open the four module areas: Create or Edit Website (the label follows whether a site already exists), Website Leads, Website Review, and Careers. Each card explains what it opens and shows a short label for that area." },
+      { selector: '[data-tour="wb-dashboard-modules"]', title: "Manage website builder", description: "These cards open the four module areas: Create or Edit Website (the label follows whether a site already exists, and a new site starts by choosing a template), Website Leads, Website Review, and Careers. Each card explains what it opens and shows a short label for that area." },
       { selector: '[data-tour="wb-dashboard-lead-trend"]', title: "Website leads trend", description: "This full-width bar chart counts the enquiries your website received in each bar, so you can tell whether traffic and interest are growing." },
       { selector: '[data-tour="wb-lead-trend-period"]', title: "Zoom the leads trend", description: "Switch between Yearly (fiscal year), Monthly (day by day), and Weekly (Monday to Sunday) to change the bars. The badge shows the lead total for the selected period, and the arrows below the chart step one period back or forward, stopping at your oldest lead and the current period." },
       { selector: '[data-tour="wb-dashboard-lead-pipeline"]', title: "Lead pipeline", description: "Groups every website enquiry by its HostPanel status, so you can see at a glance how much follow-up is still Pending versus Closed." },

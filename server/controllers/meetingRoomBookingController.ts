@@ -14,7 +14,7 @@ import WorkspaceMember from "../models/WorkspaceMember.js";
 import { uploadFileToS3 } from "../config/s3config.js";
 import { createNotification } from "../utils/notify.js";
 import { parseFiscalYearRange } from "../utils/fiscalYear.js";
-import { resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
+import { resolveAllowedWorkspaceIds, resolveRequestedWorkspaceId, resolveWorkspaceScopeIds } from "../utils/workspaceScope.js";
 import {
     DEFAULT_WORKSPACE_CURRENCY,
     DEFAULT_WORKSPACE_TIMEZONE,
@@ -1679,7 +1679,11 @@ export const getBookingById = async (req: AuthenticatedRequest, res: Response, n
 
 export const getExternalClients = async (req: AuthenticatedRequest, res: Response) => {
     try {
-        const { workspaceId, search } = req.query;
+        // Tenant staff sign in under the operator's workspace; its clients aren't theirs.
+        if (req.tenantEmployeeId) return res.status(403).json({ message: 'Workspace access denied' });
+
+        const { search } = req.query;
+        const workspaceId = await resolveRequestedWorkspaceId(req);
         if (!workspaceId) return res.status(400).json({ message: 'workspaceId is required' });
 
         const filter: any = { workspaceId };
@@ -1696,14 +1700,20 @@ export const getExternalClients = async (req: AuthenticatedRequest, res: Respons
 };
 
 export const createExternalClient = async (req: Request, res: Response) => {
+    let sameClient: any = null;
     try {
-        const { workspaceId, name, email, phone, company } = req.body;
-        if (!workspaceId || !name || !email) {
-            return res.status(400).json({ message: 'workspaceId, name, and email are required' });
+        if (req.tenantEmployeeId) return res.status(403).json({ message: 'Workspace access denied' });
+
+        const { name, email, phone, company, notes } = req.body;
+        const workspaceId = await resolveRequestedWorkspaceId(req);
+        const normalizedEmail = String(email || '').toLowerCase().trim();
+        const normalizedPhone = String(phone || '').trim();
+        if (!workspaceId || !name || (!normalizedEmail && !normalizedPhone)) {
+            return res.status(400).json({ message: 'A name and an email or phone number are required' });
         }
 
-        const normalizedEmail = email.toLowerCase().trim();
-        const existing = await Client.findOne({ workspaceId, email: normalizedEmail }).lean();
+        sameClient = { workspaceId, ...(normalizedEmail ? { email: normalizedEmail } : { phone: normalizedPhone }) };
+        const existing = await Client.findOne(sameClient).lean();
         if (existing) {
             return res.status(200).json({ success: true, data: existing, existed: true });
         }
@@ -1714,8 +1724,9 @@ export const createExternalClient = async (req: Request, res: Response) => {
             clientCode: `EC-${Date.now()}`,
             name: name.trim(),
             email: normalizedEmail,
-            phone: phone?.trim() || '',
+            phone: normalizedPhone,
             company: company?.trim() || '',
+            notes: notes?.trim() || '',
             source: 'external-booking',
             bookingCount: 0,
             totalBookedAmount: 0,
@@ -1725,7 +1736,7 @@ export const createExternalClient = async (req: Request, res: Response) => {
         if (err.code === 11000) {
             // Race condition duplicate — try to find and return existing
             try {
-                const existing = await Client.findOne({ workspaceId: req.body.workspaceId, email: req.body.email?.toLowerCase().trim() }).lean();
+                const existing = await Client.findOne(sameClient).lean();
                 if (existing) return res.status(200).json({ success: true, data: existing, existed: true });
             } catch {}
         }
@@ -1860,6 +1871,100 @@ export const sendExternalLifecycleEmail = async (
     }
 };
 
+// The Billing page can show any of a founder's units, so look in all of them.
+// Tenant staff sign in under the operator's workspace; its bookings aren't theirs to bill.
+const findOperatorBooking = async (req: AuthenticatedRequest, id: string | null) =>
+    !id || (req as any).tenantEmployeeId
+        ? null
+        : MeetingRoomBooking.findOne({ _id: id, workspaceId: { $in: await resolveAllowedWorkspaceIds(req) } })
+            .populate("roomId")
+            .lean()
+            .exec();
+
+const escapeEmailText = (value: any) =>
+    String(value ?? "").replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+const BOOKING_INVOICE_FIELDS = ["invoiceNumber", "invoiceStatus", "invoiceGeneratedAt", "invoiceSentAt", "invoiceSentToEmail"];
+
+const saveBookingInvoice = async (res: Response, id: any, changes: Record<string, any>, message: string) => {
+    const saved: any = await MeetingRoomBooking.findByIdAndUpdate(id, { $set: changes }, { new: true }).lean().exec();
+    return res.status(200).json({
+        message,
+        data: Object.fromEntries(BOOKING_INVOICE_FIELDS.map((field) => [field, saved?.[field]])),
+    });
+};
+
+export const generateBookingInvoice = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    try {
+        const booking: any = await findOperatorBooking(req, getValidObjectId(req.params.id));
+        if (!booking) return res.status(404).json({ message: "Booking not found." });
+        if (!(Number(booking.totalAmount) > 0)) {
+            return res.status(409).json({ message: "This booking has no amount to invoice." });
+        }
+        // Pressing it twice keeps the number already given to the client.
+        if (booking.invoiceNumber) return await saveBookingInvoice(res, booking._id, {}, "Invoice already generated.");
+        return await saveBookingInvoice(res, booking._id, {
+            invoiceNumber: `MR-${booking.bookingCode || String(booking._id).slice(-6)}-${Date.now()}`,
+            invoiceStatus: "Generated",
+            invoiceGeneratedAt: new Date(),
+        }, "Invoice generated.");
+    } catch (error: any) { next(error); }
+};
+
+export const resetBookingInvoice = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    try {
+        const booking: any = await findOperatorBooking(req, getValidObjectId(req.params.id));
+        if (!booking) return res.status(404).json({ message: "Booking not found." });
+        return await saveBookingInvoice(res, booking._id, {
+            invoiceNumber: "", invoiceStatus: "Pending", invoiceGeneratedAt: null, invoiceSentAt: null, invoiceSentToEmail: "",
+        }, "Invoice reset.");
+    } catch (error: any) { next(error); }
+};
+
+export const sendBookingInvoice = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    try {
+        const booking: any = await findOperatorBooking(req, getValidObjectId(req.params.id));
+        if (!booking) return res.status(404).json({ message: "Booking not found." });
+        if (!booking.invoiceNumber) return res.status(409).json({ message: "Generate the invoice before sending it." });
+
+        const recipient = String(booking.bookedByEmail || "").trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+            return res.status(422).json({ message: "No valid email address on this booking." });
+        }
+
+        const { timezone: workspaceTimezone } = await getWorkspaceLocalization(String(booking.workspaceId));
+        const slot = emailSlotLabel(booking.start, booking.end, normalizeTimeZone(booking.timezone || workspaceTimezone));
+        const roomName = booking.roomName || booking.roomId?.name || "Meeting Room";
+        const clientName = booking.bookedForName || booking.bookedByName || "Guest";
+        const total = emailCurrency(booking.totalAmount, normalizeCurrency(booking.currency));
+
+        // Only marked as sent once the email has really gone out.
+        try {
+            const { sendMail } = await import("../config/mailer.js");
+            await sendMail({
+                to: recipient,
+                subject: `Invoice ${booking.invoiceNumber} - ${roomName}`,
+                text: `Invoice ${booking.invoiceNumber} for ${roomName}. Booking ID: ${booking.bookingCode}. Total: ${total}.`,
+                html: `<div style="max-width:560px;margin:0 auto;padding:24px;font-family:${EMAIL_FONT};color:#334155;">
+          <h2 style="margin:0 0 16px;color:#0f172a;">Invoice ${escapeEmailText(booking.invoiceNumber)}</h2>
+          <p>Dear ${escapeEmailText(clientName)},</p>
+          <p>Here is the invoice for your booking.</p>
+          <p><strong>Booking ID:</strong> ${escapeEmailText(booking.bookingCode)}<br/><strong>Room:</strong> ${escapeEmailText(roomName)}<br/><strong>Schedule:</strong> ${slot}</p>
+          ${emailPricingBlock(booking)}
+          <p>Thank you.</p>
+        </div>`,
+            });
+        } catch (error) {
+            console.error("sendBookingInvoice email failed:", error);
+            return res.status(502).json({ message: "The invoice email could not be sent. Please try again." });
+        }
+
+        return await saveBookingInvoice(res, booking._id, {
+            invoiceStatus: "Sent", invoiceSentAt: new Date(), invoiceSentToEmail: recipient,
+        }, "Invoice sent.");
+    } catch (error: any) { next(error); }
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // sendExternalBookingConfirmation — POST /api/meeting-rooms/bookings/:id/send-confirmation
 // Sends an email to the external client with their booking details.
@@ -1870,7 +1975,7 @@ export const sendExternalBookingConfirmation = async (req: AuthenticatedRequest,
         const validId = getValidObjectId(id);
         if (!validId) return res.status(422).json({ message: "Invalid booking ID." });
 
-        const booking = await MeetingRoomBooking.findById(validId).populate("roomId").lean().exec();
+        const booking = await findOperatorBooking(req, validId);
         if (!booking) return res.status(404).json({ message: "Booking not found." });
         if (booking.bookingType !== "External") return res.status(400).json({ message: "Confirmation emails are only for external bookings." });
 
