@@ -470,7 +470,7 @@ const EditNomadListing = () => {
           data-tour="nomad-listing-form"
           encType="multipart/form-data"
           onSubmit={handleSubmit(onSubmit)}
-          className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm md:grid-cols-2"
+          className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm max-md:gap-1 max-md:p-4 md:grid-cols-2"
         >
           <div className="mb-4 md:mb-0" data-tour="nomad-listing-identity">
             {/* Company Title */}
@@ -1072,7 +1072,7 @@ const EditNomadListing = () => {
           </div>
 
           {/* Reviews */}
-          <div className="col-span-2" data-tour="nomad-listing-reviews">
+          <div className="md:col-span-2" data-tour="nomad-listing-reviews">
             <div className="py-4 border-b border-gray-300">
               <span className="text-lg font-pmedium text-primary">Reviews</span>
             </div>
@@ -1163,7 +1163,7 @@ const EditNomadListing = () => {
           </div>
 
           {/* Submit / Reset */}
-          <div className="col-span-2 flex items-center justify-center gap-4">
+          <div className="flex items-center justify-center gap-4 max-md:mt-4 max-sm:gap-2 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-3 md:col-span-2">
             {isViewMode ? (
               <button
                 type="button"

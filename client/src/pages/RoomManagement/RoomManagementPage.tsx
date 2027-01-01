@@ -64,7 +64,7 @@ export default function RoomManagementPage({ roomType, title, noun }: { roomType
         subtitle={`Manage ${noun.toLowerCase()} inventory, booking history, reports, and controls.`}
       />
 
-      <div data-tour={`${tourPrefix}-tabs`} data-active-tab={tab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+      <div data-tour={`${tourPrefix}-tabs`} data-active-tab={tab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
         {(
           [
             { key: "reservations", label: "Reservations" },

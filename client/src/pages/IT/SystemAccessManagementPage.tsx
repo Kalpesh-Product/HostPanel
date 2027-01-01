@@ -411,7 +411,7 @@ export default function SystemAccessManagementPage() {
           >
             <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm" />
             <motion.div
-              className="relative w-full max-w-4xl overflow-hidden rounded-[2.5rem] border border-white/70 bg-white shadow-2xl max-h-[90vh] flex flex-col"
+              className="relative w-full max-w-4xl overflow-hidden rounded-[2.5rem] border border-white/70 bg-white shadow-2xl max-h-[90dvh] flex flex-col"
               initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
               transition={{ duration: 0.2 }}
             >
@@ -475,7 +475,7 @@ export default function SystemAccessManagementPage() {
                           key={opt.value}
                           type="button"
                           onClick={() => setAssignmentForm((f) => ({ ...f, targetAudience: opt.value, targetEmployeeId: "" }))}
-                          className={`rounded-xl border px-3 py-3 text-xs font-pmedium uppercase tracking-wider transition-all ${
+                          className={`rounded-xl border px-1.5 py-3 text-[10px] font-pmedium uppercase tracking-wide sm:px-3 sm:text-xs sm:tracking-wider transition-all ${
                             assignmentForm.targetAudience === opt.value
                               ? "border-slate-900 bg-slate-900 text-white"
                               : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"

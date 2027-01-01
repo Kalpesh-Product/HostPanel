@@ -144,7 +144,7 @@ function Modal({
 }) {
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/80 backdrop-blur-sm">
-      <div className={`bg-white rounded-[1.75rem] w-full ${maxWidth} shadow-2xl overflow-hidden flex flex-col max-h-[90vh]`}>
+      <div className={`bg-white rounded-[1.75rem] w-full ${maxWidth} shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]`}>
         <div className="px-6 py-5 bg-slate-50 border-b border-slate-100 flex justify-between items-start shrink-0">
           <div className="min-w-0">
             {badge ? (
@@ -842,7 +842,7 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
               </button>
             </div>
             <div className="overflow-hidden rounded-xl border border-slate-100">
-              <table className="w-full border-collapse text-left">
+              <table className="phone-cards w-full border-collapse text-left">
                 <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="px-3 py-2">Description</th>
@@ -860,7 +860,7 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
                     const lineTotal = amount + (amount * (Number(item.taxPercent) || 0)) / 100;
                     return (
                       <tr key={index} className="text-[11px]">
-                        <td className="px-2 py-1.5">
+                        <td data-label="Description" className="px-2 py-1.5">
                           <input
                             value={item.description}
                             onChange={(event) => updateLine(index, { description: event.target.value })}
@@ -868,14 +868,14 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
                             placeholder="Desk seats — Nov 2026"
                           />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td data-label="HSN/SAC" className="px-2 py-1.5">
                           <input
                             value={item.hsnSac}
                             onChange={(event) => updateLine(index, { hsnSac: event.target.value })}
                             className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] outline-none focus:border-[#2563EB]"
                           />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td data-label="Qty" className="px-2 py-1.5">
                           <input
                             type="number"
                             min="0"
@@ -884,7 +884,7 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
                             className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] outline-none focus:border-[#2563EB]"
                           />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td data-label="Rate" className="px-2 py-1.5">
                           <input
                             type="number"
                             min="0"
@@ -893,7 +893,7 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
                             className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] outline-none focus:border-[#2563EB]"
                           />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td data-label="Tax %" className="px-2 py-1.5">
                           <input
                             type="number"
                             min="0"
@@ -903,7 +903,7 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
                             className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] outline-none focus:border-[#2563EB]"
                           />
                         </td>
-                        <td className="px-3 py-1.5 text-right font-pmedium text-slate-900">{money(lineTotal)}</td>
+                        <td data-label="Line total" className="px-3 py-1.5 text-right font-pmedium text-slate-900">{money(lineTotal)}</td>
                         <td className="px-2 py-1.5 text-right">
                           <button
                             type="button"
@@ -1037,7 +1037,7 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
           </div>
 
           <div className="mt-4 overflow-hidden rounded-xl border border-slate-100">
-            <table className="w-full border-collapse text-left">
+            <table className="phone-cards w-full border-collapse text-left">
               <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                 <tr>
                   <th className="px-4 py-2.5">Description</th>
@@ -1050,16 +1050,16 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
               <tbody className="divide-y divide-slate-100">
                 {(detail.lineItems || []).map((item: any, index: number) => (
                   <tr key={index} className="text-[11px] text-slate-600">
-                    <td className="px-4 py-2.5">
+                    <td data-label="Description" className="px-4 py-2.5">
                       <p className="font-pmedium text-slate-900">{item.description}</p>
                       {item.hsnSac ? (
                         <p className="text-[9px] uppercase tracking-wider text-slate-400">HSN {item.hsnSac}</p>
                       ) : null}
                     </td>
-                    <td className="px-2 py-2.5 text-right">{item.quantity}</td>
-                    <td className="px-2 py-2.5 text-right">{money(item.rate)}</td>
-                    <td className="px-2 py-2.5 text-right">{item.taxPercent}</td>
-                    <td className="px-4 py-2.5 text-right font-pmedium text-slate-900">{money(item.total)}</td>
+                    <td data-label="Qty" className="px-2 py-2.5 text-right">{item.quantity}</td>
+                    <td data-label="Rate" className="px-2 py-2.5 text-right">{money(item.rate)}</td>
+                    <td data-label="Tax %" className="px-2 py-2.5 text-right">{item.taxPercent}</td>
+                    <td data-label="Total" className="px-4 py-2.5 text-right font-pmedium text-slate-900">{money(item.total)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1069,7 +1069,7 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
           <div className="mt-4">
             <p className="mb-2 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">Collections</p>
             <div className="overflow-hidden rounded-xl border border-slate-100">
-              <table className="w-full border-collapse text-left">
+              <table className="phone-cards w-full border-collapse text-left">
                 <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="px-4 py-2.5">Date</th>
@@ -1081,21 +1081,21 @@ function ClientInvoicesPageContent({ workspaceId, unitSelector }: FinanceWorking
                 <tbody className="divide-y divide-slate-100">
                   {(detail.payments || []).map((payment: any) => (
                     <tr key={payment.id} className="text-[11px] text-slate-600">
-                      <td className="px-4 py-2.5">{payment.paidOnLabel || "—"}</td>
-                      <td className="px-2 py-2.5">
+                      <td data-label="Date" className="px-4 py-2.5">{payment.paidOnLabel || "—"}</td>
+                      <td data-label="Method / ref" className="px-2 py-2.5">
                         <p>{payment.method || "—"}</p>
                         <p className="text-[9px] uppercase tracking-wider text-slate-400">
                           {payment.reference || payment.recordedByName || ""}
                         </p>
                       </td>
-                      <td
+                      <td data-label="Amount"
                         className={`px-2 py-2.5 text-right font-pmedium ${
                           payment.voided ? "text-slate-400 line-through" : "text-slate-900"
                         }`}
                       >
                         {money(payment.amount)}
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td data-label="Action" className="px-4 py-2.5 text-right">
                         {payment.voided ? (
                           <span className="text-[9px] uppercase tracking-wider text-slate-400">Voided</span>
                         ) : (

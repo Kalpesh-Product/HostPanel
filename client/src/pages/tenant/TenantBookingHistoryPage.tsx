@@ -649,7 +649,7 @@ export default function TenantBookingHistoryPage() {
         )}
 
         {/* ── Main Pill Tabs ── */}
-        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" data-tour="tenant-history-tabs">
+        <div className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" data-tour="tenant-history-tabs">
           {visibleMainTabs.map((tab) => (
             <button
               key={tab.key}
@@ -806,7 +806,7 @@ export default function TenantBookingHistoryPage() {
         {/* ── Booking detail modal ── */}
         {selectedBooking && (
           <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
-            <div className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]" onClick={(e) => e.stopPropagation()}>
               {/* Header */}
               <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -1019,7 +1019,7 @@ export default function TenantBookingHistoryPage() {
         {/* ── Reschedule modal ── */}
         {rescheduleModal && (
           <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-3">
-            <form onSubmit={handleRescheduleSubmit} noValidate className="bg-white rounded-t-[2rem] sm:rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[92vh]" onClick={(e) => e.stopPropagation()}>
+            <form onSubmit={handleRescheduleSubmit} noValidate className="bg-white rounded-t-[2rem] sm:rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[92dvh]" onClick={(e) => e.stopPropagation()}>
               {/* Header */}
               <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">

@@ -436,7 +436,7 @@ export function AssetRequestsPanel({
 
           {/* TAB SWITCHER */}
           {showModuleTabs && (
-            <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               <button
                 type="button"
                 onClick={onShowAssets}
@@ -617,7 +617,7 @@ export function AssetRequestsPanel({
           >
             <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
             <motion.div
-              className="relative w-full sm:max-w-lg bg-white rounded-t-[32px] sm:rounded-[32px] shadow-2xl max-h-[85vh] flex flex-col overflow-hidden border border-white/70"
+              className="relative w-full sm:max-w-lg bg-white rounded-t-[32px] sm:rounded-[32px] shadow-2xl max-h-[85dvh] flex flex-col overflow-hidden border border-white/70"
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
@@ -864,7 +864,7 @@ export function AssetRequestsPanel({
           >
             <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
             <motion.div
-              className="relative w-full sm:max-w-2xl bg-white rounded-t-[32px] sm:rounded-[32px] shadow-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden border border-white/70"
+              className="relative w-full sm:max-w-2xl bg-white rounded-t-[32px] sm:rounded-[32px] shadow-2xl max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden border border-white/70"
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}

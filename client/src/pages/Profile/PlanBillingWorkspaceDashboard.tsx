@@ -561,10 +561,10 @@ export default function PlanBillingWorkspaceDashboard() {
                                 title="Recent payments"
                   dataTour="plan-billing-recent"
               subtitle="Latest invoices and plan charges for this workspace."
-              bodyClassName="max-h-[430px] overflow-y-auto p-0"
+              bodyClassName="max-h-[430px] overflow-y-auto p-0 max-lg:max-h-none"
             >
               {recentInvoices.length ? (
-                <table className="w-full table-fixed border-collapse text-left">
+                <table className="phone-cards w-full table-fixed border-collapse text-left">
                   <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                     <tr>
                       <th className="w-[22%] px-5 py-3">Plan</th>
@@ -580,19 +580,19 @@ export default function PlanBillingWorkspaceDashboard() {
                         key={invoice._id || invoice.id || `${invoice.plan}-${invoice.paidAt}` || index}
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td className="px-5 py-3 font-pmedium text-slate-900">
+                        <td data-label="Plan" className="px-5 py-3 font-pmedium text-slate-900">
                           {planLabel(invoice.plan)}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Invoice" className="truncate px-3 py-3">
                           {invoice.invoiceNumber || "—"}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Amount" className="truncate px-3 py-3">
                           {formatMoney(amountOf(invoice), currencyOf(invoice, workspaceCurrency))}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Paid on" className="truncate px-3 py-3">
                           {formatDate(invoice.paidAt || invoice.createdAt)}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Status" className="px-3 py-3 text-center">
                           <span
                             className={`rounded-full px-2 py-1 text-[9px] ${statusClass(invoice.status)}`}
                           >

@@ -173,7 +173,8 @@ const TenantSidebar = ({ onCloseDrawer }: TenantSidebarProps) => {
   const navigate = useNavigate();
   const { isSidebarOpen } = useSidebar();
   const logout = useLogout();
-  const collapsed = !isSidebarOpen;
+  // Only the mobile drawer passes onCloseDrawer, and it always shows the full sidebar.
+  const collapsed = !isSidebarOpen && !onCloseDrawer;
   const [moduleSearch, setModuleSearch] = useState("");
 
   const { auth } = useAuth();
@@ -206,7 +207,7 @@ const TenantSidebar = ({ onCloseDrawer }: TenantSidebarProps) => {
     <div
       className={`${
         collapsed ? "w-16" : "w-64"
-      } h-[90vh] bg-[#efefef] flex flex-col border-r border-black/10 overflow-hidden transition-all duration-300`}
+      } ${onCloseDrawer ? "h-full" : "h-[90vh]"} bg-[#efefef] flex flex-col border-r border-black/10 overflow-hidden transition-all duration-300`}
     >
       <div className="px-4 py-3 flex justify-center">
         <span className="text-[10px] font-semibold tracking-wide text-black/70 bg-white px-3 py-1 rounded-full uppercase">

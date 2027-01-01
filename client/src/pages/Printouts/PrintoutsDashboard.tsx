@@ -55,7 +55,7 @@ function Empty({ children }: { children: ReactNode }) {
 function ChartCard({
   title,
   subtitle,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
   children,
 }: {
@@ -70,7 +70,7 @@ function ChartCard({
       data-tour={tourId}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -389,8 +389,8 @@ export default function PrintoutsDashboard() {
                 bodyClassName=""
               >
                 {recentRequests.length ? (
-                  <div className="max-h-[360px] overflow-y-auto overflow-x-hidden">
-                    <table className="w-full table-fixed border-collapse text-left">
+                  <div className="max-h-[360px] overflow-y-auto overflow-x-hidden max-lg:max-h-none">
+                    <table className="phone-cards w-full table-fixed border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="w-[18%] px-5 py-3">Print ID</th>
@@ -406,19 +406,19 @@ export default function PrintoutsDashboard() {
                             key={request._id || `${request.requestCode}-${index}`}
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="truncate px-5 py-3 text-slate-900">
+                            <td data-label="Print ID" className="truncate px-5 py-3 text-slate-900">
                               {request.requestCode || "Request"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Request" className="truncate px-4 py-3">
                               {request.title || "Printout request"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Priority" className="truncate px-4 py-3">
                               {request.priority || "Medium"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Submitted" className="truncate px-4 py-3">
                               {formatDate(request.createdAt, "Not recorded")}
                             </td>
-                            <td className="truncate px-5 py-3">
+                            <td data-label="Status" className="truncate px-5 py-3">
                               <span
                                 className={statusPillClass(
                                   request.status || "Pending",

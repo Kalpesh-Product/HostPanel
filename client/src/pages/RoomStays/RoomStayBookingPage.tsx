@@ -101,7 +101,7 @@ const PRIMARY_BUTTON =
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50";
 const TOOLBAR =
-  "p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50";
+  "filter-row p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-2 sm:gap-4 bg-slate-50/50 max-sm:[&>button]:w-full";
 const TH = "px-3.5 py-2";
 const TD = "px-3.5 py-2 text-[12px] font-pmedium text-slate-900";
 
@@ -802,7 +802,7 @@ function BookingDialog({
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-end justify-center sm:items-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="flex max-h-[94vh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-xl sm:rounded-[2rem]">
+      <div className="flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-xl sm:rounded-[2rem]">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
             <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-blue-600">
@@ -1575,9 +1575,9 @@ function CurrentGuestsTab({
     <>
       <MetricCardGrid tourId={stayTour(roomType, "guests-summary")} columns={4} cards={guestsSummaryCards} />
 
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
+      <div className="flex min-h-110 flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm md:rounded-[2rem]">
         <div data-tour={stayTour(roomType, "guests-toolbar")} className={TOOLBAR}>
-          <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:gap-3 xl:w-auto">
             <div className="relative flex-1 min-w-[180px] xl:min-w-[220px]">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
               <input data-tour={stayTour(roomType, "guests-search")} className={`${FIELD} pl-9`} placeholder="Search booking # or guest..." value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -1602,7 +1602,7 @@ function CurrentGuestsTab({
           data-tour={stayTour(roomType, "guests-table")}
           className="min-h-0 flex-1 overflow-auto"
         >
-          <table className="min-w-[900px] w-full text-left">
+          <table className="phone-cards lg:min-w-[900px] w-full text-left">
             <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
               <tr>
                 <th className={TH}>Booking</th>
@@ -1626,8 +1626,8 @@ function CurrentGuestsTab({
                     key={booking._id}
                     className="transition-all hover:bg-blue-50/30"
                   >
-                    <td className={TD}>#{booking.bookingNumber}</td>
-                    <td className={TD}>
+                    <td data-label="Booking" className={TD}>#{booking.bookingNumber}</td>
+                    <td data-label="Guest" className={TD}>
                       {booking.guestName}
                       {booking.guestPhone && (
                         <span className="flex items-center gap-1 text-[10px] font-pmedium text-slate-400">
@@ -1635,25 +1635,25 @@ function CurrentGuestsTab({
                         </span>
                       )}
                     </td>
-                    <td className={`${TD} text-slate-600`}>
+                    <td data-label={noun} className={`${TD} text-slate-600`}>
                       {formatBedLabel(booking)}
                     </td>
-                    <td className={`${TD} text-slate-500`}>
+                    <td data-label="Dates" className={`${TD} text-slate-500`}>
                       {booking.checkIn.slice(0, 10)} →{" "}
                       {booking.checkOut.slice(0, 10)} ({booking.nights}n)
                     </td>
-                    <td className={`${TD} text-slate-500`}>
+                    <td data-label="Checked-in At" className={`${TD} text-slate-500`}>
                       {formatDateTime(booking.actualCheckInAt)}
                     </td>
-                    <td className={`${TD} text-right`}>
+                    <td data-label="Total" className={`${TD} text-right`}>
                       {formatCurrency(booking.total)}
                     </td>
-                    <td className="px-3.5 py-2 text-center">
+                    <td data-label="Status" className="px-3.5 py-2 text-center">
                       <span className={pill(STATUS_TONE[booking.status])}>
                         {booking.status}
                       </span>
                     </td>
-                    <td className="px-3.5 py-2 text-center">
+                    <td data-label="Action" className="px-3.5 py-2 text-center">
                       <div
                         data-tour={stayTour(roomType, "guests-actions")}
                         className="flex items-center justify-center gap-2"

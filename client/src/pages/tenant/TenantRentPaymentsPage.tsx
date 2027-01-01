@@ -293,7 +293,7 @@ export default function TenantRentPaymentsPage() {
         )}
 
         {/* ── Tab Pills ── */}
-        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" data-tour="tenant-rent-tabs">
+        <div className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" data-tour="tenant-rent-tabs">
           {[
             { key: 'payments' as const, label: 'Rent Payments' },
             { key: 'history' as const, label: 'Rent History' },

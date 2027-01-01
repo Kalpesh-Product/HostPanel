@@ -2,7 +2,7 @@ import { Outlet } from "react-router-dom";
 
 const PerformanceLayout = () => {
   return (
-    <div className="p-4">
+    <div className="lg:p-4">
       <Outlet />
     </div>
   );

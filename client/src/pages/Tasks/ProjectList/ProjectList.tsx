@@ -579,7 +579,7 @@ const ProjectList = () => {
 // Grid View Component
 const GridView = ({ projects, isLoading }) => {
   return (
-    <div className="grid grid-cols-4 gap-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
       {categories.map((category) => (
         <div key={category} className="w-full">
           <div className="p-4 pl-0 border-r-2 border-gray-300 mb-4">

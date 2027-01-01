@@ -61,7 +61,7 @@ export default function VirtualOfficeRentDetailsModal({ open, record, onClose })
           </button>
         </div>
 
-        <div className="max-h-[70vh] overflow-y-auto px-6 py-5">
+        <div className="max-h-[70dvh] overflow-y-auto px-6 py-5">
           <h3 className="mb-3 text-xs font-pmedium uppercase tracking-wider text-slate-900 flex items-center gap-2">
             <Receipt size={14} /> Rent Payment History
           </h3>

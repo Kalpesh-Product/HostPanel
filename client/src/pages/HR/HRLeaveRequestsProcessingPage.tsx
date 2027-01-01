@@ -1379,7 +1379,7 @@ export default function HRLeaveRequestsProcessingPage({
 
           {/* ── Main Pill Tabs (DESIGN.md §4) ── */}
           {!modulePage ? (
-            <div data-tour="hr-leave-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="hr-leave-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {MAIN_TABS.map((tab) => (
                 <button
                   key={tab.key}
@@ -1558,7 +1558,7 @@ export default function HRLeaveRequestsProcessingPage({
 
           {activeTab === "holidays" && (
             <>
-              <div data-tour="hr-leave-calendar-subtabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+              <div data-tour="hr-leave-calendar-subtabs" className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               <button
                 type="button"
                 onClick={() => setHolidaySubTab("holiday")}
@@ -1643,7 +1643,7 @@ export default function HRLeaveRequestsProcessingPage({
       <AnimatePresence>
         {isLeaveTypeModalOpen && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[110] flex items-center justify-center bg-[#0F172A]/70 p-4 backdrop-blur-sm">
-            <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }} className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }} className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4"><div><h2 className="text-lg font-pmedium text-slate-900">Configure Leave Types</h2><p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Company leave catalogue</p></div><button onClick={() => setIsLeaveTypeModalOpen(false)} className="rounded-full bg-white p-2 text-slate-500 shadow-sm"><X size={17} /></button></div>
               <div className="flex-1 space-y-5 overflow-y-auto p-5 font-pmedium">
                 <div>
@@ -1679,7 +1679,7 @@ export default function HRLeaveRequestsProcessingPage({
       <AnimatePresence>
         {balanceEmployee && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[112] flex items-center justify-center bg-[#0F172A]/70 p-4 backdrop-blur-sm">
-            <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }} className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }} className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4"><div><h2 className="text-lg font-pmedium text-slate-900">Add Leave Balances</h2><p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">{balanceEmployee.employeeId || "--"} · {balanceEmployee.name} · {quotaYear}</p></div><button onClick={() => setBalanceEmployee(null)} className="rounded-full bg-white p-2 text-slate-500 shadow-sm"><X size={17} /></button></div>
               <div className="flex-1 space-y-5 overflow-y-auto p-5 font-pmedium"><div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{balanceEmployee.assignedLeaveTypeIds.map((id) => { const type = activeLeaveTypes.find((entry) => entry.id === id); if (!type) return null; return <div key={id} className="flex items-center justify-between gap-4 px-4 py-3"><div><p className="text-[12px] text-slate-800">{type.name}</p><p className="text-[10px] text-slate-400">Annual balance in days</p></div><input type="number" min={0} step="0.5" value={balanceDraft[id] ?? 0} onChange={(e) => setBalanceDraft((prev) => ({ ...prev, [id]: Math.max(0, Number(e.target.value) || 0) }))} className="w-24 rounded-lg border border-slate-200 px-3 py-2 text-center text-[12px] outline-none focus:border-[#2563EB]" /></div>})}</div>
                 <div><label className="mb-1.5 block text-[10px] uppercase tracking-widest text-slate-500">Calculated by</label><select value={policyDraft.cycleType} onChange={(e) => setPolicyDraft((prev) => ({ ...prev, cycleType: e.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[12px] outline-none"><option value="calendar_year">Calendar year · January to December</option><option value="financial_year">Financial year · April to March</option></select></div>
@@ -1695,7 +1695,7 @@ export default function HRLeaveRequestsProcessingPage({
       {/* Public holiday importer */}
       <AnimatePresence>
         {isPublicHolidayModalOpen && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[114] flex items-center justify-center bg-[#0F172A]/70 p-4 backdrop-blur-sm"><motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }} className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4"><div><h2 className="text-lg font-pmedium text-slate-900">Import Public Holidays</h2><p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Review and edit before adding to the company calendar</p></div><button onClick={() => setIsPublicHolidayModalOpen(false)} className="rounded-full bg-white p-2 text-slate-500 shadow-sm"><X size={17} /></button></div><div className="flex-1 overflow-y-auto p-5 font-pmedium">{isLoadingPublicHolidays ? <div className="flex items-center justify-center gap-2 py-20 text-[12px] text-slate-500"><Loader2 size={17} className="animate-spin" /> Loading public holidays...</div> : publicHolidaySuggestions.length === 0 ? <div className="py-20 text-center text-[12px] text-slate-400">No suggestions available for {quotaYear}.</div> : <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{publicHolidaySuggestions.map((suggestion) => { const alreadyAdded = holidayEntries.some((entry) => entry.date === suggestion.date && entry.name.toLowerCase() === suggestion.name.toLowerCase()); return <div key={`${suggestion.date}-${suggestion.name}`} className="flex items-center justify-between gap-4 px-4 py-3"><div><p className="text-[12px] text-slate-900">{suggestion.name}</p><p className="mt-0.5 text-[10px] text-slate-400">{formatDateLabel(suggestion.date)}</p></div><button type="button" disabled={alreadyAdded} onClick={() => selectPublicHolidaySuggestion(suggestion)} className="rounded-lg bg-blue-50 px-3 py-2 text-[10px] uppercase tracking-wider text-blue-700 disabled:bg-slate-100 disabled:text-slate-400">{alreadyAdded ? "Added" : "Review & Add"}</button></div>})}</div>}</div></motion.div></motion.div>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[114] flex items-center justify-center bg-[#0F172A]/70 p-4 backdrop-blur-sm"><motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }} className="flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4"><div><h2 className="text-lg font-pmedium text-slate-900">Import Public Holidays</h2><p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Review and edit before adding to the company calendar</p></div><button onClick={() => setIsPublicHolidayModalOpen(false)} className="rounded-full bg-white p-2 text-slate-500 shadow-sm"><X size={17} /></button></div><div className="flex-1 overflow-y-auto p-5 font-pmedium">{isLoadingPublicHolidays ? <div className="flex items-center justify-center gap-2 py-20 text-[12px] text-slate-500"><Loader2 size={17} className="animate-spin" /> Loading public holidays...</div> : publicHolidaySuggestions.length === 0 ? <div className="py-20 text-center text-[12px] text-slate-400">No suggestions available for {quotaYear}.</div> : <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">{publicHolidaySuggestions.map((suggestion) => { const alreadyAdded = holidayEntries.some((entry) => entry.date === suggestion.date && entry.name.toLowerCase() === suggestion.name.toLowerCase()); return <div key={`${suggestion.date}-${suggestion.name}`} className="flex items-center justify-between gap-4 px-4 py-3"><div><p className="text-[12px] text-slate-900">{suggestion.name}</p><p className="mt-0.5 text-[10px] text-slate-400">{formatDateLabel(suggestion.date)}</p></div><button type="button" disabled={alreadyAdded} onClick={() => selectPublicHolidaySuggestion(suggestion)} className="rounded-lg bg-blue-50 px-3 py-2 text-[10px] uppercase tracking-wider text-blue-700 disabled:bg-slate-100 disabled:text-slate-400">{alreadyAdded ? "Added" : "Review & Add"}</button></div>})}</div>}</div></motion.div></motion.div>
         )}
       </AnimatePresence>
 
@@ -1757,8 +1757,8 @@ export default function HRLeaveRequestsProcessingPage({
       {/* Employee leave history */}      <AnimatePresence>
         {viewingEmployee && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f172a]/45 backdrop-blur-[2px] px-4 py-6">
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[1.75rem] bg-white font-pmedium shadow-2xl">
-              <div className="flex shrink-0 items-start justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[1.75rem] bg-white font-pmedium shadow-2xl">
+              <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-4 sm:px-5">
                 <div className="flex items-center gap-4">
                   <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 text-sm font-pmedium text-[#2563EB]">
                     {getEmployeeInitials(String(viewingEmployee.name))}
@@ -1780,18 +1780,18 @@ export default function HRLeaveRequestsProcessingPage({
                   </button>
                 </div>
               </div>
-              <div className="p-6 overflow-y-auto flex-1 bg-white">
+              <div className="p-4 overflow-y-auto flex-1 bg-white sm:p-6">
                 <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2 mb-4">Yearly Balances</p>
-                <div className="grid grid-cols-3 gap-4 mb-6">
-                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center">
+                <div className="grid grid-cols-3 gap-2 mb-6 sm:gap-4">
+                  <div className="p-2.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center">
                     <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-wider">Total Allowed</p>
                     <p className="text-2xl font-black text-slate-900 mt-1">{(viewingEmployee.balances as LeaveBalances).totalAllowed}</p>
                   </div>
-                  <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-center">
+                  <div className="p-2.5 sm:p-4 bg-amber-50 rounded-2xl border border-amber-200 text-center">
                     <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-wider">Leaves Taken</p>
                     <p className="text-2xl font-black text-amber-700 mt-1">{(viewingEmployee.balances as LeaveBalances).totalTaken}</p>
                   </div>
-                  <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 text-center">
+                  <div className="p-2.5 sm:p-4 bg-emerald-50 rounded-2xl border border-emerald-200 text-center">
                     <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-wider">Remaining</p>
                     <p className="text-2xl font-black text-emerald-700 mt-1">{(viewingEmployee.balances as LeaveBalances).remaining}</p>
                   </div>
@@ -1807,7 +1807,7 @@ export default function HRLeaveRequestsProcessingPage({
                 </div>
                 <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2 mb-4">Leave History</p>
                 <div className="border border-slate-200 rounded-2xl overflow-hidden">
-                  <table className="w-full">
+                  <table className="phone-cards w-full">
                     <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                       <tr>
                         <th className="px-4 py-3 text-left">Applied On</th>
@@ -1821,15 +1821,15 @@ export default function HRLeaveRequestsProcessingPage({
                     <tbody className="divide-y divide-slate-100/60">
                       {(viewingEmployee.history as Array<Record<string, unknown>>).map((record) => (
                         <tr key={String(record.id)} className="hover:bg-slate-50/50 transition-colors">
-                          <td className="px-4 py-3 text-[11px] text-slate-600">{String(record.dateApplied || "")}</td>
-                          <td className="px-4 py-3">
+                          <td data-label="Applied On" className="px-4 py-3 text-[11px] text-slate-600">{String(record.dateApplied || "")}</td>
+                          <td data-label="Type" className="px-4 py-3">
                             <span className={statusPillClass(String(record.type))}>
                               {String(record.type)}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-[11px] text-slate-700">{String(record.from || "")} - {String(record.to || "")}</td>
-                          <td className="px-4 py-3 text-center text-[12px] font-pmedium text-slate-900">{String(record.days || "0")}</td>
-                          <td className="px-4 py-3 text-center">
+                          <td data-label="From - To" className="px-4 py-3 text-[11px] text-slate-700">{String(record.from || "")} - {String(record.to || "")}</td>
+                          <td data-label="Days" className="px-4 py-3 text-center text-[12px] font-pmedium text-slate-900">{String(record.days || "0")}</td>
+                          <td data-label="Status" className="px-4 py-3 text-center">
                             <div className="flex flex-col items-center gap-1">
                               {getStatusBadge(record.status)}
                               {normalizeStatus(record.status) === "pending" && /sick/i.test(String(record.type || "")) && Number(record.days || 0) > 1 && !record.medicalCertAttached && (
@@ -1839,7 +1839,7 @@ export default function HRLeaveRequestsProcessingPage({
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-center">
+                          <td data-label="Action" className="px-4 py-3 text-center">
                             <button onClick={() => setViewingLeaveDetail({ ...record, employeeName: viewingEmployee.name })} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all">
                               <Eye size={14} strokeWidth={2.5} />
                             </button>
@@ -1918,7 +1918,7 @@ export default function HRLeaveRequestsProcessingPage({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.2 }}
-              className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85vh] sm:rounded-[24px]"
+              className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85dvh] sm:rounded-[24px]"
             >
               <div className="flex w-full justify-center py-2 sm:hidden">
                 <div className="h-1 w-10 rounded-full bg-slate-200" />

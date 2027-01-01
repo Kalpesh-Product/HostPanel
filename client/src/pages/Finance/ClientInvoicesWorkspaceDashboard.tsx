@@ -432,10 +432,10 @@ export default function ClientInvoicesWorkspaceDashboard() {
             dataTour="finance-invoices-open"
             title="Overdue and upcoming invoices"
             subtitle="Open invoices ordered by due date, with the balance still to collect."
-            bodyClassName="max-h-[420px] overflow-y-auto p-0"
+            bodyClassName="max-h-[420px] overflow-y-auto p-0 max-lg:max-h-none"
           >
             {openInvoices.length ? (
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[20%] px-5 py-3">Invoice</th>
@@ -451,19 +451,19 @@ export default function ClientInvoicesWorkspaceDashboard() {
                       key={invoice.id || invoice.invoiceNumber || index}
                       className="bg-white text-[11px] text-slate-600"
                     >
-                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                      <td data-label="Invoice" className="truncate px-5 py-3 font-pmedium text-slate-900">
                         {invoice.invoiceNumber || "—"}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Customer" className="truncate px-3 py-3">
                         {invoice.customerName || "Customer"}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Due date" className="truncate px-3 py-3">
                         {formatDashboardDate(invoice.dueDate)}
                       </td>
-                      <td className="truncate px-3 py-3 font-pmedium text-slate-900">
+                      <td data-label="Balance" className="truncate px-3 py-3 font-pmedium text-slate-900">
                         {money(numeric(invoice.balance))}
                       </td>
-                      <td className="px-3 py-3 text-center">
+                      <td data-label="Status" className="px-3 py-3 text-center">
                         <span
                           className={`rounded-full px-2 py-1 text-[9px] ${
                             invoice.isOverdue

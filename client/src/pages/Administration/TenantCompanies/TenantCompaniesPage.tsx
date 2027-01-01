@@ -1580,7 +1580,7 @@ export default function AdministrationTenantCompaniesPage() {
 
         {editingCompany && editForm && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0F172A]/40 backdrop-blur-sm">
-            <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh] border border-white/70">
+            <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[95dvh] border border-white/70">
               <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <div>
                   <h2 className="text-base font-pmedium text-primary flex items-center gap-2"><Edit size={18} /> Edit Tenant Details</h2>

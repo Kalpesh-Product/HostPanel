@@ -1573,7 +1573,7 @@ export function ExpensesBudgetPage() {
 
           {/* ── Pill Tabs (DESIGN.md: pill-style with blue active bg) — only when reached without a dedicated section route ── */}
           {!isDedicatedRoute && (
-            <div data-tour="finance-expenses-page-tabs" className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="finance-expenses-page-tabs" className="mb-3 tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {[
                 { key: "estimated", label: "PROJECTED ANNUAL BUDGET" },
                 { key: "extra", label: "EXTRA BUDGET REQUESTS" },
@@ -2025,7 +2025,7 @@ export function ExpensesBudgetPage() {
       {/* ── View Budget Modal ── */}
       {viewingBudget && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/80 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl sm:rounded-[2rem] w-full sm:w-[95vw] max-w-[1500px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="bg-white rounded-2xl sm:rounded-[2rem] w-full sm:w-[95vw] max-w-[1500px] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
             <div className="px-6 sm:px-8 py-5 bg-slate-900 border-b border-slate-800 flex justify-between items-start shrink-0">
               <div>
                 <span className="px-2 py-0.5 rounded border text-[9px] font-pmedium uppercase tracking-widest bg-blue-500/20 text-blue-300 border-blue-400/30 mb-2 inline-block">
@@ -2042,7 +2042,7 @@ export function ExpensesBudgetPage() {
             </div>
 
             <div className="overflow-y-auto flex-1 bg-[#F8FAFC]">
-              <div className="px-6 sm:px-8 py-5 grid grid-cols-2 sm:grid-cols-4 gap-4 border-b border-slate-100 bg-white">
+              <div className="px-4 sm:px-8 py-4 sm:py-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 border-b border-slate-100 bg-white">
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:p-5 flex flex-col gap-1">
                   <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Department</p>
                   <p className="text-sm sm:text-base font-pmedium text-slate-900 flex items-center gap-1.5 mt-0.5">
@@ -2051,7 +2051,7 @@ export function ExpensesBudgetPage() {
                 </div>
                 <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4 sm:p-5 flex flex-col gap-1">
                   <p className="text-[9px] font-pmedium uppercase tracking-widest text-blue-600">Total Requested</p>
-                  <p className="text-xl sm:text-2xl font-pmedium text-blue-900 mt-0.5">{formatCurrency(viewingBudget.requested)}</p>
+                  <p className="text-base sm:text-2xl font-pmedium text-blue-900 mt-0.5 [overflow-wrap:anywhere]">{formatCurrency(viewingBudget.requested)}</p>
                 </div>
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:p-5 flex flex-col gap-1">
                   <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Submitted By</p>
@@ -2092,7 +2092,7 @@ export function ExpensesBudgetPage() {
 
                 <div className="max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <div className="overflow-x-auto">
-                    <table className="w-full table-fixed text-left" style={{ minWidth: viewingBudget.status === 'Active' ? '1410px' : '1050px' }}>
+                    <table className="phone-cards w-full table-fixed text-left" style={{ minWidth: viewingBudget.status === 'Active' ? '1410px' : '1050px' }}>
                       <thead className="sticky top-0 z-10">
                         <tr className="border-b border-slate-200 bg-slate-50">
                           <th className="w-[290px] px-4 py-3.5 text-[9px] font-pmedium uppercase tracking-widest text-slate-500">Expense</th>
@@ -2163,7 +2163,7 @@ export function ExpensesBudgetPage() {
                                     });
                                     return visibleExpenses.length > 0 ? visibleExpenses.map((expense: any, eIdx: number) => (
                                   <tr key={eIdx} className={`border-b border-slate-100 transition-colors hover:bg-blue-50/40 ${expense._isExtra ? 'bg-amber-50/40' : 'bg-white'}`}>
-                                    <td className="px-4 py-4 align-top">
+                                    <td data-label="Expense" className="px-4 py-4 align-top">
                                       <div className="flex items-start gap-2">
                                         {expense._isExtra && (
                                           <span className="mt-0.5 shrink-0 rounded-md border border-amber-200 bg-amber-100 px-1.5 py-0.5 text-[8px] font-pmedium uppercase tracking-widest text-amber-700">Extra</span>
@@ -2203,10 +2203,10 @@ export function ExpensesBudgetPage() {
                                         </div>
                                       ) : null}
                                     </td>
-                                    <td className="px-4 py-4 align-top">
+                                    <td data-label="Description" className="px-4 py-4 align-top">
                                       <p className="break-words text-[11px] font-pmedium leading-relaxed text-slate-500 sm:text-xs">{getBudgetExpenseDetails(expense) || '—'}</p>
                                     </td>
-                                    <td className="px-4 py-4 text-right align-top">
+                                    <td data-label="Projected" className="px-4 py-4 text-right align-top">
                                       {(() => {
                                         const currentProjection = Number(expense.projectedAmount ?? getBudgetExpenseAmount(expense));
                                         const approvedIncrease = extraBudgets
@@ -2229,7 +2229,7 @@ export function ExpensesBudgetPage() {
                                         );
                                       })()}
                                     </td>
-                                    <td className="px-4 py-4 text-right align-top">
+                                    <td data-label="Actual" className="px-4 py-4 text-right align-top">
                                       {(() => {
                                         const actualAmount = Number(expense.actualAmount ?? expense.actualSpent ?? 0);
                                         const currentProjection = Number(expense.projectedAmount ?? getBudgetExpenseAmount(expense));
@@ -2240,11 +2240,11 @@ export function ExpensesBudgetPage() {
                                         );
                                       })()}
                                     </td>
-                                    <td className="px-4 py-4 align-top">
+                                    <td data-label="Due" className="px-4 py-4 align-top">
                                       <p className="text-xs font-pmedium text-slate-600">{expense.dueDate ? formatDateLabel(expense.dueDate) : '—'}</p>
                                     </td>
                                     {viewingBudget.status === 'Active' && <>
-                                      <td className="px-4 py-4 align-top">
+                                      <td data-label="Vendor" className="px-4 py-4 align-top">
                                         {expense.vendorName ? (
                                           <div className="min-w-0">
                                             <p className="break-words text-xs font-pmedium text-slate-900">{expense.vendorName}</p>
@@ -2255,12 +2255,12 @@ export function ExpensesBudgetPage() {
                                           <span className="text-[9px] font-pmedium uppercase tracking-widest text-slate-300">Not Assigned</span>
                                         )}
                                       </td>
-                                      <td className="px-4 py-4 align-top">
+                                      <td data-label="Payment" className="px-4 py-4 align-top">
                                         <span className={`inline-flex whitespace-normal px-2.5 py-1 rounded-lg text-[9px] font-pmedium uppercase tracking-widest ${(expense.paymentStatus || '').includes('Done') || (expense.paymentStatus || '').includes('Paid') ? 'bg-green-50 text-green-700 border border-green-200' : (expense.paymentStatus || '').includes('Invoice') ? 'bg-blue-50 text-blue-700 border border-blue-200' : (expense.paymentStatus || '').includes('Pending') ? 'bg-orange-50 text-orange-700 border border-orange-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
                                           {formatFinancePaymentStatus(expense.paymentStatus)}
                                         </span>
                                       </td>
-                                      <td className="px-4 py-4 align-top">
+                                      <td data-label="Invoice" className="px-4 py-4 align-top">
                                         {(() => {
                                           const legacyInvoiceUrl = expense.invoiceUrl || expense.invoiceFile || '';
                                           const invoices = Array.isArray(expense.invoices) && expense.invoices.length > 0
@@ -2354,13 +2354,13 @@ export function ExpensesBudgetPage() {
                     <span className="flex items-center gap-2 text-[11px] font-pmedium uppercase tracking-wider text-emerald-700">
                       <CheckCircle2 size={14} /> You have already {myDecision} this request.
                     </span>
-                    <button onClick={() => { setViewingExpense(null); setViewingBudget(null); }} className="px-8 py-3.5 bg-slate-100 text-slate-700 rounded-xl font-pmedium hover:bg-slate-200 transition-all text-sm">CLOSE</button>
+                    <button onClick={() => { setViewingExpense(null); setViewingBudget(null); }} className="px-5 py-3 sm:px-8 sm:py-3.5 bg-slate-100 text-slate-700 rounded-xl font-pmedium hover:bg-slate-200 transition-all text-sm">CLOSE</button>
                   </div>
                 );
               }
               return (
                 <div className="px-6 sm:px-8 py-5 bg-white border-t border-slate-100 flex justify-end shrink-0">
-                  <button onClick={() => { setViewingExpense(null); setViewingBudget(null); }} className="px-8 py-3.5 bg-slate-100 text-slate-700 rounded-xl font-pmedium hover:bg-slate-200 transition-all text-sm">CLOSE</button>
+                  <button onClick={() => { setViewingExpense(null); setViewingBudget(null); }} className="px-5 py-3 sm:px-8 sm:py-3.5 bg-slate-100 text-slate-700 rounded-xl font-pmedium hover:bg-slate-200 transition-all text-sm">CLOSE</button>
                 </div>
               );
             })()}
@@ -2371,7 +2371,7 @@ export function ExpensesBudgetPage() {
       {/* ── View Expense Modal ── */}
       {viewingExpense && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-md" onClick={closeExpenseDetails}>
-          <div className="flex max-h-[90vh] w-full max-w-lg sm:max-w-2xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="flex max-h-[90dvh] w-full max-w-lg sm:max-w-2xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-6 py-5 shrink-0">
               <div className="min-w-0">
                 <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest">{viewingExpense.monthTitle || viewingExpense.month || 'Expense'}</p>
@@ -2471,7 +2471,7 @@ export function ExpensesBudgetPage() {
       {/* ── View Extra Modal ── */}
       {viewingExtra && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-md" onClick={() => setViewingExtra(null)}>
-          <div className="flex max-h-[90vh] w-full max-w-lg sm:max-w-2xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="flex max-h-[90dvh] w-full max-w-lg sm:max-w-2xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-6 py-5 shrink-0">
               <div className="min-w-0">
                 <h2 className="text-lg font-pmedium text-slate-900">Extra Budget Request</h2>
@@ -2553,7 +2553,7 @@ export function ExpensesBudgetPage() {
       {/* ── Rejection Modal ── */}
       {rejectingRequest && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0F172A]/80 p-4 backdrop-blur-md">
-          <div className="flex max-h-[90vh] w-full max-w-sm sm:max-w-md flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-sm sm:max-w-md flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-6 py-5">
               <div className="min-w-0">
                 <h3 className={`text-lg font-pmedium flex items-center gap-2 ${rejectingRequest.decisionAction === 'Discuss' ? 'text-blue-600' : 'text-red-600'}`}>

@@ -464,9 +464,9 @@ const PlanBillingTab = ({
         <div className="min-h-[380px] overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
           <div
             data-tour="plan-billing-filters"
-            className="flex flex-col gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:p-4 lg:p-5"
+            className="filter-row flex items-center gap-2 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-3 sm:p-4 lg:p-5"
           >
-            <div className="relative min-w-[220px] flex-1">
+            <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
               <input
                 data-tour="plan-billing-search"
                 type="search"
@@ -494,7 +494,7 @@ const PlanBillingTab = ({
               />
             </div>
           </div>
-          <div className="p-4 sm:p-5">
+          <div className="p-3 sm:p-5">
             {filteredModuleGroups.length === 0 ? (
               <div className="flex min-h-[220px] items-center justify-center text-sm font-pmedium text-slate-400">
                 No modules found.
@@ -515,7 +515,7 @@ const PlanBillingTab = ({
                         {group.modules.length}
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-2 gap-2 p-3">
                       {group.modules.map((module) => (
                         <div
                           key={`${group.section}-${module.id || module.label}`}

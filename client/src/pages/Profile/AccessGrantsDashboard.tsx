@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import organizationBannerImage from "../../assets/WONO_images/img/website-builder/emerald-studio-professional-team.png";
 import MetricCardGrid from "../../components/page/MetricCardGrid";
+import HeroBanner from "../../components/page/HeroBanner";
 import ModuleGridSection from "../../components/page/ModuleGridSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import PageFrame from "../../components/Pages/PageFrame";
@@ -78,7 +79,7 @@ function ChartCard({
   title,
   subtitle,
   dataTour,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
 }: {
   title: string;
@@ -89,7 +90,7 @@ function ChartCard({
 }) {
   return (
     <section data-tour={dataTour} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{title}</h2>
         {subtitle ? <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p> : null}
       </div>
@@ -200,58 +201,16 @@ const AccessGrantsDashboard = () => {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div data-tour="access-grants-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={organizationBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[68%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Access Grants</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Module access, add-on grants, and cross-unit permissions
-                across every member in this workspace.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Module Grants", "Add-ons", "Cross-unit", "Roles"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div data-tour="access-grants-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
-              <UnitScopeSelector
-                value={unitScope}
-                onChange={setUnitScope}
-                variant="banner"
-              />
-            </div>
-          </div>
+        <div className="mb-6">
+          <HeroBanner
+            tourId="access-grants-dashboard-banner"
+            image={organizationBannerImage}
+            titlePrimary="Access Grants"
+            titleAccent="Dashboard"
+            description="Module access, add-on grants, and cross-unit permissions across every member in this workspace."
+            tags={["Module Grants", "Add-ons", "Cross-unit", "Roles"]}
+            rightSlot={<UnitScopeSelector tourId="access-grants-dashboard-unit-scope" value={unitScope} onChange={setUnitScope} variant="banner" />}
+          />
         </div>
 
         {isError && !isLoading ? (
@@ -423,8 +382,8 @@ const AccessGrantsDashboard = () => {
                 bodyClassName=""
               >
                 {recentlyGranted.length ? (
-                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden">
-                    <table className="w-full table-fixed border-collapse text-left">
+                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                    <table className="phone-cards w-full table-fixed border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="w-[26%] px-5 py-3">Member</th>
@@ -440,19 +399,19 @@ const AccessGrantsDashboard = () => {
                             key={member.userId || member.id || `${member.email}-${index}`}
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="truncate px-5 py-3 text-slate-900">{memberName(member)}</td>
-                            <td className="truncate px-4 py-3">{readable(member.role, "Unassigned")}</td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Member" className="truncate px-5 py-3 text-slate-900">{memberName(member)}</td>
+                            <td data-label="Role" className="truncate px-4 py-3">{readable(member.role, "Unassigned")}</td>
+                            <td data-label="Module grants" className="truncate px-4 py-3">
                               {grantCountFor(member)
                                 ? `${grantCountFor(member)} module${grantCountFor(member) === 1 ? "" : "s"}`
                                 : "None"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Cross-unit access" className="truncate px-4 py-3">
                               {member.workspaceAccesses?.length
                                 ? `${member.workspaceAccesses.length} workspace${member.workspaceAccesses.length === 1 ? "" : "s"}`
                                 : "None"}
                             </td>
-                            <td className="truncate px-5 py-3">
+                            <td data-label="Status" className="truncate px-5 py-3">
                               <span className={statusPillClass(member.status || "active")}>
                                 {readable(member.status, "Active")}
                               </span>

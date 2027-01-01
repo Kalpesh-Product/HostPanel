@@ -109,7 +109,7 @@ const MetricCardGrid = ({
   tourId,
 }: {
   cards: MetricCard[];
-  /** Desktop columns. Two columns are used below md either way. */
+  /** Desktop columns. Phones use two; on tablets a row of five becomes three plus two. */
   columns?: 2 | 3 | 4 | 5;
   tourId?: string;
 }) => {
@@ -119,42 +119,42 @@ const MetricCardGrid = ({
       : columns === 3
         ? "md:grid-cols-3"
         : columns === 5
-          ? "md:grid-cols-5"
+          ? "md:max-lg:flex md:max-lg:flex-wrap md:max-lg:[&>*]:grow md:max-lg:[&>*]:basis-[30%] lg:grid-cols-5"
           : "md:grid-cols-4";
 
   return (
-    <div data-tour={tourId} className={`grid grid-cols-2 gap-3 ${desktopColumns}`}>
+    <div data-tour={tourId} className={`grid grid-cols-2 gap-2.5 sm:gap-3 ${desktopColumns}`}>
       {cards.map(({ label, value, note, icon: Icon, tone, badge, progress }, index) => {
         const colours = TONES[tone || DEFAULT_PALETTE[index % DEFAULT_PALETTE.length]];
         const width = Math.max(0, Math.min(100, Math.round(progress ?? 0)));
         return (
           <div
             key={label}
-            className={`group flex flex-col rounded-2xl border border-l-4 border-slate-100 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${colours.rail}`}
+            className={`group flex flex-col rounded-2xl border border-l-4 border-slate-100 bg-white p-3 shadow-sm transition-all max-md:odd:last:col-span-2 lg:p-4 duration-200 hover:-translate-y-0.5 hover:shadow-md ${colours.rail}`}
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-2 lg:gap-3">
               <div className="min-w-0">
                 <p
-                  className={`truncate text-[9px] font-pmedium uppercase tracking-widest ${colours.label}`}
+                  className={`text-[10px] font-pmedium uppercase leading-tight tracking-wide lg:truncate lg:text-[9px] lg:leading-normal lg:tracking-widest ${colours.label}`}
                 >
                   {label}
                 </p>
-                <p className="mt-1.5 text-[18px] font-pmedium leading-none text-slate-900">
+                <p className="mt-1.5 text-[20px] font-pmedium leading-none text-slate-900 [overflow-wrap:anywhere] lg:text-[18px]">
                   {value}
                 </p>
               </div>
               <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-l-2 transition-transform duration-200 group-hover:scale-105 ${colours.chip} ${colours.chipBar}`}
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-l-2 lg:h-9 lg:w-9 transition-transform duration-200 group-hover:scale-105 ${colours.chip} ${colours.chipBar}`}
               >
                 <Icon size={16} />
               </div>
             </div>
 
-            <div className="mt-2 flex items-center justify-between gap-1.5">
-              <p className="min-w-0 truncate text-[9px] font-pmedium text-slate-500">{note}</p>
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 pt-2 lg:mt-2 lg:flex-nowrap lg:pt-0">
+              <p className="min-w-0 text-[10px] font-pmedium leading-snug text-slate-500 lg:truncate lg:text-[9px] lg:leading-normal">{note}</p>
               {badge ? (
                 <span
-                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[7px] font-pmedium uppercase tracking-[0.05em] ${colours.badge}`}
+                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-pmedium uppercase lg:text-[7px] tracking-[0.05em] ${colours.badge}`}
                 >
                   {badge}
                 </span>

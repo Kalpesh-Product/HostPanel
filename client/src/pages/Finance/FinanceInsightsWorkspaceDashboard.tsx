@@ -595,10 +595,10 @@ export default function FinanceInsightsWorkspaceDashboard() {
             dataTour="finance-insights-table"
             title="Monthly operating result"
             subtitle="Latest ten months. Statutory deposits sit in cashflow but are excluded here — they are liabilities, not expenses."
-            bodyClassName="max-h-[420px] overflow-y-auto p-0"
+            bodyClassName="max-h-[420px] overflow-y-auto p-0 max-lg:max-h-none"
           >
             {latestMonths.length ? (
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[16%] px-5 py-3">Month</th>
@@ -616,22 +616,22 @@ export default function FinanceInsightsWorkspaceDashboard() {
                       key={month.periodKey}
                       className="bg-white text-[11px] text-slate-600"
                     >
-                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                      <td data-label="Month" className="truncate px-5 py-3 font-pmedium text-slate-900">
                         {month.periodLabel}
                       </td>
-                      <td className="truncate px-3 py-3 text-emerald-700">
+                      <td data-label="Revenue" className="truncate px-3 py-3 text-emerald-700">
                         {money(numeric(month.revenue))}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Landlord rent" className="truncate px-3 py-3">
                         {money(numeric(month.landlordRent))}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Payroll" className="truncate px-3 py-3">
                         {money(numeric(month.payroll))}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Vendor bills" className="truncate px-3 py-3">
                         {money(numeric(month.bills))}
                       </td>
-                      <td
+                      <td data-label="Result"
                         className={`truncate px-3 py-3 font-pmedium ${
                           numeric(month.netOperating) >= 0
                             ? "text-emerald-700"
@@ -640,7 +640,7 @@ export default function FinanceInsightsWorkspaceDashboard() {
                       >
                         {money(numeric(month.netOperating))}
                       </td>
-                      <td className="truncate px-3 py-3 text-right">
+                      <td data-label="Margin" className="truncate px-3 py-3 text-right">
                         {numeric(month.margin)}%
                       </td>
                     </tr>

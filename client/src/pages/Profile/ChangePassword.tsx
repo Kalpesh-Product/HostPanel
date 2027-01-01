@@ -177,12 +177,12 @@ const ChangePassword = ({ pageTitle }: { pageTitle?: string }) => {
   };
 
   return (
-    <div className="border-default border-borderGray rounded-xl bg-white p-4">
+    <div className="border-default border-borderGray rounded-xl bg-white p-4 max-md:border-0 max-md:bg-transparent max-md:p-0">
       <div className="flex items-center justify-between pb-4">
         <span className="text-title font-pmedium text-primary uppercase">Change Password</span>
       </div>
 
-      <section className="rounded-[2rem] border border-white/80 bg-white/90 p-5 shadow-[0_18px_55px_rgba(15,23,42,0.08)] backdrop-blur sm:p-6" data-tour="change-password-panel">
+      <section className="rounded-2xl border border-white/80 bg-white/90 p-4 md:rounded-[2rem] shadow-[0_18px_55px_rgba(15,23,42,0.08)] backdrop-blur sm:p-6" data-tour="change-password-panel">
         <input
           type="email"
           name="username"

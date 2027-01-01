@@ -90,7 +90,7 @@ export default function UnitDepartmentsPage() {
                 <h3 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Departments by unit</h3>
                 <p className="mt-1 text-[11px] text-slate-500">Compare department staffing and workload per unit.</p>
               </div>
-              <div className="max-h-[600px] overflow-y-auto p-5 space-y-5">
+              <div className="max-h-[600px] overflow-y-auto p-3 space-y-5 max-lg:max-h-none sm:p-5">
                 {workspaceList.length ? (
                   workspaceList.map((workspace) => {
                     const isWorkspaceProfessional = String(workspace.selectedPlan || "basic").trim().toLowerCase() === "professional";

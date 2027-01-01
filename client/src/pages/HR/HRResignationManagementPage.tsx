@@ -775,13 +775,13 @@ export function HRResignationManagementPage({
 
           {/* ── Main Tabs (pill-style, before stat cards) ── */}
           {!modulePage ? (
-            <div data-tour="hr-resignation-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="hr-resignation-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {RESIGNATION_MODULE_TABS.map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
                   onClick={() => { setActiveTab(tab.key); setStatusFilter("all"); }}
-                  className={`flex-1 px-8 py-2.5 rounded-xl text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                  className={`flex-1 px-4 py-2.5 rounded-xl lg:px-8 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
                     activeTab === tab.key
                       ? "bg-[#2563EB] text-white shadow-sm"
                       : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
@@ -885,7 +885,7 @@ export function HRResignationManagementPage({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.2 }}
-              className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85vh] sm:rounded-[24px]"
+              className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85dvh] sm:rounded-[24px]"
             >
               <div className="flex w-full justify-center py-2 sm:hidden">
                 <div className="h-1 w-10 rounded-full bg-slate-200" />
@@ -1026,7 +1026,7 @@ export function HRResignationManagementPage({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.2 }}
-              className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85vh] sm:rounded-[24px]"
+              className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85dvh] sm:rounded-[24px]"
             >
               <div className="flex w-full justify-center py-2 sm:hidden">
                 <div className="h-1 w-10 rounded-full bg-slate-200" />

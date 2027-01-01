@@ -42,10 +42,10 @@ const PlanDowngradedNotice = () => {
     <a
       href="/profile/plan-billing"
       data-tour="dashboard-plan-downgraded-notice"
-      className="flex items-center gap-3 rounded-xl border-2 border-orange-300/60 bg-orange-50 p-4 text-orange-800 transition-colors hover:bg-orange-100"
+      className="flex items-center gap-3 rounded-xl border-2 max-sm:flex-wrap border-orange-300/60 bg-orange-50 p-4 text-orange-800 transition-colors hover:bg-orange-100"
     >
       <AlertTriangle size={18} className="flex-shrink-0 text-orange-600" />
-      <p className="min-w-0 text-content font-pmedium">
+      <p className="min-w-0 text-content font-pmedium max-sm:flex-1 max-sm:basis-4/5">
         Your <strong>{purchasedPlanLabel} plan</strong> expired and this workspace was downgraded
         to Basic{lostModules.length > 0 ? (
           <>
@@ -55,7 +55,7 @@ const PlanDowngradedNotice = () => {
         ) : null}
         .
       </p>
-      <span className="ml-auto flex-shrink-0 whitespace-nowrap rounded-full border border-orange-500 bg-orange-500 px-3 py-1 text-[10px] font-pmedium uppercase tracking-widest text-white">
+      <span className="ml-auto flex-shrink-0 whitespace-nowrap max-sm:ml-[30px] rounded-full border border-orange-500 bg-orange-500 px-3 py-1 text-[10px] font-pmedium uppercase tracking-widest text-white">
         Upgrade
       </span>
       <ArrowRight size={14} className="flex-shrink-0 text-orange-600" />

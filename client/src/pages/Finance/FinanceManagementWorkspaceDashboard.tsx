@@ -988,10 +988,10 @@ export default function FinanceManagementWorkspaceDashboard() {
                   ? "Approved budget, recorded spend, and utilisation by department."
                   : "Plan status and budget position for each assigned department."
               }
-              bodyClassName="max-h-[360px] overflow-y-auto p-0"
+              bodyClassName="max-h-[360px] overflow-y-auto p-0 max-lg:max-h-none"
             >
               {summary.planRows.length ? (
-                <table className="w-full table-fixed border-collapse text-left">
+                <table className="phone-cards w-full table-fixed border-collapse text-left">
                   <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                     <tr>
                       <th className="w-[32%] px-5 py-3">Department</th>
@@ -1007,19 +1007,19 @@ export default function FinanceManagementWorkspaceDashboard() {
                         key={plan.department}
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                        <td data-label="Department" className="truncate px-5 py-3 font-pmedium text-slate-900">
                           {plan.department}
                         </td>
-                        <td className="px-3 py-3 text-right">
+                        <td data-label="Budget" className="px-3 py-3 text-right">
                           {money(plan.approved)}
                         </td>
-                        <td className="px-3 py-3 text-right">
+                        <td data-label="Spent" className="px-3 py-3 text-right">
                           {money(plan.spent)}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Used" className="px-3 py-3 text-center">
                           {plan.utilization}%
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Status" className="px-3 py-3 text-center">
                           <span className={statusPillClass(plan.health)}>
                             {pretty(plan.health)}
                           </span>
@@ -1044,10 +1044,10 @@ export default function FinanceManagementWorkspaceDashboard() {
                   ? "Latest annual and extra-fund submissions across departments."
                   : "Latest additional-fund submissions from your assigned departments."
               }
-              bodyClassName="max-h-[380px] overflow-y-auto p-0"
+              bodyClassName="max-h-[380px] overflow-y-auto p-0 max-lg:max-h-none"
             >
               {summary.recentRequests.length ? (
-                <table className="w-full table-fixed border-collapse text-left">
+                <table className="phone-cards w-full table-fixed border-collapse text-left">
                   <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                     <tr>
                       <th className="w-[22%] px-5 py-3">Request</th>
@@ -1065,14 +1065,14 @@ export default function FinanceManagementWorkspaceDashboard() {
                         key={`${request.id || request._id || "request"}-${index}`}
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                        <td data-label="Request" className="truncate px-5 py-3 font-pmedium text-slate-900">
                           {pretty(
                             request.requestType ||
                               request.type ||
                               (isFounder ? "Finance Request" : "Extra Budget"),
                           )}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Department" className="truncate px-3 py-3">
                           {pretty(
                             request.department ||
                               request.departmentName ||
@@ -1080,11 +1080,11 @@ export default function FinanceManagementWorkspaceDashboard() {
                           )}
                         </td>
                         {!isFounder ? (
-                          <td className="truncate px-3 py-3">
+                          <td data-label="Month" className="truncate px-3 py-3">
                             {pretty(request.month || request.monthKey, "—")}
                           </td>
                         ) : null}
-                        <td className="px-3 py-3 text-right font-pmedium text-slate-900">
+                        <td data-label="Amount" className="px-3 py-3 text-right font-pmedium text-slate-900">
                           {money(
                             numeric(
                               request.amount ??
@@ -1093,7 +1093,7 @@ export default function FinanceManagementWorkspaceDashboard() {
                             ),
                           )}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Status" className="px-3 py-3 text-center">
                           <span className={statusPillClass(request.status)}>
                             {pretty(request.status)}
                           </span>

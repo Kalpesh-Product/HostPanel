@@ -414,10 +414,10 @@ export default function VendorsWorkspaceDashboard() {
             dataTour="finance-vendors-outstanding"
             title="Vendors with an open balance"
             subtitle="Largest outstanding vendor payables, highest first."
-            bodyClassName="max-h-[420px] overflow-y-auto p-0"
+            bodyClassName="max-h-[420px] overflow-y-auto p-0 max-lg:max-h-none"
           >
             {outstandingRows.length ? (
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[28%] px-5 py-3">Vendor</th>
@@ -434,22 +434,22 @@ export default function VendorsWorkspaceDashboard() {
                       key={vendor.id || index}
                       className="bg-white text-[11px] text-slate-600"
                     >
-                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                      <td data-label="Vendor" className="truncate px-5 py-3 font-pmedium text-slate-900">
                         {vendor.name || "Vendor"}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Type" className="truncate px-3 py-3">
                         {prettyLabel(vendor.vendorType || "Company")}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Billed" className="truncate px-3 py-3">
                         {money(numeric(vendor.billed))}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Paid" className="truncate px-3 py-3">
                         {money(numeric(vendor.paid))}
                       </td>
-                      <td className="truncate px-3 py-3 font-pmedium text-slate-900">
+                      <td data-label="Outstanding" className="truncate px-3 py-3 font-pmedium text-slate-900">
                         {money(numeric(vendor.outstanding))}
                       </td>
-                      <td className="truncate px-5 py-3 text-right">
+                      <td data-label="Last bill" className="truncate px-5 py-3 text-right">
                         {vendor.lastBillDateLabel || "—"}
                       </td>
                     </tr>

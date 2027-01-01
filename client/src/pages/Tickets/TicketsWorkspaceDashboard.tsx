@@ -101,7 +101,7 @@ const ticketAgeDays = (ticket: TicketRecord) => {
 function SectionCard({
   title,
   subtitle,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
   children,
 }: {
@@ -116,7 +116,7 @@ function SectionCard({
       data-tour={tourId}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -754,8 +754,8 @@ export default function TicketsWorkspaceDashboard() {
 
             <SectionCard tourId="tickets-dashboard-recent" title="Recent tickets" subtitle="The latest ticket activity visible in this unit." bodyClassName="">
               {recentTickets.length ? (
-                <div className="max-h-[360px] min-h-[240px] overflow-y-auto overflow-x-hidden">
-                  <table className="w-full table-fixed border-collapse text-left">
+                <div className="max-h-[360px] min-h-[240px] overflow-y-auto overflow-x-auto md:overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                  <table className="phone-cards w-full table-fixed border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="w-[16%] px-5 py-3">Ticket</th>
@@ -769,12 +769,12 @@ export default function TicketsWorkspaceDashboard() {
                     <tbody className="divide-y divide-slate-100">
                       {recentTickets.map((ticket, index) => (
                         <tr key={ticket._id || ticket.recordId || ticket.ticketCode || index} className="text-[11px] text-slate-600 transition hover:bg-blue-50/30">
-                          <td className="truncate px-5 py-3 font-pmedium text-slate-900">{ticket.ticketCode || ticket.id || "Ticket"}</td>
-                          <td className="truncate px-4 py-3">{ticket.title || ticket.description || "Untitled issue"}</td>
-                          <td className="truncate px-4 py-3">{readable(ticket.submittedByDept || ticket.requesterDepartment || ticket.department, "Not recorded")}</td>
-                          <td className="truncate px-4 py-3">{ticket.submittedBy || ticket.requestedBy || ticket.requester?.name || "Not recorded"}</td>
-                          <td className="truncate px-4 py-3">{dateLabel(ticket.createdAt || ticket.requestedAt)}</td>
-                          <td className="truncate px-5 py-3"><span className={statusPillClass(ticket.status || "Open")}>{readable(ticket.status, "Open")}</span></td>
+                          <td data-label="Ticket" className="truncate px-5 py-3 font-pmedium text-slate-900">{ticket.ticketCode || ticket.id || "Ticket"}</td>
+                          <td data-label="Issue" className="truncate px-4 py-3">{ticket.title || ticket.description || "Untitled issue"}</td>
+                          <td data-label="Raised by department" className="truncate px-4 py-3">{readable(ticket.submittedByDept || ticket.requesterDepartment || ticket.department, "Not recorded")}</td>
+                          <td data-label="Raised by" className="truncate px-4 py-3">{ticket.submittedBy || ticket.requestedBy || ticket.requester?.name || "Not recorded"}</td>
+                          <td data-label="Date raised" className="truncate px-4 py-3">{dateLabel(ticket.createdAt || ticket.requestedAt)}</td>
+                          <td data-label="Status" className="truncate px-5 py-3"><span className={statusPillClass(ticket.status || "Open")}>{readable(ticket.status, "Open")}</span></td>
                         </tr>
                       ))}
                     </tbody>

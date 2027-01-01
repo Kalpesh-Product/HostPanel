@@ -214,7 +214,7 @@ function TicketsSkeleton() {
 function RepairLogModal({ open, onClose }: any) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
       <div className="bg-white p-6 rounded-2xl shadow-xl max-w-md w-full border border-slate-100 animate-in zoom-in-95 duration-200">
         <h3 className="text-lg font-pmedium text-slate-900 mb-2 flex items-center gap-2">
           <Wrench className="text-cyan-600" size={20} /> Repair Log Modal (Stub)
@@ -2865,7 +2865,7 @@ export function TicketsPage() {
         {/* ======================================================= */}
         {isCreateModalOpen && (
           <div role="dialog" aria-modal="true" aria-labelledby="tickets-raise-title" className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-2xl h-[92vh] sm:h-auto sm:max-h-[95vh] rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
+            <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-2xl h-[92dvh] sm:h-auto sm:max-h-[95dvh] rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
               <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 sm:hidden shrink-0"></div>
 
               <div className="p-5 sm:p-6 md:p-8 bg-white border-b border-slate-100 flex justify-between items-center shrink-0">
@@ -3119,7 +3119,7 @@ export function TicketsPage() {
         {viewingTicket && (
           <div role="dialog" aria-modal="true" aria-labelledby="tickets-view-title" className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
             <div
-              className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+              className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}

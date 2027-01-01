@@ -3987,7 +3987,7 @@ export default function TenantCompaniesPage() {
           </div>
         )}
 
-        <div data-tour="sales-tenant-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+        <div data-tour="sales-tenant-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
           <button
             type="button"
             onClick={() => setActiveTab('companies')}
@@ -4372,7 +4372,7 @@ export default function TenantCompaniesPage() {
 
       {viewingCreditRequest && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F172A]/70 p-3 backdrop-blur-sm sm:p-6">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] border border-white/70 bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] border border-white/70 bg-white shadow-2xl">
             <div className="flex shrink-0 items-start justify-between border-b border-slate-100 bg-slate-50 px-6 py-5">
               <div>
                 <span className="mb-2 inline-block rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-blue-600">Extra Credit Request</span>
@@ -4500,7 +4500,7 @@ export default function TenantCompaniesPage() {
 
           {activeModal === 'reactivateSpace' && reactivateTarget && (
             <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0F172A]/40 backdrop-blur-sm">
-              <div className="bg-white rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[95vh] border border-white/70">
+              <div className="bg-white rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[95dvh] border border-white/70">
                 <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
                   <div>
                     <h2 className="text-base font-pmedium text-primary flex items-center gap-2"><UserCheck size={18} /> Assign Space &amp; Activate</h2>
@@ -4599,7 +4599,7 @@ export default function TenantCompaniesPage() {
 
           {(activeModal === 'add' || activeModal === 'edit' || activeModal === 'renew') && (
             <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0F172A]/40 backdrop-blur-sm">
-              <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh] border border-white/70">
+              <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[95dvh] border border-white/70">
                 <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
                   <div>
                     <h2 className="text-base font-pmedium text-primary flex items-center gap-2">
@@ -5307,7 +5307,7 @@ export default function TenantCompaniesPage() {
 
           {/* VIEW MODAL — disabled; detail page used instead
           <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0F172A]/40 backdrop-blur-sm">
-            <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-white/70">
+            <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] border border-white/70">
               
               <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-100 flex justify-between items-start shrink-0">
                  <div className="flex items-center gap-3">
@@ -5625,7 +5625,7 @@ export default function TenantCompaniesPage() {
 
                     {Array.isArray(selectedTenant.creditHistory) && selectedTenant.creditHistory.length > 0 ? (
                       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                        <table className="w-full text-left">
+                        <table className="phone-cards w-full text-left">
                           <thead className="border-b border-slate-200 bg-slate-50 text-[9px] font-pmedium uppercase text-slate-500">
                             <tr>
                               <th className="px-3 py-2">Booked On</th>
@@ -5640,23 +5640,23 @@ export default function TenantCompaniesPage() {
                           <tbody className="divide-y divide-slate-100">
                             {selectedTenant.creditHistory.map((history) => (
                               <tr key={history.id}>
-                                <td className="px-3 py-2 text-[10px] font-pmedium text-slate-500">{history.date}</td>
-                                <td className="px-3 py-2">
+                                <td data-label="Booked On" className="px-3 py-2 text-[10px] font-pmedium text-slate-500">{history.date}</td>
+                                <td data-label="Booking / Room" className="px-3 py-2">
                                   <p className="text-xs font-pmedium text-slate-900">{history.roomName || history.resource || history.type}</p>
                                   <p className="text-[10px] text-slate-500">{history.bookingCode || history.type}</p>
                                   <p className="text-[10px] text-slate-400">{history.resource ? `Resource: ${history.resource}` : 'Meeting room credit entry'}</p>
                                 </td>
-                                <td className="px-3 py-2 text-[10px] font-pmedium text-slate-600">
+                                <td data-label="Scheduled For" className="px-3 py-2 text-[10px] font-pmedium text-slate-600">
                                   <p className="font-pmedium text-slate-800">{history.scheduledDate || history.date || '—'}</p>
                                   <p className="font-pmedium text-slate-800">{history.startTime || '—'} - {history.endTime || '—'}</p>
                                   <p className="text-[10px] text-slate-500">{history.bookedBy || '—'}</p>
                                 </td>
-                                <td className="px-3 py-2 text-[10px] font-pmedium text-slate-600">{history.location || '—'}{history.wing ? ` • Wing ${history.wing}` : ''}</td>
-                                <td className="px-3 py-2">
+                                <td data-label="Location / Wing" className="px-3 py-2 text-[10px] font-pmedium text-slate-600">{history.location || '—'}{history.wing ? ` • Wing ${history.wing}` : ''}</td>
+                                <td data-label="Status" className="px-3 py-2">
                                   <span className={`inline-flex rounded-full border px-2 py-0.5 text-[8px] font-pmedium uppercase tracking-widest ${history.status === 'Active' || history.status === 'Completed' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : history.status === 'Cancelled' ? 'border-red-200 bg-red-50 text-red-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{history.status || 'Booked'}</span>
                                 </td>
-                                <td className={`px-3 py-2 text-right text-xs font-black ${Number(history.credited || 0) > 0 ? 'text-emerald-600' : 'text-red-500'}`}>{Number(history.credited || 0) > 0 ? `+${history.credited}` : history.credited || history.debited || 0}</td>
-                                <td className="px-3 py-2 text-right text-xs font-black text-emerald-600">{formatInteger(history.remainingCredits ?? selectedTenantBillingDisplay.creditsRemaining ?? 0)}</td>
+                                <td data-label="Credits" className={`px-3 py-2 text-right text-xs font-black ${Number(history.credited || 0) > 0 ? 'text-emerald-600' : 'text-red-500'}`}>{Number(history.credited || 0) > 0 ? `+${history.credited}` : history.credited || history.debited || 0}</td>
+                                <td data-label="Remaining" className="px-3 py-2 text-right text-xs font-black text-emerald-600">{formatInteger(history.remainingCredits ?? selectedTenantBillingDisplay.creditsRemaining ?? 0)}</td>
                               </tr>
                             ))}
                           </tbody>

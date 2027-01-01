@@ -196,7 +196,7 @@ export default function UnitWorkItemsPage() {
                 <h3 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Operational workload</h3>
                 <p className="mt-1 text-[11px] text-slate-500">Current work and resource records across all units.</p>
               </div>
-              <div className="p-5">
+              <div className="p-3 sm:p-5">
                 {workloadRows.length ? (
                   <DonutChart
                     centerLabel="Records"
@@ -219,8 +219,8 @@ export default function UnitWorkItemsPage() {
                 <h3 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Work item detail</h3>
                 <p className="mt-1 text-[11px] text-slate-500">Status breakdown and recent records across all units.</p>
               </div>
-              <div className="p-5">
-                <div data-tour="unit-work-items-tabs" data-active-tab={activeTab} className="flex items-center gap-1 rounded-2xl bg-slate-100/70 p-1 flex-wrap">
+              <div className="p-3 sm:p-5">
+                <div data-tour="unit-work-items-tabs" data-active-tab={activeTab} className="tab-strip flex items-center gap-1 rounded-2xl bg-slate-100/70 p-1 flex-wrap">
                   {tabs.map((tab) => (
                     <TabButton
                       key={tab.key}
@@ -233,7 +233,7 @@ export default function UnitWorkItemsPage() {
 
                 {activeTab === "tickets" ? (
                   <div className="mt-4 space-y-4">
-                    <div data-tour="unit-work-items-tickets" className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+                    <div data-tour="unit-work-items-tickets" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
                       {combinedData.tickets.byStatus.map((item) => (
                         <StatusPill key={`ticket-${item.status}`} label={item.status} value={item.count} tone="amber" />
                       ))}
@@ -255,7 +255,7 @@ export default function UnitWorkItemsPage() {
 
                 {showTasks && activeTab === "tasks" ? (
                   <div className="mt-4 space-y-4">
-                    <div data-tour="unit-work-items-tasks" className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+                    <div data-tour="unit-work-items-tasks" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
                       {combinedData.tasks.byStatus.map((item) => (
                         <StatusPill key={`task-${item.status}`} label={item.status} value={item.count} tone="violet" />
                       ))}
@@ -277,7 +277,7 @@ export default function UnitWorkItemsPage() {
 
                 {showAssets && activeTab === "assets" ? (
                   <div className="mt-4 space-y-4">
-                    <div data-tour="unit-work-items-assets" className="grid gap-3 md:grid-cols-3 xl:grid-cols-4">
+                    <div data-tour="unit-work-items-assets" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
                       {combinedData.assets.byStatus.map((item) => (
                         <StatusPill key={`asset-${item.status}`} label={item.status} value={item.count} tone="blue" />
                       ))}
@@ -299,7 +299,7 @@ export default function UnitWorkItemsPage() {
 
                 {showInventory && activeTab === "inventory" ? (
                   <div className="mt-4 space-y-4">
-                    <div data-tour="unit-work-items-inventory" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                    <div data-tour="unit-work-items-inventory" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-2 xl:grid-cols-4">
                       {combinedData.inventory.byCategory.map((item) => (
                         <StatusPill key={`inventory-category-${item.status}`} label={item.status} value={item.count} tone="emerald" />
                       ))}
@@ -326,7 +326,7 @@ export default function UnitWorkItemsPage() {
 
                 {activeTab === "bookings" ? (
                   <div className="mt-4 space-y-4">
-                    <div data-tour="unit-work-items-bookings" className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+                    <div data-tour="unit-work-items-bookings" className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
                       {combinedData.bookings.byStatus.map((item) => (
                         <StatusPill key={`booking-${item.status}`} label={item.status} value={item.count} tone="amber" />
                       ))}

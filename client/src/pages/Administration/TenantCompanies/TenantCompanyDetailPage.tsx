@@ -491,7 +491,7 @@ export default function AdministrationTenantCompanyDetailPage() {
   return (
     <>
       <PageShell>
-        <header data-tour="tenant-detail-header" className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+        <header data-tour="tenant-detail-header" className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:px-5 sm:py-4">
           <div className="flex items-center gap-3">
             <button onClick={() => navigate('/department-accesses/administration-department/tenant-companies')}
               className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm"><ArrowLeft size={16} /></button>
@@ -515,7 +515,7 @@ export default function AdministrationTenantCompanyDetailPage() {
         <div className="flex flex-col gap-4">
 
             {/* ---- MAIN TABS (pill-style) ---- */}
-            <div data-tour="tenant-detail-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="tenant-detail-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {TABS.map(tab => {
                 const Icon = tab.icon; return (
                   <button key={tab.id} onClick={() => setActiveTab(tab.id)}
@@ -553,7 +553,7 @@ export default function AdministrationTenantCompanyDetailPage() {
 
                 {/* Package & Company Details */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div data-tour="tenant-detail-package" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div data-tour="tenant-detail-package" className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm sm:p-5">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><FileText size={14} /> Sales Package Summary</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Plan Type</p><p className="text-xs font-pmedium text-slate-900 mt-1">{tenant.planType || tenant.packageName || 'N/A'}</p></div>
@@ -567,7 +567,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                     </div>
                   </div>
 
-                  <div data-tour="tenant-detail-billing" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div data-tour="tenant-detail-billing" className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm sm:p-5">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><Banknote size={14} /> Billing Snapshot</h3>
                     <TenantBillingDetails tenant={tenant} />
                   </div>
@@ -575,7 +575,7 @@ export default function AdministrationTenantCompanyDetailPage() {
 
                 {/* Customer Profile & Manager */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div data-tour="tenant-detail-customer" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div data-tour="tenant-detail-customer" className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm sm:p-5">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><Building2 size={14} /> Customer Profile</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Company</p><p className="text-xs font-pmedium text-slate-900 mt-1">{tenant.customerDetails?.clientName || tenant.companyName}</p></div>
@@ -587,7 +587,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                   </div>
 
                   <div className="space-y-4">
-                    <div data-tour="tenant-detail-admin" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                    <div data-tour="tenant-detail-admin" className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm sm:p-5">
                       <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><UserCog size={14} /> Admin Assignment</h3>
                       <div className="flex items-center justify-between">
                         <div>
@@ -601,7 +601,7 @@ export default function AdministrationTenantCompanyDetailPage() {
                       </div>
                     </div>
 
-                    <div data-tour="tenant-detail-poc" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                    <div data-tour="tenant-detail-poc" className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm sm:p-5">
                       <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><MapPin size={14} /> POC Details</h3>
                       <div className="grid grid-cols-2 gap-3">
                         <div><p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Local POC</p><p className="text-xs font-pmedium text-slate-900 mt-1">{tenant.pocDetails?.localPocName || 'N/A'}</p></div>
@@ -615,7 +615,7 @@ export default function AdministrationTenantCompanyDetailPage() {
 
                 {/* Agreement Details */}
                 {tenant.agreementDetails && Object.keys(tenant.agreementDetails).length > 0 && (
-                  <div data-tour="tenant-detail-agreement" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div data-tour="tenant-detail-agreement" className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm sm:p-5">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><FileText size={14} /> Agreement Details</h3>
 
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -1081,7 +1081,7 @@ export default function AdministrationTenantCompanyDetailPage() {
       {/* ================================================================ */}
       {addModal && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="flex items-center justify-between p-5 border-b border-slate-100">
               <h3 className="text-sm font-pmedium text-slate-900">Add Employee</h3>
               <button onClick={() => { setAddModal(false); setAddF({ name: '', email: '', phone: '', designation: '', role: '', department: '' }); }}
@@ -1172,7 +1172,7 @@ export default function AdministrationTenantCompanyDetailPage() {
       {/* ================================================================ */}
       {viewEmp && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-lg h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-lg h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="flex items-start justify-between p-5 border-b border-slate-100 bg-slate-50/70">
               <div>
                 <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Employee Profile</p>
@@ -1218,7 +1218,7 @@ export default function AdministrationTenantCompanyDetailPage() {
       {/* ================================================================ */}
       {editEmp && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="flex items-center justify-between p-5 border-b border-slate-100">
               <h3 className="text-sm font-pmedium text-slate-900">Edit Employee</h3>
               <button onClick={() => { setEditEmp(null); setEditF({ name: '', phone: '', designation: '', role: 'Employee', department: '' }); }}
@@ -1276,7 +1276,7 @@ export default function AdministrationTenantCompanyDetailPage() {
       {/* ================================================================ */}
       {mgrModal && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="flex items-center justify-between p-5 border-b border-slate-100">
               <h3 className="text-sm font-pmedium text-slate-900">Change Admin</h3>
               <button onClick={() => setMgrModal(false)}
@@ -1323,7 +1323,7 @@ export default function AdministrationTenantCompanyDetailPage() {
       {/* ================================================================ */}
       {viewCredit && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="flex items-center justify-between p-5 border-b border-slate-100">
               <h3 className="text-sm font-pmedium text-slate-900">Credit Entry Details</h3>
               <button onClick={() => setViewCredit(null)}
@@ -1364,7 +1364,7 @@ export default function AdministrationTenantCompanyDetailPage() {
       {/* ================================================================ */}
       {viewBk && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white/95 backdrop-blur-xl w-full sm:max-w-md h-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="flex items-center justify-between p-5 border-b border-slate-100">
               <h3 className="text-sm font-pmedium text-slate-900">Booking Details</h3>
               <button onClick={() => setViewBk(null)}

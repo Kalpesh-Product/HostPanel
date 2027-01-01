@@ -70,7 +70,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
 }: {
   title: string;
@@ -84,7 +84,7 @@ function SectionCard({
       data-tour={tourId}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -547,9 +547,9 @@ export default function TasksWorkspaceDashboard() {
             tourId="tasks-dashboard-recent"
             title="Recent tasks"
             subtitle="Latest task records visible within your current role scope."
-            bodyClassName="max-h-[390px] overflow-y-auto p-0"
+            bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none"
           >
-            <table className="w-full table-fixed border-collapse text-left">
+            <table className="phone-cards w-full table-fixed border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                 <tr>
                   <th className="w-[31%] px-5 py-3 font-pmedium">Task</th>
@@ -568,19 +568,19 @@ export default function TasksWorkspaceDashboard() {
                       key={task.id || task._id || `${task.title}-${index}`}
                       className="bg-white text-[11px] text-slate-600"
                     >
-                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                      <td data-label="Task" className="truncate px-5 py-3 font-pmedium text-slate-900">
                         {task.title || "Untitled task"}
                       </td>
-                      <td className="truncate px-4 py-3">
+                      <td data-label="Department" className="truncate px-4 py-3">
                         {task.department || "Unassigned"}
                       </td>
-                      <td className="truncate px-4 py-3">
+                      <td data-label="Assignee" className="truncate px-4 py-3">
                         {task.assignee || "Unassigned"}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Due date" className="px-4 py-3">
                         {formatDate(task.dueDate)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Status" className="px-4 py-3">
                         <span
                           className={statusPillClass(
                             task.status || "Pending",

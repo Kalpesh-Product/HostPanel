@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import ListSearchInput from "./ListSearchInput";
 import EmptyStateLink, { type EmptyStateAction } from "./EmptyStateLink";
+import useIsMobile from "../../hooks/useIsMobile";
 
 export type DataColumn<Row> = {
   key: string;
@@ -15,7 +16,8 @@ const PAGE_SIZE_OPTIONS = [8, 15, 25];
 /**
  * Shared list table for module pages: toolbar (search + filters + actions),
  * sticky action column, pagination, loading and empty states. Pages only pass
- * column definitions and the rows they already loaded.
+ * column definitions and the rows they already loaded. On phones and tablets each
+ * row is a card: the first column is its heading and the rest are labelled details.
  */
 const DataTable = <Row,>({
   columns,
@@ -69,6 +71,7 @@ const DataTable = <Row,>({
   /** Keeps the row identifier visible while wide tables scroll horizontally. */
   stickyFirstColumn?: boolean;
 }) => {
+  const showCards = useIsMobile();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
 
@@ -97,14 +100,22 @@ const DataTable = <Row,>({
       active ? "bg-[#2563EB] text-white shadow-sm" : "bg-slate-100 text-slate-500 hover:bg-slate-200/70"
     }`;
 
+  const emptyState = (
+    <>
+      {EmptyIcon ? <EmptyIcon className="mx-auto mb-3 text-slate-300" size={28} /> : null}
+      <p className="text-[12px] font-pmedium text-slate-400">{emptyText}</p>
+      {emptyAction && !searchValue?.trim() ? <EmptyStateLink {...emptyAction} /> : null}
+    </>
+  );
+
   return (
     <div
       className={`flex flex-col overflow-hidden bg-white/80 backdrop-blur-md ${
-        compact ? "min-h-0" : "min-h-[500px] rounded-2xl border border-slate-100 shadow-sm"
+        compact ? "min-h-0" : "rounded-2xl lg:min-h-[500px] border border-slate-100 shadow-sm max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none max-lg:backdrop-blur-none"
       }`}
     >
       {onSearchChange || filters || toolbarActions ? (
-        <div className="flex flex-col items-stretch gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:p-4 lg:p-5">
+        <div className="flex flex-wrap items-center gap-2 border-slate-100/60 max-lg:p-0.5 lg:flex-nowrap lg:gap-3 lg:border-b lg:bg-slate-50/50 lg:p-5">
           {onSearchChange ? (
             <ListSearchInput
               value={searchValue ?? ""}
@@ -113,15 +124,75 @@ const DataTable = <Row,>({
               tourId={searchTourId}
             />
           ) : (
-            <div className="flex-1" />
+            <div className="hidden flex-1 lg:block" />
           )}
-          <div data-tour={toolbarTourId} className="flex min-w-0 items-center justify-end gap-2 overflow-x-auto">
-            {filters}
-            {toolbarActions}
+          <div data-tour={toolbarTourId} className="filter-row flex min-w-0 flex-wrap items-center gap-2 overflow-x-auto max-sm:w-full lg:flex-nowrap lg:justify-end">
+            {filters ? (
+              <div className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0 sm:contents">
+                {filters}
+              </div>
+            ) : null}
+            {toolbarActions ? (
+              <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:grow max-sm:[&>.flex]:flex-wrap max-sm:[&>.flex>button]:grow max-sm:[&_button]:justify-center sm:contents">
+                {toolbarActions}
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
 
+      {showCards ? (
+        loading || !visibleRows.length ? (
+          <div data-tour={tableTourId} className="px-5 py-16 text-center text-slate-400">
+            {loading ? "Loading..." : emptyState}
+          </div>
+        ) : (
+          <ul className={`grid gap-3 md:grid-cols-2 ${compact ? "p-3" : "py-3"}`}>
+            {visibleRows.map((row, index) => (
+              <li
+                key={rowKey(row)}
+                // Guides point at the first card because the whole list is taller than the screen.
+                data-tour={index === 0 ? tableTourId : undefined}
+                data-table-card
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                className={`flex flex-col rounded-xl border border-slate-200 bg-white p-3.5 text-[12px] font-pmedium text-slate-600 shadow-sm ${onRowClick ? "cursor-pointer" : ""}`}
+              >
+                <dl className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-4 gap-y-3">
+                  {columns.map((column, columnIndex) => (
+                    <div
+                      key={column.key}
+                      className={`min-w-0 ${
+                        columnIndex === 0
+                          ? "col-span-full border-b border-slate-100 pb-3 text-[14px] text-slate-900"
+                          : ""
+                      }`}
+                    >
+                      <dt className="mb-1 text-[10px] uppercase tracking-wider text-slate-500">
+                        {column.header}
+                      </dt>
+                      {/* Column classes carry colour and weight; the table-only sizing is reset. */}
+                      <dd
+                        className={`${column.className || ""} !w-auto !min-w-0 !max-w-none !whitespace-normal !text-left [overflow-wrap:anywhere]`}
+                      >
+                        {column.render ? column.render(row, index) : null}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {actions ? (
+                  <div
+                    data-tour={rowActionsTourId}
+                    className="mt-auto flex flex-wrap items-center justify-end gap-2 pt-3"
+                    onClick={onRowClick ? (event) => event.stopPropagation() : undefined}
+                  >
+                    {actions(row, index)}
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )
+      ) : (
       <div className="flex-1 overflow-x-auto">
         <table data-tour={tableTourId} className="w-full min-w-[900px] text-left">
           <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
@@ -188,15 +259,14 @@ const DataTable = <Row,>({
             ) : (
               <tr>
                 <td colSpan={columns.length + (actions ? 1 : 0)} className="px-5 py-20 text-center">
-                  {EmptyIcon ? <EmptyIcon className="mx-auto mb-3 text-slate-300" size={28} /> : null}
-                  <p className="text-[12px] font-pmedium text-slate-400">{emptyText}</p>
-                  {emptyAction && !searchValue?.trim() ? <EmptyStateLink {...emptyAction} /> : null}
+                  {emptyState}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      )}
 
       {paginate && rows.length > 0 ? (
         <div className="flex flex-col gap-3 border-t border-slate-100/70 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">

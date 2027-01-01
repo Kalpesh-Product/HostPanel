@@ -380,7 +380,7 @@ export default function CompanyReviews() {
                 </select>
               </div>
               {/* Guide hook only — same flex gap as the toolbar, so layout is unchanged. */}
-              <div data-tour="nomad-reviews-filters" className="flex items-center gap-2">
+              <div data-tour="nomad-reviews-filters" className="flex flex-wrap items-center gap-2">
               <select value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)} aria-label="Filter by rating" className={selectClass}>
                 <option value="all">All Ratings</option>
                 {[5, 4, 3, 2, 1].map((n) => (
@@ -409,7 +409,7 @@ export default function CompanyReviews() {
           {selectedReview && (
             <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
               <div
-                className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+                className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Header */}

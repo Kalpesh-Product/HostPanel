@@ -210,7 +210,7 @@ export default function VirtualOfficeFormModal({ open, mode = "create", initialR
           </button>
         </div>
 
-        <div ref={contentRef} className="max-h-[70vh] overflow-y-auto px-4 py-4 sm:px-5 bg-slate-50/30">
+        <div ref={contentRef} className="max-h-[70dvh] overflow-y-auto px-4 py-4 sm:px-5 bg-slate-50/30">
           <div className="space-y-4">
             {submitError ? (
               <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-pmedium text-rose-700">

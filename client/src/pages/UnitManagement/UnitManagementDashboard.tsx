@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../components/page/HeroBanner";
 import {
   AlertTriangle,
   BarChart3,
@@ -126,7 +127,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
 }: {
   title: string;
   subtitle: string;
@@ -135,7 +136,7 @@ function SectionCard({
 }) {
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -270,55 +271,14 @@ export default function UnitManagementDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={unitManagementBanner}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3B82F6]/25 to-[#60A5FA]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[78%]">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Unit Management</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-md text-[11px] font-pmedium leading-5 text-slate-500">
-                Compare people, work, resources, and operational performance
-                across every linked unit.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["People", "Roles", "Work", "Performance"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            image={unitManagementBanner}
+            titlePrimary="Unit Management"
+            titleAccent="Dashboard"
+            description="Compare people, work, resources, and operational performance across every linked unit."
+            tags={["People", "Roles", "Work", "Performance"]}
+          />
         </div>
 
         {loadError && !isLoading ? (
@@ -440,9 +400,9 @@ export default function UnitManagementDashboard() {
             <SectionCard
               title="Unit comparison"
               subtitle="Core people, workload, booking, and performance measures by unit."
-              bodyClassName="max-h-[390px] overflow-y-auto p-0"
+              bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none"
             >
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[24%] px-5 py-3">Unit</th>
@@ -463,7 +423,7 @@ export default function UnitManagementDashboard() {
                           key={unit.id || unit._id || index}
                           className="hover:bg-slate-50/70"
                         >
-                          <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                          <td data-label="Unit" className="truncate px-5 py-3 font-pmedium text-slate-900">
                             {unit.workspaceName || unit.businessName || "Unnamed unit"}
                             {unit === currentUnit ? (
                               <span className="ml-2 text-[9px] uppercase text-blue-600">
@@ -471,12 +431,12 @@ export default function UnitManagementDashboard() {
                               </span>
                             ) : null}
                           </td>
-                          <td className="truncate px-4 py-3 text-slate-600">{Number(unit.metrics?.totalEmployees || 0)}</td>
-                          <td className="truncate px-4 py-3 text-slate-600">{Number(unit.metrics?.totalTickets || 0)}</td>
-                          <td className="truncate px-4 py-3 text-slate-600">{Number(unit.metrics?.totalTasks || 0)}</td>
-                          <td className="truncate px-4 py-3 text-slate-600">{Number(unit.metrics?.totalMeetingBookings || 0)}</td>
-                          <td className="truncate px-4 py-3 font-pmedium text-slate-900">{Number(unit.metrics?.performance?.overallScore || 0)}%</td>
-                          <td className="px-5 py-3">
+                          <td data-label="Employees" className="truncate px-4 py-3 text-slate-600">{Number(unit.metrics?.totalEmployees || 0)}</td>
+                          <td data-label="Tickets" className="truncate px-4 py-3 text-slate-600">{Number(unit.metrics?.totalTickets || 0)}</td>
+                          <td data-label="Tasks" className="truncate px-4 py-3 text-slate-600">{Number(unit.metrics?.totalTasks || 0)}</td>
+                          <td data-label="Bookings" className="truncate px-4 py-3 text-slate-600">{Number(unit.metrics?.totalMeetingBookings || 0)}</td>
+                          <td data-label="Score" className="truncate px-4 py-3 font-pmedium text-slate-900">{Number(unit.metrics?.performance?.overallScore || 0)}%</td>
+                          <td data-label="Status" className="px-5 py-3">
                             <span
                               className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wide ${
                                 status === "Current"

@@ -66,7 +66,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
 }: {
   title: string;
@@ -80,7 +80,7 @@ function SectionCard({
       data-tour={tourId}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -414,9 +414,9 @@ export default function ReportsWorkspaceDashboard() {
               tourId="reports-dashboard-downloads"
               title="Download usage"
               subtitle="Reports ranked by how often they have been downloaded."
-              bodyClassName="max-h-[390px] overflow-y-auto p-0"
+              bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none"
             >
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[42%] px-5 py-3 font-pmedium">Report</th>
@@ -439,19 +439,19 @@ export default function ReportsWorkspaceDashboard() {
                           key={report.recordId || `download-${index}`}
                           className="bg-white text-[11px] text-slate-600"
                         >
-                          <td
+                          <td data-label="Report"
                             className="truncate px-5 py-3 font-pmedium text-slate-900"
                             title={report.title || "Untitled report"}
                           >
                             {report.title || "Untitled report"}
                           </td>
-                          <td
+                          <td data-label="Department"
                             className="truncate px-3 py-3"
                             title={reportDepartment(report)}
                           >
                             {reportDepartment(report)}
                           </td>
-                          <td className="px-3 py-3 text-center font-pmedium text-slate-800">
+                          <td data-label="Downloads" className="px-3 py-3 text-center font-pmedium text-slate-800">
                             {Number(report.downloadCount) || 0}
                           </td>
                         </tr>
@@ -476,9 +476,9 @@ export default function ReportsWorkspaceDashboard() {
             tourId="reports-dashboard-recent"
             title="Recent reports"
             subtitle="Latest reports generated within your current role scope."
-            bodyClassName="max-h-[390px] overflow-y-auto p-0"
+            bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none"
           >
-            <table className="w-full table-fixed border-collapse text-left">
+            <table className="phone-cards w-full table-fixed border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                 <tr>
                   <th className="w-[22%] px-5 py-3 font-pmedium">Report title</th>
@@ -499,51 +499,51 @@ export default function ReportsWorkspaceDashboard() {
                       key={report.recordId || report.id || `report-${index}`}
                       className="bg-white text-[11px] text-slate-600"
                     >
-                      <td
+                      <td data-label="Report title"
                         className="truncate px-5 py-3 font-pmedium text-slate-900"
                         title={report.title || "Untitled report"}
                       >
                         {report.title || "Untitled report"}
                       </td>
-                      <td
+                      <td data-label="Report ID"
                         className="truncate px-3 py-3 text-[#2563EB]"
                         title={String(report.reportCode || report.recordId || "Not set")}
                       >
                         {report.reportCode || report.recordId || "Not set"}
                       </td>
-                      <td
+                      <td data-label="Department"
                         className="truncate px-3 py-3"
                         title={reportDepartment(report)}
                       >
                         {reportDepartment(report)}
                       </td>
                       {isAllUnits ? (
-                        <td
+                        <td data-label="Unit"
                           className="truncate px-3 py-3"
                           title={report.unitName || "Not recorded"}
                         >
                           {report.unitName || "Not recorded"}
                         </td>
                       ) : null}
-                      <td
+                      <td data-label="Category"
                         className="truncate px-3 py-3"
                         title={readable(report.category, "Other")}
                       >
                         {readable(report.category, "Other")}
                       </td>
-                      <td
+                      <td data-label="Window"
                         className="truncate px-3 py-3"
                         title={readable(report.dataWindow, "Monthly")}
                       >
                         {readable(report.dataWindow, "Monthly")}
                       </td>
-                      <td
+                      <td data-label="Generated by"
                         className="truncate px-3 py-3"
                         title={String(report.generatedBy || "Not recorded")}
                       >
                         {report.generatedBy || "Not recorded"}
                       </td>
-                      <td className="px-3 py-3 text-center">
+                      <td data-label="Format" className="px-3 py-3 text-center">
                         <span
                           className={`inline-block rounded-md border px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${formatBadgeClass(
                             report.format,
@@ -552,7 +552,7 @@ export default function ReportsWorkspaceDashboard() {
                           {String(report.format || "PDF").toUpperCase()}
                         </span>
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="Status" className="px-3 py-3">
                         <span className={statusPillClass(report.status || "Completed")}>
                           {readable(report.status, "Completed")}
                         </span>

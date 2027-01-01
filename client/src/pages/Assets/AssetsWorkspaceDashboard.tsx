@@ -126,7 +126,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
 }: {
   title: string;
@@ -140,7 +140,7 @@ function SectionCard({
       data-tour={tourId}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -575,9 +575,9 @@ export default function AssetsWorkspaceDashboard() {
               tourId="assets-dashboard-recent"
               title="Recent assets"
               subtitle="Latest asset records visible within your current role scope."
-              bodyClassName="max-h-[390px] overflow-y-auto p-0"
+              bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none"
             >
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[17%] px-5 py-3 font-pmedium">Asset name</th>
@@ -602,34 +602,34 @@ export default function AssetsWorkspaceDashboard() {
                         }
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td
+                        <td data-label="Asset name"
                           className="truncate px-5 py-3 font-pmedium text-slate-900"
                           title={asset.name || "Unnamed asset"}
                         >
                           {asset.name || "Unnamed asset"}
                         </td>
-                        <td
+                        <td data-label="Asset ID"
                           className="truncate px-3 py-3 text-[#2563EB]"
                           title={String(asset.assetCode || asset.id || "Not set")}
                         >
                           {asset.assetCode || asset.id || "Not set"}
                         </td>
-                        <td className="truncate px-3 py-3" title={assetCategory(asset)}>
+                        <td data-label="Category" className="truncate px-3 py-3" title={assetCategory(asset)}>
                           {assetCategory(asset)}
                         </td>
-                        <td className="truncate px-3 py-3" title={assetDepartment(asset)}>
+                        <td data-label="Department" className="truncate px-3 py-3" title={assetDepartment(asset)}>
                           {assetDepartment(asset)}
                         </td>
-                        <td className="truncate px-3 py-3" title={assetAssignee(asset)}>
+                        <td data-label="Assigned to" className="truncate px-3 py-3" title={assetAssignee(asset)}>
                           {assetAssignee(asset)}
                         </td>
-                        <td
+                        <td data-label="Location"
                           className="truncate px-3 py-3"
                           title={String(asset.location || "Not set")}
                         >
                           {asset.location || "Not set"}
                         </td>
-                        <td className="px-3 py-3 text-center font-pmedium text-slate-800">
+                        <td data-label="Available" className="px-3 py-3 text-center font-pmedium text-slate-800">
                           {Number.isFinite(Number(asset.availableQuantity))
                             ? Number(asset.availableQuantity)
                             : Math.max(
@@ -641,7 +641,7 @@ export default function AssetsWorkspaceDashboard() {
                             /{Number(asset.quantity) || 1}
                           </span>
                         </td>
-                        <td className="px-3 py-3">
+                        <td data-label="Status" className="px-3 py-3">
                           <span
                             className={statusPillClass(
                               asset.status || "Active",

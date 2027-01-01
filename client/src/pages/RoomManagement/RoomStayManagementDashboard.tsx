@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../components/page/HeroBanner";
 import { Link } from "react-router-dom";
 import ReactApexChart from "react-apexcharts";
 import {
@@ -188,7 +189,7 @@ function ChartCard({
   subtitle,
   action,
   footer,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
 }: {
   title: string;
@@ -200,7 +201,7 @@ function ChartCard({
 }) {
   return (
     <div data-tour={`room-stay-management-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
             {title}
@@ -904,74 +905,37 @@ export default function RoomStayManagementDashboard({
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div data-tour={`${tourPrefix}-banner`} className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={bannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[75%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">{headingPrimary}</span>
-                <span className="text-accent">{headingAccent}</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                {description}
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="absolute right-6 top-5 z-10 flex items-center gap-2.5 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
-              <MapPinned size={15} className="shrink-0 text-white/90" />
-              <div>
-                <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">
-                  Scope
-                </p>
-                <select
-                  value={selectedFloor}
-                  onChange={(event) => setSelectedFloor(event.target.value)}
-                  className="-mt-0.5 max-w-[140px] bg-transparent text-[12px] font-pmedium text-white outline-none [&>option]:text-slate-900"
-                >
-                  <option>All floors</option>
-                  {floorOptions.map((floor) => (
-                    <option key={floor}>{floor}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId={`${tourPrefix}-banner`}
+            image={bannerImage}
+            titlePrimary={headingPrimary}
+            titleAccent={headingAccent}
+            description={description}
+            tags={tags}
+            rightSlot={
+              <>
+                <div className="flex items-center gap-2.5 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
+                  <MapPinned size={15} className="shrink-0 text-white/90" />
+                  <div>
+                    <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">
+                      Scope
+                    </p>
+                    <select
+                      value={selectedFloor}
+                      onChange={(event) => setSelectedFloor(event.target.value)}
+                      className="-mt-0.5 max-w-[140px] bg-transparent text-[12px] font-pmedium text-white outline-none [&>option]:text-slate-900"
+                    >
+                      <option>All floors</option>
+                      {floorOptions.map((floor) => (
+                        <option key={floor}>{floor}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </>
+            }
+          />
         </div>
 
         {loadError ? (
@@ -1819,8 +1783,8 @@ export default function RoomStayManagementDashboard({
               bodyClassName=""
             >
               {roomRows.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[960px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[960px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">{noun}</th>
@@ -1846,31 +1810,31 @@ export default function RoomStayManagementDashboard({
                             key={room.id || `${room.name}-${index}`}
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="px-5 py-3 text-slate-900">
+                            <td data-label={noun} className="px-5 py-3 text-slate-900">
                               {room.name}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Floor / wing" className="px-4 py-3">
                               {room.floor}
                               {room.wing ? ` · ${room.wing}` : ""}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label={roomType === "Dorm" ? "Beds" : "Keys"} className="px-4 py-3 text-right text-slate-900">
                               {room.capacity}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Price / night" className="px-4 py-3 text-right text-slate-900">
                               {room.pricePerNight > 0
                                 ? currency(room.pricePerNight)
                                 : "Not recorded"}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Stays" className="px-4 py-3 text-right text-slate-900">
                               {room.stays}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Occupied nights" className="px-4 py-3 text-right text-slate-900">
                               {room.nights.toFixed(1)}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Occupancy" className="px-4 py-3 text-right text-slate-900">
                               {room.occupancy}%
                             </td>
-                            <td className="px-5 py-3">
+                            <td data-label="Status" className="px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${
                                   isActive
@@ -1901,8 +1865,8 @@ export default function RoomStayManagementDashboard({
               bodyClassName=""
             >
               {commercial.arrivalsNext7.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[900px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[900px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Check-in</th>
@@ -1925,10 +1889,10 @@ export default function RoomStayManagementDashboard({
                           }
                           className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                         >
-                          <td className="px-5 py-3 text-slate-900">
+                          <td data-label="Check-in" className="px-5 py-3 text-slate-900">
                             {dateLabel(row.booking.checkIn)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Guest" className="px-4 py-3">
                             <p className="text-slate-900">
                               {row.booking.guestName || "Unnamed guest"}
                             </p>
@@ -1938,18 +1902,18 @@ export default function RoomStayManagementDashboard({
                               </p>
                             ) : null}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label={noun} className="px-4 py-3">
                             {roomNameOf(row.booking)}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-900">
+                          <td data-label="Nights" className="px-4 py-3 text-right text-slate-900">
                             {row.nights}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-900">
+                          <td data-label="Rate / night" className="px-4 py-3 text-right text-slate-900">
                             {row.booking.ratePerNight
                               ? currency(numeric(row.booking.ratePerNight))
                               : "—"}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Status" className="px-4 py-3">
                             <span
                               className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${statusTone(
                                 row.booking.status,
@@ -1958,7 +1922,7 @@ export default function RoomStayManagementDashboard({
                               {readableLabel(row.booking.status)}
                             </span>
                           </td>
-                          <td className="px-5 py-3 text-right text-slate-900">
+                          <td data-label="Total" className="px-5 py-3 text-right text-slate-900">
                             {row.amount > 0 ? currency(row.amount) : "—"}
                           </td>
                         </tr>
@@ -1980,8 +1944,8 @@ export default function RoomStayManagementDashboard({
               bodyClassName=""
             >
               {commercial.recentRows.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[1040px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[1040px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Check-in</th>
@@ -2011,13 +1975,13 @@ export default function RoomStayManagementDashboard({
                             }
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="px-5 py-3 text-slate-900">
+                            <td data-label="Check-in" className="px-5 py-3 text-slate-900">
                               {dateLabel(row.booking.checkIn)}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Check-out" className="px-4 py-3">
                               {dateLabel(row.booking.checkOut)}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Guest" className="px-4 py-3">
                               <p className="text-slate-900">
                                 {row.booking.guestName || "Unnamed guest"}
                               </p>
@@ -2027,16 +1991,16 @@ export default function RoomStayManagementDashboard({
                                 </p>
                               ) : null}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label={noun} className="px-4 py-3">
                               {roomNameOf(row.booking)}
                               {row.booking.bedNumber
                                 ? ` · bed ${row.booking.bedNumber}`
                                 : ""}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Nights" className="px-4 py-3 text-right text-slate-900">
                               {row.nights}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Status" className="px-4 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${statusTone(
                                   row.booking.status,
@@ -2045,7 +2009,7 @@ export default function RoomStayManagementDashboard({
                                 {readableLabel(row.booking.status)}
                               </span>
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Payment" className="px-4 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${
                                   paymentLabel === "Paid in full"
@@ -2058,7 +2022,7 @@ export default function RoomStayManagementDashboard({
                                 {paymentLabel}
                               </span>
                             </td>
-                            <td className="px-5 py-3 text-right text-slate-900">
+                            <td data-label="Total" className="px-5 py-3 text-right text-slate-900">
                               {row.amount > 0 ? currency(row.amount) : "—"}
                             </td>
                           </tr>

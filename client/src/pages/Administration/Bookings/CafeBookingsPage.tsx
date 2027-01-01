@@ -108,7 +108,7 @@ export default function CafeBookingsPage() {
           }
         />
 
-        <div data-tour="admin-cafe-bookings-tabs" data-active-tab={activeScope} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+        <div data-tour="admin-cafe-bookings-tabs" data-active-tab={activeScope} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
           {([
             { key: 'open' as const, label: 'Cafe Orders' },
             { key: 'history' as const, label: 'Order History' },
@@ -188,7 +188,7 @@ export default function CafeBookingsPage() {
       {viewingDetails && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-3">
           <div className="absolute inset-0 bg-[#0F172A]/40 backdrop-blur-sm" onClick={() => setViewingDetails(null)} />
-          <div className="relative z-[90] flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
+          <div className="relative z-[90] flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-blue-50/30 p-5 sm:p-6 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white shadow-sm">

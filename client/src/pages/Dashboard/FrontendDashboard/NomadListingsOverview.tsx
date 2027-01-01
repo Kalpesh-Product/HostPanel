@@ -417,7 +417,7 @@ export default function NomadListingsOverview() {
             </div>
           )}
           {claimStatus?.status === "rejected" && !claimStatus?.linked && (
-            <div className="flex items-center justify-between gap-4 p-4 rounded-2xl border border-rose-200 bg-rose-50">
+            <div className="flex flex-col items-start justify-between gap-3 p-4 rounded-2xl border border-rose-200 sm:flex-row sm:items-center sm:gap-4 bg-rose-50">
               <div className="font-pmedium text-slate-700">
                 Verification rejected
                 {claimStatus.rejectionReason ? `: ${claimStatus.rejectionReason}` : "."} You can correct the details and submit again.
@@ -434,14 +434,14 @@ export default function NomadListingsOverview() {
           {claimStatus?.status === "approved" && (
             <div className="flex items-center gap-2 p-4 rounded-2xl border border-emerald-200 bg-emerald-50 font-pmedium text-slate-700">
               <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-              Verification approved — the listings of <b>{claimStatus.nomadsCompanyName || "your company"}</b> are now part of your account and Verified.
+              <span>Verification approved — the listings of <b>{claimStatus.nomadsCompanyName || "your company"}</b> are now part of your account and Verified.</span>
             </div>
           )}
 
           {/* REQUEST BANNER */}
           {!isLinkedToExistingCompany && !claimStatus?.linked && !alreadyInCompanies && !!listings.length && (
             <div data-tour="nomad-request-banner" className="flex flex-col gap-3 p-4 rounded-2xl border border-blue-200 bg-blue-50">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
                 <div className="font-pmedium text-gray-700">
                   {requestSent ? (
                     <>Your request is pending review by our team.</>
@@ -506,7 +506,7 @@ export default function NomadListingsOverview() {
             searchTourId="nomad-search"
             pageSize={15}
             filters={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <DatePickerField value={createdDateFilter} onChange={setCreatedDateFilter} ariaLabel="Listing creation date" placeholder="Created date" size="compact" className="w-[146px]" />
                 <div data-tour="nomad-status-filter" className="relative flex items-center">
                   <select
@@ -524,7 +524,7 @@ export default function NomadListingsOverview() {
               </div>
             }
             toolbarActions={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button data-tour="nomad-add-listing" type="button" onClick={handleAddClick} aria-disabled={isAtLimit} title={isAtLimit ? limitMessage : "Add a new listing"} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 text-[10px] font-pmedium uppercase tracking-widest text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50">
                   <Plus size={13} /> Add Listing
                 </button>
@@ -981,7 +981,7 @@ export default function NomadListingsOverview() {
 
       {blockedDeleteListing ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 px-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_30px_90px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-100 bg-white p-5 sm:p-6 shadow-[0_30px_90px_rgba(15,23,42,0.22)]">
             <div className="flex items-start gap-3">
               <div className="rounded-2xl bg-amber-50 p-2 text-amber-600 shrink-0">
                 <AlertTriangle className="h-5 w-5" />
@@ -1026,7 +1026,7 @@ export default function NomadListingsOverview() {
 
       {deletingListing ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 px-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_30px_90px_rgba(15,23,42,0.22)]">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-100 bg-white p-5 sm:p-6 shadow-[0_30px_90px_rgba(15,23,42,0.22)]">
             <div className="flex items-start gap-3">
               <div className="rounded-2xl bg-rose-50 p-2 text-rose-600 shrink-0">
                 <Trash2 className="h-5 w-5" />

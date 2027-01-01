@@ -202,7 +202,7 @@ export default function ChatWidgetPreview() {
             </button>
 
             {showChat ? (
-                <div className="fixed bottom-24 right-6 z-50 flex h-[580px] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div className="fixed bottom-24 right-6 z-50 flex h-[580px] max-h-[calc(100dvh-7rem)] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
                     <div className="bg-gradient-to-r from-indigo-500 to-blue-600 p-5 text-white">
                         <div className="flex items-center justify-between">
                             <h3 className="flex items-center gap-2 text-xl font-bold tracking-tight">

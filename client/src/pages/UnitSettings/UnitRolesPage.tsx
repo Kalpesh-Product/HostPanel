@@ -109,14 +109,14 @@ export default function UnitRolesPage() {
                 <h3 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Roles by unit</h3>
                 <p className="mt-1 text-[11px] text-slate-500">Breakdown per linked unit.</p>
               </div>
-              <div className="max-h-[480px] overflow-y-auto p-5 space-y-4">
+              <div className="max-h-[480px] overflow-y-auto p-3 space-y-4 max-lg:max-h-none sm:p-5">
                 {workspaceList.length ? (
                   workspaceList.map((workspace) => (
                     <div key={workspace.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                       <h4 className="text-sm font-pmedium text-slate-950">
                         {workspace.workspaceName || workspace.businessName || "Unnamed unit"}
                       </h4>
-                      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                      <div className="mt-3 grid gap-2.5 md:grid-cols-2 md:gap-3 xl:grid-cols-4">
                         {(workspace.details?.roles || []).length ? (
                           workspace.details!.roles!.map((item) => (
                             <StatusPill

@@ -156,7 +156,7 @@ const TemplatePickerGrid = ({
         className={`group relative flex flex-col overflow-hidden rounded-xl border bg-white transition-all duration-200 ${cardStateClass}`}
       >
         <div
-          className="flex h-32 flex-col justify-between p-4"
+          className="flex h-24 flex-col justify-between p-4 sm:h-32"
           style={{
             backgroundColor: template.swatch.bg,
             color: template.swatch.fg,

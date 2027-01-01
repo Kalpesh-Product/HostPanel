@@ -330,7 +330,7 @@ export default function VirtualOfficesPage() {
         <div
           data-tour="vo-tabs"
           data-active-tab={activeTab}
-          className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
+          className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
         >
           <button
             type="button"

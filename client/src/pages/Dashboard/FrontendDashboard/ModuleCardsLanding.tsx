@@ -475,27 +475,29 @@ const LockedDashboardModuleCard = ({
   <button
     type="button"
     onClick={onClick}
-    className="group relative flex min-h-[154px] min-w-0 cursor-not-allowed flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white px-4 py-5 text-center opacity-80 shadow-[0_2px_8px_rgba(15,23,42,0.06)]"
+    className="group relative flex min-h-[64px] min-w-0 cursor-not-allowed flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-3 text-center md:min-h-[154px] md:px-4 md:py-5 max-md:flex-row max-md:justify-start max-md:gap-3 max-md:text-left opacity-80 shadow-[0_2px_8px_rgba(15,23,42,0.06)]"
   >
-    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 opacity-80" style={{ backgroundColor: color }} />
-    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[9px] font-pmedium text-amber-700">
+    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 opacity-80 max-md:hidden" style={{ backgroundColor: color }} />
+    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[9px] font-pmedium text-amber-700 max-md:static max-md:order-last max-md:shrink-0">
       <Lock size={11} />
       Locked
     </span>
     <span
-      className="mb-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+      className="flex h-11 w-11 shrink-0 md:mb-3 items-center justify-center rounded-xl"
       style={{ backgroundColor: `${color}12`, color }}
     >
       {icon}
     </span>
-    <span className="max-w-full text-[13px] font-pmedium leading-[1.35] text-slate-900 [overflow-wrap:anywhere]">
-      {title}
-    </span>
-    {helperText ? (
-      <span className="mt-1.5 line-clamp-2 max-w-[190px] text-[9px] font-pmedium leading-4 text-slate-400">
-        {helperText}
+    <span className="min-w-0 flex-1 md:contents">
+      <span className="block max-w-full text-[13px] font-pmedium leading-[1.35] text-slate-900 [overflow-wrap:anywhere]">
+        {title}
       </span>
-    ) : null}
+      {helperText ? (
+        <span className="line-clamp-2 text-[11px] font-pmedium leading-4 text-slate-500 md:mt-1.5 md:max-w-[190px] md:text-[9px] md:text-slate-400">
+          {helperText}
+        </span>
+      ) : null}
+    </span>
   </button>
 );
 
@@ -510,10 +512,10 @@ const StaticDashboardModuleCard = ({
   icon?: ReactNode;
   color: string;
 }) => (
-  <div className="relative flex min-h-[154px] min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white px-4 py-5 text-center shadow-[0_2px_8px_rgba(15,23,42,0.06)]">
-    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 opacity-80" style={{ backgroundColor: color }} />
+  <div className="relative flex min-h-[64px] min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-3 text-center md:min-h-[154px] md:px-4 md:py-5 max-md:flex-row max-md:justify-start max-md:gap-3 max-md:text-left shadow-[0_2px_8px_rgba(15,23,42,0.06)]">
+    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 opacity-80 max-md:hidden" style={{ backgroundColor: color }} />
     <span
-      className="mb-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+      className="flex h-11 w-11 shrink-0 md:mb-3 items-center justify-center rounded-xl"
       style={{ backgroundColor: `${color}12`, color }}
     >
       {icon}
@@ -559,7 +561,7 @@ const CompactAddOnCard = ({
     <button
       type="button"
       onClick={handleClick}
-      className={`relative flex min-h-[104px] w-full flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-3 text-center shadow-sm transition-all hover:border-slate-300 hover:shadow-md ${
+      className={`relative flex h-full min-h-[92px] w-full sm:min-h-[104px] flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-3 text-center shadow-sm transition-all hover:border-slate-300 hover:shadow-md ${
         locked ? "cursor-not-allowed" : "cursor-pointer"
       }`}
     >
@@ -569,7 +571,7 @@ const CompactAddOnCard = ({
             {icon}
           </div>
         ) : null}
-        <span className="w-full break-words text-[10px] font-pmedium leading-[1.25] text-slate-800 sm:text-[11px]">
+        <span className="w-full break-words text-[11px] font-pmedium leading-[1.25] text-slate-800">
           {title}
         </span>
       </div>
@@ -934,7 +936,7 @@ export const UpgradePlanModal = ({
           isSubmitting={isUpgradeSubmitting}
         />
       ) : (
-        <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[linear-gradient(180deg,#ffffff_0%,#f7faff_100%)] border border-[#dbe5f2] shadow-[0_20px_80px_rgba(15,23,42,0.28)] p-5 sm:p-6">
+        <div className="w-full max-w-4xl max-h-[90dvh] overflow-y-auto rounded-2xl bg-[linear-gradient(180deg,#ffffff_0%,#f7faff_100%)] border border-[#dbe5f2] shadow-[0_20px_80px_rgba(15,23,42,0.28)] p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4 mb-4">
             <div>
               <h2 className="font-['Poppins'] text-[22px] sm:text-[26px] md:text-[30px] font-bold text-[#111b33] uppercase mb-2 tracking-normal">
@@ -970,7 +972,7 @@ export const UpgradePlanModal = ({
             {upgradePlanCards.map((plan) => (
               <div
                 key={plan.key}
-                className="w-full max-w-[300px] rounded-[30px] bg-[#eef2f7] p-4 border border-[#d9e1ec] shadow-[0_4px_18px_rgba(15,27,53,0.05)] flex flex-col"
+                className="w-full max-w-[300px] rounded-[30px] max-md:mx-auto bg-[#eef2f7] p-4 border border-[#d9e1ec] shadow-[0_4px_18px_rgba(15,27,53,0.05)] flex flex-col"
               >
                 <h3 className="text-[18px] font-bold text-[#0f1b35] text-center mt-1">
                   {plan.title}
@@ -1761,9 +1763,9 @@ const ModuleCardsLanding = ({ section }: { section?: SectionType }) => {
 
   return (
     <PageFrame>
-      <div className="p-4 md:p-6">
+      <div className="md:p-6">
         <div
-          className="mb-6"
+          className="mb-4 md:mb-6"
           data-tour={
             sectionId === "add-ons" && isCardsHydrated
               ? "addons-overview"
@@ -1831,7 +1833,7 @@ const ModuleCardsLanding = ({ section }: { section?: SectionType }) => {
                         setOpenAddOnGroup((prev) => (prev === group.key ? "" : group.key));
                         setOpenAddOnDepartment("");
                       }}
-                      className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:px-5 sm:py-4"
                     >
                       <div>
                         <h3 className="text-[15px] font-pmedium uppercase tracking-wide text-slate-800">
@@ -1851,12 +1853,12 @@ const ModuleCardsLanding = ({ section }: { section?: SectionType }) => {
                     </button>
 
                     {openAddOnGroup === group.key ? (
-                      <div className="border-t border-slate-200 px-5 py-5">
+                      <div className="border-t border-slate-200 p-3 sm:p-5">
                         {!isDeptGroup ? (
                           <div className="space-y-5">
                             <div className={enabledCards.length > 0 ? "space-y-3" : "hidden"}>
                               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-600">Enabled</p>
-                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
                                 {enabledCards.map((card) => {
                                   return (
                                     <CompactAddOnCard
@@ -1874,7 +1876,7 @@ const ModuleCardsLanding = ({ section }: { section?: SectionType }) => {
                             {disabledCards.length > 0 ? (
                               <div className="space-y-3">
                                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">Locked</p>
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
                                   {disabledCards.map((card) => (
                                     <CompactAddOnCard
                                       key={`addon-disabled-${card.id}`}
@@ -1936,11 +1938,11 @@ const ModuleCardsLanding = ({ section }: { section?: SectionType }) => {
                                   </button>
 
                                   {deptOpen ? (
-                                    <div className="border-t border-slate-200 px-4 py-4">
+                                    <div className="border-t border-slate-200 p-3 sm:p-4">
                                       <div className="space-y-5">
                                         <div className={enabledDeptCards.length > 0 ? "space-y-3" : "hidden"}>
                                         <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-600">Enabled</p>
-                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
                                           {enabledDeptCards.map((card) => {
                                               return (
                                                 <CompactAddOnCard
@@ -1958,7 +1960,7 @@ const ModuleCardsLanding = ({ section }: { section?: SectionType }) => {
                                         {disabledDeptCards.length > 0 ? (
                                           <div className="space-y-3">
                                             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">Locked</p>
-                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                                            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
                                               {disabledDeptCards.map((card) => (
                                                 <CompactAddOnCard
                                                   key={`dept-disabled-${card.id}`}
@@ -1987,7 +1989,7 @@ const ModuleCardsLanding = ({ section }: { section?: SectionType }) => {
             </div>
           )
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {cards.map((card) => (
               <div key={card.id} className="grid">
                 {card.isEnabled && card.route ? (

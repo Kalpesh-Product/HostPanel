@@ -1,11 +1,12 @@
 // @ts-nocheck
 import { useState, useEffect, useRef } from "react";
-import { Popover, useMediaQuery } from "@mui/material";
+import { Popover } from "@mui/material";
 import { GiHamburgerMenu } from "react-icons/gi";
 import { Bell, ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useSidebar } from "../context/SideBarContext";
 import useAuth from "../hooks/useAuth";
 import { useNavigate } from "react-router-dom";
+import useIsMobile from "../hooks/useIsMobile";
 import useLogout from "../hooks/useLogout";
 import useAxiosPrivate from "../hooks/useAxiosPrivate";
 import { useMutation } from "@tanstack/react-query";
@@ -45,7 +46,7 @@ const Header = ({
   const navigate = useNavigate();
   const { auth } = useAuth();
   const logout = useLogout();
-  const isMobile = useMediaQuery("(max-width: 768px)");
+  const isMobile = useIsMobile();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const profileAvatarRef = useRef<HTMLSpanElement | null>(null);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -262,13 +263,13 @@ const Header = ({
 
   return (
     <>
-      <div className="flex w-full justify-between gap-x-6 items-center py-2">
+      <div className="flex w-full justify-between gap-x-3 lg:gap-x-6 items-center py-2">
         <div>
           <div>
-            <div className={`flex justify-between items-center h-full transition-all duration-100 ${isSidebarOpen ? "w-60 gap-16" : "w-16 gap-0"}`}>
+            <div className={`flex justify-between items-center h-full transition-all duration-100 ${isMobile ? "w-auto" : isSidebarOpen ? "w-60 gap-16" : "w-16 gap-0"}`}>
               <img
                 onClick={() => navigate(auth?.user?.tenantRole ? "/dashboard/tenant" : "/company-settings")}
-                className={`h-12 object-contain cursor-pointer transition-all duration-100 ${isSidebarOpen ? "max-w-[70%]" : "max-w-[36px] mx-auto"}`}
+                className={`h-12 object-contain cursor-pointer transition-all duration-100 ${isMobile ? "max-w-[88px] sm:max-w-[140px]" : isSidebarOpen ? "max-w-[70%]" : "max-w-[36px] mx-auto"}`}
                 src={headerLogoUrl}
                 alt="logo"
               />
@@ -283,7 +284,7 @@ const Header = ({
             </div>
           </div>
         </div>
-        <div className={isMobile ? "flex items-center" : "w-full flex items-center pl-8"}>
+        <div className={isMobile ? "ml-auto flex items-center" : "w-full flex items-center pl-8"}>
           <HeaderSearchPalette compact={isMobile} />
         </div>
         <div className="flex items-center gap-3 md:w-fit w-fit">

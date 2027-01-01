@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../components/page/HeroBanner";
 import { Link } from "react-router-dom";
 import ReactApexChart from "react-apexcharts";
 import {
@@ -147,7 +148,7 @@ function ChartCard({
   subtitle,
   action,
   footer,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   id,
   children,
 }: {
@@ -167,7 +168,7 @@ function ChartCard({
       data-tour={`coworking-management-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
             {title}
@@ -683,82 +684,37 @@ export default function CoworkingManagementPage() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div data-tour="coworking-management-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            {/* Photo area — a real coworking-space photo (Unsplash License,
-                Adolfo Félix), faded into the white panel on the left via mask,
-                with a blue theme-color tint over it. */}
-            <img
-              src={coworkingBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            {/* White panel — same inverse mask, so it blends into the image
-                instead of a hard edge. */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[75%]">
-              <h1 className="text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Coworking Management</span>{" "}
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Live capacity, tenant agreements, billing completeness, pricing,
-                and renewal visibility across every coworking floor.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Desks", "Cabin desks", "Virtual offices", "Billing & renewals"].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId="coworking-management-banner"
+            image={coworkingBannerImage}
+            titlePrimary="Coworking Management"
+            titleAccent="Dashboard"
+            description="Live capacity, tenant agreements, billing completeness, pricing, and renewal visibility across every coworking floor."
+            tags={["Desks", "Cabin desks", "Virtual offices", "Billing & renewals"]}
+            rightSlot={
+              <>
+                <div className="flex items-center gap-2.5 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
+                  <MapPinned size={15} className="shrink-0 text-white/90" />
+                  <div>
+                    <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">
+                      Scope
+                    </p>
+                    <select
+                      value={selectedFloor}
+                      onChange={(event) => setSelectedFloor(event.target.value)}
+                      className="-mt-0.5 max-w-[140px] bg-transparent text-[12px] font-pmedium text-white outline-none [&>option]:text-slate-900"
                     >
-                      {tag}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-            <div className="absolute right-6 top-5 z-10 flex items-center gap-2.5 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
-              <MapPinned size={15} className="shrink-0 text-white/90" />
-              <div>
-                <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">
-                  Scope
-                </p>
-                <select
-                  value={selectedFloor}
-                  onChange={(event) => setSelectedFloor(event.target.value)}
-                  className="-mt-0.5 max-w-[140px] bg-transparent text-[12px] font-pmedium text-white outline-none [&>option]:text-slate-900"
-                >
-                  <option>All floors</option>
-                  {floorOptions.map((floor) => (
-                    <option key={floor}>{floor}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
+                      <option>All floors</option>
+                      {floorOptions.map((floor) => (
+                        <option key={floor}>{floor}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </>
+            }
+          />
         </div>
 
         {loadError ? (
@@ -1352,8 +1308,8 @@ export default function CoworkingManagementPage() {
               bodyClassName=""
             >
               {tenantRows.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[920px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[920px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Tenant</th>
@@ -1379,34 +1335,34 @@ export default function CoworkingManagementPage() {
                             }
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="px-5 py-3 text-slate-900">
+                            <td data-label="Tenant" className="px-5 py-3 text-slate-900">
                               {tenantName(tenant)}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Status" className="px-4 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}
                               >
                                 {status}
                               </span>
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Sector" className="px-4 py-3">
                               {tenant.customerDetails?.sector || "Not recorded"}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Floor" className="px-4 py-3">
                               {tenant.companyDetails?.floor || "Not recorded"}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Open desks" className="px-4 py-3 text-right text-slate-900">
                               {numeric(tenant.companyDetails?.openDesks)}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Cabin desks" className="px-4 py-3 text-right text-slate-900">
                               {numeric(tenant.companyDetails?.cabinDesks)}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Monthly rent" className="px-4 py-3 text-right text-slate-900">
                               {savedMonthlyRent(tenant) > 0
                                 ? currency(savedMonthlyRent(tenant))
                                 : "Not recorded"}
                             </td>
-                            <td className="px-5 py-3">
+                            <td data-label="Agreement ends" className="px-5 py-3">
                               {dateLabel(tenant.agreementDetails?.endDate)}
                             </td>
                           </tr>
@@ -1430,8 +1386,8 @@ export default function CoworkingManagementPage() {
               bodyClassName=""
             >
               {resourceRows.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[860px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[860px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Resource</th>
@@ -1462,28 +1418,28 @@ export default function CoworkingManagementPage() {
                             }
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="px-5 py-3 text-slate-900">
+                            <td data-label="Resource" className="px-5 py-3 text-slate-900">
                               {resource.name ||
                                 resource.recordId ||
                                 "Unnamed resource"}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Category" className="px-4 py-3">
                               {readableLabel(resource.resourceCategory)}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Floor / wing" className="px-4 py-3">
                               {resource.floor || "Not recorded"}
                               {resource.wing ? ` · ${resource.wing}` : ""}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Capacity" className="px-4 py-3 text-right text-slate-900">
                               {capacity}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Assigned" className="px-4 py-3 text-right text-slate-900">
                               {assigned}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Available" className="px-4 py-3 text-right text-slate-900">
                               {available}
                             </td>
-                            <td className="px-5 py-3">
+                            <td data-label="Status" className="px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}
                               >
@@ -1511,8 +1467,8 @@ export default function CoworkingManagementPage() {
               bodyClassName=""
             >
               {packageRows.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[940px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[940px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Package</th>
@@ -1542,7 +1498,7 @@ export default function CoworkingManagementPage() {
                             }
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="px-5 py-3">
+                            <td data-label="Package" className="px-5 py-3">
                               <p className="text-slate-900">
                                 {item.name || "Unnamed package"}
                               </p>
@@ -1552,30 +1508,30 @@ export default function CoworkingManagementPage() {
                                   "No code recorded"}
                               </p>
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Category" className="px-4 py-3">
                               {item.category || "Not recorded"}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Duration" className="px-4 py-3 text-right text-slate-900">
                               {numeric(item.durationMonths) > 0
                                 ? `${numeric(item.durationMonths)} months`
                                 : "Not recorded"}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Contract value" className="px-4 py-3 text-right text-slate-900">
                               {numeric(item.price) > 0
                                 ? currency(numeric(item.price))
                                 : "Not recorded"}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Open desk / day" className="px-4 py-3 text-right text-slate-900">
                               {numeric(item.ratePerOpenDesk) > 0
                                 ? currency(numeric(item.ratePerOpenDesk))
                                 : "Not recorded"}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Cabin desk / day" className="px-4 py-3 text-right text-slate-900">
                               {numeric(item.ratePerCabinDesk) > 0
                                 ? currency(numeric(item.ratePerCabinDesk))
                                 : "Not recorded"}
                             </td>
-                            <td className="px-5 py-3">
+                            <td data-label="Status" className="px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}
                               >

@@ -1670,7 +1670,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
         {!modulePage && (
         <div
           data-tour="organization-tabs"
-          className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
+          className="mb-3 tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
         >
           <button data-tour="organization-users-tab" onClick={() => setActiveTab('users')} className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all ${activeTab === 'users' ? 'bg-[#2563EB] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}>
             <Shield size={16} className="inline mr-1"/> PLATFORM USERS
@@ -2062,7 +2062,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
             </span>
           </div>
           <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left">
+            <table className="phone-cards w-full text-left">
               <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                 <tr>
                   <th className="px-5 py-4">User</th>
@@ -2075,7 +2075,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
               <tbody className="divide-y divide-slate-100/60">
                 {filteredTransferredTeamMembers.map((member) => (
                   <tr key={`transferred-${member.id}`} className="hover:bg-slate-50/50 transition-colors group">
-                    <td className="px-5 py-4">
+                    <td data-label="User" className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl flex items-center justify-center text-black font-pmedium text-sm shadow-sm bg-slate-400">
                           {member.name?.charAt(0) ?? '?'}
@@ -2091,8 +2091,8 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4">{getRoleBadge(((member as TeamMember & { previousRole?: string }).previousRole) || member.role)}</td>
-                    <td className="px-6 py-4">
+                    <td data-label="Previous Role" className="px-6 py-4">{getRoleBadge(((member as TeamMember & { previousRole?: string }).previousRole) || member.role)}</td>
+                    <td data-label="Departments" className="px-6 py-4">
                       <div className="flex flex-wrap gap-1.5 max-w-62.5">
                         {((member as TeamMember & { previousDepartments?: string[] }).previousDepartments || member.departmentNames || []).map((dept, index) => (
                           <span key={`${member.id}-${dept}-${index}`} className="px-2 py-1 bg-slate-100 text-slate-600 rounded-md text-[10px] font-pmedium tracking-wide">
@@ -2101,7 +2101,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                         ))}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Transferred To" className="px-6 py-4">
                       <div className="space-y-1">
                         <div className="font-pmedium text-slate-900">{member.transferredToWorkspaceName || 'Linked Unit'}</div>
                         <div className="text-[12px] font-pmedium text-slate-500">
@@ -2114,7 +2114,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                         ) : null}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-[13px] font-pmedium text-slate-500">
+                    <td data-label="Transfer Date" className="px-6 py-4 text-[13px] font-pmedium text-slate-500">
                       {formatTransferDate((member as TeamMember & { transferredAt?: string }).transferredAt)}
                     </td>
                   </tr>
@@ -2186,7 +2186,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
 
           <div
             data-tour="organization-departments-grid"
-            className="grid gap-5 md:grid-cols-2 lg:grid-cols-3"
+            className="grid gap-3 md:grid-cols-2 md:gap-5 lg:grid-cols-3"
           >
             {inviteDepartmentOptions.map((dept) => {
               const isAllowedDepartment = isDepartmentAllowedForPlan(workspacePlan, dept.name);
@@ -2198,7 +2198,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                   disabled={!isAllowedDepartment}
                   title={!isAllowedDepartment ? `${normalizeDepartmentLabel(dept.name)} is available on the Custom plan.` : `Open ${normalizeDepartmentLabel(dept.name)}`}
                   onClick={() => { setSelectedDepartment(dept); setView('detail'); }}
-                  className={`relative flex min-h-[230px] flex-col overflow-hidden rounded-[1.5rem] border bg-white text-left shadow-sm transition-all ${
+                  className={`relative flex flex-col md:min-h-[230px] overflow-hidden rounded-[1.5rem] border bg-white text-left shadow-sm transition-all ${
                     isAllowedDepartment
                       ? 'cursor-pointer border-slate-100 hover:-translate-y-0.5 hover:border-blue-100 hover:shadow-md'
                       : 'cursor-not-allowed border-slate-200 bg-slate-50/80 opacity-65'
@@ -2356,7 +2356,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
               <span className={statusPillClass(selectedDepartmentMembers.length)}>{selectedDepartmentMembers.length} Members</span>
             </div>
             <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left">
+              <table className="phone-cards w-full text-left">
                 <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                   <tr>
                     <th className="px-5 py-4">Employee ID</th>
@@ -2369,7 +2369,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                 <tbody className="divide-y divide-slate-100/60">
                   {selectedDepartmentMembers.map((emp) => (
                     <tr key={emp.id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4">
+                      <td data-label="Employee ID" className="px-5 py-4">
                         {emp.employeeId ? (
                           <span className={statusPillClass(emp.employeeId)}>
                             {emp.employeeId}
@@ -2378,16 +2378,16 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                           <span className="text-[12px] font-pmedium text-slate-300">-</span>
                         )}
                       </td>
-                      <td className="px-5 py-4">
+                      <td data-label="Employee" className="px-5 py-4">
                         <div className="flex items-center gap-2 font-pmedium text-slate-900">
                           <UserCheck size={14} className="text-slate-400" />
                           <span className="text-[11px] text-slate-900">{emp.name}</span>
                         </div>
                         {emp.email ? <p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{emp.email}</p> : null}
                       </td>
-                      <td className="px-5 py-4">{getRoleBadge(emp.role)}</td>
-                      <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{normalizeDepartmentLabel(selectedDepartment.name)}</td>
-                      <td className="px-5 py-4 text-[12px] font-pmedium text-slate-500">{formatJoinedDate((emp as any).joinedAt)}</td>
+                      <td data-label="Role" className="px-5 py-4">{getRoleBadge(emp.role)}</td>
+                      <td data-label="Department" className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{normalizeDepartmentLabel(selectedDepartment.name)}</td>
+                      <td data-label="Join Date" className="px-5 py-4 text-[12px] font-pmedium text-slate-500">{formatJoinedDate((emp as any).joinedAt)}</td>
                     </tr>
                   ))}
                   {selectedDepartmentMembers.length === 0 && (
@@ -2406,7 +2406,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
               </span>
             </div>
             <div className="overflow-x-auto flex-1">
-              <table className="w-full text-left">
+              <table className="phone-cards w-full text-left">
                 <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                   <tr>
                     <th className="px-5 py-4">Employee</th>
@@ -2418,7 +2418,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                 <tbody className="divide-y divide-slate-100/60">
                   {((selectedDepartment as any)?.transferredEmployees || []).map((emp: any) => (
                     <tr key={`dept-transfer-${emp.id}`} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-4">
+                      <td data-label="Employee" className="px-5 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-7 h-7 rounded-lg flex items-center justify-center text-white font-pmedium text-[10px] shadow-sm bg-slate-400">
                             {getInitials(emp.name)}
@@ -2429,12 +2429,12 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-4">{getRoleBadge(emp.role)}</td>
-                      <td className="px-5 py-4">
+                      <td data-label="Previous Role" className="px-5 py-4">{getRoleBadge(emp.role)}</td>
+                      <td data-label="Transferred To" className="px-5 py-4">
                         <div className="font-pmedium text-[11px] text-slate-900">{emp.transferredToWorkspaceName || 'Linked Unit'}</div>
                         <div className="text-[10px] font-pmedium text-slate-500">{emp.transferredToWorkspaceLocation || 'Location not set'}</div>
                       </td>
-                      <td className="px-5 py-4 text-[12px] font-pmedium text-slate-500">{formatTransferDate(emp.transferredAt)}</td>
+                      <td data-label="Transfer Date" className="px-5 py-4 text-[12px] font-pmedium text-slate-500">{formatTransferDate(emp.transferredAt)}</td>
                     </tr>
                   ))}
                   {(!selectedDepartment.transferredEmployees || selectedDepartment.transferredEmployees.length === 0) && (
@@ -2455,7 +2455,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
         {/* 2. Add Employee to Roster Modal */}
       {showEmployeeModal && selectedDepartment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-3 font-pmedium backdrop-blur-sm">
-          <div className="flex w-full max-w-xl animate-in flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl duration-200 zoom-in-95">
+          <div className="flex max-h-[90dvh] w-full max-w-xl animate-in flex-col overflow-y-auto rounded-[2rem] border border-white/70 bg-white shadow-2xl duration-200 zoom-in-95">
             <div className="flex items-center justify-between border-b border-slate-100 bg-blue-50/30 p-5 sm:p-6">
               <div>
                 <div className="flex items-center gap-2">
@@ -2500,7 +2500,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
 
       {showDepartmentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-3 font-pmedium backdrop-blur-sm">
-          <div className="flex max-h-[90vh] w-full max-w-4xl animate-in flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl duration-200 zoom-in-95">
+          <div className="flex max-h-[90dvh] w-full max-w-4xl animate-in flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl duration-200 zoom-in-95">
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-blue-50/30 p-5 sm:p-6">
               <div>
                 <div className="flex items-center gap-2">
@@ -2598,7 +2598,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
               </div>
               <button onClick={() => setShowAssignManagerModal(false)} className="w-9 h-9 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"><X size={18} /></button>
             </div>
-            <div className="p-6 max-h-[50vh] overflow-y-auto">
+            <div className="p-6 max-h-[50dvh] overflow-y-auto">
               <p className="text-xs font-pmedium text-slate-500 uppercase tracking-wide mb-3">Select New Manager</p>
               {(() => {
                 const candidates = selectedDepartment.employees?.filter(
@@ -2691,7 +2691,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
       {viewingMember && (
         <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
           <div
-            className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+            className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
@@ -2799,7 +2799,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
 
       {inviteToRemove && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-3 font-pmedium backdrop-blur-sm">
-          <div className="flex w-full max-w-md animate-in flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl duration-200 zoom-in-95">
+          <div className="flex max-h-[90dvh] w-full max-w-md animate-in flex-col overflow-y-auto rounded-[2rem] border border-white/70 bg-white shadow-2xl duration-200 zoom-in-95">
             <div className="flex items-start justify-between gap-4 border-b border-rose-100 bg-rose-50/60 p-5 sm:p-6">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
@@ -2857,7 +2857,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
 
       {roleChangeTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-3 font-pmedium backdrop-blur-sm">
-          <div className="flex max-h-[90vh] w-full max-w-xl animate-in flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl duration-200 zoom-in-95">
+          <div className="flex max-h-[90dvh] w-full max-w-xl animate-in flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl duration-200 zoom-in-95">
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-blue-50/30 p-5 sm:p-6">
               <div className="flex items-center gap-2">
                 <span className="rounded-lg bg-[#2563EB] p-1.5 text-white"><ArrowUpDown size={16} /></span>
@@ -3059,7 +3059,7 @@ const mergedDepartments = OWNER_DEPARTMENT_CATALOG.map((catalogDepartment) => {
               <button onClick={() => setShowTeamMemberModal(false)} className="w-8 h-8 bg-white border border-slate-200 rounded-xl flex items-center justify-center text-slate-400 shadow-sm hover:text-slate-700 hover:bg-slate-50 transition-colors absolute top-5 right-5 md:static"><X size={16} /></button>
             </div>
             
-            <div className="p-5 sm:p-6 space-y-5 overflow-y-auto max-h-[58vh] bg-white">
+            <div className="p-5 sm:p-6 space-y-5 overflow-y-auto max-h-[58dvh] bg-white">
               <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Full Name *</label>

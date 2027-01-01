@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../../components/page/HeroBanner";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -60,7 +61,7 @@ function Empty({ children }: { children: ReactNode }) {
 function ChartCard({ title, subtitle, dataTour, children }: { title: string; subtitle?: string; dataTour?: string; children: ReactNode }) {
   return (
     <div data-tour={dataTour} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{title}</h2>
         {subtitle ? <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p> : null}
       </div>
@@ -234,57 +235,26 @@ export default function ResourcePricingDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div data-tour="resource-pricing-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={resourcePricingBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            {isFounder ? (
-              <div className="absolute right-4 top-4 z-10" data-tour="sales-resource-pricing-unit-scope">
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
-              </div>
-            ) : null}
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Resource & Pricing</span> <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Inventory, pricing, credits, and tenant packages across every resource category.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Resources", "Pricing", "Credits", "Packages"].map((tag) => (
-                  <span key={tag} className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="absolute right-6 top-5 z-10 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
-              <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">Total resources</p>
-              <p className="mt-0.5 text-[15px] font-pmedium text-white">{resources.length}</p>
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId="resource-pricing-dashboard-banner"
+            image={resourcePricingBannerImage}
+            titlePrimary="Resource & Pricing"
+            titleAccent="Dashboard"
+            description="Inventory, pricing, credits, and tenant packages across every resource category."
+            tags={["Resources", "Pricing", "Credits", "Packages"]}
+            rightSlot={
+              <>
+                {isFounder ? (
+                  <div data-tour="sales-resource-pricing-unit-scope"><UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" /></div>
+                ) : null}
+                <div className="rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
+                  <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">Total resources</p>
+                  <p className="mt-0.5 text-[15px] font-pmedium text-white">{resources.length}</p>
+                </div>
+              </>
+            }
+          />
         </div>
 
         {loadError ? (

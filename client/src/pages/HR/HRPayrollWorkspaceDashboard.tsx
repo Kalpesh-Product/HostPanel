@@ -586,10 +586,10 @@ export default function HRPayrollWorkspaceDashboard() {
                 dataTour="hr-payroll-department-payout"
                 title="Payout by department"
                 subtitle="Net salary and payment progress for each department."
-                bodyClassName="max-h-[360px] overflow-y-auto p-0"
+                bodyClassName="max-h-[360px] overflow-y-auto p-0 max-lg:max-h-none"
               >
                 {departmentRows.length ? (
-                  <table className="w-full table-fixed border-collapse text-left">
+                  <table className="phone-cards w-full table-fixed border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                       <tr>
                         <th className="w-[36%] px-5 py-3">Department</th>
@@ -604,14 +604,14 @@ export default function HRPayrollWorkspaceDashboard() {
                           key={row.name}
                           className="bg-white text-[11px] text-slate-600"
                         >
-                          <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                          <td data-label="Department" className="truncate px-5 py-3 font-pmedium text-slate-900">
                             {row.name}
                           </td>
-                          <td className="px-3 py-3 text-center">{row.employees}</td>
-                          <td className="px-3 py-3 text-right font-pmedium text-slate-900">
+                          <td data-label="Staff" className="px-3 py-3 text-center">{row.employees}</td>
+                          <td data-label="Net payout" className="px-3 py-3 text-right font-pmedium text-slate-900">
                             {currency(row.payout)}
                           </td>
-                          <td className="px-3 py-3 text-center text-emerald-700">
+                          <td data-label="Paid" className="px-3 py-3 text-center text-emerald-700">
                             {row.paid}/{row.employees}
                           </td>
                         </tr>
@@ -673,10 +673,10 @@ export default function HRPayrollWorkspaceDashboard() {
                 dataTour="hr-payroll-recent-cycles"
                 title="Recent payroll cycles"
                 subtitle="The latest cycles processed and sent to Finance."
-                bodyClassName="max-h-[360px] overflow-y-auto p-0"
+                bodyClassName="max-h-[360px] overflow-y-auto p-0 max-lg:max-h-none"
               >
                 {recentCycles.length ? (
-                  <table className="w-full table-fixed border-collapse text-left">
+                  <table className="phone-cards w-full table-fixed border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                       <tr>
                         <th className="w-[28%] px-5 py-3">Cycle</th>
@@ -691,18 +691,18 @@ export default function HRPayrollWorkspaceDashboard() {
                           key={cycle.id || cycle.cycleKey || index}
                           className="bg-white text-[11px] text-slate-600"
                         >
-                          <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                          <td data-label="Cycle" className="truncate px-5 py-3 font-pmedium text-slate-900">
                             {cycle.displayMonth ||
                               cycle.monthLabel ||
                               `Cycle ${index + 1}`}
                           </td>
-                          <td className="px-3 py-3 text-center">
+                          <td data-label="Staff" className="px-3 py-3 text-center">
                             {cycle.totalEmployees || 0}
                           </td>
-                          <td className="px-3 py-3 text-right font-pmedium text-slate-900">
+                          <td data-label="Amount" className="px-3 py-3 text-right font-pmedium text-slate-900">
                             {currency(numeric(cycle.totalAmount))}
                           </td>
-                          <td className="px-3 py-3 text-center">
+                          <td data-label="Status / handoff" className="px-3 py-3 text-center">
                             <span
                               className={`inline-block rounded-full px-2 py-0.5 text-[9px] ${statusClass(titleCase(cycle.status, "Pending"))}`}
                             >
@@ -727,10 +727,10 @@ export default function HRPayrollWorkspaceDashboard() {
                 dataTour="hr-payroll-top-payouts"
                 title="Top net payouts"
                 subtitle="Highest net salaries in the current salary cycle."
-                bodyClassName="max-h-[360px] overflow-y-auto p-0"
+                bodyClassName="max-h-[360px] overflow-y-auto p-0 max-lg:max-h-none"
               >
                 {topEmployees.length ? (
-                  <table className="w-full table-fixed border-collapse text-left">
+                  <table className="phone-cards w-full table-fixed border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                       <tr>
                         <th className="w-[44%] px-5 py-3">Employee</th>
@@ -744,13 +744,13 @@ export default function HRPayrollWorkspaceDashboard() {
                           key={employee.profileId || employee.id || index}
                           className="bg-white text-[11px] text-slate-600"
                         >
-                          <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                          <td data-label="Employee" className="truncate px-5 py-3 font-pmedium text-slate-900">
                             {employee.name || "Employee"}
                           </td>
-                          <td className="truncate px-3 py-3">
+                          <td data-label="Department" className="truncate px-3 py-3">
                             {employee.department || "Not assigned"}
                           </td>
-                          <td className="px-3 py-3 text-right font-pmedium text-slate-900">
+                          <td data-label="Net salary" className="px-3 py-3 text-right font-pmedium text-slate-900">
                             {currency(numeric(employee.financials?.netSalary))}
                           </td>
                         </tr>

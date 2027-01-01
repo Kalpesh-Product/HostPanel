@@ -498,8 +498,8 @@ export default function TenantDashboardPage() {
           }
         />
 
-        <section data-tour="tenant-dash-summary" className="rounded-[1.75rem] border border-blue-100 bg-[#F8FAFD] p-5 shadow-[0_12px_34px_rgba(30,61,115,0.06)] sm:p-6">
-          <div className="mb-5 flex items-center gap-3">
+        <section data-tour="tenant-dash-summary" className="rounded-[1.75rem] border border-blue-100 bg-[#F8FAFD] p-3.5 shadow-[0_12px_34px_rgba(30,61,115,0.06)] sm:p-6">
+          <div className="mb-4 flex items-center gap-3">
             <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#1E3D73] text-white shadow-sm">
               <Activity size={18} />
             </div>
@@ -537,7 +537,7 @@ export default function TenantDashboardPage() {
                     <p className="text-[10px] font-pmedium text-amber-600 mt-0.5">{daysLeft} day{daysLeft !== 1 ? 's' : ''} left to submit payment</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-[10px] font-pmedium uppercase tracking-widest text-amber-700 group-hover:text-amber-800 transition-colors">
+                <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-pmedium uppercase tracking-widest text-amber-700 group-hover:text-amber-800 transition-colors">
                   Pay Now <ChevronRight size={13} />
                 </div>
               </div>
@@ -598,12 +598,12 @@ export default function TenantDashboardPage() {
 
         {/* ── Upcoming Bookings + Room Pool ── */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col min-h-[320px] xl:col-span-2" data-tour="tenant-dash-upcoming">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col xl:min-h-[320px] xl:col-span-2" data-tour="tenant-dash-upcoming">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
               <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
                 {isTenantAdmin ? 'Company Upcoming Bookings' : isTenantManager ? 'Department & My Upcoming Bookings' : 'My Upcoming Bookings'}
               </h2>
-              <Link to="/dashboard/tenant/booking-history" className="flex items-center gap-1 text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:underline">
+              <Link to="/dashboard/tenant/booking-history" className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:underline">
                 View All <ChevronRight size={13} />
               </Link>
             </div>
@@ -611,7 +611,7 @@ export default function TenantDashboardPage() {
             <div className="flex-1 divide-y divide-slate-100 overflow-y-auto">
               {upcomingBookings.length > 0 ? (
                 upcomingBookings.map((booking) => (
-                  <div key={booking.recordId || booking.id} className="group flex flex-col gap-4 px-5 py-4 transition-colors hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between">
+                  <div key={booking.recordId || booking.id} className="group flex flex-col gap-3 px-4 py-3.5 transition-colors sm:gap-4 sm:px-5 sm:py-4 hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-blue-50 text-blue-700 border border-blue-100">
                         <span className="text-[9px] font-pmedium uppercase">{formatDateLabel(booking?.date).split(' ')[0]}</span>
@@ -658,7 +658,7 @@ export default function TenantDashboardPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 flex flex-col min-h-[320px]" data-tour="tenant-dash-rooms">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 flex flex-col sm:p-5 xl:min-h-[320px]" data-tour="tenant-dash-rooms">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Room Pool</h2>
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider text-emerald-700">{availableRooms.length} ready</span>
@@ -691,7 +691,7 @@ export default function TenantDashboardPage() {
 
         {/* ── Visitor Requests (managers only) ── */}
         {canManageTenant && (
-          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 flex flex-col" data-tour="tenant-dash-visitor-requests">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 flex flex-col sm:p-5" data-tour="tenant-dash-visitor-requests">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Visitor Requests</h2>
             </div>
@@ -713,10 +713,10 @@ export default function TenantDashboardPage() {
                 const isPending = statusLabel === 'Pending Approval';
                 const isReviewing = Boolean(reviewingVisitorRequestId) && String(visitorKey) === reviewingVisitorRequestId;
                 return (
-                  <div key={visitorKey} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+                  <div key={visitorKey} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 max-sm:flex-col sm:p-4">
                     <div className="min-w-0">
-                      <p className="text-[13px] font-pmedium text-slate-900 truncate">{visitor.fullName || 'Visitor'}</p>
-                      <p className="mt-0.5 text-[11px] font-pmedium text-slate-500 truncate">{visitor.purpose || 'Visiting'}{visitor.company ? ` • ${visitor.company}` : ''}</p>
+                      <p className="text-[13px] font-pmedium text-slate-900 sm:truncate">{visitor.fullName || 'Visitor'}</p>
+                      <p className="mt-0.5 text-[11px] font-pmedium text-slate-500 sm:truncate">{visitor.purpose || 'Visiting'}{visitor.company ? ` • ${visitor.company}` : ''}</p>
                       <span className={`mt-1.5 inline-flex rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${
                         statusLabel === 'Pending Approval' ? 'bg-amber-100 text-amber-700' :
                         statusLabel === 'Approved' ? 'bg-blue-100 text-blue-700' :
@@ -729,17 +729,17 @@ export default function TenantDashboardPage() {
                         <span>Check-Out: {formatClockTime(visitor.checkOutAt)}</span>
                       </div>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-2">
+                    <div className="flex shrink-0 flex-col items-end gap-2 max-sm:w-full max-sm:flex-row max-sm:items-center">
                       <button
                         type="button"
                         title="View details"
                         onClick={() => setViewingVisitorRequest(visitor)}
-                        className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-blue-50 hover:text-blue-700 rounded-lg transition-all"
+                        className="p-1.5 bg-white border border-slate-200 text-slate-500 hover:bg-blue-50 hover:text-blue-700 rounded-lg transition-all max-sm:p-2.5"
                       >
                         <Eye size={13} strokeWidth={2.5} />
                       </button>
                       {isPending && (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 max-sm:flex-1 max-sm:[&>button]:flex-1 max-sm:[&>button]:bg-white max-sm:[&>button]:py-2.5 max-sm:[&>button]:text-[11px]">
                           <button
                             type="button"
                             onClick={() => handleVisitorRequestDecision(visitor, 'approved')}
@@ -800,7 +800,7 @@ export default function TenantDashboardPage() {
                     </div>
                     <div>
                       <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Email</p>
-                      <p className="mt-0.5 text-xs font-pmedium text-slate-900 truncate">{viewingVisitorRequest.email || 'Not provided'}</p>
+                      <p className="mt-0.5 text-xs font-pmedium text-slate-900 [overflow-wrap:anywhere] lg:truncate">{viewingVisitorRequest.email || 'Not provided'}</p>
                     </div>
                     <div>
                       <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400">Company</p>
@@ -894,8 +894,8 @@ export default function TenantDashboardPage() {
         )}
 
         {/* ── Tickets + Team Snapshot + Tenant Summary ── */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 flex flex-col min-h-[360px]" data-tour="tenant-dash-tickets">
+        <div className="grid grid-cols-1 gap-4 md:max-lg:grid-cols-2 md:max-lg:[&>*:last-child]:col-span-2 xl:grid-cols-3">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 flex flex-col sm:p-5 xl:min-h-[360px]" data-tour="tenant-dash-tickets">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{isTenantAdmin ? 'Company Tickets' : isTenantManager ? 'Department & My Tickets' : 'My Tickets'}</h2>
               <Link to="/dashboard/tenant/tickets" className="text-[10px] font-pmedium uppercase tracking-widest text-[#2563EB] hover:underline">View All</Link>
@@ -930,7 +930,7 @@ export default function TenantDashboardPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 flex flex-col min-h-[360px]" data-tour="tenant-dash-team">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 flex flex-col sm:p-5 xl:min-h-[360px]" data-tour="tenant-dash-team">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Team Snapshot</h2>
               <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider text-blue-700">{employeeCount} Members</span>
@@ -1004,7 +1004,7 @@ export default function TenantDashboardPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 flex flex-col min-h-[360px]" data-tour="tenant-dash-balance">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 flex flex-col sm:p-5 xl:min-h-[360px]" data-tour="tenant-dash-balance">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Tenant Summary</h2>
               <span className={`rounded-full px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-wider ${normalizeId(companyStatus) === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{normalizeText(companyStatus)}</span>

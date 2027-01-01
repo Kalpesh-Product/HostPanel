@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import HeroBanner from "../../../components/page/HeroBanner";
 import { Bed, Building2, CalendarCheck, CalendarClock, CheckCircle2, CreditCard, History, Home, Layers, TrendingUp, UtensilsCrossed, XCircle } from 'lucide-react';
 import PageFrame from '@/components/Pages/PageFrame';
 import MetricCardGrid, { type MetricCard } from '@/components/page/MetricCardGrid';
@@ -287,62 +288,22 @@ export default function BookingsDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div data-tour="admin-bookings-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={administrationBanner}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 22%, black 100%)',
-                maskImage: 'linear-gradient(to right, transparent 0%, black 22%, black 100%)',
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage: 'linear-gradient(to right, black 0%, black 76%, transparent 100%)',
-                maskImage: 'linear-gradient(to right, black 0%, black 76%, transparent 100%)',
-              }}
-            />
-            {isFounder ? (
-              <div
-                data-tour="admin-bookings-unit-scope"
-                className="absolute right-4 top-4 z-10"
-              >
-                <UnitScopeSelector
-                  value={unitScope}
-                  onChange={setUnitScope}
-                  variant="banner"
-                />
-              </div>
-            ) : null}
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[70%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Bookings</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Every vertical's bookings in one place — open the one you need to see its full list and history.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Meeting Rooms", "Coworking", "Room Stays", "History"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId="admin-bookings-dashboard-banner"
+            image={administrationBanner}
+            titlePrimary="Bookings"
+            titleAccent="Dashboard"
+            description="Every vertical's bookings in one place — open the one you need to see its full list and history."
+            tags={["Meeting Rooms", "Coworking", "Room Stays", "History"]}
+            rightSlot={
+              <>
+                {isFounder ? (
+                  <div data-tour="admin-bookings-unit-scope"><UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" /></div>
+                ) : null}
+              </>
+            }
+          />
         </div>
 
         {isLoading ? (
@@ -407,7 +368,7 @@ export default function BookingsDashboard() {
         {!isLoading && verticalLabels.length > 0 && (
           <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
             <section data-tour="admin-bookings-dashboard-open-chart" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-              <div className="border-b border-slate-100 px-5 py-4">
+              <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
                 <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Bookings by vertical</h2>
                 <p className="mt-1 text-[11px] font-pmedium text-slate-500">Share of open bookings across every active vertical.</p>
               </div>
@@ -422,7 +383,7 @@ export default function BookingsDashboard() {
               </div>
             </section>
             <section data-tour="admin-bookings-dashboard-today-chart" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-              <div className="border-b border-slate-100 px-5 py-4">
+              <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
                 <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Today's bookings by vertical</h2>
                 <p className="mt-1 text-[11px] font-pmedium text-slate-500">How today's activity is spread across verticals.</p>
               </div>
@@ -434,7 +395,7 @@ export default function BookingsDashboard() {
               </div>
             </section>
             <section data-tour="admin-bookings-dashboard-value-chart" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-              <div className="border-b border-slate-100 px-5 py-4">
+              <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
                 <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Value by vertical</h2>
                 <p className="mt-1 text-[11px] font-pmedium text-slate-500">Open booking value, split by vertical.</p>
               </div>
@@ -450,7 +411,7 @@ export default function BookingsDashboard() {
               </div>
             </section>
             <section data-tour="admin-bookings-dashboard-history-chart" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-              <div className="border-b border-slate-100 px-5 py-4">
+              <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
                 <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Open vs history by vertical</h2>
                 <p className="mt-1 text-[11px] font-pmedium text-slate-500">How much of each vertical's activity is still open.</p>
               </div>
@@ -469,12 +430,12 @@ export default function BookingsDashboard() {
 
         {!isLoading && (
           <section data-tour="admin-bookings-dashboard-recent" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="border-b border-slate-100 px-5 py-4">
+            <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
               <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">Recent bookings</h2>
               <p className="mt-1 text-[11px] font-pmedium text-slate-500">Latest activity combined across every active vertical.</p>
             </div>
-            <div className="max-h-[390px] overflow-y-auto">
-              <table className="w-full table-fixed border-collapse text-left">
+            <div className="max-h-[390px] overflow-y-auto max-lg:max-h-none">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[16%] px-5 py-3">Vertical</th>
@@ -489,19 +450,19 @@ export default function BookingsDashboard() {
                     const Icon = VERTICAL_ICON[record.vertical] || Building2;
                     return (
                       <tr key={`${record.vertical}-${index}`} className="hover:bg-slate-50/70">
-                        <td className="truncate px-5 py-3">
+                        <td data-label="Vertical" className="truncate px-5 py-3">
                           <span className="inline-flex items-center gap-1.5 font-pmedium text-slate-900">
                             <Icon size={12} style={{ color: VERTICAL_COLORS[record.vertical] || '#64748B' }} />
                             {record.vertical}
                           </span>
                         </td>
-                        <td className="truncate px-4 py-3 text-slate-600">
+                        <td data-label="Details" className="truncate px-4 py-3 text-slate-600">
                           {record.title}
                           <span className="block text-[10px] text-slate-400">{record.sub}</span>
                         </td>
-                        <td className="truncate px-4 py-3 text-slate-600">{dateLabel(record.date)}</td>
-                        <td className="px-4 py-3"><span className={statusPillClass(record.status)}>{record.status}</span></td>
-                        <td className="truncate px-4 py-3 text-right text-slate-900">{formatValue(record.value)}</td>
+                        <td data-label="Date" className="truncate px-4 py-3 text-slate-600">{dateLabel(record.date)}</td>
+                        <td data-label="Status" className="px-4 py-3"><span className={statusPillClass(record.status)}>{record.status}</span></td>
+                        <td data-label="Value" className="truncate px-4 py-3 text-right text-slate-900">{formatValue(record.value)}</td>
                       </tr>
                     );
                   }) : (

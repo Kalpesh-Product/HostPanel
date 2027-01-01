@@ -560,8 +560,8 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
             </DashboardSection>
 
             <div className="mt-4">
-            <DashboardSection dataTour="hr-attendance-review-recent" title="Recent attendance records" subtitle="Latest employee punches available to HR." bodyClassName="max-h-[420px] overflow-auto p-0">
-              <table className="w-full min-w-[820px] table-fixed border-collapse text-left">
+            <DashboardSection dataTour="hr-attendance-review-recent" title="Recent attendance records" subtitle="Latest employee punches available to HR." bodyClassName="max-h-[420px] overflow-auto p-0 max-lg:max-h-none">
+              <table className="phone-cards w-full lg:min-w-[820px] table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[26%] px-5 py-3 font-pmedium">Employee</th>
@@ -576,15 +576,15 @@ export default function HRAttendanceReviewWorkspaceDashboard() {
                   {recentRecords.length ? (
                     recentRecords.map((record, index) => (
                       <tr key={record.id || record.recordId || index} className="bg-white text-[11px] text-slate-600">
-                        <td className="px-5 py-3">
+                        <td data-label="Employee" className="px-5 py-3">
                           <p className="truncate font-pmedium text-slate-900">{record.employeeName || record.name || "Employee"}</p>
                           <p className="mt-0.5 truncate text-[9px] text-slate-400">{record.employeeId || record.employeeEmail || "Attendance record"}</p>
                         </td>
-                        <td className="truncate px-3 py-3">{record.department || "Not assigned"}</td>
-                        <td className="px-3 py-3">{formatDate(record.date)}</td>
-                        <td className="px-3 py-3">{record.checkIn ? formatTime12h(record.checkIn) : "—"}</td>
-                        <td className="px-3 py-3">{record.checkOut ? formatTime12h(record.checkOut) : "—"}</td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Department" className="truncate px-3 py-3">{record.department || "Not assigned"}</td>
+                        <td data-label="Date" className="px-3 py-3">{formatDate(record.date)}</td>
+                        <td data-label="Check In" className="px-3 py-3">{record.checkIn ? formatTime12h(record.checkIn) : "—"}</td>
+                        <td data-label="Check Out" className="px-3 py-3">{record.checkOut ? formatTime12h(record.checkOut) : "—"}</td>
+                        <td data-label="Status" className="px-3 py-3 text-center">
                           <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-pmedium uppercase text-slate-600">{label(record.status)}</span>
                         </td>
                       </tr>

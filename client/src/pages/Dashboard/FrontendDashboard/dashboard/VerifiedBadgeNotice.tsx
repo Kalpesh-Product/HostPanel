@@ -104,16 +104,16 @@ const VerifiedBadgeNotice = () => {
         onKeyDown={(event) => {
           if (event.key === "Enter") openAction();
         }}
-        className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-4 transition-colors ${tone}`}
+        className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 max-sm:flex-wrap p-4 transition-colors ${tone}`}
       >
         {isUrgent ? (
           <AlertTriangle size={18} className={`flex-shrink-0 ${iconClass}`} />
         ) : (
           <BadgeCheck size={18} className={`flex-shrink-0 ${iconClass}`} />
         )}
-        <p className="min-w-0 text-content font-pmedium">{message}</p>
+        <p className="min-w-0 text-content font-pmedium max-sm:flex-1 max-sm:basis-4/5">{message}</p>
         <span
-          className={`ml-auto flex-shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[10px] font-pmedium uppercase tracking-widest text-white ${pill}`}
+          className={`ml-auto flex-shrink-0 whitespace-nowrap max-sm:ml-[30px] rounded-full border px-3 py-1 text-[10px] font-pmedium uppercase tracking-widest text-white ${pill}`}
         >
           {chargeFailed ? "Update Card" : isFree || expired ? "Turn On" : "Renew"}
         </span>

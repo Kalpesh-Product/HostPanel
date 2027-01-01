@@ -2105,7 +2105,7 @@ export function LeaveRequestsPage() {
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95, y: 20 }}
                     transition={{ duration: 0.2 }}
-                    className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85vh] sm:rounded-[24px]"
+                    className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85dvh] sm:rounded-[24px]"
                   >
                     <div className="flex w-full justify-center py-2 sm:hidden">
                       <div className="h-1 w-10 rounded-full bg-slate-200" />
@@ -2514,7 +2514,7 @@ export function LeaveRequestsPage() {
                     animate={{ y: 0, opacity: 1, scale: 1 }}
                     exit={{ y: "100%", opacity: 0, scale: 0.95 }}
                     transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                    className="bg-white rounded-t-[24px] sm:rounded-[24px] w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+                    className="bg-white rounded-t-[24px] sm:rounded-[24px] w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
                   >
                     <div className="w-full flex justify-center py-2 sm:hidden">
                       <div className="w-10 h-1 bg-slate-200 rounded-full"></div>
@@ -2641,7 +2641,7 @@ export function LeaveRequestsPage() {
                         </div>
                       </div>
                       {formData.leaveMode === "half_day" ? (
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="space-y-1">
                             <label className="text-[9px] font-pmedium text-slate-500 uppercase tracking-widest">
                               Date *

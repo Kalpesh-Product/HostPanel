@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../../components/page/HeroBanner";
 import {
   AlertTriangle,
   Building2,
@@ -68,7 +69,7 @@ function ChartCard({
   title,
   subtitle,
   dataTour,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
 }: {
   title: string;
@@ -82,7 +83,7 @@ function ChartCard({
       data-tour={dataTour}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{title}</h2>
         {subtitle ? <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p> : null}
       </div>
@@ -292,56 +293,22 @@ export default function VirtualOfficesDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div
-          data-tour="vo-dashboard-banner"
-          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
-        >
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={virtualOfficeBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            {isFounder ? (
-              <div className="absolute right-4 top-4 z-10" data-tour="sales-virtual-offices-unit-scope">
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
-              </div>
-            ) : null}
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Virtual Offices</span> <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Onboarding, rent status, and collections across every virtual-office company.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Companies", "Rent", "Collections", "Renewals"].map((tag) => (
-                  <span key={tag} className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId="vo-dashboard-banner"
+            image={virtualOfficeBannerImage}
+            titlePrimary="Virtual Offices"
+            titleAccent="Dashboard"
+            description="Onboarding, rent status, and collections across every virtual-office company."
+            tags={["Companies", "Rent", "Collections", "Renewals"]}
+            rightSlot={
+              <>
+                {isFounder ? (
+                  <div data-tour="sales-virtual-offices-unit-scope"><UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" /></div>
+                ) : null}
+              </>
+            }
+          />
         </div>
 
         {loadError ? (
@@ -434,8 +401,8 @@ export default function VirtualOfficesDashboard() {
               </ChartCard>
               <ChartCard dataTour="vo-dashboard-renewals" title="Upcoming Renewals" subtitle="Companies expiring soon or already expired, soonest first." bodyClassName="">
                 {upcomingRenewals.length ? (
-                  <div className="max-h-[360px] overflow-auto">
-                    <table className="w-full min-w-[640px] border-collapse text-left">
+                  <div className="max-h-[360px] overflow-auto max-lg:max-h-none">
+                    <table className="phone-cards w-full lg:min-w-[640px] border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="px-5 py-3">Company</th>
@@ -447,10 +414,10 @@ export default function VirtualOfficesDashboard() {
                       <tbody className="divide-y divide-slate-100">
                         {upcomingRenewals.map((record, index) => (
                           <tr key={record._id || record.recordId || index} className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30">
-                            <td className="px-5 py-3 text-slate-900">{companyName(record)}</td>
-                            <td className="px-4 py-3">{dateLabel(record.termEnd)}</td>
-                            <td className="px-4 py-3">{currency(record.monthlyRent || 0)}</td>
-                            <td className="px-5 py-3">
+                            <td data-label="Company" className="px-5 py-3 text-slate-900">{companyName(record)}</td>
+                            <td data-label="Term end" className="px-4 py-3">{dateLabel(record.termEnd)}</td>
+                            <td data-label="Monthly rent" className="px-4 py-3">{currency(record.monthlyRent || 0)}</td>
+                            <td data-label="Status" className="px-5 py-3">
                               <span className="rounded-md bg-amber-50 px-2 py-1 text-[9px] font-pmedium text-amber-700">{record.status}</span>
                             </td>
                           </tr>

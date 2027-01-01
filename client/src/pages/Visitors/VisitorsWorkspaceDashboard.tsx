@@ -89,7 +89,7 @@ function ChartCard({
   subtitle,
   action,
   dataTour,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
 }: {
   title: string;
@@ -104,7 +104,7 @@ function ChartCard({
       data-tour={dataTour}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
             {title}
@@ -620,8 +620,8 @@ export default function VisitorsWorkspaceDashboard() {
                 bodyClassName=""
               >
                 {recentVisitors.length ? (
-                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden">
-                    <table className="w-full table-fixed border-collapse text-left">
+                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-auto md:overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                    <table className="phone-cards w-full table-fixed border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="w-[24%] px-5 py-3">Visitor</th>
@@ -643,15 +643,15 @@ export default function VisitorsWorkspaceDashboard() {
                             }
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="truncate px-5 py-3 text-slate-900">
+                            <td data-label="Visitor" className="truncate px-5 py-3 text-slate-900">
                               {visitorName(visitor)}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Company" className="truncate px-4 py-3">
                               {visitor?.company ||
                                 visitor?.visitorCompany ||
                                 "Not recorded"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Host" className="truncate px-4 py-3">
                               {visitor?.host?.firstName ||
                                 (typeof visitor?.host === "string"
                                   ? visitor.host
@@ -659,13 +659,13 @@ export default function VisitorsWorkspaceDashboard() {
                                 visitor?.hostName ||
                                 "Unassigned"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Purpose" className="truncate px-4 py-3">
                               {visitor?.purpose || visitor?.purposeOfVisit || "—"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Date" className="truncate px-4 py-3">
                               {dateLabel(dateOf(visitor))}
                             </td>
-                            <td className="truncate px-5 py-3">
+                            <td data-label="Status" className="truncate px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${statusTone(visitor)}`}
                               >
@@ -696,8 +696,8 @@ export default function VisitorsWorkspaceDashboard() {
                 bodyClassName=""
               >
                 {lists.pendingVisitors.length ? (
-                  <div className="min-h-[200px] max-h-[360px] overflow-y-auto overflow-x-hidden">
-                    <table className="w-full table-fixed border-collapse text-left">
+                  <div className="min-h-[200px] max-h-[360px] overflow-y-auto overflow-x-auto md:overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                    <table className="phone-cards w-full table-fixed border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="w-[26%] px-5 py-3">Visitor</th>
@@ -718,15 +718,15 @@ export default function VisitorsWorkspaceDashboard() {
                             }
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="truncate px-5 py-3 text-slate-900">
+                            <td data-label="Visitor" className="truncate px-5 py-3 text-slate-900">
                               {visitorName(visitor)}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Company" className="truncate px-4 py-3">
                               {visitor?.company ||
                                 visitor?.visitorCompany ||
                                 "Not recorded"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Host" className="truncate px-4 py-3">
                               {visitor?.host?.firstName ||
                                 (typeof visitor?.host === "string"
                                   ? visitor.host
@@ -734,10 +734,10 @@ export default function VisitorsWorkspaceDashboard() {
                                 visitor?.hostName ||
                                 "Unassigned"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Purpose" className="truncate px-4 py-3">
                               {visitor?.purpose || visitor?.purposeOfVisit || "—"}
                             </td>
-                            <td className="truncate px-5 py-3">
+                            <td data-label="Status" className="truncate px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${statusTone(visitor)}`}
                               >

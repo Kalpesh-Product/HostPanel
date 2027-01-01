@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../../components/page/HeroBanner";
 import { Link } from "react-router-dom";
 import ReactApexChart from "react-apexcharts";
 import {
@@ -178,7 +179,7 @@ function ChartCard({
   subtitle,
   action,
   footer,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
 }: {
   title: string;
@@ -190,7 +191,7 @@ function ChartCard({
 }) {
   return (
     <div data-tour={`cafe-management-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
             {title}
@@ -693,80 +694,40 @@ export default function CafeManagementDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div data-tour="cafe-management-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={cafeBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            {isFounder ? (
-              <div className="absolute right-4 top-4 z-10" data-tour="sales-cafe-unit-scope">
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
-              </div>
-            ) : null}
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[68%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">{headingPrimary}</span>
-                <span className="text-accent">{headingAccent}</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Live table occupancy, order flow, menu performance, and billed
-                revenue across the cafe.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Tables", "Menu", "Orders", "Revenue"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="absolute right-6 top-5 z-10 flex items-center gap-2.5 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
-              <MapPinned size={15} className="shrink-0 text-white/90" />
-              <div>
-                <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">
-                  Scope
-                </p>
-                <select
-                  value={selectedTable}
-                  onChange={(event) => setSelectedTable(event.target.value)}
-                  className="-mt-0.5 max-w-[140px] bg-transparent text-[12px] font-pmedium text-white outline-none [&>option]:text-slate-900"
-                >
-                  <option>{ALL_TABLES}</option>
-                  {tableOptions.map((name) => (
-                    <option key={name}>{name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId="cafe-management-banner"
+            image={cafeBannerImage}
+            titlePrimary={headingPrimary}
+            titleAccent={headingAccent}
+            description="Live table occupancy, order flow, menu performance, and billed revenue across the cafe."
+            tags={["Tables", "Menu", "Orders", "Revenue"]}
+            rightSlot={
+              <>
+                {isFounder ? (
+                  <div data-tour="sales-cafe-unit-scope"><UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" /></div>
+                ) : null}
+                <div className="flex items-center gap-2.5 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
+                  <MapPinned size={15} className="shrink-0 text-white/90" />
+                  <div>
+                    <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">
+                      Scope
+                    </p>
+                    <select
+                      value={selectedTable}
+                      onChange={(event) => setSelectedTable(event.target.value)}
+                      className="-mt-0.5 max-w-[140px] bg-transparent text-[12px] font-pmedium text-white outline-none [&>option]:text-slate-900"
+                    >
+                      <option>{ALL_TABLES}</option>
+                      {tableOptions.map((name) => (
+                        <option key={name}>{name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </>
+            }
+          />
         </div>
 
         {loadError ? (
@@ -1613,8 +1574,8 @@ export default function CafeManagementDashboard() {
               bodyClassName=""
             >
               {scopedOpenOrders.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[960px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[960px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Order</th>
@@ -1648,25 +1609,25 @@ export default function CafeManagementDashboard() {
                               key={order._id || `${order.orderNumber}-${index}`}
                               className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                             >
-                              <td className="px-5 py-3 text-slate-900">
+                              <td data-label="Order" className="px-5 py-3 text-slate-900">
                                 #{order.orderNumber}
                               </td>
-                              <td className="px-4 py-3">
+                              <td data-label="Table" className="px-4 py-3">
                                 {tableNameOf(order)}
                               </td>
-                              <td className="px-4 py-3">
+                              <td data-label="Customer" className="px-4 py-3">
                                 {order.customerName || "Walk-in guest"}
                               </td>
-                              <td className="px-4 py-3 text-right text-slate-900">
+                              <td data-label="Items" className="px-4 py-3 text-right text-slate-900">
                                 {(order.items ?? []).reduce(
                                   (count, line) => count + numeric(line.quantity),
                                   0,
                                 )}
                               </td>
-                              <td className="px-4 py-3 text-right text-slate-900">
+                              <td data-label="Value" className="px-4 py-3 text-right text-slate-900">
                                 {currency(numeric(order.total))}
                               </td>
-                              <td
+                              <td data-label="Waiting"
                                 className={`px-4 py-3 text-right ${
                                   minutes >= 30
                                     ? "text-amber-700"
@@ -1675,7 +1636,7 @@ export default function CafeManagementDashboard() {
                               >
                                 {waitLabel(minutes)}
                               </td>
-                              <td className="px-5 py-3">
+                              <td data-label="Status" className="px-5 py-3">
                                 <span
                                   className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${orderStatusTone(
                                     order.status,
@@ -1704,8 +1665,8 @@ export default function CafeManagementDashboard() {
               bodyClassName=""
             >
               {menuRows.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[860px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[860px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Item</th>
@@ -1724,24 +1685,24 @@ export default function CafeManagementDashboard() {
                           key={item._id}
                           className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                         >
-                          <td className="px-5 py-3 text-slate-900">
+                          <td data-label="Item" className="px-5 py-3 text-slate-900">
                             {item.name}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Category" className="px-4 py-3">
                             {item.category || "Uncategorised"}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-900">
+                          <td data-label="Price" className="px-4 py-3 text-right text-slate-900">
                             {numeric(item.price) > 0
                               ? currency(numeric(item.price))
                               : "Not recorded"}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-900">
+                          <td data-label="Sold (30d)" className="px-4 py-3 text-right text-slate-900">
                             {item.sold30}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-900">
+                          <td data-label="Revenue (30d)" className="px-4 py-3 text-right text-slate-900">
                             {item.revenue30 > 0 ? currency(item.revenue30) : "—"}
                           </td>
-                          <td className="px-5 py-3">
+                          <td data-label="Availability" className="px-5 py-3">
                             <span
                               className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${
                                 item.isAvailable
@@ -1771,8 +1732,8 @@ export default function CafeManagementDashboard() {
               bodyClassName=""
             >
               {recentOrders.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[1040px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[1040px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Order</th>
@@ -1791,10 +1752,10 @@ export default function CafeManagementDashboard() {
                           key={order._id || `${order.orderNumber}-${index}`}
                           className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                         >
-                          <td className="px-5 py-3 text-slate-900">
+                          <td data-label="Order" className="px-5 py-3 text-slate-900">
                             #{order.orderNumber}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Created" className="px-4 py-3">
                             <p className="text-slate-900">
                               {dateLabel(order.createdAt)}
                             </p>
@@ -1802,19 +1763,19 @@ export default function CafeManagementDashboard() {
                               {timeLabel(order.createdAt)}
                             </p>
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Table" className="px-4 py-3">
                             {tableNameOf(order)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Customer" className="px-4 py-3">
                             {order.customerName || "Walk-in guest"}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-900">
+                          <td data-label="Items" className="px-4 py-3 text-right text-slate-900">
                             {(order.items ?? []).reduce(
                               (count, line) => count + numeric(line.quantity),
                               0,
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Status" className="px-4 py-3">
                             <span
                               className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${orderStatusTone(
                                 order.status,
@@ -1823,12 +1784,12 @@ export default function CafeManagementDashboard() {
                               {readableLabel(order.status)}
                             </span>
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Payment" className="px-4 py-3">
                             {order.status === "Paid" && order.paymentMethod
                               ? readableLabel(order.paymentMethod)
                               : "—"}
                           </td>
-                          <td className="px-5 py-3 text-right text-slate-900">
+                          <td data-label="Total" className="px-5 py-3 text-right text-slate-900">
                             {order.status === "Cancelled"
                               ? "—"
                               : currency(numeric(order.total))}

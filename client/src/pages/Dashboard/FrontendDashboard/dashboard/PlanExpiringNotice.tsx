@@ -66,10 +66,10 @@ const PlanExpiringNotice = () => {
         type="button"
         onClick={() => setModalOpen(true)}
         data-tour="dashboard-plan-expiring-notice"
-        className="flex w-full items-center gap-3 rounded-xl border-2 border-violet-300/60 bg-violet-50 p-4 text-left text-violet-800 transition-colors hover:bg-violet-100"
+        className="flex w-full items-center gap-3 rounded-xl border-2 max-sm:flex-wrap border-violet-300/60 bg-violet-50 p-4 text-left text-violet-800 transition-colors hover:bg-violet-100"
       >
         <Clock size={18} className="flex-shrink-0 text-violet-600" />
-        <p className="min-w-0 text-content font-pmedium">
+        <p className="min-w-0 text-content font-pmedium max-sm:flex-1 max-sm:basis-4/5">
           Your <strong>{planLabel} Plan</strong>{" "}
           {data.expiryState === "grace"
             ? `expired on ${formatDate(data.planExpiryDate)}. Renew now`
@@ -83,7 +83,7 @@ const PlanExpiringNotice = () => {
           ) : null}
           .
         </p>
-        <span className="ml-auto flex-shrink-0 whitespace-nowrap rounded-full border border-violet-500 bg-violet-500 px-3 py-1 text-[10px] font-pmedium uppercase tracking-widest text-white">
+        <span className="ml-auto flex-shrink-0 whitespace-nowrap max-sm:ml-[30px] rounded-full border border-violet-500 bg-violet-500 px-3 py-1 text-[10px] font-pmedium uppercase tracking-widest text-white">
           Renew
         </span>
         <ArrowRight size={14} className="flex-shrink-0 text-violet-600" />

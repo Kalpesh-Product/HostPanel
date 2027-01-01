@@ -8,9 +8,9 @@ import TenantSidebar from "../components/TenantSidebar";
 import Header from "../components/Header";
 import BreadCrumbComponent from "../components/BreadCrumbComponent";
 import Footer from "../components/Footer";
-import { useSidebar } from "../context/SideBarContext";
 import ScrollToTop from "../components/ScrollToTop";
 import useAuth from "../hooks/useAuth";
+import useIsMobile from "../hooks/useIsMobile";
 import AiChat from "../components/AiChat";
 import ModuleAccessGuard from "../routes/ModuleAccessGuard";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -32,7 +32,6 @@ const MainLayoutContent = () => {
   const [dismissedPlanReminder, setDismissedPlanReminder] = useState("");
   const dummyRef = useRef<HTMLDivElement | null>(null);
   const location = useLocation();
-  const { isSidebarOpen } = useSidebar();
   const { isTourAvailable, startCurrentTour } = usePageTour();
 
   const { data: notifications = [], isLoading: isLoadingNotifications, refetch: refetchNotifications } = useQuery({
@@ -60,7 +59,8 @@ const MainLayoutContent = () => {
 
   const hasTenantRole = Boolean(auth?.user?.tenantRole);
   const isTenantRoute = location.pathname.startsWith("/dashboard/tenant") || (hasTenantRole && location.pathname.startsWith("/profile/"));
-  const isMobile = useMediaQuery("(max-width: 768px)");
+  // Below the lg breakpoint the sidebar is a drawer and the whole page scrolls as one area.
+  const isMobile = useIsMobile();
 
   const planExpiryReminder = (() => {
     const selectedPlan = String(planSummary?.selectedPlan || "").toLowerCase();
@@ -173,7 +173,7 @@ const MainLayoutContent = () => {
 
   return (
     <div
-      className="w-full flex flex-col justify-between h-screen overflow-y-auto"
+      className="w-full flex flex-col justify-between h-dvh overflow-hidden lg:h-screen lg:overflow-y-auto"
       data-readonly-session={auth?.impersonation ? "true" : undefined}
     >
       {auth?.impersonation ? (
@@ -191,9 +191,15 @@ const MainLayoutContent = () => {
           onDismiss={dismissPlanExpiryReminder}
         />
       ) : null}
-      <header className="flex w-full shadow-md items-center px-4">
+      <header className="flex w-full shrink-0 shadow-md items-center px-3 lg:px-4">
         {isMobile && (
-          <IconButton onClick={() => setMobileOpen(true)} edge="start">
+          <IconButton
+            onClick={() => setMobileOpen(true)}
+            edge="start"
+            aria-label="Open navigation menu"
+            aria-expanded={mobileOpen}
+            data-tour="sidebar"
+          >
             <MenuIcon />
           </IconButton>
         )}
@@ -205,6 +211,12 @@ const MainLayoutContent = () => {
         />
       </header>
 
+      {/* ScrollToTop, page tours and the website editor find the scrolling element by
+          this id, so it sits on whichever element scrolls at the current width. */}
+      <div
+        id={isMobile ? "scrollable-content" : undefined}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:contents"
+      >
       <div className="flex w-full flex-grow">
         {isMobile ? (
           <Drawer
@@ -212,10 +224,10 @@ const MainLayoutContent = () => {
             open={mobileOpen}
             onClose={() => setMobileOpen(false)}
             PaperProps={{
-              style: { width: 250 },
+              style: { width: 256 },
             }}
           >
-            <div className="py-2" data-tour="sidebar">
+            <div className="h-full" data-tour="sidebar">
               {isTenantRoute ? (
                 <TenantSidebar
                   drawerOpen={mobileOpen}
@@ -236,13 +248,13 @@ const MainLayoutContent = () => {
         )}
 
         <div className="w-full min-w-0">
-          <main className="w-full bg-[#F7F8FA] p-3 flex flex-col gap-2">
-            <div className="p-4 rounded-xl bg-white" data-tour="breadcrumb">
+          <main className="w-full bg-[#F7F8FA] p-2 lg:p-3 flex flex-col gap-2">
+            <div className="px-3 py-2 lg:p-4 rounded-xl bg-white" data-tour="breadcrumb">
               <BreadCrumbComponent hasTenantRole={hasTenantRole} />
             </div>
             <div
-              id="scrollable-content"
-              className="bg-white h-[80vh] overflow-y-auto flex flex-col justify-between min-w-0 rounded-xl border-2 border-slate-200 p-4"
+              id={isMobile ? undefined : "scrollable-content"}
+              className="bg-white overflow-x-auto lg:h-[80vh] lg:overflow-y-auto flex flex-col justify-between min-w-0 rounded-xl border-2 border-slate-200 p-3 lg:p-4"
             >
               <ScrollToTop />
               <div className="w-full min-w-0" data-tour="page-content">
@@ -257,9 +269,6 @@ const MainLayoutContent = () => {
           </main>
         </div>
       </div>
-      <AiChat />
-      <PlanExpiredPopup summary={planSummary} />
-      <PlanCelebrationPopup />
 
       {/* {showFooter && (
         <footer
@@ -269,15 +278,20 @@ const MainLayoutContent = () => {
           <Footer />
         {/* </footer>
       )} */}
+      </div>
+      <AiChat />
+      <PlanExpiredPopup summary={planSummary} />
+      <PlanCelebrationPopup />
     </div>
   );
 };
 
 const MainLayout = () => {
-  // Temporary: keep phone portrait mode locked until Host Panel is fully responsive.
+  // Temporary: phone portrait mode stays locked in production until Host Panel is fully
+  // responsive. Dev builds skip the lock so the mobile layout can be tested.
   const isPhonePortrait = useMediaQuery("(max-width: 767px) and (orientation: portrait)");
 
-  if (isPhonePortrait) {
+  if (import.meta.env.PROD && isPhonePortrait) {
     return (
       <main className="flex min-h-[100dvh] items-center justify-center bg-[#F7F8FA] px-6 py-10 text-center">
         <section className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white px-6 py-10 shadow-sm">

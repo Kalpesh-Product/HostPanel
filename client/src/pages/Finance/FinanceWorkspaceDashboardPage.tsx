@@ -217,7 +217,7 @@ function Panel({
   title,
   subtitle,
   action,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   dataTour,
   children,
 }: {
@@ -233,7 +233,7 @@ function Panel({
       data-tour={dataTour}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
             {title}
@@ -259,8 +259,8 @@ function Table({
 }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
-    <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden">
-      <table className="w-full table-fixed border-collapse text-left [&_td]:overflow-hidden [&_td]:text-ellipsis [&_td]:whitespace-nowrap [&_th]:overflow-hidden [&_th]:text-ellipsis [&_th]:whitespace-nowrap">
+    <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+      <table className="phone-cards w-full table-fixed border-collapse text-left [&_td]:overflow-hidden [&_td]:text-ellipsis [&_td]:whitespace-nowrap [&_th]:overflow-hidden [&_th]:text-ellipsis [&_th]:whitespace-nowrap">
         <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-[0.06em] text-slate-500">
           <tr>
             {columns.map((column) => (
@@ -277,7 +277,7 @@ function Table({
               className="text-[11px] text-slate-600 hover:bg-blue-50/30"
             >
               {columns.map((column) => (
-                <td key={column.label} className="px-5 py-3">
+                <td data-label={column.label} key={column.label} className="px-5 py-3">
                   {column.render(row)}
                 </td>
               ))}

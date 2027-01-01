@@ -483,10 +483,10 @@ export default function StatutoryComplianceWorkspaceDashboard() {
             dataTour="finance-statutory-deadlines"
             title="Upcoming and overdue statutory deadlines"
             subtitle="Open filings ordered by due date, so nothing lapses into a penalty."
-            bodyClassName="max-h-[420px] overflow-y-auto p-0"
+            bodyClassName="max-h-[420px] overflow-y-auto p-0 max-lg:max-h-none"
           >
             {deadlines.length ? (
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[24%] px-5 py-3">Obligation</th>
@@ -502,20 +502,20 @@ export default function StatutoryComplianceWorkspaceDashboard() {
                       key={obligation.id || index}
                       className="bg-white text-[11px] text-slate-600"
                     >
-                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                      <td data-label="Obligation" className="truncate px-5 py-3 font-pmedium text-slate-900">
                         {obligation.obligationType}
                         {obligation.label ? ` · ${obligation.label}` : ""}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Period" className="truncate px-3 py-3">
                         {obligation.periodLabel || "—"}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Due date" className="truncate px-3 py-3">
                         {formatDashboardDate(obligation.dueDate)}
                       </td>
-                      <td className="truncate px-3 py-3 font-pmedium text-slate-900">
+                      <td data-label="Amount" className="truncate px-3 py-3 font-pmedium text-slate-900">
                         {money(numeric(obligation.totalAmount))}
                       </td>
-                      <td className="px-3 py-3 text-center">
+                      <td data-label="Status" className="px-3 py-3 text-center">
                         <span
                           className={`rounded-full px-2 py-1 text-[9px] ${
                             obligation.isOverdue

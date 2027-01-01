@@ -17,7 +17,7 @@ const PageShell = ({
 }) => (
   <div
     data-tour={tourId}
-    className={`flex min-h-full flex-col gap-4 font-pmedium text-[12px] text-slate-900 ${className}`}
+    className={`flex min-h-full flex-col gap-3 md:gap-4 font-pmedium text-[12px] text-slate-900 ${className}`}
   >
     {children}
   </div>

@@ -404,17 +404,17 @@ export default function CompanyManagementWorkspaceDashboard() {
             </DashboardSection>
 
             <div className="mt-4">
-            <DashboardSection dataTour="company-management-recent" title="Recent workforce records" subtitle="Latest employees added to the company directory." bodyClassName="max-h-[420px] overflow-auto p-0">
-              <table className="w-full min-w-[760px] table-fixed border-collapse text-left">
+            <DashboardSection dataTour="company-management-recent" title="Recent workforce records" subtitle="Latest employees added to the company directory." bodyClassName="max-h-[420px] overflow-auto p-0 max-lg:max-h-none">
+              <table className="phone-cards w-full lg:min-w-[760px] table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500"><tr><th className="w-[30%] px-5 py-3 font-pmedium">Employee</th><th className="w-[20%] px-3 py-3 font-pmedium">Department</th><th className="w-[20%] px-3 py-3 font-pmedium">Role</th><th className="w-[15%] px-3 py-3 font-pmedium">Work Mode</th><th className="w-[15%] px-3 py-3 text-center font-pmedium">Status</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {recentEmployees.length ? recentEmployees.map((employee, index) => (
                     <tr key={employee.id || employee._id || index} className="bg-white text-[11px] text-slate-600">
-                      <td className="px-5 py-3"><p className="truncate font-pmedium text-slate-900">{employee.fullName || employee.name || "Employee"}</p><p className="mt-0.5 truncate text-[9px] text-slate-400">{employee.employeeId || employee.email || "Employee record"}</p></td>
-                      <td className="truncate px-3 py-3">{employee.department || "Not assigned"}</td>
-                      <td className="truncate px-3 py-3">{label(employee.jobTitle || employee.workspaceRole || employee.role, "Employee")}</td>
-                      <td className="px-3 py-3">{label(employee.workMode, "Not set")}</td>
-                      <td className="px-3 py-3 text-center"><span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-pmedium uppercase text-slate-600">{label(employeeStatus(employee))}</span></td>
+                      <td data-label="Employee" className="px-5 py-3"><p className="truncate font-pmedium text-slate-900">{employee.fullName || employee.name || "Employee"}</p><p className="mt-0.5 truncate text-[9px] text-slate-400">{employee.employeeId || employee.email || "Employee record"}</p></td>
+                      <td data-label="Department" className="truncate px-3 py-3">{employee.department || "Not assigned"}</td>
+                      <td data-label="Role" className="truncate px-3 py-3">{label(employee.jobTitle || employee.workspaceRole || employee.role, "Employee")}</td>
+                      <td data-label="Work Mode" className="px-3 py-3">{label(employee.workMode, "Not set")}</td>
+                      <td data-label="Status" className="px-3 py-3 text-center"><span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-pmedium uppercase text-slate-600">{label(employeeStatus(employee))}</span></td>
                     </tr>
                   )) : <tr><td colSpan={5} className="px-5 py-12 text-center text-[11px] text-slate-500">No employees recorded yet.</td></tr>}
                 </tbody>

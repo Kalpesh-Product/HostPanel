@@ -320,7 +320,7 @@ const CompactAddOnCard = ({
     <button
       type="button"
       onClick={handleClick}
-      className={`relative flex min-h-[104px] w-full flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-3 text-center shadow-sm transition-all hover:border-slate-300 hover:shadow-md ${
+      className={`relative flex h-full min-h-[92px] w-full sm:min-h-[104px] flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-3 text-center shadow-sm transition-all hover:border-slate-300 hover:shadow-md ${
         locked ? "cursor-not-allowed" : "cursor-pointer"
       }`}
     >
@@ -330,7 +330,7 @@ const CompactAddOnCard = ({
             {icon}
           </div>
         ) : null}
-        <span className="w-full break-words text-[10px] font-pmedium leading-[1.25] text-slate-800 sm:text-[11px]">
+        <span className="w-full break-words text-[11px] font-pmedium leading-[1.25] text-slate-800">
           {title}
         </span>
       </div>
@@ -1035,8 +1035,8 @@ const AddModulesPage = () => {
 
   return (
     <PageFrame>
-      <div className="p-4 md:p-6">
-        <div className="mb-6 flex items-center justify-between">
+      <div className="md:p-6">
+        <div className="mb-4 flex items-center justify-between md:mb-6">
           <div>
             <h2 className="text-title font-pmedium uppercase text-primary">Add Modules</h2>
             <p className="mt-1 text-sm text-slate-500">
@@ -1065,7 +1065,7 @@ const AddModulesPage = () => {
                       [group.key]: !prev[group.key],
                     }))
                   }
-                  className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:px-5 sm:py-4"
                 >
                   <div>
                     <h3 className="text-[15px] font-pmedium uppercase tracking-wide text-slate-800">
@@ -1095,7 +1095,7 @@ const AddModulesPage = () => {
                   />
                 </button>
                 {openAddOnGroups[group.key] ? (
-                  <div className="border-t border-slate-200 px-5 py-5">
+                  <div className="border-t border-slate-200 p-3 sm:p-5">
                   {group.key !== "department-accesses" ? (
                     <div className="space-y-5">
                       {(() => {
@@ -1111,7 +1111,7 @@ const AddModulesPage = () => {
                               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-600">
                                 Enabled
                               </p>
-                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
                                 {enabledCards.map((card) => (
                                   <div key={card.id}>
                                     <CompactAddOnCard
@@ -1130,7 +1130,7 @@ const AddModulesPage = () => {
                                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
                                   Locked
                                 </p>
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
                                   {disabledCards.map((card) => (
                                     <div key={card.id}>
                                       <CompactAddOnCard
@@ -1185,7 +1185,7 @@ const AddModulesPage = () => {
                             />
                           </button>
                           {openDepartmentGroups[department.key] ? (
-                            <div className="border-t border-slate-200 px-4 py-4">
+                            <div className="border-t border-slate-200 p-3 sm:p-4">
                               <div className="space-y-5">
                                 {(() => {
                                   const enabledCards = [...department.cards]
@@ -1200,7 +1200,7 @@ const AddModulesPage = () => {
                                         <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-600">
                                           Enabled
                                         </p>
-                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
                                           {enabledCards.map((card) => (
                                             <div key={card.id}>
                                               <CompactAddOnCard
@@ -1219,7 +1219,7 @@ const AddModulesPage = () => {
                                           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
                                             Locked
                                           </p>
-                                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
                                             {disabledCards.map((card) => (
                                               <div key={card.id}>
                                                 <CompactAddOnCard
@@ -1270,7 +1270,7 @@ const AddModulesPage = () => {
               isSubmitting={isUpgradeSubmitting}
             />
           ) : (
-            <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[linear-gradient(180deg,#ffffff_0%,#f7faff_100%)] border border-[#dbe5f2] shadow-[0_20px_80px_rgba(15,23,42,0.28)] p-5 sm:p-6">
+            <div className="w-full max-w-4xl max-h-[90dvh] overflow-y-auto rounded-2xl bg-[linear-gradient(180deg,#ffffff_0%,#f7faff_100%)] border border-[#dbe5f2] shadow-[0_20px_80px_rgba(15,23,42,0.28)] p-5 sm:p-6">
               <div className="flex items-start justify-between gap-4 mb-4">
                 <div>
                   <h2 className="font-['Poppins'] text-[22px] sm:text-[26px] md:text-[30px] font-bold text-[#111b33] uppercase mb-2 tracking-normal">
@@ -1306,7 +1306,7 @@ const AddModulesPage = () => {
                 {upgradePlanCards.map((plan) => (
                   <div
                     key={plan.key}
-                    className="w-full max-w-[300px] rounded-[30px] bg-[#eef2f7] p-4 border border-[#d9e1ec] shadow-[0_4px_18px_rgba(15,27,53,0.05)] flex flex-col"
+                    className="w-full max-w-[300px] rounded-[30px] max-md:mx-auto bg-[#eef2f7] p-4 border border-[#d9e1ec] shadow-[0_4px_18px_rgba(15,27,53,0.05)] flex flex-col"
                   >
                     <h3 className="text-[18px] font-bold text-[#0f1b35] text-center mt-1">
                       {plan.title}

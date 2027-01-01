@@ -75,7 +75,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
 }: {
   title: string;
@@ -89,7 +89,7 @@ function SectionCard({
       data-tour={tourId}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -626,7 +626,7 @@ export default function LeaveRequestsDashboard() {
             bodyClassName="p-0"
           >
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] border-collapse text-left">
+              <table className="phone-cards w-full lg:min-w-[900px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                     <th className="px-5 py-3.5">Employee</th>
@@ -650,32 +650,32 @@ export default function LeaveRequestsDashboard() {
                         )}
                         className="border-b border-slate-100 text-[11px] last:border-0 hover:bg-slate-50/60"
                       >
-                        <td className="px-5 py-3.5 font-pmedium text-slate-900">
+                        <td data-label="Employee" className="px-5 py-3.5 font-pmedium text-slate-900">
                           {record.employeeName || "Employee"}
                         </td>
-                        <td className="px-5 py-3.5 text-slate-600">
+                        <td data-label="Department" className="px-5 py-3.5 text-slate-600">
                           {readable(record.department, "Unassigned")}
                         </td>
-                        <td className="px-5 py-3.5 text-slate-600">
+                        <td data-label="Leave type" className="px-5 py-3.5 text-slate-600">
                           {readable(record.leaveType, "Leave")}
                         </td>
-                        <td className="px-5 py-3.5 text-slate-600">
+                        <td data-label="From" className="px-5 py-3.5 text-slate-600">
                           {formatDate(record.startDate)}
                         </td>
-                        <td className="px-5 py-3.5 text-slate-600">
+                        <td data-label="To" className="px-5 py-3.5 text-slate-600">
                           {formatDate(record.endDate || record.startDate)}
                         </td>
-                        <td className="px-5 py-3.5 text-slate-600">
+                        <td data-label="Days" className="px-5 py-3.5 text-slate-600">
                           {Number(record.days || 0).toFixed(1)}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td data-label="Status" className="px-5 py-3.5">
                           <span
                             className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium ${statusPillClass(record.status)}`}
                           >
                             {readable(record.status, "Pending")}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-right">
+                        <td data-label="View" className="px-5 py-3.5 text-right">
                           <button
                             type="button"
                             title="Open leave request"

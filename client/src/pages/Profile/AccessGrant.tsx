@@ -1665,7 +1665,7 @@ export default function AccessGrantsPage() {
 
         {showDetailPanel && selectedUser && (
           <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
+            <div className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-blue-50/30 p-4 sm:p-5">
                 <div className="min-w-0">
                   <p className="text-base font-pmedium uppercase tracking-wide text-primary">Access Control</p>
@@ -1797,7 +1797,7 @@ export default function AccessGrantsPage() {
 
         {showMemberAccessDialog && memberAccessTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4 backdrop-blur-sm">
-            <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
+            <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
               <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-blue-50/30 px-4 py-4 sm:px-5 sm:py-5">
                 <div>
                   <p className="text-title text-primary font-pmedium uppercase">Sidebar Access</p>
@@ -1886,7 +1886,7 @@ export default function AccessGrantsPage() {
                                           </div>
                                         </div>
                                         {hasChildren && isExpanded ? (
-                                          <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 pl-7">
+                                          <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 pl-3 sm:pl-7">
                                             {childModules.map((child) => {
                                               const childChecked = isModuleCheckedFromDraft(child.id, memberAccessDraft?.db || {});
                                               const grandChildren = getModuleChildren(child.id);
@@ -1923,7 +1923,7 @@ export default function AccessGrantsPage() {
                                                     </div>
                                                   </div>
                                                   {hasGrandChildren && isChildExpanded ? (
-                                                    <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 pl-6">
+                                                    <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 pl-2 sm:pl-6">
                                                       {grandChildren.map((subtab) => {
                                                         const subtabChecked = isModuleCheckedFromDraft(subtab.id, memberAccessDraft?.db || {});
                                                         return (
@@ -1993,7 +1993,7 @@ export default function AccessGrantsPage() {
                               </div>
                             </div>
                             {hasChildren && isExpanded ? (
-                              <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 pl-7">
+                              <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 pl-3 sm:pl-7">
                                 {childModules.map((child) => {
                                   const childChecked = isModuleCheckedFromDraft(child.id, memberAccessDraft?.db || {});
                                   const grandChildren = getModuleChildren(child.id);
@@ -2031,7 +2031,7 @@ export default function AccessGrantsPage() {
                                         </div>
                                       </div>
                                       {hasGrandChildren && isChildExpanded ? (
-                                        <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 pl-6">
+                                        <div className="mt-2 space-y-2 border-t border-slate-100 pt-2 pl-2 sm:pl-6">
                                           {grandChildren.map((subtab) => {
                                             const subtabChecked = isModuleCheckedFromDraft(subtab.id, memberAccessDraft?.db || {});
                                             return (
@@ -2331,7 +2331,7 @@ export default function AccessGrantsPage() {
                 </button>
               </div>
 
-              <div className="max-h-[calc(100vh-13rem)] space-y-3 overflow-y-auto bg-white p-4 sm:p-5">
+              <div className="max-h-[calc(100dvh-13rem)] space-y-3 overflow-y-auto bg-white p-4 sm:p-5">
                 <div className="rounded-[0.9rem] border border-slate-100 bg-white p-3 shadow-sm">
                   <p className="text-xs font-pmedium uppercase tracking-wider text-slate-500">Current assignment</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -2523,7 +2523,7 @@ export default function AccessGrantsPage() {
 
         {showTransferDialog && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4 backdrop-blur-sm">
-            <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
+            <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-amber-50/40 p-5 sm:p-6">
                 <h2 className="flex items-center gap-2 text-lg font-pmedium text-slate-900">
                   <AlertCircle className="h-5 w-5 text-amber-500" />
@@ -2681,7 +2681,7 @@ export default function AccessGrantsPage() {
                 )}
               </div>
 
-              <div className="flex shrink-0 justify-end gap-3 border-t border-slate-100/60 bg-white p-5 sm:p-6">
+              <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-slate-100/60 bg-white p-4 max-sm:[&>button]:grow sm:p-6">
                 <button
                   type="button"
                   onClick={() => {

@@ -20,6 +20,12 @@ if (!rootElement) {
   throw new Error("Root element #root was not found.");
 }
 
+// iPhones and iPads zoom in when a field with small text gets focus. Safari obeys
+// maximum-scale for that zoom only, so pinch-to-zoom keeps working there.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
+  document.querySelector('meta[name="viewport"]')?.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1.0");
+}
+
 const root = ReactDOM.createRoot(rootElement);
 
 root.render(

@@ -75,7 +75,7 @@ function ChartCard({
   title,
   subtitle,
   action,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
   dataTour,
 }: {
@@ -91,7 +91,7 @@ function ChartCard({
       data-tour={dataTour}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
             {title}
@@ -529,8 +529,8 @@ const WonoNomad = () => {
                 bodyClassName=""
               >
                 {recentLeads.length ? (
-                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden">
-                    <table className="w-full table-fixed border-collapse text-left">
+                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                    <table className="phone-cards w-full table-fixed border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="w-[34%] px-5 py-3">Lead</th>
@@ -545,20 +545,20 @@ const WonoNomad = () => {
                             key={lead._id || `${lead.fullName}-${index}`}
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="truncate px-5 py-3 text-slate-900">
+                            <td data-label="Lead" className="truncate px-5 py-3 text-slate-900">
                               {lead.fullName || "Unnamed lead"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Product" className="truncate px-4 py-3">
                               {lead.productType || lead.vertical || "Not recorded"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Received" className="truncate px-4 py-3">
                               {dateLabel(
                                 lead.recievedDate ||
                                   lead.receivedDate ||
                                   lead.createdAt,
                               )}
                             </td>
-                            <td className="truncate px-5 py-3">
+                            <td data-label="Status" className="truncate px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${statusTone(lead.hostPanelStatus || lead.status)}`}
                               >
@@ -585,8 +585,8 @@ const WonoNomad = () => {
                 bodyClassName=""
               >
                 {recentListings.length ? (
-                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden">
-                    <table className="w-full table-fixed border-collapse text-left">
+                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                    <table className="phone-cards w-full table-fixed border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="w-[30%] px-5 py-3">Listing</th>
@@ -604,23 +604,23 @@ const WonoNomad = () => {
                             key={listing._id || `${listing.companyName}-${index}`}
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="truncate px-5 py-3 text-slate-900">
+                            <td data-label="Listing" className="truncate px-5 py-3 text-slate-900">
                               {listing.companyName || "Unnamed listing"}
                             </td>
-                            <td className="truncate px-4 py-3 capitalize">
+                            <td data-label="Type" className="truncate px-4 py-3 capitalize">
                               {listing.companyType || "Not recorded"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="City" className="truncate px-4 py-3">
                               {listing.city || listing.country || "Not recorded"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Master Status" className="truncate px-4 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${listing.isActive ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}
                               >
                                 {listing.isActive ? "Active" : "Inactive"}
                               </span>
                             </td>
-                            <td className="truncate px-5 py-3">
+                            <td data-label="Visibility" className="truncate px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${listing.isPublic ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}
                               >

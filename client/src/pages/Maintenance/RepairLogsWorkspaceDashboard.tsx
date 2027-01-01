@@ -648,9 +648,9 @@ export default function RepairLogsWorkspaceDashboard() {
                   dataTour="maintenance-repair-dashboard-aging"
                   title="Aging repair logs"
                   subtitle="Active work orders open for more than seven days."
-                  bodyClassName="max-h-[360px] overflow-y-auto p-0"
+                  bodyClassName="max-h-[360px] overflow-y-auto p-0 max-lg:max-h-none"
                 >
-                  <table className="w-full table-fixed border-collapse text-left">
+                  <table className="phone-cards w-full table-fixed border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                       <tr>
                         <th className="w-[17%] px-5 py-3">Log</th>
@@ -666,17 +666,17 @@ export default function RepairLogsWorkspaceDashboard() {
                           key={log._id || log.repairLogCode || index}
                           className="bg-white text-[11px] text-slate-600"
                         >
-                          <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                          <td data-label="Log" className="truncate px-5 py-3 font-pmedium text-slate-900">
                             {log.repairLogCode || `LOG-${index + 1}`}
                           </td>
-                          <td className="truncate px-3 py-3">{assetOf(log)}</td>
-                          <td className="truncate px-3 py-3">
+                          <td data-label="Asset" className="truncate px-3 py-3">{assetOf(log)}</td>
+                          <td data-label="Issue" className="truncate px-3 py-3">
                             {titleCase(log.issueType, "Other")}
                           </td>
-                          <td className="truncate px-3 py-3">
+                          <td data-label="Assigned to" className="truncate px-3 py-3">
                             {titleCase(log.assignedTo, "Unassigned")}
                           </td>
-                          <td className="px-3 py-3 text-center">
+                          <td data-label="Age / status" className="px-3 py-3 text-center">
                             <p className="text-[10px] font-pmedium text-rose-600">
                               {daysSince(log.createdAt)} days
                             </p>
@@ -698,10 +698,10 @@ export default function RepairLogsWorkspaceDashboard() {
               dataTour="maintenance-repair-dashboard-recent"
               title="Recent repair logs"
               subtitle="Latest repair work orders raised across the workspace."
-              bodyClassName="max-h-[430px] overflow-y-auto p-0"
+              bodyClassName="max-h-[430px] overflow-y-auto p-0 max-lg:max-h-none"
             >
               {recentLogs.length ? (
-                <table className="w-full table-fixed border-collapse text-left">
+                <table className="phone-cards w-full table-fixed border-collapse text-left">
                   <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                     <tr>
                       <th className="w-[18%] px-5 py-3">Log</th>
@@ -717,7 +717,7 @@ export default function RepairLogsWorkspaceDashboard() {
                         key={log._id || log.repairLogCode || index}
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td className="px-5 py-3">
+                        <td data-label="Log" className="px-5 py-3">
                           <p className="truncate font-pmedium text-slate-900">
                             {log.repairLogCode || `LOG-${index + 1}`}
                           </p>
@@ -725,14 +725,14 @@ export default function RepairLogsWorkspaceDashboard() {
                             {titleCase(log.assignedTo, "Unassigned")}
                           </p>
                         </td>
-                        <td className="truncate px-3 py-3">{assetOf(log)}</td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Asset" className="truncate px-3 py-3">{assetOf(log)}</td>
+                        <td data-label="Issue" className="truncate px-3 py-3">
                           {issueTypeOf(log)}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Raised" className="truncate px-3 py-3">
                           {formatDate(log.createdAt)}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Status" className="px-3 py-3 text-center">
                           <span
                             className={`rounded-full px-2 py-1 text-[9px] ${statusClass(statusOf(log))}`}
                           >

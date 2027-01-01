@@ -825,7 +825,7 @@ export default function SalesArchitectureWorkspaceDashboard() {
               >
                 {locationRows.length ? (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[420px] text-left text-[11px]">
+                    <table className="phone-cards w-full lg:min-w-[420px] text-left text-[11px]">
                       <thead>
                         <tr className="border-b border-slate-100 text-[9px] uppercase tracking-widest text-slate-400">
                           <th className="pb-2">Floor</th>
@@ -838,11 +838,11 @@ export default function SalesArchitectureWorkspaceDashboard() {
                       <tbody className="divide-y divide-slate-50">
                         {locationRows.map((row) => (
                           <tr key={row.floor} className="text-slate-600">
-                            <td className="py-2 font-pmedium text-slate-900">{titleCase(row.floor, "Unassigned")}</td>
-                            <td className="py-2 text-right">{row.spaces}</td>
-                            <td className="py-2 text-right">{row.seats}</td>
-                            <td className="py-2 text-right">{row.assigned}</td>
-                            <td className="py-2 text-right font-pmedium text-blue-600">{row.occupancy}%</td>
+                            <td data-label="Floor" className="py-2 font-pmedium text-slate-900">{titleCase(row.floor, "Unassigned")}</td>
+                            <td data-label="Spaces" className="py-2 text-right">{row.spaces}</td>
+                            <td data-label="Seats" className="py-2 text-right">{row.seats}</td>
+                            <td data-label="Occupied" className="py-2 text-right">{row.assigned}</td>
+                            <td data-label="Usage" className="py-2 text-right font-pmedium text-blue-600">{row.occupancy}%</td>
                           </tr>
                         ))}
                       </tbody>
@@ -861,7 +861,7 @@ export default function SalesArchitectureWorkspaceDashboard() {
               >
                 {recentResources.length ? (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[480px] text-left text-[11px]">
+                    <table className="phone-cards w-full lg:min-w-[480px] text-left text-[11px]">
                       <thead>
                         <tr className="border-b border-slate-100 text-[9px] uppercase tracking-widest text-slate-400">
                           <th className="pb-2">Space</th>
@@ -874,13 +874,13 @@ export default function SalesArchitectureWorkspaceDashboard() {
                       <tbody className="divide-y divide-slate-50">
                         {recentResources.map((resource) => (
                           <tr key={String(resource.recordId || resource.resourceCode)} className="text-slate-600">
-                            <td className="py-2 font-pmedium text-slate-900">
+                            <td data-label="Space" className="py-2 font-pmedium text-slate-900">
                               {resource.name || resource.resourceCode || "Space"}
                             </td>
-                            <td className="py-2">{kindLabel(resource)}</td>
-                            <td className="py-2">{resource.locationLabel || "—"}</td>
-                            <td className="py-2 text-right">{numeric(resource.capacity)}</td>
-                            <td className="py-2 text-right">
+                            <td data-label="Kind" className="py-2">{kindLabel(resource)}</td>
+                            <td data-label="Location" className="py-2">{resource.locationLabel || "—"}</td>
+                            <td data-label="Seats" className="py-2 text-right">{numeric(resource.capacity)}</td>
+                            <td data-label="State" className="py-2 text-right">
                               <span
                                 className={`rounded-full px-2 py-0.5 text-[9px] font-pmedium ${
                                   resource.status === "Under Maintenance"

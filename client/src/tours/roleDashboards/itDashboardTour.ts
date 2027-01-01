@@ -2,12 +2,12 @@ import type { BasicPageTour } from "../basicPageTours";
 
 export const itDashboardTour: BasicPageTour = {
   id: "it-dashboard",
-  version: 1,
+  version: 3,
   title: "IT dashboard",
   description: "Review IT's operational numbers, activity, and trends from one overview.",
   steps: [
-    { selector: '[data-tour="sidebar"]', title: "Your workspace navigation", description: "Use the sidebar to move between the modules available to your role. Other page tours will focus only on their own functionality." },
-    { selector: '[data-tour="breadcrumb"]', title: "Your current location", description: "The breadcrumb shows the active workspace section and page." },
+    { selector: '[data-tour="sidebar"]', title: "Your workspace navigation", description: "Use the sidebar to move between the modules available to your role. On phones and tablets, open it with the menu button. Other page tours will focus only on their own functionality." },
+    { selector: '[data-tour="breadcrumb"]', title: "Your current location", description: "The breadcrumb shows the active workspace section and page. On phones and tablets, the arrow takes you back one level." },
     { selector: '[data-tour="workspace-switcher"]', title: "Switch workspaces", description: "If you belong to multiple workspaces, switch here. Your automatic guides are remembered across all of your units." },
     { selector: '[data-notification-trigger]', title: "Unit notifications", description: "Open notifications to review recent activity and updates requiring attention." },
     { selector: '[data-tour="it-overview"]', title: "Repair log overview", description: "Resolution rate, open logs, in-progress logs, and total logs at a glance. Select any card to open the complete Repair Logs module." },

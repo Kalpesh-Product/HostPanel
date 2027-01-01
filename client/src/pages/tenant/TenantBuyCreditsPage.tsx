@@ -474,7 +474,7 @@ export default function TenantBuyCreditsPage() {
       {/* ── Payment proof modal ── */}
       {payingRequest && (
         <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-3" onClick={() => { if (!isSubmitting) cancelPaying(); }}>
-          <div className="bg-white rounded-t-[2rem] sm:rounded-[2rem] max-w-lg w-full shadow-2xl overflow-hidden flex flex-col border border-white/70 max-h-[92vh]" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-t-[2rem] sm:rounded-[2rem] max-w-lg w-full shadow-2xl overflow-hidden flex flex-col border border-white/70 max-h-[92dvh]" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-full flex items-center justify-center shadow-sm shrink-0 bg-[#2563EB] text-white">
@@ -534,7 +534,7 @@ export default function TenantBuyCreditsPage() {
         {/* ── New credit request modal ── */}
         {showNewRequestForm && (
           <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-3 animate-in fade-in duration-200">
-            <form onSubmit={handleCreateRequest} noValidate className="bg-white rounded-t-[2rem] sm:rounded-[2rem] max-w-lg w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[92vh]" onClick={(e) => e.stopPropagation()}>
+            <form onSubmit={handleCreateRequest} noValidate className="bg-white rounded-t-[2rem] sm:rounded-[2rem] max-w-lg w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[92dvh]" onClick={(e) => e.stopPropagation()}>
               {/* Header */}
               <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">

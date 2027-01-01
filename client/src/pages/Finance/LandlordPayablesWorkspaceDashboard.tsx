@@ -499,10 +499,10 @@ export default function LandlordPayablesWorkspaceDashboard() {
             dataTour="finance-landlord-obligations"
             title="Upcoming and overdue obligations"
             subtitle="Open rent months ordered by due date, with the balance still to pay."
-            bodyClassName="max-h-[420px] overflow-y-auto p-0"
+            bodyClassName="max-h-[420px] overflow-y-auto p-0 max-lg:max-h-none"
           >
             {obligations.length ? (
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[26%] px-5 py-3">Landlord</th>
@@ -519,23 +519,23 @@ export default function LandlordPayablesWorkspaceDashboard() {
                       key={record.id || record.recordId || index}
                       className="bg-white text-[11px] text-slate-600"
                     >
-                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                      <td data-label="Landlord" className="truncate px-5 py-3 font-pmedium text-slate-900">
                         {record.landlordName || "Landlord"}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Property / unit" className="truncate px-3 py-3">
                         {record.propertyName || "—"}
                         {record.unitLabel ? ` · ${record.unitLabel}` : ""}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Month" className="truncate px-3 py-3">
                         {record.periodLabel || "—"}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Due date" className="truncate px-3 py-3">
                         {formatDashboardDate(record.dueDate)}
                       </td>
-                      <td className="truncate px-3 py-3 font-pmedium text-slate-900">
+                      <td data-label="Balance" className="truncate px-3 py-3 font-pmedium text-slate-900">
                         {money(numeric(record.balance))}
                       </td>
-                      <td className="px-3 py-3 text-center">
+                      <td data-label="Status" className="px-3 py-3 text-center">
                         <span
                           className={`rounded-full px-2 py-1 text-[9px] ${
                             record.isOverdue

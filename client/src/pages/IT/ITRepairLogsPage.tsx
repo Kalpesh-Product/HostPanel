@@ -401,7 +401,7 @@ export default function ITRepairLogsPage({
           ) : null}
 
           {!modulePage ? (
-            <div data-tour="it-repair-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="it-repair-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -469,7 +469,7 @@ export default function ITRepairLogsPage({
           >
             <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
             <motion.div
-              className="relative w-full sm:max-w-lg bg-white rounded-[2.5rem] shadow-2xl max-h-[85vh] flex flex-col overflow-hidden border border-white/70"
+              className="relative w-full sm:max-w-lg bg-white rounded-[2.5rem] shadow-2xl max-h-[85dvh] flex flex-col overflow-hidden border border-white/70"
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
             >
@@ -572,7 +572,7 @@ export default function ITRepairLogsPage({
           >
             <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
             <motion.div
-              className="relative w-full sm:max-w-lg bg-white rounded-[2.5rem] shadow-2xl max-h-[85vh] flex flex-col overflow-hidden border border-white/70"
+              className="relative w-full sm:max-w-lg bg-white rounded-[2.5rem] shadow-2xl max-h-[85dvh] flex flex-col overflow-hidden border border-white/70"
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
             >

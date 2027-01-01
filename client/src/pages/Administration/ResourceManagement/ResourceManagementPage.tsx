@@ -1208,7 +1208,7 @@ function ResourceManagementPageInner() {
           <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
             <div
               onClick={(event) => event.stopPropagation()}
-              className="bg-white/95 backdrop-blur-xl w-full h-[92vh] sm:h-auto sm:max-h-[95vh] sm:max-w-2xl rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300"
+              className="bg-white/95 backdrop-blur-xl w-full h-[92dvh] sm:h-auto sm:max-h-[95dvh] sm:max-w-2xl rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300"
             >
               <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 sm:hidden shrink-0"></div>
 
@@ -1550,7 +1550,7 @@ function ResourceManagementPageInner() {
           <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
             <div
               onClick={(event) => event.stopPropagation()}
-              className="bg-white/95 backdrop-blur-xl w-full h-[92vh] sm:h-auto sm:max-h-[95vh] sm:max-w-2xl rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300"
+              className="bg-white/95 backdrop-blur-xl w-full h-[92dvh] sm:h-auto sm:max-h-[95dvh] sm:max-w-2xl rounded-t-[32px] sm:rounded-[32px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_16px_40px_rgba(15,23,42,0.12)] border-t sm:border border-white/80 overflow-hidden flex flex-col animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300"
             >
               <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mt-3 mb-1 sm:hidden shrink-0"></div>
 
@@ -1782,7 +1782,7 @@ function ResourceManagementPageInner() {
                 </button>
               </div>
 
-              <div className="p-8">
+              <div className="p-4 sm:p-8">
                 {deletingResource.currentlyBooked ? (
                   <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-center">
                     <ShieldAlert className="mx-auto mb-3 text-red-500" size={32} />

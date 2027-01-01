@@ -490,7 +490,7 @@ export default function ComplianceDocumentsPanel({ workspaceId }: { workspaceId?
 
       {form ? (
         <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/80 backdrop-blur-sm">
-          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl">
             <div className="flex shrink-0 items-start justify-between border-b border-slate-100 bg-slate-50 px-6 py-5">
               <div>
                 <span className="mb-2 inline-block rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-widest text-blue-600">

@@ -344,7 +344,7 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
         {/* Tab strip — hidden on single-view dedicated routes; paired views
             (Tables & Menu Items, Reports & Settings) show only their tabs. */}
         {(lockedTabs ?? TAB_KEYS).length > 1 ? (
-        <div data-tour="cafe-tabs" data-active-tab={tab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+        <div data-tour="cafe-tabs" data-active-tab={tab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
           {(
             [
               { key: "reservations", label: "Reservations" },
@@ -586,7 +586,7 @@ export default function CafeManagementPage({ lockedTabs }: { lockedTabs?: Tab[] 
 function ModalShell({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer: ReactNode }) {
   return (
     <div className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-lg sm:rounded-[2rem]">
+      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-lg sm:rounded-[2rem]">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
           <h3 className="text-[13px] font-pmedium uppercase tracking-widest text-slate-900">{title}</h3>
           <button type="button" onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-700">

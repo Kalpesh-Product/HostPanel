@@ -1469,7 +1469,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
           {/* Hidden on the dedicated single-view routes — those pages are
               locked to one tab, so the switcher would be noise. */}
           {!lockedTab ? (
-          <div data-tour="admin-housekeeping-tabs" data-active-tab={activeTab} className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          <div data-tour="admin-housekeeping-tabs" data-active-tab={activeTab} className="mb-3 tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             {[
               { key: 'staff', label: 'Housekeeping Staff' },
               { key: 'scheduled', label: 'Daily Scheduled Tasks' },
@@ -1744,7 +1744,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
         {/* -- Task Modal --------------------------------------------------- */}
         {isTaskModalOpen ? (
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F172A]/40 p-4 backdrop-blur-sm">
-            <div className="flex h-full max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl border border-white/70">
+            <div className="flex h-full max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl border border-white/70">
               <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-blue-50/30 px-6 py-5 lg:px-8 lg:py-6">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-full flex items-center justify-center shadow-sm shrink-0 bg-[#2563EB] text-white"><Sparkles size={18} /></div>
@@ -1888,7 +1888,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
         {/* -- Task Details Modal --------------------------------------------- */}
         {viewingTaskDetails ? (
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0F172A]/40 p-4 backdrop-blur-sm">
-            <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl border border-white/70">
+            <div className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl border border-white/70">
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-blue-50/30 px-6 py-5 shrink-0">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white shadow-sm"><Sparkles size={18} /></div>
@@ -2143,7 +2143,7 @@ function HousekeepingPageInner({ lockedTab }: { lockedTab?: string }) {
                 </div>
                 <button onClick={() => setIsApplyLeaveModalOpen(false)} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition-all hover:bg-slate-100"><X size={18} /></button>
               </div>
-              <div className="max-h-[75vh] overflow-y-auto p-6">
+              <div className="max-h-[75dvh] overflow-y-auto p-6">
                 <div className="mb-4">
                   <WebsiteFormField select required label="Employee" value={selectedLeaveEmployeeId} onChange={(e) => setSelectedLeaveEmployeeId(e.target.value)}>
                     <option value="">Select employee...</option>
@@ -2410,7 +2410,7 @@ function TasksTable({ tasks, onView, onEdit, onCancel, onChangeStatus, emptyText
 function AutoTasks({ tasks, onAssign, onDone, onToggleRequirement }: AutoTasksProps) {
   return (
     <div data-tour="admin-housekeeping-auto-tasks" className="flex-1 bg-slate-50/30">
-      <div className="p-8">
+      <div className="p-3 sm:p-8">
         <div className="mx-auto mb-6 flex max-w-5xl items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
           <Zap className="mt-0.5 shrink-0 text-red-500" size={20} />
           <div className="text-xs font-pmedium leading-relaxed text-red-800">
@@ -2419,7 +2419,7 @@ function AutoTasks({ tasks, onAssign, onDone, onToggleRequirement }: AutoTasksPr
         </div>
         <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4">
           {tasks.map((task) => (
-            <div key={task.id} className="flex flex-col gap-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md md:flex-row md:items-center md:justify-between">
+            <div key={task.id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:shadow-md sm:gap-6 sm:p-6 md:flex-row md:items-center md:justify-between">
               <div className="flex flex-1 items-start gap-4">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
                   <Sparkles size={24} />
@@ -2452,8 +2452,8 @@ function AutoTasks({ tasks, onAssign, onDone, onToggleRequirement }: AutoTasksPr
                   ) : null}
                 </div>
               </div>
-              <div className="flex w-full items-center gap-4 md:w-auto">
-                <div className="flex flex-col items-end">
+              <div className="flex w-full items-center gap-3 md:w-auto md:gap-4">
+                <div className="flex flex-col max-md:flex-1 md:items-end">
                   <p className="mb-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Assigned To</p>
                   {task.assignedTo === 'Unassigned' ? (
                     <span className="rounded-full bg-red-50 px-2 py-1 text-xs font-pmedium text-red-500">Needs Assignment</span>
@@ -2608,7 +2608,7 @@ function EmployeeListTab({ employees, onView, onEdit }: EmployeeListTabProps) {
 
 function AttendanceTab({ employees, attendanceByEmployeeId, onCheckIn, onStartBreak, onEndBreak, onCheckOut, onView }: AttendanceTabProps) {
   return (
-    <div data-tour="admin-housekeeping-staff-attendance" className="flex-1 overflow-y-auto p-6">
+    <div data-tour="admin-housekeeping-staff-attendance" className="flex-1 overflow-y-auto p-3 sm:p-6">
       <div className="grid grid-cols-1 gap-4">
         {employees.map((employee) => {
           const attendance = attendanceByEmployeeId[employee.id || ''];
@@ -2687,9 +2687,9 @@ function LeaveRequestsTab({
   allLeaveRequests, isAllLeaveLoading, onViewLeaveRequest,
 }: LeaveRequestsTabProps) {
   return (
-    <div data-tour="admin-housekeeping-staff-leave" className="flex-1 overflow-y-auto p-6">
+    <div data-tour="admin-housekeeping-staff-leave" className="flex-1 overflow-y-auto p-3 sm:p-6">
       <div className="flex flex-col gap-6">
-        <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-6">
           <h3 className="mb-4 text-xs font-pmedium uppercase tracking-widest text-slate-700">All Leave Requests</h3>
           {isAllLeaveLoading ? (
             <HousekeepingSkeleton />
@@ -2769,7 +2769,7 @@ function LeaveRequestsTab({
               <HousekeepingSkeleton />
             ) : leaveRequests.length > 0 ? (
               <div className="overflow-x-auto rounded-xl border border-slate-100/60">
-                <table className="w-full min-w-[560px] text-left font-pmedium">
+                <table className="phone-cards w-full lg:min-w-[560px] text-left font-pmedium">
                   <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
                     <tr>
                       <th className="px-5 py-4">Leave Type</th>
@@ -2782,11 +2782,11 @@ function LeaveRequestsTab({
                   <tbody className="divide-y divide-slate-100/60">
                     {leaveRequests.map((request) => (
                       <tr key={request.recordId} className="transition-colors hover:bg-slate-50/50">
-                        <td className="px-5 py-4 text-xs font-pmedium text-slate-900">{request.leaveType}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.startDate}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.endDate}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.days}</td>
-                        <td className="px-5 py-4">
+                        <td data-label="Leave Type" className="px-5 py-4 text-xs font-pmedium text-slate-900">{request.leaveType}</td>
+                        <td data-label="Start Date" className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.startDate}</td>
+                        <td data-label="End Date" className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.endDate}</td>
+                        <td data-label="Days" className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{request.days}</td>
+                        <td data-label="Status" className="px-5 py-4">
                           <span className={`inline-block rounded px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider border ${
                             request.status === 'approved' ? 'bg-green-50 text-green-600 border-green-200'
                               : request.status === 'rejected' ? 'bg-red-50 text-red-600 border-red-200'
@@ -2846,7 +2846,7 @@ function AttendanceMonthModal({
   const correctionRow = rows.find((row) => (row.recordId || row.id) === correctionFormFor) || null;
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-center bg-[#0F172A]/40 p-4 backdrop-blur-sm">
-      <div className="flex h-full max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl border border-white/70">
+      <div className="flex h-full max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl border border-white/70">
         <div className="flex items-center justify-between gap-4 border-b border-slate-100 bg-blue-50/30 px-6 py-5">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-full flex items-center justify-center shadow-sm shrink-0 bg-[#2563EB] text-white"><CalendarDays size={18} /></div>
@@ -2860,7 +2860,7 @@ function AttendanceMonthModal({
         <div className="flex-1 overflow-y-auto p-6">
           {isLoading ? <HousekeepingSkeleton /> : (
             <div className="overflow-x-auto rounded-xl border border-slate-100/60">
-              <table className="w-full min-w-[720px] text-left font-pmedium">
+              <table className="phone-cards w-full lg:min-w-[720px] text-left font-pmedium">
                 <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
                   <tr>
                     <th className="px-5 py-4">Date</th>
@@ -2878,7 +2878,7 @@ function AttendanceMonthModal({
                     const canRequestCorrection = row.status !== 'upcoming' && row.status !== 'sunday_off' && !isPreJoining;
                     return (
                       <tr key={recordId} className="transition-colors hover:bg-slate-50/50">
-                        <td className="px-5 py-4 text-xs font-pmedium text-slate-900">
+                        <td data-label="Date" className="px-5 py-4 text-xs font-pmedium text-slate-900">
                           {row.date}
                           {row.correction ? (
                             <p className="mt-0.5 text-[9px] font-pmedium uppercase tracking-widest text-amber-600">
@@ -2886,10 +2886,10 @@ function AttendanceMonthModal({
                             </p>
                           ) : null}
                         </td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{row.checkIn || '--'}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{row.checkOut || '--'}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{row.workingHours || '--'}</td>
-                        <td className="px-5 py-4">
+                        <td data-label="Check In" className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{row.checkIn || '--'}</td>
+                        <td data-label="Check Out" className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{row.checkOut || '--'}</td>
+                        <td data-label="Working Hours" className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{row.workingHours || '--'}</td>
+                        <td data-label="Status" className="px-5 py-4">
                           <span className={`inline-block rounded px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider border ${
                             row.status === 'present' || row.status === 'present_late' || row.status === 'on_leave' ? 'bg-green-50 text-green-600 border-green-200'
                               : row.status === 'absent' ? 'bg-red-50 text-red-600 border-red-200'
@@ -2898,7 +2898,7 @@ function AttendanceMonthModal({
                             {row.status}
                           </span>
                         </td>
-                        <td className="px-5 py-4">
+                        <td data-label="Actions" className="px-5 py-4">
                           <div className="flex flex-wrap items-center justify-center gap-2">
                             <button
                               type="button"
@@ -2942,7 +2942,7 @@ function AttendanceMonthModal({
               </div>
               <button onClick={onCloseCorrection} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition-all hover:bg-slate-100"><X size={16} /></button>
             </div>
-            <div className="max-h-[70vh] overflow-y-auto p-5">
+            <div className="max-h-[70dvh] overflow-y-auto p-5">
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <WebsiteFormField type="time" label="Requested Check-In" value={correctionForm.requestedCheckIn} onChange={(e) => setCorrectionForm({ ...correctionForm, requestedCheckIn: e.target.value })} />
@@ -3009,7 +3009,7 @@ function AttendanceMonthModal({
               {(() => {
                 const timeline = buildAttendanceLogTimeline(logsForRow);
                 return timeline.length > 0 ? (
-                  <table className="w-full text-left text-xs">
+                  <table className="phone-cards w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-100 text-[9px] font-pmedium uppercase tracking-widest text-slate-400">
                         <th className="px-2 py-2">Event</th>
@@ -3019,8 +3019,8 @@ function AttendanceMonthModal({
                     <tbody>
                       {timeline.map((entry, index) => (
                         <tr key={`${entry.label}-${index}`} className="border-b border-slate-50 last:border-0">
-                          <td className="px-2 py-2 font-pmedium text-slate-900">{entry.label}</td>
-                          <td className="px-2 py-2 text-slate-600">{entry.time}</td>
+                          <td data-label="Event" className="px-2 py-2 font-pmedium text-slate-900">{entry.label}</td>
+                          <td data-label="Time" className="px-2 py-2 text-slate-600">{entry.time}</td>
                         </tr>
                       ))}
                     </tbody>

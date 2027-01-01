@@ -180,7 +180,7 @@ function CombinedDataModal({ isOpen, onClose, summary, combinedData, isProfessio
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-4 py-6">
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.28)]">
+      <div className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.28)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3.5">
           <div>
             <h2 className="text-lg font-pmedium text-slate-950">Combined Units Data</h2>
@@ -207,7 +207,7 @@ function CombinedDataModal({ isOpen, onClose, summary, combinedData, isProfessio
               <p className="mt-1 text-xs font-pmedium text-slate-500">
                 Merged across units — ticket resolution plus bookings completed without a reschedule or cancellation.
               </p>
-              <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-2 xl:grid-cols-4">
                 <StatusPill label="Tickets Raised" value={summary.performance?.tickets?.total || 0} tone="amber" />
                 <StatusPill label="Tickets Resolved" value={summary.performance?.tickets?.resolved || 0} tone="emerald" />
                 <StatusPill label="Tickets Pending" value={summary.performance?.tickets?.pending || 0} tone="amber" />
@@ -221,7 +221,7 @@ function CombinedDataModal({ isOpen, onClose, summary, combinedData, isProfessio
           ) : null}
 
           <div className="mt-5 rounded-2xl border border-slate-100 bg-white/80 backdrop-blur-md p-3.5">
-            <div className="flex items-center gap-1 rounded-2xl bg-slate-100/70 p-1 flex-wrap">
+            <div className="tab-strip flex items-center gap-1 rounded-2xl bg-slate-100/70 p-1 flex-wrap">
               {tabs.map((tab) => (
                 <TabButton
                   key={tab.key}
@@ -234,7 +234,7 @@ function CombinedDataModal({ isOpen, onClose, summary, combinedData, isProfessio
 
             {activeTab === "tasks" ? (
               <div className="mt-4 space-y-4">
-                <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
                   {combinedData.tasks.byStatus.map((item) => (
                     <StatusPill key={`task-${item.status}`} label={item.status} value={item.count} tone="violet" />
                   ))}
@@ -256,7 +256,7 @@ function CombinedDataModal({ isOpen, onClose, summary, combinedData, isProfessio
 
             {activeTab === "tickets" ? (
               <div className="mt-4 space-y-4">
-                <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
                   {combinedData.tickets.byStatus.map((item) => (
                     <StatusPill key={`ticket-${item.status}`} label={item.status} value={item.count} tone="amber" />
                   ))}
@@ -278,7 +278,7 @@ function CombinedDataModal({ isOpen, onClose, summary, combinedData, isProfessio
 
             {activeTab === "assets" ? (
               <div className="mt-4 space-y-4">
-                <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
                   {combinedData.assets.byStatus.map((item) => (
                     <StatusPill key={`asset-${item.status}`} label={item.status} value={item.count} tone="blue" />
                   ))}
@@ -300,7 +300,7 @@ function CombinedDataModal({ isOpen, onClose, summary, combinedData, isProfessio
 
             {activeTab === "inventory" ? (
               <div className="mt-4 space-y-4">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-2 xl:grid-cols-4">
                   {combinedData.inventory.byCategory.map((item) => (
                     <StatusPill key={`inventory-category-${item.status}`} label={item.status} value={item.count} tone="emerald" />
                   ))}
@@ -327,7 +327,7 @@ function CombinedDataModal({ isOpen, onClose, summary, combinedData, isProfessio
 
             {activeTab === "bookings" ? (
               <div className="mt-4 space-y-4">
-                <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-5">
                   {combinedData.bookings.byStatus.map((item) => (
                     <StatusPill key={`booking-${item.status}`} label={item.status} value={item.count} tone="amber" />
                   ))}
@@ -872,7 +872,7 @@ export default function WorkspaceManagementPage() {
                                 ] : []),
                                 { icon: CalendarDays, label: "Meeting bookings", value: workspace.metrics.totalMeetingBookings || 0, note: "Unit bookings", tone: "blue" },
                               ]} /></div>
-                              <div className="flex items-center gap-1 rounded-2xl bg-slate-100/70 p-1 flex-wrap">
+                              <div className="tab-strip flex items-center gap-1 rounded-2xl bg-slate-100/70 p-1 flex-wrap">
                                 <TabButton
                                   label="Employees"
                                   isActive={getActiveTab(workspace.id) === "employees"}
@@ -942,7 +942,7 @@ export default function WorkspaceManagementPage() {
                               ) : null}
 
                               {getActiveTab(workspace.id) === "roles" ? (
-                                <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-2 xl:grid-cols-4">
                                   {(workspace.details?.roles || []).map((roleItem) => (
                                     <StatusPill
                                       key={`${workspace.id}-${roleItem.role}`}

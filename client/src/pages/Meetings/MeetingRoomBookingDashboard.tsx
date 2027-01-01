@@ -119,7 +119,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
 }: {
   title: string;
@@ -133,7 +133,7 @@ function SectionCard({
       data-tour={tourId}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{title}</h2>
         <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p>
       </div>
@@ -667,9 +667,9 @@ export default function MeetingRoomBookingDashboard() {
             tourId="meetings-dashboard-recent"
             title="Recent bookings"
             subtitle="Latest meeting-room bookings across the available booking modules."
-            bodyClassName="max-h-[390px] overflow-y-auto p-0"
+            bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none"
           >
-            <table className="w-full table-fixed border-collapse text-left">
+            <table className="phone-cards w-full table-fixed border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                 <tr>
                   <th className="w-[24%] px-5 py-3">Room</th>
@@ -684,11 +684,11 @@ export default function MeetingRoomBookingDashboard() {
                   const status = titleCase(bookingStatus(booking), "Booked");
                   return (
                     <tr key={booking._id || booking.id || booking.recordId || index} className="hover:bg-slate-50/70">
-                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">{booking.roomName || booking.resourceName || "Meeting room"}</td>
-                      <td className="truncate px-5 py-3 text-slate-600">{booking.bookedForName || booking.bookedByName || booking.clientCompany || "Not recorded"}</td>
-                      <td className="truncate px-5 py-3 text-slate-600">{bookingType(booking)}</td>
-                      <td className="truncate px-5 py-3 text-slate-600">{formatDate(bookingDate(booking))}{booking.startTime ? `, ${booking.startTime}` : ""}</td>
-                      <td className="px-5 py-3"><span className={statusPillClass(status)}>{status}</span></td>
+                      <td data-label="Room" className="truncate px-5 py-3 font-pmedium text-slate-900">{booking.roomName || booking.resourceName || "Meeting room"}</td>
+                      <td data-label="Booked for" className="truncate px-5 py-3 text-slate-600">{booking.bookedForName || booking.bookedByName || booking.clientCompany || "Not recorded"}</td>
+                      <td data-label="Type" className="truncate px-5 py-3 text-slate-600">{bookingType(booking)}</td>
+                      <td data-label="Schedule" className="truncate px-5 py-3 text-slate-600">{formatDate(bookingDate(booking))}{booking.startTime ? `, ${booking.startTime}` : ""}</td>
+                      <td data-label="Status" className="px-5 py-3"><span className={statusPillClass(status)}>{status}</span></td>
                     </tr>
                   );
                 }) : (

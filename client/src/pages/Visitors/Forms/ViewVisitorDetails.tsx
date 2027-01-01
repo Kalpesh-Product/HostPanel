@@ -410,9 +410,9 @@ const ViewVisitorDetails = ({
         </form>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-8 px-6 pb-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-8 px-6 pb-6">
             {/* {assetData?.assetImage && (
-              <div className="col-span-2 flex justify-center border-2 rounded-md border-gray-300 p-2">
+              <div className="flex justify-center border-2 sm:col-span-2 rounded-md border-gray-300 p-2">
                 <img
                   src={assetData.assetImage}
                   alt="Asset"

@@ -186,8 +186,8 @@ export default function VirtualOfficeDetailPage() {
   return (
     <>
       <PageShell>
-        <header data-tour="vod-header" className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-          <div className="flex items-center gap-3">
+        <header data-tour="vod-header" className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:px-5 sm:py-4">
+          <div className="flex items-center gap-3 max-md:flex-wrap">
             <button onClick={handleGoBack} type="button" className="p-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all shadow-sm">
               <ArrowLeft size={16} />
             </button>
@@ -197,14 +197,14 @@ export default function VirtualOfficeDetailPage() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base font-pmedium text-primary uppercase truncate">{companyName}</h2>
+                  <h2 className="text-base font-pmedium text-primary uppercase [overflow-wrap:anywhere] md:truncate">{companyName}</h2>
                   <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${st.className}`}>{st.label}</span>
                   <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-pmedium uppercase tracking-widest ${rt.className}`}>{rt.label}</span>
                 </div>
                 <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mt-0.5">{record.recordCode} · {record.serviceName || "Virtual Office"}</p>
               </div>
             </div>
-            <div data-tour="vod-header-actions" className="flex flex-wrap gap-2 shrink-0">
+            <div data-tour="vod-header-actions" className="flex flex-wrap gap-2 max-md:w-full max-md:[&>button]:flex-1 max-md:[&>button]:justify-center md:shrink-0">
               <button onClick={() => setShowEditModal(true)} type="button" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900">
                 <Pencil size={13} /> Edit
               </button>
@@ -225,7 +225,7 @@ export default function VirtualOfficeDetailPage() {
         <MetricCardGrid tourId="vod-stats" columns={4} cards={statCards} />
 
         <div className="flex flex-col gap-4">
-            <div data-tour="vod-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="vod-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 return (
@@ -240,7 +240,7 @@ export default function VirtualOfficeDetailPage() {
             {activeTab === "profile" && (
               <div data-tour="vod-profile-details" className="space-y-4">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm sm:p-5">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><FileText size={14} /> Company Profile</h3>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Info label="Brand Name" value={record.brandName} icon={Building2} />
@@ -256,7 +256,7 @@ export default function VirtualOfficeDetailPage() {
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm sm:p-5">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><Users size={14} /> Points of Contact</h3>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="rounded-2xl border border-slate-100 p-4">
@@ -272,7 +272,7 @@ export default function VirtualOfficeDetailPage() {
                 </div>
 
                 {record.notes ? (
-                  <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <div className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm sm:p-5">
                     <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4">Notes</h3>
                     <p className="text-xs font-pmedium text-slate-700">{record.notes}</p>
                   </div>
@@ -282,7 +282,7 @@ export default function VirtualOfficeDetailPage() {
 
             {activeTab === "plan" && (
               <div className="space-y-4">
-                <div data-tour="vod-plan-breakdown" className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
+                <div data-tour="vod-plan-breakdown" className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm md:rounded-[2rem] sm:p-5">
                   <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><LayoutGrid size={14} /> Desk &amp; Rental Breakdown</h3>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <Calc label="Open Desks" value={`${record.openDesks || 0} × ${fmt(record.openDeskMonthlyRate)}/month`} sub={`= ${fmt(record.monthlyRent)}`} />
@@ -305,7 +305,7 @@ export default function VirtualOfficeDetailPage() {
                   </div>
                 </div>
 
-                <div data-tour="vod-plan-revenue" className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
+                <div data-tour="vod-plan-revenue" className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm md:rounded-[2rem] sm:p-5">
                   <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2"><TrendingUp size={14} /> Revenue &amp; Contract Value</h3>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <Calc label="Total Contract Amount" value={fmt(record.totalContract)} icon={Landmark} />
@@ -331,7 +331,7 @@ export default function VirtualOfficeDetailPage() {
             )}
 
             {activeTab === "payments" && (
-              <div data-tour="vod-payments-table" className="bg-white rounded-[2rem] border border-slate-100 p-5 shadow-sm">
+              <div data-tour="vod-payments-table" className="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm md:rounded-[2rem] sm:p-5">
                 <div className="mb-4 flex items-center justify-between">
                   <h3 className="text-xs font-pmedium uppercase tracking-wider text-slate-900 flex items-center gap-2"><Receipt size={14} /> Rent Payments</h3>
                   <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Recorded from Rent Collections &amp; Payments</p>

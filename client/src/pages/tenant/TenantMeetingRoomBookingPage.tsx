@@ -575,14 +575,14 @@ export default function TenantMeetingRoomBookingPage() {
         <MetricCardGrid tourId="tenant-rooms-summary" columns={4} cards={metricCards} />
 
         <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white/80 shadow-sm backdrop-blur-md">
-          <div className="flex flex-col items-stretch gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:p-4 lg:flex-row lg:items-center lg:p-5">
+          <div className="filter-row flex flex-col items-stretch gap-2 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-3 sm:p-4 lg:flex-row lg:items-center lg:p-5">
             <ListSearchInput
               value={searchQuery}
               onChange={setSearchQuery}
               placeholder="Search rooms..."
               tourId="tenant-rooms-search"
             />
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0">
               <FilterSelect
                 data-tour="tenant-rooms-type-filter"
                 aria-label="Filter by room type"
@@ -642,17 +642,17 @@ export default function TenantMeetingRoomBookingPage() {
                     <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
                       {group.rooms.map((room) => (
                         <article key={room.recordId || room.name} className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col">
-                          <div className="p-4 border-b border-slate-100/60 bg-slate-50/60 flex items-start justify-between gap-3">
+                          <div className="p-3 border-b border-slate-100/60 bg-slate-50/60 flex items-start justify-between gap-3 sm:p-4">
                             <div className="flex items-start gap-3 min-w-0">
                               <div className="p-2 rounded-2xl bg-white border border-slate-100 shadow-sm shrink-0">{getRoomIcon(room)}</div>
                               <div className="min-w-0">
-                                <h3 className="text-[13px] font-pmedium text-slate-900 leading-tight truncate">{room.name}</h3>
+                                <h3 className="text-[13px] font-pmedium text-slate-900 leading-tight [overflow-wrap:anywhere] lg:truncate">{room.name}</h3>
                                 <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 mt-0.5">Floor {room.floor}{room.wing}</p>
                               </div>
                             </div>
                             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-pmedium uppercase tracking-wider ${room.type === 'Conference Room' ? 'bg-violet-50 text-violet-700' : 'bg-blue-50 text-blue-700'}`}>{room.type}</span>
                           </div>
-                          <div className="p-4 flex-1 flex flex-col gap-3">
+                          <div className="p-3 flex-1 flex flex-col gap-2.5 sm:gap-3 sm:p-4">
                             <div className="flex items-center gap-2 flex-wrap text-[10px] font-pmedium text-slate-500">
                               <span className="px-2 py-1 rounded-md bg-slate-50 border border-slate-100 flex items-center gap-1"><Users size={11} /> {room.capacity} people</span>
                               <span className="px-2 py-1 rounded-md bg-slate-50 border border-slate-100 flex items-center gap-1"><Clock size={11} /> {getRoomRateLabel(room)}</span>
@@ -664,7 +664,7 @@ export default function TenantMeetingRoomBookingPage() {
                               )}
                             </div>
                           </div>
-                          <div className="px-4 pb-4">
+                          <div className="px-3 pb-3 sm:px-4 sm:pb-4">
                             <button data-tour="tenant-rooms-book-action" onClick={() => handleOpenBooking(room)}
                               className="w-full px-4 py-2.5 rounded-xl bg-[#2563EB] text-white font-pmedium text-[10px] uppercase tracking-widest hover:bg-primary/95 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
                               <Plus size={12} strokeWidth={3} /> Book Room
@@ -684,7 +684,7 @@ export default function TenantMeetingRoomBookingPage() {
         {/* ── Booking modal ── */}
         {selectedRoom && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0F172A]/40 backdrop-blur-sm animate-in fade-in duration-200">
-            <form onSubmit={handleSubmitBooking} noValidate className="w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[90vh] animate-in zoom-in-95 duration-200 border border-white/70">
+            <form onSubmit={handleSubmitBooking} noValidate className="w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90dvh] animate-in zoom-in-95 duration-200 border border-white/70">
               {/* Header */}
               <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
@@ -701,9 +701,9 @@ export default function TenantMeetingRoomBookingPage() {
               </div>
 
               {/* Body */}
-              <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1 bg-white">
+              <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1 bg-white sm:space-y-5">
                 {/* Snapshot grid */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
                   <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
                     <p className="text-[9px] font-pmedium uppercase tracking-widest text-slate-400 mb-0.5">Capacity</p>
                     <p className="text-[13px] font-pmedium text-slate-900 flex items-center gap-1.5"><Users size={13} className="text-blue-600" /> {selectedRoom.capacity}</p>

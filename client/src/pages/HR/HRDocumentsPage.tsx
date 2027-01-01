@@ -403,7 +403,7 @@ export default function HRDocumentsPage({
           )}
 
           {!modulePage ? (
-            <div data-tour="hr-docs-tabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="hr-docs-tabs" className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {([
                 { key: "active" as const, label: "Active Employees" },
                 { key: "inactive" as const, label: "Inactive Employees" },
@@ -470,7 +470,7 @@ export default function HRDocumentsPage({
            ═══════════════════════════════════════════════════════ */}
       {viewingDocsFor && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0F172A]/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-[2.5rem] w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-[2.5rem] w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]" onClick={(e) => e.stopPropagation()}>
             {/* Header */}
             <div className="px-6 md:px-8 py-6 bg-slate-50 border-b border-slate-100 flex justify-between items-start shrink-0">
                 <div className="flex items-center gap-4">

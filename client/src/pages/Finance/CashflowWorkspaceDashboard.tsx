@@ -478,10 +478,10 @@ export default function CashflowWorkspaceDashboard() {
             dataTour="finance-cashflow-calendar"
             title="Next 45 days of due dates"
             subtitle="Open tenant rent in, and landlord rent, statutory filings and vendor bills out — soonest first."
-            bodyClassName="max-h-[430px] overflow-y-auto p-0"
+            bodyClassName="max-h-[430px] overflow-y-auto p-0 max-lg:max-h-none"
           >
             {upcoming.length ? (
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[15%] px-5 py-3">Due date</th>
@@ -500,7 +500,7 @@ export default function CashflowWorkspaceDashboard() {
                         event.overdue ? "bg-rose-50/40" : "bg-white"
                       }`}
                     >
-                      <td className="truncate px-5 py-3">
+                      <td data-label="Due date" className="truncate px-5 py-3">
                         <p className="font-pmedium text-slate-900">
                           {event.dateLabel || formatDashboardDate(event.date)}
                         </p>
@@ -510,7 +510,7 @@ export default function CashflowWorkspaceDashboard() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="Direction" className="px-3 py-3">
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] uppercase tracking-wider ${
                             event.direction === "in"
@@ -526,10 +526,10 @@ export default function CashflowWorkspaceDashboard() {
                           {event.direction === "in" ? "In" : "Out"}
                         </span>
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Category" className="truncate px-3 py-3">
                         {prettyLabel(event.category || "Due")}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Party" className="truncate px-3 py-3">
                         <p className="truncate font-pmedium text-slate-900">
                           {event.title || "—"}
                         </p>
@@ -539,10 +539,10 @@ export default function CashflowWorkspaceDashboard() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="truncate px-3 py-3 font-pmedium text-slate-900">
+                      <td data-label="Amount" className="truncate px-3 py-3 font-pmedium text-slate-900">
                         {money(numeric(event.amount))}
                       </td>
-                      <td className="truncate px-5 py-3 text-center">
+                      <td data-label="Status" className="truncate px-5 py-3 text-center">
                         <span
                           className={`rounded-full px-2 py-1 text-[9px] ${
                             event.overdue

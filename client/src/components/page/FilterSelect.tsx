@@ -15,7 +15,7 @@ export default function FilterSelect({ children, className, leadingIcon, ...prop
       ) : null}
       <select
         {...props}
-        className={`h-10 w-full min-w-0 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-inset focus:ring-[#2563EB]/20 ${leadingIcon ? "pl-8" : "pl-3"} ${className ?? ""}`}
+        className={`h-9 w-full lg:h-10 min-w-0 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pr-9 text-[11px] font-pmedium text-slate-600 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-inset focus:ring-[#2563EB]/20 ${leadingIcon ? "pl-8" : "pl-3"} ${className ?? ""}`}
       >
         {children}
       </select>

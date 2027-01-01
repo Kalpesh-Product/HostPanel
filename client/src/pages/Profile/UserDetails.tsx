@@ -941,7 +941,7 @@ export default function UserDetails() {
 
   if (isLoading && !employee) {
     return (
-      <div className="border-default border-borderGray rounded-xl bg-white p-4" aria-label="Loading profile">
+      <div className="border-default border-borderGray rounded-xl bg-white p-4 max-md:border-0 max-md:bg-transparent max-md:p-0" aria-label="Loading profile">
         <div className="mb-4 h-5 w-28 animate-pulse rounded bg-slate-200" />
         <div className="space-y-5">
           <div className="rounded-[2.5rem] border border-slate-100 bg-white p-6 sm:p-8 lg:p-10">
@@ -977,7 +977,7 @@ export default function UserDetails() {
 
   if (errorMessage && !employee) {
     return (
-      <div className="border-default border-borderGray rounded-xl bg-white p-4">
+      <div className="border-default border-borderGray rounded-xl bg-white p-4 max-md:border-0 max-md:bg-transparent max-md:p-0">
         <div className="rounded-[2rem] border border-rose-200 bg-rose-50 p-6 text-center">
           <BadgeAlert className="mx-auto h-10 w-10 text-rose-400" />
           <h3 className="mt-3 text-lg font-semibold text-rose-900">Unable to load profile</h3>
@@ -989,13 +989,13 @@ export default function UserDetails() {
 
   return (
     <>
-    <div className="border-default border-borderGray rounded-xl bg-white p-4">
+    <div className="border-default border-borderGray rounded-xl bg-white p-4 max-md:border-0 max-md:bg-transparent max-md:p-0">
       <div className="flex items-center justify-between pb-4">
         <span className="text-title font-pmedium text-primary uppercase">My Profile</span>
       </div>
       <div className="space-y-5">
-      <section data-tour="my-profile-header" className="overflow-hidden rounded-[2.5rem] border border-white/80 bg-white/90 shadow-[0_24px_80px_rgba(15,23,42,0.1)] backdrop-blur">
-        <div className="p-6 sm:p-8 lg:p-10">
+      <section data-tour="my-profile-header" className="overflow-hidden rounded-2xl md:rounded-[2.5rem] border border-white/80 bg-white/90 shadow-[0_24px_80px_rgba(15,23,42,0.1)] backdrop-blur">
+        <div className="p-4 sm:p-8 lg:p-10">
           <div className="flex flex-wrap items-start gap-4">
             <div className="relative shrink-0">
               <button
@@ -1005,7 +1005,7 @@ export default function UserDetails() {
                   else openAvatarPicker();
                 }}
                 data-tour="my-profile-avatar"
-                className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#2563EB] to-[#1d4ed8] text-2xl font-bold text-white shadow-[0_18px_40px_rgba(37,99,235,0.28)] transition hover:brightness-95"
+                className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl sm:h-20 sm:w-20 sm:rounded-[1.75rem] bg-gradient-to-br from-[#2563EB] to-[#1d4ed8] text-2xl font-bold text-white shadow-[0_18px_40px_rgba(37,99,235,0.28)] transition hover:brightness-95"
                 title={currentAvatarUrl ? "View profile photo" : "Upload profile photo"}
               >
                 {currentAvatarUrl ? (
@@ -1068,8 +1068,8 @@ export default function UserDetails() {
             </div>
             <div className="min-w-0 flex-1">
               {/* <p className="text-[10px] font-pmedium uppercase tracking-[0.32em] text-blue-600">My Profile</p> */}
-              <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{profileName}</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+              <h1 className="text-xl font-bold tracking-tight text-slate-900 [overflow-wrap:anywhere] sm:mt-2 sm:text-4xl">{profileName}</h1>
+              <p className="mt-1 max-w-2xl text-[12px] leading-5 text-slate-500 sm:mt-2 sm:text-sm sm:leading-6">
                 Complete employee profile including personal and employment details.
               </p>
 
@@ -1179,7 +1179,7 @@ export default function UserDetails() {
   </div>
 
   {isEditModalOpen && createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 pt-[6vh] pb-8 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 pt-[6dvh] pb-8 backdrop-blur-sm">
       <div
         className="relative mx-4 w-full max-w-2xl overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
@@ -1203,7 +1203,7 @@ export default function UserDetails() {
           </button>
         </div>
 
-        <div className="max-h-[65vh] overflow-y-auto p-6">
+        <div className="max-h-[65dvh] overflow-y-auto p-6">
           <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
             <FormField label="Full Name">
               <input type="text" value={String(profileName)} disabled readOnly className={fieldDisabledClass} />

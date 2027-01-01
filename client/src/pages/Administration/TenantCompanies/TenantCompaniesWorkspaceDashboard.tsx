@@ -492,9 +492,9 @@ export default function TenantCompaniesWorkspaceDashboard() {
               dataTour="admin-tenant-companies-recent"
               title="Recent tenant companies"
               subtitle="Latest tenant companies and their current operational position."
-              bodyClassName="max-h-[420px] overflow-auto p-0"
+              bodyClassName="max-h-[420px] overflow-auto p-0 max-lg:max-h-none"
             >
-              <table className="w-full min-w-[860px] table-fixed border-collapse text-left">
+              <table className="phone-cards w-full lg:min-w-[860px] table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[28%] px-5 py-3 font-pmedium">Company</th>
@@ -519,7 +519,7 @@ export default function TenantCompaniesWorkspaceDashboard() {
                         }
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td className="px-5 py-3">
+                        <td data-label="Company" className="px-5 py-3">
                           <p className="truncate font-pmedium text-slate-900">
                             {tenantName(tenant)}
                           </p>
@@ -529,18 +529,18 @@ export default function TenantCompaniesWorkspaceDashboard() {
                               "No email recorded"}
                           </p>
                         </td>
-                        <td className="px-3 py-3">{tenantSector(tenant)}</td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Sector" className="px-3 py-3">{tenantSector(tenant)}</td>
+                        <td data-label="Employees" className="px-3 py-3 text-center">
                           {tenantEmployees(tenant)}
                         </td>
-                        <td className="px-3 py-3">
+                        <td data-label="Contract End" className="px-3 py-3">
                           {formatDate(
                             tenant.contractEndAt ||
                               tenant.contractEnd ||
                               tenant.agreementDetails?.endDate,
                           )}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Status" className="px-3 py-3 text-center">
                           <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-pmedium uppercase text-slate-600">
                             {normalizeDashboardLabel(tenantStatus(tenant)) ||
                               "Unknown"}

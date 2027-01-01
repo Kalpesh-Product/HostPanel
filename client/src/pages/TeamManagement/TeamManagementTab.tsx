@@ -411,7 +411,7 @@ const TeamManagementTab = () => {
       {shiftMember && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
               <div>
                 <p className="text-[10px] font-pmedium uppercase tracking-[0.2em] text-amber-600">Change Shift</p>
                 <h3 className="mt-1 text-sm font-pmedium text-slate-900">{shiftMember.name}</h3>

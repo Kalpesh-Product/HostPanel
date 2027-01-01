@@ -88,7 +88,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
 }: {
   title: string;
@@ -102,7 +102,7 @@ function SectionCard({
       data-tour={tourId}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -397,9 +397,9 @@ export default function CalendarWorkspaceDashboard() {
               tourId="calendar-dashboard-agenda"
               title="Upcoming agenda"
               subtitle="Next calendar commitments in chronological order."
-              bodyClassName="max-h-[420px] overflow-auto p-0"
+              bodyClassName="max-h-[420px] overflow-auto p-0 max-lg:max-h-none"
             >
-              <table className="w-full min-w-[760px] table-fixed border-collapse text-left">
+              <table className="phone-cards w-full lg:min-w-[760px] table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[32%] px-5 py-3 font-pmedium">Schedule Item</th>
@@ -413,7 +413,7 @@ export default function CalendarWorkspaceDashboard() {
                   {upcomingEvents.length ? (
                     upcomingEvents.map((event, index) => (
                       <tr key={event.id || `calendar-${index}`} className="bg-white text-[11px] text-slate-600">
-                        <td className="px-5 py-3">
+                        <td data-label="Schedule Item" className="px-5 py-3">
                           <p className="truncate font-pmedium text-slate-900" title={event.title || "Calendar item"}>
                             {event.title || "Calendar item"}
                           </p>
@@ -421,10 +421,10 @@ export default function CalendarWorkspaceDashboard() {
                             {event.location || event.details?.roomName || event.details?.department || "No location recorded"}
                           </p>
                         </td>
-                        <td className="px-3 py-3">{readable(event.type)}</td>
-                        <td className="px-3 py-3">{formatDate(event.date)}</td>
-                        <td className="px-3 py-3">{formatTime(event.startTime || event.time)}</td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Type" className="px-3 py-3">{readable(event.type)}</td>
+                        <td data-label="Date" className="px-3 py-3">{formatDate(event.date)}</td>
+                        <td data-label="Time" className="px-3 py-3">{formatTime(event.startTime || event.time)}</td>
+                        <td data-label="Status" className="px-3 py-3 text-center">
                           <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-pmedium uppercase text-slate-600">
                             {readable(event.status, "Scheduled")}
                           </span>

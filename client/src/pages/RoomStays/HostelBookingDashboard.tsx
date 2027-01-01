@@ -78,7 +78,7 @@ function SectionCard({
   subtitle,
   dataTour,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
 }: {
   title: string;
   subtitle: string;
@@ -91,7 +91,7 @@ function SectionCard({
       data-tour={dataTour}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -484,9 +484,9 @@ export function RoomStayBookingDashboard({
               dataTour={stayTour(roomType, "dashboard-recent")}
               title={`Recent ${title.toLowerCase()} records`}
               subtitle="Latest reservations, active stays, completed stays, and cancellations."
-              bodyClassName="max-h-[390px] overflow-y-auto p-0"
+              bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none"
             >
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[14%] px-5 py-3">Booking</th>
@@ -501,23 +501,23 @@ export function RoomStayBookingDashboard({
                   {recentBookings.length ? (
                     recentBookings.map((booking) => (
                       <tr key={booking._id} className="hover:bg-slate-50/70">
-                        <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                        <td data-label="Booking" className="truncate px-5 py-3 font-pmedium text-slate-900">
                           #{booking.bookingNumber}
                         </td>
-                        <td className="truncate px-5 py-3 text-slate-600">
+                        <td data-label="Guest" className="truncate px-5 py-3 text-slate-600">
                           {booking.guestName}
                         </td>
-                        <td className="truncate px-5 py-3 text-slate-600">
+                        <td data-label="Stay" className="truncate px-5 py-3 text-slate-600">
                           {dateLabel(booking.checkIn)} –{" "}
                           {dateLabel(booking.checkOut)}
                         </td>
-                        <td className="px-5 py-3 text-slate-600">
+                        <td data-label="Nights" className="px-5 py-3 text-slate-600">
                           {booking.nights}
                         </td>
-                        <td className="px-5 py-3 font-pmedium text-slate-900">
+                        <td data-label="Total" className="px-5 py-3 font-pmedium text-slate-900">
                           {formatCurrency(booking.total)}
                         </td>
-                        <td className="px-5 py-3">
+                        <td data-label="Status" className="px-5 py-3">
                           <span
                             className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wide ${statusClass(booking.status)}`}
                           >

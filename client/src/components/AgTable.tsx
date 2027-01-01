@@ -205,7 +205,7 @@ const AgTableComponent = ({
     <div className="border-b-[1px] border-borderGray">
       <div className=" flex gap-4 items-center">
         <div
-          className={`flex items-center ${
+          className={`flex flex-wrap items-center gap-x-4 ${
             tableTitle
               ? "justify-between w-full items-center"
               : "justify-end w-full"
@@ -244,7 +244,7 @@ const AgTableComponent = ({
 
       <hr className="my-2" />
 
-      <div className={`flex ${search ? "justify-between" : "justify-end"} items-center py-2`}>
+      <div className={`flex ${search ? "justify-between" : "justify-end"} items-center gap-3 py-2`}>
         {search ? (
           <TextField
             label="Search"
@@ -274,7 +274,7 @@ const AgTableComponent = ({
         </div>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {Object.keys(appliedFilters).map((field) =>
           appliedFilters[field] ? (
             <Chip
@@ -329,10 +329,10 @@ const AgTableComponent = ({
         </div>
       </MuiAside>
 
-      <div className="w-full overflow-x-auto sm:overflow-x-visible">
+      <div className="w-full overflow-x-auto lg:overflow-x-visible">
         <div
           ref={tableRef}
-          className="ag-theme-quartz border-none font-pregular min-w-[900px] sm:min-w-full"
+          className="ag-theme-quartz border-none font-pregular min-w-[900px] lg:min-w-full"
           style={{ height: tableHeight }}
         >
           <AgGridReact

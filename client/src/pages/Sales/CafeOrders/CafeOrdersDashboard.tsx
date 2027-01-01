@@ -75,7 +75,7 @@ const statusClass = (status?: string) => {
 function SectionCard({
   title,
   subtitle,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   dataTour,
   children,
 }: {
@@ -87,7 +87,7 @@ function SectionCard({
 }) {
   return (
     <section data-tour={dataTour} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{title}</h2>
         <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p>
       </div>
@@ -316,11 +316,11 @@ export default function CafeOrdersDashboard() {
             </SectionCard>
           </div>
 
-          <SectionCard dataTour="cafe-orders-dashboard-recent" title="Recent orders" subtitle="Latest live, settled, and cancelled café orders." bodyClassName="max-h-[390px] overflow-y-auto p-0">
-            <table className="w-full table-fixed border-collapse text-left">
+          <SectionCard dataTour="cafe-orders-dashboard-recent" title="Recent orders" subtitle="Latest live, settled, and cancelled café orders." bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none">
+            <table className="phone-cards w-full table-fixed border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500"><tr><th className="w-[16%] px-5 py-3">Order</th><th className="w-[21%] px-5 py-3">Table / customer</th><th className="w-[18%] px-5 py-3">Waiter</th><th className="w-[17%] px-5 py-3">Created</th><th className="w-[14%] px-5 py-3">Total</th><th className="w-[14%] px-5 py-3">Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100 text-[11px]">
-                {recentOrders.length ? recentOrders.map((order) => <tr key={order._id} className="hover:bg-slate-50/70"><td className="truncate px-5 py-3 font-pmedium text-slate-900">#{order.orderNumber}</td><td className="truncate px-5 py-3 text-slate-600">{order.tableLabel || order.customerName || "Table order"}</td><td className="truncate px-5 py-3 text-slate-600">{order.waiterName || "Not recorded"}</td><td className="truncate px-5 py-3 text-slate-600">{dateLabel(order.createdAt)}</td><td className="truncate px-5 py-3 font-pmedium text-slate-900">{formatCurrency(order.total)}</td><td className="px-5 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wide ${statusClass(order.status)}`}>{order.status}</span></td></tr>) : <tr><td colSpan={6} className="px-5 py-12 text-center text-[11px] text-slate-500">No café orders recorded yet.</td></tr>}
+                {recentOrders.length ? recentOrders.map((order) => <tr key={order._id} className="hover:bg-slate-50/70"><td data-label="Order" className="truncate px-5 py-3 font-pmedium text-slate-900">#{order.orderNumber}</td><td data-label="Table / customer" className="truncate px-5 py-3 text-slate-600">{order.tableLabel || order.customerName || "Table order"}</td><td data-label="Waiter" className="truncate px-5 py-3 text-slate-600">{order.waiterName || "Not recorded"}</td><td data-label="Created" className="truncate px-5 py-3 text-slate-600">{dateLabel(order.createdAt)}</td><td data-label="Total" className="truncate px-5 py-3 font-pmedium text-slate-900">{formatCurrency(order.total)}</td><td data-label="Status" className="px-5 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wide ${statusClass(order.status)}`}>{order.status}</span></td></tr>) : <tr><td colSpan={6} className="px-5 py-12 text-center text-[11px] text-slate-500">No café orders recorded yet.</td></tr>}
               </tbody>
             </table>
           </SectionCard>

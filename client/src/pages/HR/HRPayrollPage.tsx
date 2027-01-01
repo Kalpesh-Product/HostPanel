@@ -341,7 +341,7 @@ function HistoryCycleModal({ cycle, workspaceCurrency, onClose, onViewEmployee }
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-white rounded-[2rem] w-full max-w-6xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            className="bg-white rounded-[2rem] w-full max-w-6xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3 shrink-0">
@@ -367,7 +367,7 @@ function HistoryCycleModal({ cycle, workspaceCurrency, onClose, onViewEmployee }
             </div>
 
             <div className="overflow-x-auto flex-1 bg-white">
-              <table className="w-full min-w-[1120px] text-left font-pmedium">
+              <table className="phone-cards w-full lg:min-w-[1120px] text-left font-pmedium">
                 <thead className="border-b border-slate-100/60 bg-slate-50/50 text-[10px] font-pmedium uppercase tracking-widest text-slate-500">
                   <tr>
                     <th className="px-5 py-4">Emp ID</th>
@@ -384,16 +384,16 @@ function HistoryCycleModal({ cycle, workspaceCurrency, onClose, onViewEmployee }
                   {employees.length > 0 ? (
                     employees.map((emp) => (
                       <tr key={emp.id} className="group transition-colors hover:bg-slate-50/50">
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{emp.id || "--"}</td>
-                        <td className="px-5 py-4">
+                        <td data-label="Emp ID" className="px-5 py-4 text-[11px] font-pmedium text-slate-700">{emp.id || "--"}</td>
+                        <td data-label="Employee" className="px-5 py-4">
                           <div className="flex items-center gap-2 font-pmedium text-slate-900">
                             <UserCheck size={14} className="text-slate-400" />
                             {emp.name}
                           </div>
                         </td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium capitalize text-slate-600">{emp.role}</td>
-                        <td className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{emp.department}</td>
-                        <td className="px-5 py-4">
+                        <td data-label="Role" className="px-5 py-4 text-[11px] font-pmedium capitalize text-slate-600">{emp.role}</td>
+                        <td data-label="Department" className="px-5 py-4 text-[11px] font-pmedium text-slate-600">{emp.department}</td>
+                        <td data-label="Attendance Base" className="px-5 py-4">
                           <div className="flex flex-col items-center justify-center text-xs">
                             <span className="font-pmedium text-slate-900">{emp.attendance?.workingDays} <span className="text-[10px] text-slate-400 font-pmedium uppercase">Working Days</span></span>
                             <span className="text-[10px] font-pmedium text-green-600 mt-0.5">{emp.attendance?.present} Present Days</span>
@@ -401,14 +401,14 @@ function HistoryCycleModal({ cycle, workspaceCurrency, onClose, onViewEmployee }
                             <span className="text-[10px] font-pmedium text-red-500 mt-0.5">{emp.attendance?.absentDays ?? emp.attendance?.unpaidLeaves} Absent Days</span>
                           </div>
                         </td>
-                        <td className="px-5 py-4 text-right">
+                        <td data-label="Net Salary" className="px-5 py-4 text-right">
                           <div className="font-pmedium text-slate-900 text-base">
                             {formatCurrency(emp.financials?.netSalary, emp.financials?.currency || emp.salaryPackage?.currency || workspaceCurrency)}
                           </div>
                           {(emp.financials?.hrBonus ?? 0) > 0 && <div className="text-[9px] font-pmedium text-green-600 uppercase tracking-wider mt-0.5">+ Bonus Added</div>}
                           {(emp.financials?.hrDeductions ?? 0) > 0 && <div className="text-[9px] font-pmedium text-red-500 uppercase tracking-wider mt-0.5">- Extra Deduction</div>}
                         </td>
-                        <td className="px-5 py-4 text-center">
+                        <td data-label="Status" className="px-5 py-4 text-center">
                           {(() => {
                             const paymentStatus = String(emp.financials?.paymentStatus || emp.payment?.status || "Pending");
                             const normalized = paymentStatus.toLowerCase();
@@ -424,7 +424,7 @@ function HistoryCycleModal({ cycle, workspaceCurrency, onClose, onViewEmployee }
                             );
                           })()}
                         </td>
-                        <td className="px-5 py-4 text-center">
+                        <td data-label="Action" className="px-5 py-4 text-center">
                           <button
                             onClick={() => onViewEmployee(emp)}
                             title="View breakdown"
@@ -595,7 +595,7 @@ function PayrollTemplateModal({
             initial={{ scale: 0.97, opacity: 0, y: 12 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.97, opacity: 0, y: 12 }}
-            className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl"
+            className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
             role="dialog" aria-modal="true" aria-labelledby="payroll-template-title"
           >
@@ -706,7 +706,7 @@ function EmployeeDetailModal({
           initial={{ scale: 0.95, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.95, opacity: 0 }}
-          className="bg-white rounded-[2rem] w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+          className="bg-white rounded-[2rem] w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3 shrink-0">
@@ -1798,10 +1798,10 @@ export default function HRPayrollPage({
 
           {/* ── Main Tabs (pill-style, before stat cards) ── */}
           {!modulePage && (
-            <div data-tour="hr-payroll-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="hr-payroll-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               <button
                 onClick={() => { setActiveTab("master"); setSearchQuery(""); }}
-                className={`flex-1 px-8 py-2.5 rounded-xl text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                className={`flex-1 px-4 py-2.5 rounded-xl lg:px-8 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
                   activeTab === "master"
                   ? "bg-[#2563EB] text-white shadow-sm"
                       : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
@@ -1811,7 +1811,7 @@ export default function HRPayrollPage({
               </button>
               <button
                 onClick={() => { setActiveTab("history"); setSearchQuery(""); }}
-                className={`flex-1 px-8 py-2.5 rounded-xl text-[10px] font-pmedium uppercase tracking-widest transition-all ${
+                className={`flex-1 px-4 py-2.5 rounded-xl lg:px-8 text-[10px] font-pmedium uppercase tracking-widest transition-all ${
                   activeTab === "history" ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                 }`}
               >

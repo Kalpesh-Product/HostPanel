@@ -20,22 +20,22 @@ export function SectionShell({
 }) {
   return (
     <section
-      className="rounded-[2rem] border border-white/80 bg-white/90 p-5 shadow-[0_18px_55px_rgba(15,23,42,0.08)] backdrop-blur sm:p-6"
+      className="rounded-2xl border border-white/80 bg-white/90 p-4 md:rounded-[2rem] shadow-[0_18px_55px_rgba(15,23,42,0.08)] backdrop-blur sm:p-6"
       {...(dataTour ? { "data-tour": dataTour } : {})}
     >
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+          <div className="flex h-9 w-9 shrink-0 items-center sm:h-10 sm:w-10 justify-center rounded-2xl bg-blue-50 text-blue-600">
             <Icon size={20} />
           </div>
           <div>
             <p className="text-[10px] font-pmedium uppercase tracking-[0.32em] text-blue-600">{eyebrow}</p>
-            <h2 className="text-lg font-pmedium text-slate-900">{title}</h2>
+            <h2 className="text-[15px] font-pmedium text-slate-900 sm:text-lg">{title}</h2>
           </div>
         </div>
         {action}
       </div>
-      <div className="pt-5">{children}</div>
+      <div className="pt-4 sm:pt-5">{children}</div>
     </section>
   );
 }
@@ -50,8 +50,8 @@ export function DetailCard({
   icon: ComponentType<{ size?: number; className?: string }>;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3.5">
-      <div className="flex items-center gap-2 mb-1.5">
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 sm:px-4 sm:py-3.5">
+      <div className="flex items-center gap-2 mb-1 sm:mb-1.5">
         <Icon size={13} className="text-blue-600 shrink-0" />
         <p className="text-[10px] font-pmedium uppercase tracking-[0.24em] text-slate-500">{label}</p>
       </div>

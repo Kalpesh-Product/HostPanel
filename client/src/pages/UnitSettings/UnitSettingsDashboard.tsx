@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../components/page/HeroBanner";
 import {
   AlertTriangle,
   Building2,
@@ -113,7 +114,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   dataTour,
 }: {
   title: string;
@@ -124,7 +125,7 @@ function SectionCard({
 }) {
   return (
     <section data-tour={dataTour} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -308,69 +309,30 @@ export default function UnitSettingsDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div data-tour="unit-settings-dashboard-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={unitSettingsBanner}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, transparent 32%, black 62%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3B82F6]/25 to-[#60A5FA]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 pr-36 sm:w-[76%] sm:pr-6">
-              <h1 className="flex flex-wrap items-center gap-x-2 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Unit Settings</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-md text-[11px] font-pmedium leading-5 text-slate-500">
-                Linked units, operating preferences, financial year, tax,
-                and payment readiness in one view.
-              </p>
-              <p className="max-w-md text-[10px] font-pmedium leading-5 text-slate-400">
-                Hours, timezone, and billing tiles follow the unit you pick here.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Units", "Hours", "Financial Year", "Billing"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div
-              data-tour="unit-settings-dashboard-unit-scope"
-              className="absolute right-3 top-3 z-10 sm:right-4 sm:top-4"
-            >
-              <UnitScopeSelector
-                value={unitScope}
-                onChange={setUnitScope}
-                variant="banner"
-                allowAllUnits={false}
-              />
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId="unit-settings-dashboard-banner"
+            image={unitSettingsBanner}
+            titlePrimary="Unit Settings"
+            titleAccent="Dashboard"
+            description="Linked units, operating preferences, financial year, tax, and payment readiness in one view."
+            meta={<p className="max-w-md text-[10px] font-pmedium leading-5 text-slate-400">Hours, timezone, and billing tiles follow the unit you pick here.</p>}
+            tags={["Units", "Hours", "Financial Year", "Billing"]}
+            rightSlot={
+              <>
+                <div
+                  data-tour="unit-settings-dashboard-unit-scope"
+                >
+                  <UnitScopeSelector
+                    value={unitScope}
+                    onChange={setUnitScope}
+                    variant="banner"
+                    allowAllUnits={false}
+                  />
+                </div>
+              </>
+            }
+          />
         </div>
 
         {loadError && !isLoading ? (
@@ -558,9 +520,9 @@ export default function UnitSettingsDashboard() {
               title="Recent linked units"
               dataTour="unit-settings-dashboard-units"
               subtitle="Latest unit records available to this founder account."
-              bodyClassName="max-h-[390px] overflow-y-auto p-0"
+              bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none"
             >
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[28%] px-5 py-3">Unit</th>
@@ -579,12 +541,12 @@ export default function UnitSettingsDashboard() {
                           key={workspace.id || workspace._id || index}
                           className="hover:bg-slate-50/70"
                         >
-                          <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                          <td data-label="Unit" className="truncate px-5 py-3 font-pmedium text-slate-900">
                             {workspace.workspaceName ||
                               workspace.businessName ||
                               "Unnamed unit"}
                           </td>
-                          <td className="truncate px-5 py-3 text-slate-600">
+                          <td data-label="Location" className="truncate px-5 py-3 text-slate-600">
                             <span className="inline-flex max-w-full items-center gap-1">
                               <MapPin size={11} className="shrink-0" />
                               <span className="truncate">
@@ -594,13 +556,13 @@ export default function UnitSettingsDashboard() {
                               </span>
                             </span>
                           </td>
-                          <td className="truncate px-5 py-3 text-slate-600">
+                          <td data-label="Employees" className="truncate px-5 py-3 text-slate-600">
                             {Number(workspace.metrics?.totalEmployees || 0)}
                           </td>
-                          <td className="truncate px-5 py-3 text-slate-600">
+                          <td data-label="Created" className="truncate px-5 py-3 text-slate-600">
                             {dateLabel(workspace.createdAt)}
                           </td>
-                          <td className="px-5 py-3">
+                          <td data-label="Status" className="px-5 py-3">
                             <span
                               className={`inline-flex rounded-full px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-wide ${
                                 status === "Active"

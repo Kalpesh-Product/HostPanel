@@ -492,10 +492,10 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
                 dataTour="maintenance-amc-dashboard-upcoming"
                 title="Servicing in the next 30 days"
                 subtitle="Upcoming and recently passed service dates that need attention."
-                bodyClassName="max-h-[360px] overflow-y-auto p-0"
+                bodyClassName="max-h-[360px] overflow-y-auto p-0 max-lg:max-h-none"
               >
                 {upcomingSchedules.length ? (
-                  <table className="w-full table-fixed border-collapse text-left">
+                  <table className="phone-cards w-full table-fixed border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                       <tr>
                         <th className="w-[32%] px-5 py-3">Asset</th>
@@ -514,7 +514,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
                           }
                           className="bg-white text-[11px] text-slate-600"
                         >
-                          <td className="px-5 py-3">
+                          <td data-label="Asset" className="px-5 py-3">
                             <p className="truncate font-pmedium text-slate-900">
                               {assetOf(schedule)}
                             </p>
@@ -522,16 +522,16 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
                               {schedule.scheduleCode || "AMC schedule"}
                             </p>
                           </td>
-                          <td className="truncate px-3 py-3">
+                          <td data-label="Service date" className="truncate px-3 py-3">
                             {formatDate(
                               schedule.nextServiceDate ||
                                 schedule.nextDueDate,
                             )}
                           </td>
-                          <td className="truncate px-3 py-3">
+                          <td data-label="Technician" className="truncate px-3 py-3">
                             {titleCase(schedule.technician, "Unassigned")}
                           </td>
-                          <td className="px-3 py-3 text-center">
+                          <td data-label="Status" className="px-3 py-3 text-center">
                             <span
                               className={`rounded-full px-2 py-1 text-[9px] ${statusClass(statusOf(schedule))}`}
                             >
@@ -553,10 +553,10 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
                 dataTour="maintenance-amc-dashboard-overdue"
                 title="Overdue servicing"
                 subtitle="AMCs whose service date has already passed."
-                bodyClassName="max-h-[360px] overflow-y-auto p-0"
+                bodyClassName="max-h-[360px] overflow-y-auto p-0 max-lg:max-h-none"
               >
                 {overdueSchedules.length ? (
-                  <table className="w-full table-fixed border-collapse text-left">
+                  <table className="phone-cards w-full table-fixed border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                       <tr>
                         <th className="w-[34%] px-5 py-3">Asset</th>
@@ -575,7 +575,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
                           }
                           className="bg-white text-[11px] text-slate-600"
                         >
-                          <td className="px-5 py-3">
+                          <td data-label="Asset" className="px-5 py-3">
                             <p className="truncate font-pmedium text-slate-900">
                               {assetOf(schedule)}
                             </p>
@@ -583,16 +583,16 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
                               {schedule.scheduleCode || "AMC schedule"}
                             </p>
                           </td>
-                          <td className="truncate px-3 py-3">
+                          <td data-label="Due date" className="truncate px-3 py-3">
                             {formatDate(
                               schedule.nextServiceDate ||
                                 schedule.nextDueDate,
                             )}
                           </td>
-                          <td className="truncate px-3 py-3">
+                          <td data-label="Technician" className="truncate px-3 py-3">
                             {titleCase(schedule.technician, "Unassigned")}
                           </td>
-                          <td className="px-3 py-3 text-center">
+                          <td data-label="Frequency" className="px-3 py-3 text-center">
                             <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] text-slate-600">
                               {titleCase(schedule.frequency, "Other")}
                             </span>
@@ -613,10 +613,10 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
               dataTour="maintenance-amc-dashboard-recent"
               title="Recent AMC schedules"
               subtitle="Latest preventive servicing contracts added to the workspace."
-              bodyClassName="max-h-[430px] overflow-y-auto p-0"
+              bodyClassName="max-h-[430px] overflow-y-auto p-0 max-lg:max-h-none"
             >
               {recentSchedules.length ? (
-                <table className="w-full table-fixed border-collapse text-left">
+                <table className="phone-cards w-full table-fixed border-collapse text-left">
                   <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                     <tr>
                       <th className="w-[19%] px-5 py-3">Schedule</th>
@@ -632,7 +632,7 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
                         key={schedule._id || schedule.scheduleCode || index}
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td className="px-5 py-3">
+                        <td data-label="Schedule" className="px-5 py-3">
                           <p className="truncate font-pmedium text-slate-900">
                             {schedule.scheduleCode || `AMC-${index + 1}`}
                           </p>
@@ -643,18 +643,18 @@ export default function AMCMaintenanceSchedulerWorkspaceDashboard() {
                             )}
                           </p>
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Asset" className="truncate px-3 py-3">
                           {assetOf(schedule)}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Frequency" className="truncate px-3 py-3">
                           {titleCase(schedule.frequency, "Other")}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Next service" className="truncate px-3 py-3">
                           {formatDate(
                             schedule.nextServiceDate || schedule.nextDueDate,
                           )}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Status" className="px-3 py-3 text-center">
                           <span
                             className={`rounded-full px-2 py-1 text-[9px] ${statusClass(statusOf(schedule))}`}
                           >

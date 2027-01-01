@@ -520,10 +520,10 @@ export default function AccountingWorkspaceDashboard() {
             dataTour="finance-accounting-recent"
             title="Recent ledger activity"
             subtitle="Latest posted income and expense entries across finance sources."
-            bodyClassName="max-h-[430px] overflow-y-auto p-0"
+            bodyClassName="max-h-[430px] overflow-y-auto p-0 max-lg:max-h-none"
           >
             {recentLedger.length ? (
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[28%] px-5 py-3">Source</th>
@@ -539,17 +539,17 @@ export default function AccountingWorkspaceDashboard() {
                       key={entry.id || entry._id || index}
                       className="bg-white text-[11px] text-slate-600"
                     >
-                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                      <td data-label="Source" className="truncate px-5 py-3 font-pmedium text-slate-900">
                         {entry.ledgerSource}
                       </td>
-                      <td className="px-3 py-3">
+                      <td data-label="Type" className="px-3 py-3">
                         <span
                           className={`rounded-full px-2 py-1 text-[9px] ${entry.ledgerType === "Income" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}
                         >
                           {entry.ledgerType}
                         </span>
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Account" className="truncate px-3 py-3">
                         {entry.department ||
                           entry.entityName ||
                           entry.companyName ||
@@ -557,10 +557,10 @@ export default function AccountingWorkspaceDashboard() {
                           entry.name ||
                           "Workspace"}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Amount" className="truncate px-3 py-3">
                         {money(entry.ledgerAmount)}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Date" className="truncate px-3 py-3">
                         {formatDashboardDate(entry.ledgerDate)}
                       </td>
                     </tr>

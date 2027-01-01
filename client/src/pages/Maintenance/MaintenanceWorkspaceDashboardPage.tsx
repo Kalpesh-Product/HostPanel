@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../components/page/HeroBanner";
 import {
   Activity,
   AlertTriangle,
@@ -137,7 +138,7 @@ function Panel({
   title,
   subtitle,
   action,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
 }: {
   dataTour?: string;
@@ -149,7 +150,7 @@ function Panel({
 }) {
   return (
     <section data-tour={dataTour} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
             {title}
@@ -175,7 +176,7 @@ function Summary({
 }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
           {icon}
         </span>
@@ -212,8 +213,8 @@ function Table({
 }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
-    <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden">
-      <table className="w-full table-fixed border-collapse text-left [&_td]:overflow-hidden [&_td]:text-ellipsis [&_td]:whitespace-nowrap [&_th]:overflow-hidden [&_th]:text-ellipsis [&_th]:whitespace-nowrap">
+    <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+      <table className="phone-cards w-full table-fixed border-collapse text-left [&_td]:overflow-hidden [&_td]:text-ellipsis [&_td]:whitespace-nowrap [&_th]:overflow-hidden [&_th]:text-ellipsis [&_th]:whitespace-nowrap">
         <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-[0.06em] text-slate-500">
           <tr>
             {columns.map((column) => (
@@ -230,7 +231,7 @@ function Table({
               className="text-[11px] text-slate-600 hover:bg-blue-50/30"
             >
               {columns.map((column) => (
-                <td key={column.label} className="px-5 py-3">
+                <td data-label={column.label} key={column.label} className="px-5 py-3">
                   {column.render(row)}
                 </td>
               ))}
@@ -585,71 +586,22 @@ export default function MaintenanceWorkspaceDashboardPage() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div data-tour="maintenance-dept-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={maintenanceBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            {isFounder ? (
-              <div
-                data-tour="maintenance-unit-scope"
-                className="absolute right-4 top-4 z-10"
-              >
-                <UnitScopeSelector
-                  value={unitScope}
-                  onChange={setUnitScope}
-                  variant="banner"
-                />
-              </div>
-            ) : null}
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
-              <h1 className="text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Maintenance</span>{" "}
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-md text-[11px] font-pmedium leading-5 text-slate-500">
-                Live repair activity, AMC schedule health, asset uptime, and
-                maintenance spending.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Repairs", "AMC schedules", "Uptime", "Budget"].map(
-                  (item) => (
-                    <span
-                      key={item}
-                      className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                    >
-                      {item}
-                    </span>
-                  ),
-                )}
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId="maintenance-dept-banner"
+            image={maintenanceBannerImage}
+            titlePrimary="Maintenance"
+            titleAccent="Dashboard"
+            description="Live repair activity, AMC schedule health, asset uptime, and maintenance spending."
+            tags={["Repairs", "AMC schedules", "Uptime", "Budget"]}
+            rightSlot={
+              isFounder ? (
+                <div data-tour="maintenance-unit-scope">
+                  <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
+                </div>
+              ) : undefined
+            }
+          />
         </div>
         {error ? (
           <div data-tour="maintenance-dept-load-error" className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">

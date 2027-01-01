@@ -433,7 +433,7 @@ export function ResignationRequestWorkflowTab() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.2 }}
-              className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85vh] sm:rounded-[24px]"
+              className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-slate-200/60 bg-white shadow-2xl sm:max-h-[85dvh] sm:rounded-[24px]"
             >
               <div className="flex w-full justify-center py-2 sm:hidden">
                 <div className="h-1 w-10 rounded-full bg-slate-200" />
@@ -549,7 +549,7 @@ export function ResignationRequestWorkflowTab() {
         >
           <form
             onSubmit={submitRequest}
-            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl"
+            className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-blue-50/30 p-6">
               <div>

@@ -135,9 +135,9 @@ export const RecentItem = ({
       <p className="text-content font-pmedium text-gray-800 truncate">
         {title}
       </p>
-      <p className="text-small text-gray-500 truncate">{sub}</p>
+      <p className="text-small text-gray-500 max-sm:[overflow-wrap:anywhere] sm:truncate">{sub}</p>
     </div>
-    <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+    <div className="flex items-center gap-2 flex-shrink-0 ml-2 max-sm:flex-col-reverse max-sm:items-end max-sm:gap-1">
       {time && <span className="text-small text-gray-400">{time}</span>}
       <span
         className={`px-2 py-0.5 rounded-md text-[9px] font-pmedium uppercase tracking-wider border ${badgeColor}`}

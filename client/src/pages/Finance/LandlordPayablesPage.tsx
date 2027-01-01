@@ -191,7 +191,7 @@ function Modal({
 }) {
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/80 backdrop-blur-sm">
-      <div className={`bg-white rounded-[1.75rem] w-full ${maxWidth} shadow-2xl overflow-hidden flex flex-col max-h-[90vh]`}>
+      <div className={`bg-white rounded-[1.75rem] w-full ${maxWidth} shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]`}>
         <div className="px-6 py-5 bg-slate-50 border-b border-slate-100 flex justify-between items-start shrink-0">
           <div className="min-w-0">
             {badge ? (
@@ -1660,7 +1660,7 @@ function LandlordPayablesPageContent({ workspaceId, unitSelector }: FinanceWorki
               Payments are appended and never deleted. A correction voids the entry and keeps the audit trail.
             </p>
             <div className="mt-2 overflow-hidden rounded-xl border border-slate-100">
-              <table className="w-full border-collapse text-left">
+              <table className="phone-cards w-full border-collapse text-left">
                 <thead className="bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="px-3 py-2">Paid on</th>
@@ -1673,21 +1673,21 @@ function LandlordPayablesPageContent({ workspaceId, unitSelector }: FinanceWorki
                 <tbody className="divide-y divide-slate-100 text-[11px] text-slate-600">
                   {(detail.payments || []).map((payment: any) => (
                     <tr key={payment.id} className={payment.voided ? "bg-rose-50/40 text-slate-400" : ""}>
-                      <td className="px-3 py-2">{payment.paidOnLabel || "—"}</td>
-                      <td className={`px-3 py-2 text-right font-pmedium ${payment.voided ? "line-through" : "text-slate-900"}`}>
+                      <td data-label="Paid on" className="px-3 py-2">{payment.paidOnLabel || "—"}</td>
+                      <td data-label="Amount" className={`px-3 py-2 text-right font-pmedium ${payment.voided ? "line-through" : "text-slate-900"}`}>
                         {money(payment.amount)}
                       </td>
-                      <td className="px-3 py-2">
+                      <td data-label="Method / Ref" className="px-3 py-2">
                         <p>{payment.method || "—"}</p>
                         <p className="text-[9px] text-slate-400">{payment.reference || ""}</p>
                       </td>
-                      <td className="px-3 py-2">
+                      <td data-label="By" className="px-3 py-2">
                         <p>{payment.recordedByName || "—"}</p>
                         {payment.voided ? (
                           <p className="text-[9px] text-rose-500">voided: {payment.voidReason}</p>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2 text-right">
+                      <td data-label="Action" className="px-3 py-2 text-right">
                         {payment.voided ? (
                           <span className="text-[9px] uppercase tracking-wider text-rose-500">Voided</span>
                         ) : (

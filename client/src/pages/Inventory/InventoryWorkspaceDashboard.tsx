@@ -85,7 +85,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
 }: {
   title: string;
@@ -99,7 +99,7 @@ function SectionCard({
       data-tour={tourId}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -536,9 +536,9 @@ export default function InventoryWorkspaceDashboard() {
             tourId="inventory-dashboard-recent"
             title="Recent inventory"
             subtitle="Latest stock records visible within your current role scope."
-            bodyClassName="max-h-[390px] overflow-y-auto p-0"
+            bodyClassName="max-h-[390px] overflow-y-auto p-0 max-lg:max-h-none"
           >
-            <table className="w-full table-fixed border-collapse text-left">
+            <table className="phone-cards w-full table-fixed border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                 <tr>
                   <th className="w-[17%] px-5 py-3 font-pmedium">Item name</th>
@@ -571,37 +571,37 @@ export default function InventoryWorkspaceDashboard() {
                         }
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td
+                        <td data-label="Item name"
                           className="truncate px-5 py-3 font-pmedium text-slate-900"
                           title={item.name || "Unnamed item"}
                         >
                           {item.name || "Unnamed item"}
                         </td>
-                        <td
+                        <td data-label="Inventory ID"
                           className="truncate px-3 py-3 text-[#2563EB]"
                           title={String(item.inventoryCode || item.id || "Not set")}
                         >
                           {item.inventoryCode || item.id || "Not set"}
                         </td>
-                        <td
+                        <td data-label="Category"
                           className="truncate px-3 py-3"
                           title={inventoryCategory(item)}
                         >
                           {inventoryCategory(item)}
                         </td>
-                        <td
+                        <td data-label="Department"
                           className="truncate px-3 py-3"
                           title={inventoryDepartment(item)}
                         >
                           {inventoryDepartment(item)}
                         </td>
-                        <td
+                        <td data-label="Location"
                           className="truncate px-3 py-3"
                           title={String(item.location || "Not set")}
                         >
                           {item.location || "Not set"}
                         </td>
-                        <td className="px-3 py-3 text-center font-pmedium text-slate-800">
+                        <td data-label="Available" className="px-3 py-3 text-center font-pmedium text-slate-800">
                           {available}
                           <span className="text-slate-400">
                             /{Number(item.totalQuantity) || 0}
@@ -610,10 +610,10 @@ export default function InventoryWorkspaceDashboard() {
                             {item.unit || "units"}
                           </span>
                         </td>
-                        <td className="truncate px-3 py-3 font-pmedium text-slate-700">
+                        <td data-label="Unit value" className="truncate px-3 py-3 font-pmedium text-slate-700">
                           {formatCurrency(Number(item.unitPrice) || 0)}
                         </td>
-                        <td className="px-3 py-3">
+                        <td data-label="Status" className="px-3 py-3">
                           <span className={statusPillClass(status)}>
                             {status}
                           </span>

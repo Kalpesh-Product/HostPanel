@@ -109,7 +109,7 @@ const PRIMARY_BUTTON =
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50";
 const TOOLBAR =
-  "p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50";
+  "filter-row p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-2 sm:gap-4 bg-slate-50/50 max-sm:[&>button]:w-full";
 
 const getErrorMessage = (error: any, fallback: string) =>
   error?.response?.data?.message || error?.message || fallback;
@@ -402,7 +402,7 @@ function LiveTablesTab({
     <>
       <MetricCardGrid tourId="cafe-orders-live-summary" columns={4} cards={liveSummaryCards} />
 
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
+      <div className="flex min-h-110 flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm md:rounded-[2rem]">
         <div data-tour="cafe-orders-live-toolbar" className={TOOLBAR}>
           <div className="relative w-full flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
@@ -427,7 +427,7 @@ function LiveTablesTab({
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-auto p-4">
+        <div className="min-h-0 flex-1 overflow-auto p-2.5 sm:p-4">
           {isLoading ? (
             <div className="flex items-center gap-2 p-6 text-sm text-slate-500">
               <Loader2 size={16} className="animate-spin" /> Loading tables...
@@ -445,7 +445,7 @@ function LiveTablesTab({
           ) : filtered.length === 0 ? (
             <p className="p-10 text-center text-sm font-pmedium text-slate-400">No tables match these filters.</p>
           ) : (
-            <div data-tour="cafe-orders-live-grid" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div data-tour="cafe-orders-live-grid" className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3 lg:grid-cols-4">
               {filtered.map((table) => {
                 const order = openOrderByTable.get(table._id);
                 const lockedReservation = !order ? lockedReservationByTable.get(table._id) : undefined;
@@ -459,7 +459,7 @@ function LiveTablesTab({
                     disabled={!table.isActive || Boolean(lockedReservation)}
                     onClick={() => onSelect(table)}
                     title={lockedReservation ? `Reserved ${new Date(lockedReservation.reservationAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} — ${lockedReservation.guestName}, party of ${lockedReservation.partySize}` : undefined}
-                    className={`flex flex-col gap-3 rounded-[2rem] border border-slate-100 border-l-4 ${borderClass} bg-white p-5 text-left shadow-sm transition-all hover:shadow-md disabled:opacity-50`}
+                    className={`flex flex-col gap-2 rounded-2xl border border-slate-100 border-l-4 ${borderClass} bg-white p-3 md:gap-3 md:rounded-[2rem] md:p-5 text-left shadow-sm transition-all hover:shadow-md disabled:opacity-50`}
                   >
                     <div className="flex items-start justify-between">
                       <div>
@@ -485,11 +485,11 @@ function LiveTablesTab({
                     </div>
                     {order ? (
                       <div className="space-y-2">
-                        <div className="flex items-end justify-between text-[11px] font-pmedium text-slate-500">
+                        <div className="flex items-end justify-between gap-1 text-[11px] font-pmedium text-slate-500 max-md:flex-col max-md:items-start">
                           <span>Order #{order.orderNumber} · {order.items.reduce((sum, line) => sum + line.quantity, 0)} items</span>
                           <span className="text-sm font-pmedium text-slate-900">{formatCurrency(order.total)}</span>
                         </div>
-                        <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[10px] font-pmedium">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-slate-100 pt-2 text-[10px] font-pmedium">
                           <span className={order.status === "Ready" ? "text-violet-600" : "text-slate-500"}>{serviceCue(order.status)}</span>
                           <span className="text-slate-400">{orderAge(order.createdAt)}</span>
                         </div>
@@ -818,7 +818,7 @@ function OrderDialog({
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-end justify-center sm:items-center sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:rounded-[2rem] ${readOnly ? "sm:max-w-2xl" : view === "review" ? "sm:max-w-lg" : view === "bill" ? "sm:max-w-3xl" : "sm:max-w-4xl"}`}>
+      <div className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:rounded-[2rem] ${readOnly ? "sm:max-w-2xl" : view === "review" ? "sm:max-w-lg" : view === "bill" ? "sm:max-w-3xl" : "sm:max-w-4xl"}`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
             <h3 className="text-[13px] font-pmedium uppercase tracking-widest text-slate-900">
@@ -842,7 +842,7 @@ function OrderDialog({
 
         {view === "order" && (
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-5">
-          <div className={`flex flex-col gap-4 border-b border-slate-100 p-6 md:border-b-0 ${readOnly ? "md:col-span-5" : "md:col-span-2 md:border-r"}`}>
+          <div className={`flex flex-col gap-4 border-b border-slate-100 p-4 sm:p-6 md:border-b-0 ${readOnly ? "md:col-span-5" : "md:col-span-2 md:border-r"}`}>
             <div>
               <label className={LABEL}>Customer</label>
               <input className={FIELD} disabled={readOnly} placeholder="Customer name (optional)" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
@@ -983,7 +983,7 @@ function OrderDialog({
             )}
           </div>
 
-          <div className={`flex flex-col gap-3 p-6 md:col-span-3 ${readOnly ? "hidden" : ""}`}>
+          <div className={`flex flex-col gap-3 p-4 sm:p-6 md:col-span-3 ${readOnly ? "hidden" : ""}`}>
             <div className="flex items-center justify-between rounded-xl bg-blue-50 px-3 py-2 text-[11px] font-pmedium text-blue-700">
               <span>Next kitchen ticket</span><span>Round {(order?.rounds?.length || 0) + 1}</span>
             </div>
@@ -1252,7 +1252,7 @@ function InsightsTab({ formatCurrency, unitScope, isFounderScope }: { formatCurr
             ]}
           />
 
-          <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
+          <div className="flex min-h-110 flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm md:rounded-[2rem]">
             <div data-tour="cafe-orders-insights-period" className={TOOLBAR}>
               <p className="text-[11px] font-pmedium text-slate-500">Based on settled bills in the selected period.</p>
               <div className="relative flex items-center">

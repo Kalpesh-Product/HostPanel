@@ -407,7 +407,7 @@ function CorrectionDetailModal({ record, open, onClose, onAction, acting }: Corr
         >
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
@@ -1331,7 +1331,7 @@ export default function HRAttendanceReviewPage({
         />
 
         {!modulePage ? (
-          <div data-tour="hr-attendance-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          <div data-tour="hr-attendance-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             {MAIN_TABS.map((tab) => (
               <button
                 key={tab.key}
@@ -1519,7 +1519,7 @@ export default function HRAttendanceReviewPage({
                 </button>
               </div>
 
-              <div className="max-h-[74vh] overflow-y-auto p-6 space-y-4">
+              <div className="max-h-[74dvh] overflow-y-auto p-6 space-y-4">
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="flex items-center gap-1.5 text-[9px] font-pmedium uppercase tracking-widest text-slate-500">

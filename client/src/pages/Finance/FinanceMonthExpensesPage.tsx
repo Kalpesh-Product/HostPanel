@@ -478,7 +478,7 @@ export function FinanceMonthExpensesPage() {
 
       {viewingExpenseDetails && (
         <div className="fixed inset-0 z-[115] flex items-center justify-center bg-[#0F172A]/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-6 py-5">
               <div className="min-w-0">
                 <p className="text-[9px] font-pmedium uppercase tracking-widest text-blue-600">Expense Details</p>

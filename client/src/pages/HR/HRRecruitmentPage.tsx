@@ -287,7 +287,7 @@ function CandidateDetailModal({
   return (
     <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
       <div
-        className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+        className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
@@ -513,7 +513,7 @@ function AddCandidateModal({
 
   return open && createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-start justify-center pt-[4vh] pb-8 bg-black/40 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-[9999] flex items-start justify-center pt-[4dvh] pb-8 bg-black/40 backdrop-blur-sm overflow-y-auto"
     >
       <div
         className="relative w-full max-w-4xl mx-4 bg-white rounded-[2rem] shadow-2xl border border-slate-100 overflow-hidden"
@@ -533,7 +533,7 @@ function AddCandidateModal({
             <X size={16} />
           </button>
         </div>
-        <div className="p-6 max-h-[75vh] overflow-y-auto space-y-5 bg-white">
+        <div className="p-6 max-h-[75dvh] overflow-y-auto space-y-5 bg-white">
           <FormSection title="Basic Information" icon={Users}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1 md:col-span-2">
@@ -713,10 +713,10 @@ interface AddJobModalProps {
 function AddJobModal({ open, onClose, onSave, form, setForm, departments, mode = "create" }: AddJobModalProps) {
   return open && createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-start justify-center pt-[4vh] pb-8 bg-[#0F172A]/40 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-[9999] flex items-start justify-center pt-[4dvh] pb-8 bg-[#0F172A]/40 backdrop-blur-sm overflow-y-auto"
     >
         <div
-          className="relative w-full max-w-4xl mx-4 bg-white rounded-[2rem] shadow-2xl border border-slate-100 overflow-hidden max-h-[92vh] flex flex-col"
+          className="relative w-full max-w-4xl mx-4 bg-white rounded-[2rem] shadow-2xl border border-slate-100 overflow-hidden max-h-[92dvh] flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
         <div className="flex items-center justify-between border-b border-blue-100 bg-blue-50/30 px-6 py-5 shrink-0">
@@ -849,7 +849,7 @@ function JobDetailModal({ job, onClose, onEdit }: JobDetailModalProps) {
   return (
     <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
       <div
-        className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+        className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
@@ -982,9 +982,9 @@ function HistoryModal({ open, onClose, data }: HistoryModalProps) {
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-white rounded-4xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
+            className="bg-white rounded-4xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[80dvh]"
           >
-            <div className="p-8 border-b border-slate-100/60 bg-slate-50 flex justify-between items-center">
+            <div className="p-4 sm:p-8 border-b border-slate-100/60 bg-slate-50 flex justify-between items-center">
               <div>
                 <h2 className="text-2xl font-bold text-slate-900 leading-none">Application History</h2>
                 <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mt-2">{data.title}</p>
@@ -993,7 +993,7 @@ function HistoryModal({ open, onClose, data }: HistoryModalProps) {
                 <X size={20} />
               </button>
             </div>
-            <div className="p-8 space-y-4 overflow-y-auto">
+            <div className="p-4 sm:p-8 space-y-4 overflow-y-auto">
               {(data.history || []).map((h, idx) => (
                 <div key={idx} className="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-2xl shadow-sm">
                   <div className="flex items-center gap-3">
@@ -1800,7 +1800,7 @@ export default function HRRecruitmentPage({
           )}
 
           {!modulePage ? (
-          <div data-tour="hr-recruit-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          <div data-tour="hr-recruit-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             <button
               onClick={() => { setActiveTab("jobs"); setSearchQuery(""); setStatusFilter("all"); }}
               className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${

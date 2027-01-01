@@ -1296,28 +1296,28 @@ export function DepartmentFinancePageV2({
           <div data-tour="dept-finance-summary" className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3 shrink-0">
             {activeTab === 'projected' && (
               <>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-blue-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Projected Annual</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(totalProjected)}</p>
                   </div>
                   <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><Wallet size={16} /></div>
                 </div>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-orange-400">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-orange-400">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-orange-500 uppercase tracking-widest mb-1">Total Paid / Spent</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(totalActual)}</p>
                   </div>
                   <div className="p-2 rounded-2xl bg-orange-50 text-orange-500 shrink-0"><TrendingDown size={16} /></div>
                 </div>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-emerald-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Total Savings</p>
                     <p className="text-[15px] font-pmedium text-emerald-600">{formatCurrency(totalSavings)}</p>
                   </div>
                   <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><TrendingUp size={16} /></div>
                 </div>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-amber-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Invoices Pending</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{invoicePendingCount} Items</p>
@@ -1329,28 +1329,28 @@ export function DepartmentFinancePageV2({
 
             {activeTab === 'extra' && (
               <>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-blue-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Total Extra Requested</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(totalExtraRequested)}</p>
                   </div>
                   <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><TrendingUp size={16} /></div>
                 </div>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-emerald-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Approved Extra</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(approvedExtraTotal)}</p>
                   </div>
                   <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><CheckCircle2 size={16} /></div>
                 </div>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-amber-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Pending Requests</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{pendingExtraRequests.length} Items</p>
                   </div>
                   <div className="p-2 rounded-2xl bg-amber-50 text-amber-500 shrink-0"><Clock size={16} /></div>
                 </div>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-slate-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-slate-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Total Requests</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{extraRequests.length} Items</p>
@@ -1362,28 +1362,28 @@ export function DepartmentFinancePageV2({
 
             {activeTab === 'history' && (
               <>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-blue-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-blue-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mb-1">Total Paid</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{formatCurrency(totalPaidHistory)}</p>
                   </div>
                   <div className="p-2 rounded-2xl bg-blue-50 text-blue-600 shrink-0"><Wallet size={16} /></div>
                 </div>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-emerald-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-emerald-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-emerald-600 uppercase tracking-widest mb-1">Expenses Paid</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{paidExpenseHistory.length} Items</p>
                   </div>
                   <div className="p-2 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0"><CheckCircle2 size={16} /></div>
                 </div>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-amber-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-amber-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-amber-600 uppercase tracking-widest mb-1">Invoices Uploaded</p>
                     <p className="text-[15px] font-pmedium text-slate-900">{invoicedHistoryCount} Items</p>
                   </div>
                   <div className="p-2 rounded-2xl bg-amber-50 text-amber-500 shrink-0"><FileText size={16} /></div>
                 </div>
-                <div className="bg-white p-5 rounded-[2rem] border border-slate-100 shadow-sm flex justify-between items-center transition-all hover:shadow-md border-l-4 border-l-slate-500">
+                <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center gap-2 lg:p-5 lg:rounded-[2rem] transition-all hover:shadow-md border-l-4 border-l-slate-500">
                   <div className="min-w-0">
                     <p className="text-[10px] font-pmedium text-slate-400 uppercase tracking-widest mb-1">Avg. Payment</p>
                     <p className="text-[15px] font-pmedium text-slate-900">
@@ -1398,9 +1398,9 @@ export function DepartmentFinancePageV2({
 
           {/* REJECTED BANNER */}
           {isBudgetRejected && (
-            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-xs font-pmedium text-rose-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-xs font-pmedium text-rose-700 flex items-center gap-3 max-sm:flex-wrap">
               <AlertCircle size={18} className="shrink-0" />
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 max-sm:basis-4/5">
                 <span className="font-pmedium">Budget Request Rejected</span> — Create a revision, update the budget, and resubmit it for both approvals.
                 {latestAnnualDecision?.note && <p className="mt-1 font-medium">Reason: {latestAnnualDecision.note}</p>}
               </div>
@@ -1416,9 +1416,9 @@ export function DepartmentFinancePageV2({
           )}
 
           {isBudgetDiscuss && (
-            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-xs font-pmedium text-blue-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-3 text-xs font-pmedium text-blue-700 flex items-center gap-3 max-sm:flex-wrap">
               <MessageSquare size={18} className="shrink-0" />
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 max-sm:basis-4/5">
                 <span className="font-pmedium">Changes Requested</span> — Review the approver comment, create a revision, and resubmit it for both approvals.
                 {latestAnnualDecision?.note && <p className="mt-1 font-medium">Comment: {latestAnnualDecision.note}</p>}
               </div>
@@ -1435,9 +1435,9 @@ export function DepartmentFinancePageV2({
 
           {/* PENDING BANNER */}
           {isBudgetPending && (
-            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs font-pmedium text-amber-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs font-pmedium text-amber-700 flex items-center gap-3 max-sm:flex-wrap">
               <Clock size={18} className="shrink-0" />
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 max-sm:basis-4/5">
                 <span className="font-pmedium">Budget Request Pending</span> — Your annual budget request is awaiting approval.
                 <div className="mt-1.5">
                   <ApprovalFlowBadges flow={financeData?.approvalFlow} />
@@ -1455,9 +1455,9 @@ export function DepartmentFinancePageV2({
 
           {/* HISTORICAL RECORD BANNER */}
           {isHistoricalPlan && (
-            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-xs font-pmedium text-indigo-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-xs font-pmedium text-indigo-700 flex items-center gap-3 max-sm:flex-wrap">
               <Clock size={18} className="shrink-0" />
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 max-sm:basis-4/5">
                 <span className="font-pmedium">Historical Record</span> — This budget was imported for record-keeping from a past fiscal year. It is read-only and cannot be modified.
               </div>
             </div>
@@ -1465,9 +1465,9 @@ export function DepartmentFinancePageV2({
 
           {/* APPROVED BANNER */}
           {isBudgetApproved && !isHistoricalPlan && (
-            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-xs font-pmedium text-emerald-700 flex items-center gap-3">
+            <div data-tour="dept-finance-budget-status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-xs font-pmedium text-emerald-700 flex items-center gap-3 max-sm:flex-wrap">
               <CheckCircle2 size={18} className="shrink-0" />
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 max-sm:basis-4/5">
                 <span className="font-pmedium">Budget Approved</span> — You can record expenses and link vendors within your monthly allocations.
                 <div className="mt-1.5">
                   <ApprovalFlowBadges flow={financeData?.approvalFlow} />
@@ -1479,7 +1479,7 @@ export function DepartmentFinancePageV2({
           {/* DATA PANEL */}
           <div className="bg-white/80 backdrop-blur-md rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
             {/* STATUS FILTER + FY + SEARCH — same line, just above the table */}
-            <div className="p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50">
+            <div className="filter-row p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-2 sm:gap-4 bg-slate-50/50">
               <div className="flex flex-1 items-center">
                 {activeTab !== 'history' && (
                   <FilterSelect
@@ -1496,7 +1496,7 @@ export function DepartmentFinancePageV2({
               </div>
 
               {/* DEPARTMENT + FY + SEARCH (last) + ACTIONS */}
-              <div className="flex items-center gap-3 w-full xl:w-auto flex-wrap sm:flex-nowrap">
+              <div className="flex items-center gap-2 w-full xl:w-auto flex-wrap sm:gap-3 lg:flex-nowrap max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
                 {memberDepartments.length > 1 && (
                   <FilterSelect
                     aria-label="Filter by department"
@@ -1553,7 +1553,7 @@ export function DepartmentFinancePageV2({
                   </>
                 )}
                 {activeTab === 'extra' && (
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
                     <button
                       data-tour="dept-finance-extra-request"
                       onClick={() => setShowExtraBudgetForm(true)}
@@ -1767,7 +1767,7 @@ export function DepartmentFinancePageV2({
                     </div>
                   </div>
                 )}
-                <table data-tour="dept-finance-table" className="w-full text-left min-w-[900px]">
+                <table data-tour="dept-finance-table" className="phone-cards w-full text-left lg:min-w-[900px]">
                   <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                     <tr>
                       <th className="px-5 py-4">Month Info</th>
@@ -1796,16 +1796,16 @@ export function DepartmentFinancePageV2({
                       const actualTotal = approvedMonthExpenses.reduce((sum, expense) => sum + Number(expense.actualSpent || 0), 0);
                       return (
                         <tr key={month.monthKey || month.month} className="hover:bg-slate-50/50 transition-colors group">
-                          <td className="px-5 py-4 font-pmedium text-slate-900 truncate">
+                          <td data-label="Month Info" className="px-5 py-4 font-pmedium text-slate-900 truncate">
                             {monthLabels[month.monthKey] || month.month}{month.title ? ` (${month.title})` : ''}
                           </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-500">{approvedMonthExpenses.length} Item{approvedMonthExpenses.length === 1 ? '' : 's'}</td>
-                          <td className="px-5 py-4 font-pmedium text-slate-900 whitespace-nowrap">{formatCurrency(projectedTotal)}</td>
-                          <td className="px-5 py-4 font-pmedium text-emerald-600 whitespace-nowrap">{formatCurrency(actualTotal)}</td>
-                          <td className="px-5 py-4">
+                          <td data-label="Count" className="px-5 py-4 font-pmedium text-slate-500">{approvedMonthExpenses.length} Item{approvedMonthExpenses.length === 1 ? '' : 's'}</td>
+                          <td data-label="Projected Total" className="px-5 py-4 font-pmedium text-slate-900 whitespace-nowrap">{formatCurrency(projectedTotal)}</td>
+                          <td data-label="Actual Total" className="px-5 py-4 font-pmedium text-emerald-600 whitespace-nowrap">{formatCurrency(actualTotal)}</td>
+                          <td data-label="Status" className="px-5 py-4">
                             <span className={status.className}>{status.label}</span>
                           </td>
-                          <td data-tour="dept-finance-row-actions" className="px-5 py-4 text-center">
+                          <td data-label="View" data-tour="dept-finance-row-actions" className="px-5 py-4 text-center">
                             {approvedMonthExpenses.length > 0 ? (
                               <button
                                 onClick={() => navigate(`/extra-common-modules/finance-management/month/${encodeURIComponent(monthKeyNorm)}`, {
@@ -1838,7 +1838,7 @@ export function DepartmentFinancePageV2({
             {/* Tab 2: Extra Requested */}
             {activeTab === 'extra' && (
               <div className="flex-1 overflow-x-auto">
-                <table data-tour="dept-finance-table" className="w-full text-left min-w-[700px]">
+                <table data-tour="dept-finance-table" className="phone-cards w-full text-left lg:min-w-[700px]">
                   <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                     <tr>
                       <th className="px-5 py-4">Month</th>
@@ -1852,18 +1852,18 @@ export function DepartmentFinancePageV2({
                   <tbody className="divide-y divide-slate-100/60">
                     {visibleExtraRequests.map((request) => (
                       <tr key={request.id} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-4 font-pmedium text-slate-900">{monthLabels[request.monthKey] || request.month}</td>
-                        <td className="px-5 py-4 font-pmedium text-slate-900">{formatCurrency(request.amount)}</td>
-                        <td className="px-5 py-4 text-xs font-pmedium text-slate-600 max-w-[300px] truncate">{request.reason || '-'}</td>
-                        <td className="px-5 py-4">
+                        <td data-label="Month" className="px-5 py-4 font-pmedium text-slate-900">{monthLabels[request.monthKey] || request.month}</td>
+                        <td data-label="Amount" className="px-5 py-4 font-pmedium text-slate-900">{formatCurrency(request.amount)}</td>
+                        <td data-label="Reason" className="px-5 py-4 text-xs font-pmedium text-slate-600 max-w-[300px] truncate">{request.reason || '-'}</td>
+                        <td data-label="Status" className="px-5 py-4">
                           {hasApprovalProgress((request as any).approvalFlow) ? (
                             <ApprovalFlowBadges flow={(request as any).approvalFlow} />
                           ) : (
                             <span className={statusPillClass(request.status)}>{getDualApprovalDisplayStatus(request)}</span>
                           )}
                         </td>
-                        <td className="px-5 py-4 font-pmedium text-slate-700">{request.createdAt || 'N/A'}</td>
-                        <td data-tour="dept-finance-row-actions" className="px-5 py-4 text-center">
+                        <td data-label="Submitted" className="px-5 py-4 font-pmedium text-slate-700">{request.createdAt || 'N/A'}</td>
+                        <td data-label="View" data-tour="dept-finance-row-actions" className="px-5 py-4 text-center">
                           <button
                             onClick={() => setViewingExtraRequest(request)}
                             className="mx-auto flex items-center justify-center p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
@@ -1889,7 +1889,7 @@ export function DepartmentFinancePageV2({
             {/* Tab 3: History */}
             {activeTab === 'history' && (
               <div className="flex-1 overflow-x-auto">
-                <table data-tour="dept-finance-table" className="w-full text-left min-w-[850px]">
+                <table data-tour="dept-finance-table" className="phone-cards w-full text-left lg:min-w-[850px]">
                   <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                     <tr>
                       <th className="px-5 py-4">Month</th>
@@ -1906,19 +1906,19 @@ export function DepartmentFinancePageV2({
                       const saved = Math.max(0, Number(expense.projectedAmount || 0) - Number(expense.actualSpent || 0));
                       return (
                         <tr key={`${month.monthKey}-${expense.id}`} className="hover:bg-slate-50/50 transition-colors group">
-                          <td className="px-5 py-4 font-pmedium text-slate-900">{monthLabels[month.monthKey] || month.month}</td>
-                          <td className="px-5 py-4">
+                          <td data-label="Month" className="px-5 py-4 font-pmedium text-slate-900">{monthLabels[month.monthKey] || month.month}</td>
+                          <td data-label="Expense & Vendor" className="px-5 py-4">
                             <div className="font-pmedium text-slate-900">{expense.title || 'Untitled'}</div>
                             <div className="text-[9px] font-pmedium text-slate-400 uppercase tracking-widest mt-0.5">Vendor: {expense.vendorName || 'Unknown'}</div>
                           </td>
-                          <td className="px-5 py-4 font-pmedium text-slate-500">{formatCurrency(expense.projectedAmount)}</td>
-                          <td className="px-5 py-4">
+                          <td data-label="Projected" className="px-5 py-4 font-pmedium text-slate-500">{formatCurrency(expense.projectedAmount)}</td>
+                          <td data-label="Actual Paid & Saved" className="px-5 py-4">
                             <div className="font-pmedium text-emerald-600">{formatCurrency(expense.actualSpent)}</div>
                             {saved > 0 && (
                               <div className="text-[9px] font-pmedium text-emerald-600 uppercase tracking-widest mt-0.5">Saved: {formatCurrency(saved)}</div>
                             )}
                           </td>
-                          <td className="px-5 py-4">
+                          <td data-label="Invoice" className="px-5 py-4">
                             {invoices.length > 0 ? (
                               <div className="space-y-1">
                                 {invoices.map((invoice) => {
@@ -1932,7 +1932,7 @@ export function DepartmentFinancePageV2({
                               </div>
                             ) : <span className="font-pmedium text-slate-400">-</span>}
                           </td>
-                          <td data-tour="dept-finance-row-actions" className="px-5 py-4 text-center">
+                          <td data-label="Action" data-tour="dept-finance-row-actions" className="px-5 py-4 text-center">
                             <button
                               onClick={() => setViewingExpense({ month, expense })}
                               className="mx-auto flex items-center justify-center p-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-all shadow-sm"
@@ -1964,7 +1964,7 @@ export function DepartmentFinancePageV2({
       {/* Extra Budget Request Detail Modal */}
       {viewingExtraRequest && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-md" role="dialog" aria-modal="true">
-          <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-6 py-5">
               <div className="min-w-0">
                 <h2 className="text-lg font-pmedium text-slate-900">Extra Budget Request</h2>
@@ -2036,7 +2036,7 @@ export function DepartmentFinancePageV2({
       {/* Expense Detail Modal */}
       {viewingExpense && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/80 backdrop-blur-md" role="dialog" aria-modal="true">
-          <div className="bg-white rounded-[1.75rem] w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-[1.75rem] w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 sm:px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
               <h2 className="text-xl font-pmedium text-slate-900 flex items-center gap-2">
                 <Receipt size={20} className="text-[#2563EB]" /> Expense Details
@@ -2303,7 +2303,7 @@ export function DepartmentFinancePageV2({
           >
             <motion.div
               initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}
-              className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[1.75rem] border border-white/70 bg-white font-pmedium shadow-2xl"
+              className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[1.75rem] border border-white/70 bg-white font-pmedium shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
@@ -2573,7 +2573,7 @@ export function DepartmentFinancePageV2({
           >
             <motion.div
               initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}
-              className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl"
+              className="flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
@@ -2599,7 +2599,7 @@ export function DepartmentFinancePageV2({
                 </div>
               </div>
               <div className="flex-1 overflow-y-auto overflow-x-auto font-pmedium">
-                <table className="w-full min-w-[700px] text-left">
+                <table className="phone-cards w-full lg:min-w-[700px] text-left">
                   <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                     <tr>
                       <th className="px-5 py-4">Vendor Name</th>
@@ -2613,15 +2613,15 @@ export function DepartmentFinancePageV2({
                   <tbody className="divide-y divide-slate-100/60">
                     {vendors.map((vendor) => (
                       <tr key={vendor.id} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-4">
+                        <td data-label="Vendor Name" className="px-5 py-4">
                           <div className="font-pmedium text-slate-900">{vendor.name}</div>
                           {vendor.email && <div className="mt-0.5 text-[9px] font-pmedium text-slate-400">{vendor.email}</div>}
                         </td>
-                        <td className="px-5 py-4 font-pmedium text-slate-700">{vendor.contactPerson || '-'}</td>
-                        <td className="px-5 py-4 font-pmedium text-slate-700">{vendor.phone || '-'}</td>
-                        <td className="px-5 py-4 font-pmedium text-slate-700">{vendor.category || '-'}</td>
-                        <td className="px-5 py-4 font-pmedium text-slate-700">{vendor.paymentTerms || '-'}</td>
-                        <td className="px-5 py-4 text-center">
+                        <td data-label="Contact Person" className="px-5 py-4 font-pmedium text-slate-700">{vendor.contactPerson || '-'}</td>
+                        <td data-label="Phone" className="px-5 py-4 font-pmedium text-slate-700">{vendor.phone || '-'}</td>
+                        <td data-label="Category" className="px-5 py-4 font-pmedium text-slate-700">{vendor.category || '-'}</td>
+                        <td data-label="Payment Terms" className="px-5 py-4 font-pmedium text-slate-700">{vendor.paymentTerms || '-'}</td>
+                        <td data-label="Action" className="px-5 py-4 text-center">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               onClick={() => openEditVendor(vendor)}
@@ -2665,7 +2665,7 @@ export function DepartmentFinancePageV2({
           >
             <motion.div
               initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}
-              className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl"
+              className="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">

@@ -536,7 +536,7 @@ export function FinanceBudgetReviewPage() {
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-md" role="dialog" aria-modal="true">
           <form
             onSubmit={(event) => { event.preventDefault(); submitDecision(decisionPrompt.action, decisionComment); }}
-            className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl"
+            className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-6 py-5">
               <div className="min-w-0">
@@ -579,7 +579,7 @@ export function FinanceBudgetReviewPage() {
       {/* Approve confirmation — a budget approval is hard to walk back, so make the reviewer confirm */}
       {showApproveConfirm && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-md" role="dialog" aria-modal="true">
-          <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-6 py-5">
               <div className="min-w-0">
                 <h3 className="text-lg font-pmedium text-green-600">Approve Budget Request</h3>

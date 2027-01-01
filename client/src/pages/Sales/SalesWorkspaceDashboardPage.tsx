@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../components/page/HeroBanner";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -178,7 +179,7 @@ function ChartCard({
   subtitle,
   action,
   dataTour,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
 }: {
   title: string;
@@ -193,7 +194,7 @@ function ChartCard({
       data-tour={dataTour}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
             {title}
@@ -228,7 +229,7 @@ function FinanceSummaryCard({
 }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
           {icon}
         </span>
@@ -825,65 +826,22 @@ export default function SalesWorkspaceDashboardPage() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div
-          data-tour="sales-dept-banner"
-          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
-        >
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={salesBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            {isFounder ? (
-              <div className="absolute right-4 top-4 z-10" data-tour="sales-dashboard-unit-scope">
-                <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
-              </div>
-            ) : null}
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[58%]">
-              <h1 className="text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Sales</span>{" "}
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Live lead pipeline, tenant conversion, pricing, and vertical
-                inventory visibility across the complete sales workspace.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Leads", "Tenants", "Pricing", "Verticals"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId="sales-dept-banner"
+            image={salesBannerImage}
+            titlePrimary="Sales"
+            titleAccent="Dashboard"
+            description="Live lead pipeline, tenant conversion, pricing, and vertical inventory visibility across the complete sales workspace."
+            tags={["Leads", "Tenants", "Pricing", "Verticals"]}
+            rightSlot={
+              <>
+                {isFounder ? (
+                  <div data-tour="sales-dashboard-unit-scope"><UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" /></div>
+                ) : null}
+              </>
+            }
+          />
         </div>
 
         {loadError ? (
@@ -1217,8 +1175,8 @@ export default function SalesWorkspaceDashboardPage() {
                 bodyClassName=""
               >
                 {recentLeads.length ? (
-                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden">
-                    <table className="w-full table-fixed border-collapse text-left">
+                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                    <table className="phone-cards w-full table-fixed border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="w-[28%] px-5 py-3">Lead</th>
@@ -1237,16 +1195,16 @@ export default function SalesWorkspaceDashboardPage() {
                             }
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="truncate px-5 py-3 text-slate-900">
+                            <td data-label="Lead" className="truncate px-5 py-3 text-slate-900">
                               {leadName(lead)}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Contact" className="truncate px-4 py-3">
                               {lead.email || lead.phone || "Not recorded"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Created" className="truncate px-4 py-3">
                               {dateLabel(lead.createdAt)}
                             </td>
-                            <td className="truncate px-5 py-3">
+                            <td data-label="Status" className="truncate px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${statusTone(lead.status)}`}
                               >
@@ -1273,8 +1231,8 @@ export default function SalesWorkspaceDashboardPage() {
                 bodyClassName=""
               >
                 {attentionTenants.length ? (
-                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden">
-                    <table className="w-full table-fixed border-collapse text-left">
+                  <div className="min-h-[240px] max-h-[360px] overflow-y-auto overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                    <table className="phone-cards w-full table-fixed border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="w-[28%] px-5 py-3">Tenant company</th>
@@ -1295,19 +1253,19 @@ export default function SalesWorkspaceDashboardPage() {
                             }
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="truncate px-5 py-3 text-slate-900">
+                            <td data-label="Tenant company" className="truncate px-5 py-3 text-slate-900">
                               {tenantName(tenant)}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Company code" className="truncate px-4 py-3">
                               {tenant.companyCode || "Not recorded"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Sector" className="truncate px-4 py-3">
                               {tenant.sector || "Not recorded"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Created" className="truncate px-4 py-3">
                               {dateLabel(tenant.createdAt)}
                             </td>
-                            <td className="truncate px-5 py-3">
+                            <td data-label="Status" className="truncate px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${statusTone(tenant.status)}`}
                               >

@@ -900,7 +900,8 @@ export default function Sidebar({ onCloseDrawer }: SidebarProps) {
   const { isSidebarOpen } = useSidebar();
   const { auth } = useAuth();
   const axiosPrivate = useAxiosPrivate();
-  const collapsed = !isSidebarOpen;
+  // Only the mobile drawer passes onCloseDrawer, and it always shows the full sidebar.
+  const collapsed = !isSidebarOpen && !onCloseDrawer;
   const navigate = useNavigate();
   const logout = useLogout();
   const location = useLocation();
@@ -1789,7 +1790,7 @@ useEffect(() => {
   return (
     <div
       className={`${collapsed ? "w-16" : "w-64"
-        } h-[90vh] bg-[#efefef] flex flex-col border-r border-black/10 overflow-hidden transition-all duration-300`}
+        } ${onCloseDrawer ? "h-full" : "h-[90vh]"} bg-[#efefef] flex flex-col border-r border-black/10 overflow-hidden transition-all duration-300`}
     >
       <div className="px-4 py-3 flex justify-center">
         {isSidebarHydrated ? (

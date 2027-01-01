@@ -61,7 +61,7 @@ function SectionCard({
   title,
   subtitle,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   tourId,
 }: {
   title: string;
@@ -72,7 +72,7 @@ function SectionCard({
 }) {
   return (
     <section data-tour={tourId} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{title}</h2>
         <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p>
       </div>
@@ -294,7 +294,7 @@ export default function TeamManagementWorkspaceDashboard() {
           <div className="p-5 text-[11px] text-slate-500">No members to show.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full text-left">
+            <table className="phone-cards min-w-full text-left">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/80">
                   <th className="px-5 py-3 text-[10px] font-pmedium uppercase tracking-[0.08em] text-slate-500">Name</th>
@@ -306,13 +306,13 @@ export default function TeamManagementWorkspaceDashboard() {
               <tbody>
                 {recentMembers.map((member) => (
                   <tr key={member.id} className="border-b border-slate-100 last:border-b-0">
-                    <td className="px-5 py-3">
+                    <td data-label="Name" className="px-5 py-3">
                       <p className="text-[12px] font-pmedium text-slate-800">{member.name}</p>
                       {member.email ? <p className="mt-0.5 text-[10px] text-slate-400">{member.email}</p> : null}
                     </td>
-                    <td className="px-5 py-3 text-[11px] text-slate-600">{member.role}</td>
-                    <td className="px-5 py-3 text-[11px] text-slate-600">{member.department}</td>
-                    <td className="px-5 py-3">
+                    <td data-label="Role" className="px-5 py-3 text-[11px] text-slate-600">{member.role}</td>
+                    <td data-label="Department" className="px-5 py-3 text-[11px] text-slate-600">{member.department}</td>
+                    <td data-label="Status" className="px-5 py-3">
                       <span className={`inline-flex rounded-md border px-2 py-1 text-[10px] font-pmedium uppercase tracking-wider ${member.statusKey === "active" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
                         {member.status}
                       </span>

@@ -419,10 +419,10 @@ export default function ExpensesBudgetWorkspaceDashboard() {
             dataTour="finance-expenses-utilisation"
             title="Department utilisation"
             subtitle="Budget position, utilisation, and expense-entry volume by department."
-            bodyClassName="max-h-[420px] overflow-y-auto p-0"
+            bodyClassName="max-h-[420px] overflow-y-auto p-0 max-lg:max-h-none"
           >
             {budget.departments.length ? (
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[28%] px-5 py-3">Department</th>
@@ -445,22 +445,22 @@ export default function ExpensesBudgetWorkspaceDashboard() {
                         key={department.name}
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                        <td data-label="Department" className="truncate px-5 py-3 font-pmedium text-slate-900">
                           {department.name}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Projected" className="truncate px-3 py-3">
                           {money(department.projected)}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Actual" className="truncate px-3 py-3">
                           {money(department.actual)}
                         </td>
-                        <td className="truncate px-3 py-3">
+                        <td data-label="Remaining" className="truncate px-3 py-3">
                           {money(department.projected - department.actual)}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Entries" className="px-3 py-3 text-center">
                           {department.requests}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Used" className="px-3 py-3 text-center">
                           <span
                             className={`rounded-full px-2 py-1 text-[9px] ${usage >= 100 ? "bg-rose-50 text-rose-700" : usage >= 75 ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}
                           >

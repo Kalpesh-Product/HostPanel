@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import HeroBanner from "../../components/page/HeroBanner";
 import { Link } from "react-router-dom";
 import ReactApexChart from "react-apexcharts";
 import {
@@ -238,7 +239,7 @@ function ChartCard({
   subtitle,
   action,
   footer,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
 }: {
   title: string;
@@ -250,7 +251,7 @@ function ChartCard({
 }) {
   return (
     <div data-tour={`meeting-room-management-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <div className="min-w-0">
           <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
             {title}
@@ -862,85 +863,37 @@ export default function MeetingRoomManagementPage() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div data-tour="meeting-room-management-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            {/* Photo area — a real meeting-room photo (Unsplash License),
-                faded into the white panel on the left via mask, with a blue
-                theme-color tint over it. */}
-            <img
-              src={meetingRoomBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            >
-              <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-            </div>
-            {/* White panel — same inverse mask, so it blends into the image
-                instead of a hard edge. */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage:
-                  "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[80%]">
-              <h1 className="text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Meeting Room Management</span>{" "}
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
-                Live room availability, booking demand, utilization, payments,
-                and revenue across every meeting and conference room.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {[
-                  "Meeting rooms",
-                  "Conference rooms",
-                  "Bookings",
-                  "Revenue",
-                ].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="absolute right-6 top-5 z-10 flex items-center gap-2.5 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
-              <MapPinned size={15} className="shrink-0 text-white/90" />
-              <div>
-                <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">
-                  Scope
-                </p>
-                <select
-                  value={selectedFloor}
-                  onChange={(event) => setSelectedFloor(event.target.value)}
-                  className="-mt-0.5 max-w-[140px] bg-transparent text-[12px] font-pmedium text-white outline-none [&>option]:text-slate-900"
-                >
-                  <option>All floors</option>
-                  {floorOptions.map((floor) => (
-                    <option key={floor}>{floor}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
+        <div className="mb-4 md:mb-6">
+          <HeroBanner
+            tourId="meeting-room-management-banner"
+            image={meetingRoomBannerImage}
+            titlePrimary="Meeting Room Management"
+            titleAccent="Dashboard"
+            description="Live room availability, booking demand, utilization, payments, and revenue across every meeting and conference room."
+            tags={["Meeting rooms", "Conference rooms", "Bookings", "Revenue"]}
+            rightSlot={
+              <>
+                <div className="flex items-center gap-2.5 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm">
+                  <MapPinned size={15} className="shrink-0 text-white/90" />
+                  <div>
+                    <p className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">
+                      Scope
+                    </p>
+                    <select
+                      value={selectedFloor}
+                      onChange={(event) => setSelectedFloor(event.target.value)}
+                      className="-mt-0.5 max-w-[140px] bg-transparent text-[12px] font-pmedium text-white outline-none [&>option]:text-slate-900"
+                    >
+                      <option>All floors</option>
+                      {floorOptions.map((floor) => (
+                        <option key={floor}>{floor}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </>
+            }
+          />
         </div>
 
         {loadError ? (
@@ -1576,8 +1529,8 @@ export default function MeetingRoomManagementPage() {
               bodyClassName=""
             >
               {roomRows.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[1040px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[1040px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Room</th>
@@ -1599,31 +1552,31 @@ export default function MeetingRoomManagementPage() {
                             key={room.id || `${room.name}-${index}`}
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="px-5 py-3 text-slate-900">
+                            <td data-label="Room" className="px-5 py-3 text-slate-900">
                               {room.name}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Type" className="px-4 py-3">
                               {readableLabel(room.category)}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Floor / wing" className="px-4 py-3">
                               {room.floor}
                               {room.wing ? ` · ${room.wing}` : ""}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Capacity" className="px-4 py-3 text-right text-slate-900">
                               {room.capacity}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Price / hour" className="px-4 py-3 text-right text-slate-900">
                               {room.pricePerHour > 0
                                 ? currency(room.pricePerHour)
                                 : "Not recorded"}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Credits / hour" className="px-4 py-3 text-right text-slate-900">
                               {room.credits > 0 ? room.credits : "Not recorded"}
                             </td>
-                            <td className="px-4 py-3 text-right text-slate-900">
+                            <td data-label="Bookings" className="px-4 py-3 text-right text-slate-900">
                               {room.bookings}
                             </td>
-                            <td className="px-5 py-3">
+                            <td data-label="Status" className="px-5 py-3">
                               <span
                                 className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}
                               >
@@ -1651,8 +1604,8 @@ export default function MeetingRoomManagementPage() {
               bodyClassName=""
             >
               {commercial.upcomingRows.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[980px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[980px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Date</th>
@@ -1675,32 +1628,32 @@ export default function MeetingRoomManagementPage() {
                           }
                           className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                         >
-                          <td className="px-5 py-3 text-slate-900">
+                          <td data-label="Date" className="px-5 py-3 text-slate-900">
                             {dateLabel(row.booking.date)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Time" className="px-4 py-3">
                             {timeRange(row.booking)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Room" className="px-4 py-3">
                             {row.booking.roomName || "Not recorded"}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Booked by" className="px-4 py-3">
                             {bookingPerson(row.booking)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Type" className="px-4 py-3">
                             {readableLabel(row.booking.bookingType)}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-900">
+                          <td data-label="Attendees" className="px-4 py-3 text-right text-slate-900">
                             {numeric(row.booking.attendees)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Status" className="px-4 py-3">
                             <span
                               className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${statusTone(row.booking.status)}`}
                             >
                               {readableLabel(row.booking.status)}
                             </span>
                           </td>
-                          <td className="px-5 py-3 text-right text-slate-900">
+                          <td data-label="Amount" className="px-5 py-3 text-right text-slate-900">
                             {row.amount > 0 ? currency(row.amount) : "—"}
                           </td>
                         </tr>
@@ -1722,8 +1675,8 @@ export default function MeetingRoomManagementPage() {
               bodyClassName=""
             >
               {commercial.recentRows.length ? (
-                <div className="max-h-[430px] overflow-auto">
-                  <table className="w-full min-w-[1060px] border-collapse text-left">
+                <div className="max-h-[430px] overflow-auto max-lg:max-h-none">
+                  <table className="phone-cards w-full lg:min-w-[1060px] border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="px-5 py-3">Date</th>
@@ -1746,16 +1699,16 @@ export default function MeetingRoomManagementPage() {
                           }
                           className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                         >
-                          <td className="px-5 py-3 text-slate-900">
+                          <td data-label="Date" className="px-5 py-3 text-slate-900">
                             {dateLabel(row.booking.date)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Time" className="px-4 py-3">
                             {timeRange(row.booking)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Room" className="px-4 py-3">
                             {row.booking.roomName || "Not recorded"}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Booked by" className="px-4 py-3">
                             <p className="text-slate-900">
                               {bookingPerson(row.booking)}
                             </p>
@@ -1765,24 +1718,24 @@ export default function MeetingRoomManagementPage() {
                               </p>
                             ) : null}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Type" className="px-4 py-3">
                             {readableLabel(row.booking.bookingType)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Status" className="px-4 py-3">
                             <span
                               className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${statusTone(row.booking.status)}`}
                             >
                               {readableLabel(row.booking.status)}
                             </span>
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Payment" className="px-4 py-3">
                             <span
                               className={`rounded-md px-2 py-1 text-[9px] font-pmedium ${paymentTone(row.booking)}`}
                             >
                               {row.booking.paymentStatus || "Not recorded"}
                             </span>
                           </td>
-                          <td className="px-5 py-3 text-right text-slate-900">
+                          <td data-label="Amount" className="px-5 py-3 text-right text-slate-900">
                             {row.amount > 0 ? currency(row.amount) : "—"}
                           </td>
                         </tr>

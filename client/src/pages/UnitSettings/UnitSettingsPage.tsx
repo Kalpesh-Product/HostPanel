@@ -722,7 +722,7 @@ export default function WorkspaceSettingsPage() {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="bg-white rounded-[2rem] max-w-xl w-full max-h-[90vh] shadow-2xl border border-white/70 relative z-[110] flex flex-col overflow-hidden"
+            className="bg-white rounded-[2rem] max-w-xl w-full max-h-[90dvh] shadow-2xl border border-white/70 relative z-[110] flex flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3 shrink-0">

@@ -162,7 +162,7 @@ export default function DatePickerField({
         }}
         className={`flex w-full items-center justify-between text-left font-pmedium text-slate-900 outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 disabled:shadow-none ${
           size === "compact"
-            ? "h-10 gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] hover:border-slate-300"
+            ? "h-9 gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] lg:h-10 hover:border-slate-300"
             : size === "field"
               ? `h-10 gap-2.5 rounded-xl px-3 text-[12px] ${
                   surface === "muted"

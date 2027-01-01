@@ -19,6 +19,7 @@ import {
 import analyticsBannerImage from "../../assets/finance-dashboard-banner.webp";
 import PageFrame from "../../components/Pages/PageFrame";
 import MetricCardGrid from "../../components/page/MetricCardGrid";
+import HeroBanner from "../../components/page/HeroBanner";
 import WidgetSection from "../../components/WidgetSection";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
 import GroupedBarGraph from "../../components/graphs/GroupedBarGraph";
@@ -787,71 +788,42 @@ const AnalyticsPage = () => {
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
         {/* 1. Banner — same hero treatment as the other module dashboards. */}
-        <div data-tour="analytics-banner" className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]">
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={analyticsBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[68%]">
-              <h1 className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Analytics</span>
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-sm text-[11px] font-pmedium leading-5 text-slate-500">
+        <div className="mb-6">
+          <HeroBanner
+            tourId="analytics-banner"
+            image={analyticsBannerImage}
+            titlePrimary="Analytics"
+            titleAccent="Dashboard"
+            description={
+              <>
                 Performance across every module enabled for{" "}
                 <span className="text-slate-700">{data?.workspaceName || "this workspace"}</span> on the{" "}
                 <span className="capitalize text-slate-700">{data?.plan || plan || "current"}</span> plan.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Modules", "Activity", "Trends", "Usage Patterns"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-            {canSwitchUnits ? (
-              <label data-tour="analytics-unit-switch" className="absolute right-6 top-5 z-10 flex items-center gap-2 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm cursor-pointer">
-                <Building2 size={13} className="text-white/80 shrink-0" />
-                <div className="flex flex-col">
-                  <span className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">Unit</span>
-                  <select
-                    value={unitId || data?.workspaceId || ""}
-                    onChange={(event) => setUnitId(event.target.value)}
-                    className="-ml-0.5 bg-transparent font-pmedium text-[12px] text-white focus:outline-none cursor-pointer max-w-[160px]"
-                  >
-                    {units.map((unit) => (
-                      <option key={unit.id} value={unit.id} className="text-slate-900">
-                        {unit.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </label>
-            ) : null}
-          </div>
+              </>
+            }
+            tags={["Modules", "Activity", "Trends", "Usage Patterns"]}
+            rightSlot={
+              canSwitchUnits ? (
+                <label data-tour="analytics-unit-switch" className="flex items-center gap-2 rounded-lg border border-white/25 bg-white/15 px-3 py-2 backdrop-blur-sm cursor-pointer">
+                  <Building2 size={13} className="text-white/80 shrink-0" />
+                  <div className="flex flex-col">
+                    <span className="text-[9px] font-pmedium uppercase tracking-[0.1em] text-white/75">Unit</span>
+                    <select
+                      value={unitId || data?.workspaceId || ""}
+                      onChange={(event) => setUnitId(event.target.value)}
+                      className="-ml-0.5 bg-transparent font-pmedium text-[12px] text-white focus:outline-none cursor-pointer max-w-[160px]"
+                    >
+                      {units.map((unit) => (
+                        <option key={unit.id} value={unit.id} className="text-slate-900">
+                          {unit.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </label>
+              ) : undefined
+            }
+          />
         </div>
 
         {/* Controls — last-updated time, refresh. */}

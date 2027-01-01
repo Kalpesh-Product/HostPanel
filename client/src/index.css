@@ -487,3 +487,143 @@ thead th,
     }
   }
 }
+
+/* Tab rows wrap on desktop and swipe sideways below lg. Unlayered so it beats the
+   flex-wrap and flex-1 utilities; !important beats TabLayout's inline min-width. */
+@media not all and (min-width: 1024px) {
+  .tab-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab-strip > * {
+    flex: 1 0 auto;
+    min-width: 0 !important;
+    white-space: nowrap;
+  }
+
+  /* Table cells rendered inside a phone card drop widths meant for a wide table. */
+  [data-table-card] dd [class*="min-w-["] {
+    min-width: 0;
+  }
+
+  [data-table-card] dd [class*="max-w-["] {
+    max-width: none;
+  }
+
+  [data-table-card] dd > .text-right,
+  [data-table-card] dd > .text-center {
+    text-align: left;
+  }
+
+  [data-table-card] dd .truncate,
+  [data-table-card] dd .whitespace-nowrap {
+    overflow: visible;
+    white-space: normal;
+  }
+
+  /* Pop-ups that set no height of their own scroll instead of running off the screen. */
+  .fixed.inset-0.flex > [class*="max-w-"]:not([class*="max-h-"], .h-full) {
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+
+  /* Filter rows: one compact line that swipes on phones. */
+  .filter-row select,
+  .filter-row button,
+  .filter-row input:not([type="checkbox"], [type="radio"]) {
+    height: 2.25rem;
+  }
+
+  .filter-row select {
+    max-width: 11rem;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Hand-written tables become detail cards below lg, like DataTable's: one column on
+   phones, two on tablets. Add .phone-cards to the <table> and data-label="<column>"
+   to each <td>. */
+@media not all and (min-width: 1024px) {
+  .phone-cards,
+  .phone-cards td {
+    display: block;
+  }
+
+  /* Some wide tables set their width inline. */
+  .phone-cards {
+    min-width: 0 !important;
+  }
+
+  .phone-cards thead {
+    display: none;
+  }
+
+  .phone-cards tbody {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  @media (min-width: 768px) {
+    .phone-cards tbody {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .phone-cards tr:only-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .phone-cards tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    align-content: start;
+    gap: 0.75rem 1rem;
+    padding: 0.875rem;
+    font-size: 12px;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  }
+
+  .phone-cards td {
+    min-width: 0;
+    padding: 0;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: left;
+  }
+
+  /* A row with one cell across every column, such as a month heading, spans the grid. */
+  .phone-cards tr:has(> td[colspan]) {
+    grid-column: 1 / -1;
+  }
+
+  .phone-cards td > .justify-center {
+    justify-content: flex-start;
+  }
+
+  .phone-cards td[data-label^="Action"] {
+    grid-column: 1 / -1;
+  }
+
+  .phone-cards td:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 0.75rem;
+    font-size: 14px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .phone-cards td[data-label]::before {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: #64748b;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    content: attr(data-label);
+  }
+}

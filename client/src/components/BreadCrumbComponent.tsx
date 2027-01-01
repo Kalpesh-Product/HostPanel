@@ -1,5 +1,6 @@
 import { Breadcrumbs, Link, Typography } from "@mui/material";
 import { Link as RouterLink, matchPath, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 
 type Crumb = {
   label: string;
@@ -3216,9 +3217,22 @@ const BreadCrumbComponent = ({ hasTenantRole = false }: { hasTenantRole?: boolea
     );
   }
 
+  const parentCrumb = breadcrumbs.slice(0, -1).reverse().find((crumb) => crumb.path);
+
   return (
-    <div className="rounded-xl">
+    <div className="flex items-center gap-2.5 rounded-xl">
+      {parentCrumb ? (
+        <button
+          type="button"
+          onClick={() => navigate(parentCrumb.path!, parentCrumb.state ? { state: parentCrumb.state } : undefined)}
+          aria-label={`Back to ${parentCrumb.label}`}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-blue-50 text-[#2563EB] active:bg-blue-100 lg:hidden"
+        >
+          <ArrowLeft size={17} />
+        </button>
+      ) : null}
       <Breadcrumbs
+        className="min-w-0"
         separator=">"
         aria-label="breadcrumb"
         sx={{
@@ -3227,6 +3241,20 @@ const BreadCrumbComponent = ({ hasTenantRole = false }: { hasTenantRole?: boolea
               fontSize: "0.875rem !important",
               fontFamily: "Poppins-SemiBold, sans-serif !important",
             },
+          // Below lg the trail stays on one line: parents shorten, the current page keeps its room.
+          "@media not all and (min-width: 1024px)": {
+            "& .MuiBreadcrumbs-ol": { flexWrap: "nowrap" },
+            "& .MuiBreadcrumbs-li": { minWidth: 0 },
+            "& .MuiBreadcrumbs-li:last-of-type": { flexShrink: 0, maxWidth: "65%" },
+            "& .MuiBreadcrumbs-li > *": {
+              display: "block",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            },
+            "& .MuiBreadcrumbs-li, & .MuiBreadcrumbs-li .MuiTypography-root, & .MuiBreadcrumbs-li a":
+              { fontSize: "0.8125rem !important" },
+          },
         }}
       >
         {breadcrumbsToRender}

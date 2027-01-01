@@ -502,7 +502,7 @@ export function DepartmentMonthExpensesPage() {
       {/* Expense Detail Modal */}
       {viewingExpense && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/80 backdrop-blur-md" role="dialog" aria-modal="true">
-          <div className="bg-white rounded-[1.75rem] w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white rounded-[1.75rem] w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 sm:px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
               <h2 className="text-xl font-pmedium text-slate-900 flex items-center gap-2">
                 <Receipt size={20} className="text-[#2563EB]" /> Expense Details

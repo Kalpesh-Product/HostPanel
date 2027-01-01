@@ -572,10 +572,10 @@ export default function BillingPaymentsWorkspaceDashboard() {
             dataTour="finance-billing-recent"
             title="Recent billing activity"
             subtitle="Latest collection, invoice, booking, and rent records."
-            bodyClassName="max-h-[430px] overflow-y-auto p-0"
+            bodyClassName="max-h-[430px] overflow-y-auto p-0 max-lg:max-h-none"
           >
             {recentActivity.length ? (
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="phone-cards w-full table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[30%] px-5 py-3">Account / source</th>
@@ -591,7 +591,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
                       key={record.id || record._id || index}
                       className="bg-white text-[11px] text-slate-600"
                     >
-                      <td className="truncate px-5 py-3 font-pmedium text-slate-900">
+                      <td data-label="Account / source" className="truncate px-5 py-3 font-pmedium text-slate-900">
                         {record.companyName ||
                           record.tenantCompanyName ||
                           record.clientName ||
@@ -599,7 +599,7 @@ export default function BillingPaymentsWorkspaceDashboard() {
                           record.bookedByName ||
                           "Finance record"}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Type" className="truncate px-3 py-3">
                         {prettyLabel(
                           record.source ||
                             record.category ||
@@ -607,13 +607,13 @@ export default function BillingPaymentsWorkspaceDashboard() {
                             "Billing",
                         )}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Amount" className="truncate px-3 py-3">
                         {money(financeAmount(record))}
                       </td>
-                      <td className="truncate px-3 py-3">
+                      <td data-label="Date" className="truncate px-3 py-3">
                         {formatDashboardDate(financeDate(record))}
                       </td>
-                      <td className="px-3 py-3 text-center">
+                      <td data-label="Status" className="px-3 py-3 text-center">
                         <span
                           className={`rounded-full px-2 py-1 text-[9px] ${isSettled(financeStatus(record)) ? "bg-emerald-50 text-emerald-700" : /rejected|failed|overdue/i.test(financeStatus(record)) ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}
                         >

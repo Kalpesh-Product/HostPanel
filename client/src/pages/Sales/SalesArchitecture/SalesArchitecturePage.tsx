@@ -1761,7 +1761,7 @@ export default function SalesArchitecturePage({
           return (
             <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
               <div
-                className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+                className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Header */}
@@ -2068,7 +2068,7 @@ export default function SalesArchitecturePage({
         {viewVO && (
           <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
             <div
-              className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+              className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="p-5 sm:p-6 border-b border-slate-100 bg-blue-50/30 flex items-center justify-between gap-3">
@@ -2275,7 +2275,7 @@ export default function SalesArchitecturePage({
           return (
             <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
               <div
-                className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+                className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Header */}
@@ -2393,7 +2393,7 @@ export default function SalesArchitecturePage({
 
           {/* MAIN TABS — hidden when opened from a module card */}
           {!modulePage && (
-            <div data-tour="sa-tabs" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="sa-tabs" className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {MAIN_TABS.filter((tab) => architectureContext.showOperationalTabs || tab.key === "architecture").map((tab) => (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key)}
                   className={`flex-1 rounded-xl px-4 py-2 text-[10px] font-pmedium uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 ${activeTab === tab.key ? "bg-[#2563EB] text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"}`}
@@ -2413,7 +2413,7 @@ export default function SalesArchitecturePage({
         {/* Tenant Assign Space Modal — rendered at page level so it's visible on any tab */}
         {isAssignModalOpen && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-sm">
-            <div className="bg-white rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="bg-white rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
               <div className="p-5 bg-blue-600 text-white flex justify-between items-center shrink-0">
                 <div>
                   <h2 className="text-[15px] font-pmedium flex items-center gap-1.5"><Building2 size={18} /> Assign Space</h2>
@@ -2513,7 +2513,7 @@ export default function SalesArchitecturePage({
                     }
 
                     return (
-                      <div className="max-h-[30vh] overflow-y-auto pr-2 pb-2 space-y-3">
+                      <div className="max-h-[30dvh] overflow-y-auto pr-2 pb-2 space-y-3">
                         {renderResourceCards("Open Desks", openDesks)}
                         {renderResourceCards("Cabin Desks", cabinDesks)}
                       </div>
@@ -2548,7 +2548,7 @@ export default function SalesArchitecturePage({
         {/* Virtual Office Assign Space Modal */}
         {isVOAssignModalOpen && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-sm">
-            <div className="bg-white rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="bg-white rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
               <div className="p-5 bg-blue-600 text-white flex justify-between items-center shrink-0">
                 <div>
                   <h2 className="text-[15px] font-pmedium flex items-center gap-1.5"><DoorOpen size={18} /> Assign Space</h2>
@@ -2599,7 +2599,7 @@ export default function SalesArchitecturePage({
                       return <p className="text-center text-[11px] text-slate-400 py-6 border border-dashed border-slate-200 rounded-xl">No available virtual office spaces matching filters.</p>;
                     }
                     return (
-                      <div className="max-h-[30vh] overflow-y-auto pr-2 pb-2">
+                      <div className="max-h-[30dvh] overflow-y-auto pr-2 pb-2">
                         <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400 mb-1.5">
                           Virtual Office Spaces <span className="text-emerald-600">({availableVOResources.reduce((s, r) => s + Math.max(1, Number(r.capacity || 1)), 0)} seats)</span>
                         </p>
@@ -2673,7 +2673,7 @@ export default function SalesArchitecturePage({
         {/* Department Assign Space Modal — card-based UI */}
         {isDeptAssignModalOpen && (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-sm">
-            <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
               <div className="p-5 bg-blue-600 text-white flex justify-between items-center shrink-0">
                 <div>
                   <h2 className="text-[15px] font-pmedium flex items-center gap-1.5"><Briefcase size={18} /> Assign Space to Department</h2>
@@ -2742,7 +2742,7 @@ export default function SalesArchitecturePage({
                       (selectedWing === "All" || r.wing === selectedWing)
                     ).reduce((s, r) => s + Math.max(1, Number(r.capacity || 1)), 0)} seats)</span>
                   </p>
-                  <div className="max-h-[35vh] overflow-y-auto pr-1 pb-1">
+                  <div className="max-h-[35dvh] overflow-y-auto pr-1 pb-1">
                     {(() => {
                       const availDesks = desks.filter((r) => isDepartmentAssignableResource(r) && !r.assignmentLabel && r.status === "Active" &&
                         (selectedFloor === "All" || r.floor === selectedFloor) &&
@@ -2836,7 +2836,7 @@ export default function SalesArchitecturePage({
         {releaseTarget && (
           <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-[9999] p-3">
             <div
-              className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+              className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}

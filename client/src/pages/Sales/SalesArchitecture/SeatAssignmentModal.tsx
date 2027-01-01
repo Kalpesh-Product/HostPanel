@@ -124,7 +124,7 @@ export default function SeatAssignmentModal({ resource, tenants = [], department
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-sm">
-      <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
         <div className="p-5 bg-blue-600 text-white flex justify-between items-center shrink-0">
           <div>
             <h2 className="text-[15px] font-pmedium flex items-center gap-1.5"><Building2 size={18} /> {resource?.name || "Manage Seats"}</h2>

@@ -157,13 +157,13 @@ const WonoListingsCard = () => {
         <X size={15} strokeWidth={2.5} />
       </button>
 
-      <div className="relative flex flex-col gap-5 pr-8 md:flex-row md:items-center">
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB] ring-1 ring-blue-100">
+      <div className="relative flex flex-col gap-4 md:flex-row md:gap-5 md:pr-8 md:items-center">
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
+          <span className="flex h-10 w-10 flex-shrink-0 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#2563EB] ring-1 ring-blue-100">
             <Globe size={21} />
           </span>
           <div className="min-w-0">
-            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 max-md:pr-8">
               <p className="text-[9px] font-pmedium uppercase tracking-[0.2em] text-[#2563EB]">Wono listings</p>
               <span className="rounded-full border border-blue-100 bg-white px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-widest text-[#2563EB] shadow-sm">
                 {!hasListings ? "Get discovered" : liveCount === 0 ? "Under review" : isAtLimit ? "Plan limit" : "Live"}

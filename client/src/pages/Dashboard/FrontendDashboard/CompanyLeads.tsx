@@ -834,7 +834,18 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                 </div>
               ) : (
                 <div className="overflow-x-auto flex-1">
-                  <table className="w-full text-left min-w-[900px]">
+                  {/* The table heading, with its tick-all box, is hidden below laptop width. */}
+                  <label className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3 text-[12px] font-pmedium text-slate-700 lg:hidden">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[#2563EB]"
+                      checked={allPayoutSelected}
+                      onChange={toggleAllPayoutLeads}
+                      disabled={requestPayoutMutation.isPending}
+                    />
+                    Select all {unclaimedLeads.length} bookings
+                  </label>
+                  <table className="phone-cards w-full text-left lg:min-w-[900px]">
                     <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                       <tr>
                         <th className="px-5 py-4 w-10">
@@ -864,29 +875,33 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                         return (
                           <tr key={lead._id} className={`transition-colors ${isChecked ? "bg-blue-50/40" : "hover:bg-slate-50/50"}`}>
                             <td className="px-5 py-4">
-                              <input
-                                type="checkbox"
-                                className="h-4 w-4 accent-[#2563EB]"
-                                checked={isChecked}
-                                onChange={() => togglePayoutLead(String(lead._id))}
-                                disabled={requestPayoutMutation.isPending}
-                              />
+                              <label className="flex items-center gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  className="h-4 w-4 accent-[#2563EB]"
+                                  checked={isChecked}
+                                  onChange={() => togglePayoutLead(String(lead._id))}
+                                  disabled={requestPayoutMutation.isPending}
+                                  aria-label={`Select booking ${lead.bookingCode}`}
+                                />
+                                <span className="lg:hidden">{lead.bookingCode}</span>
+                              </label>
                             </td>
-                            <td className="px-5 py-4"><span className="text-[12px] font-pmedium text-slate-900">{lead.bookingCode}</span></td>
-                            <td className="px-5 py-4">
+                            <td className="px-5 py-4 max-lg:!hidden"><span className="text-[12px] font-pmedium text-slate-900">{lead.bookingCode}</span></td>
+                            <td data-label="Guest" className="px-5 py-4">
                               <div className="flex items-center gap-2.5">
                                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-[10px] font-pmedium text-white shadow-sm">{getInitials(lead.fullName)}</div>
                                 <p className="text-[12px] font-pmedium text-slate-900">{lead.fullName}</p>
                               </div>
                             </td>
-                            <td className="px-5 py-4"><span className="text-[12px] font-pmedium text-slate-700">{product}</span></td>
-                            <td className="px-5 py-4"><p className="text-[12px] font-pmedium text-slate-700">{formatDateLabel(lead.recievedDate || lead.receivedDate || lead.createdAt)}</p></td>
-                            <td className="px-5 py-4">
+                            <td data-label="Product" className="px-5 py-4"><span className="text-[12px] font-pmedium text-slate-700">{product}</span></td>
+                            <td data-label="Received Date" className="px-5 py-4"><p className="text-[12px] font-pmedium text-slate-700">{formatDateLabel(lead.recievedDate || lead.receivedDate || lead.createdAt)}</p></td>
+                            <td data-label="Payment Status" className="px-5 py-4">
                               <span className="rounded-full border px-2.5 py-1 whitespace-nowrap text-[10px] font-pmedium uppercase tracking-wider bg-emerald-50 text-emerald-700 border-emerald-100">
                                 Paid
                               </span>
                             </td>
-                            <td className="px-5 py-4 text-right"><span className="text-[12px] font-pmedium text-slate-900">{formatMoney(lead.paymentBaseAmount, lead.paymentCurrency)}</span></td>
+                            <td data-label="Amount" className="px-5 py-4 lg:text-right"><span className="text-[12px] font-pmedium text-slate-900">{formatMoney(lead.paymentBaseAmount, lead.paymentCurrency)}</span></td>
                           </tr>
                         );
                       })}
@@ -896,12 +911,12 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
               )}
 
               {/* FOOTER */}
-              <div className="px-5 py-4 border-t border-slate-100/60 flex items-center justify-between gap-3 bg-white">
+              <div className="px-5 py-4 border-t border-slate-100/60 flex items-center justify-between gap-3 bg-white max-md:flex-col max-md:items-stretch">
                 <div>
                   <p className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Selected ({payoutSelectedLeads.length})</p>
                   <p className="text-[15px] font-pmedium text-slate-900">{formatMoney(payoutSelectedTotal, payoutCurrency)}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 max-md:flex-wrap max-md:[&>button]:flex-1 max-md:[&>button]:justify-center max-md:[&>button]:whitespace-nowrap">
                   <button
                     type="button"
                     onClick={closePayoutView}
@@ -1223,7 +1238,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
           {selectedLead && (
             <div className="fixed inset-0 bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center z-50 p-3">
               <div
-                className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90vh]"
+                className="bg-white rounded-[2rem] max-w-xl w-full shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200 border border-white/70 max-h-[90dvh]"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Header */}
@@ -1676,9 +1691,9 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
                             <div className="flex flex-wrap items-center justify-between gap-2.5">
                               <button type="button"
                                 onClick={() => { setSelectedLeadId(null); setShowBookingBadge(false); }}
-                                className={`${actionButton} border border-slate-200 bg-white text-slate-600 hover:bg-slate-50`}
+                                className={`${actionButton} max-sm:w-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50`}
                               >Close</button>
-                              <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+                              <div className="flex flex-1 flex-wrap items-center justify-end gap-2 max-sm:order-first max-sm:basis-full max-sm:[&>button]:flex-1">
                                 {selectedLead.bookingCode && (
                                   <>
                                     <button type="button" onClick={() => setShowBookingBadge(true)} disabled={isBusy}
@@ -1829,7 +1844,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
         const isTourBadge = isTourVisitLead(selectedLead);
         return (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#0F172A]/85 backdrop-blur-sm" onClick={() => setShowBookingBadge(false)}>
-          <div className="w-full max-w-lg overflow-hidden rounded-[32px] border border-emerald-200 bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[32px] border border-emerald-200 bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="bg-emerald-50 px-6 py-5 border-b border-emerald-100 flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
@@ -1848,7 +1863,7 @@ export default function CompanyLeads({ leadScope = "website", payoutPage = false
             <div className="p-6 space-y-3.5">
               <div className="rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/60 p-4 text-center">
                 <p className="text-[9px] font-pmedium uppercase tracking-widest text-emerald-600">{isTourBadge ? "Visitor Code" : isDayPassBadge ? "Day Pass Code" : "Booking Code"}</p>
-                <p className="mt-1 text-3xl font-pmedium tracking-[0.15em] text-emerald-700">{selectedLead.bookingCode}</p>
+                <p className="mt-1 break-words text-2xl font-pmedium tracking-[0.15em] sm:text-3xl text-emerald-700">{selectedLead.bookingCode}</p>
                 <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Saved and ready to verify at the front desk</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">

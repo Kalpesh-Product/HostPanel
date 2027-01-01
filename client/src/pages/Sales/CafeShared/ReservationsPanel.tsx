@@ -22,7 +22,7 @@ const PRIMARY_BUTTON =
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[10px] font-pmedium uppercase tracking-widest text-slate-600 shadow-sm transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50";
 const TOOLBAR =
-  "p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3 sm:gap-4 bg-slate-50/50";
+  "filter-row p-3 sm:p-4 lg:p-5 border-b border-slate-100/60 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-2 sm:gap-4 bg-slate-50/50 max-sm:[&>button]:w-full";
 const TH = "px-3.5 py-2";
 const TD = "px-3.5 py-2 text-[12px] font-pmedium text-slate-900";
 
@@ -212,10 +212,10 @@ export default function ReservationsPanel({
     <div className="flex flex-col gap-4">
       <MetricCardGrid tourId="cafe-orders-reservations-summary" columns={4} cards={reservationCards} />
 
-      <div className="flex min-h-110 flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-sm">
+      <div className="flex min-h-110 flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm md:rounded-[2rem]">
         <div data-tour="cafe-orders-reservations-toolbar" className={TOOLBAR}>
-          <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
-            <div className="flex gap-1">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:gap-3 xl:w-auto">
+            <div className="flex gap-1 max-sm:w-full max-sm:[&>button]:flex-1">
               {DATE_PILLS.map((datePillOption) => (
                 <button
                   key={datePillOption}
@@ -255,7 +255,7 @@ export default function ReservationsPanel({
           )}
         </div>
         <div data-tour="cafe-orders-reservations-table" className="min-h-0 flex-1 overflow-auto">
-          <table className="min-w-[900px] w-full text-left">
+          <table className="phone-cards lg:min-w-[900px] w-full text-left">
             <thead className="sticky top-0 z-10 text-[10px] font-pmedium text-slate-400 uppercase tracking-[0.14em] border-b border-slate-100 bg-white">
               <tr>
                 <th className={TH}>Date &amp; Time</th>
@@ -274,23 +274,23 @@ export default function ReservationsPanel({
               ) : (
                 filteredReservations.map((reservation) => (
                   <tr key={reservation._id} className="transition-all hover:bg-blue-50/30">
-                    <td className={TD}>
+                    <td data-label="Date &amp; Time" className={TD}>
                       {new Date(reservation.reservationAt).toLocaleDateString([], { day: "2-digit", month: "short" })}{" "}
                       ·{" "}
                       {new Date(reservation.reservationAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </td>
-                    <td className={TD}>
+                    <td data-label="Guest" className={TD}>
                       {reservation.guestName}
                       {reservation.guestPhone && <span className="block text-[10px] font-pmedium text-slate-400">{reservation.guestPhone}</span>}
                     </td>
-                    <td className={`${TD} text-center`}><Users size={11} className="inline mr-1 text-slate-400" />{reservation.partySize}</td>
-                    <td className={`${TD} text-slate-500`}>{tableName(reservation.tableId)}</td>
-                    <td className="px-3.5 py-2 text-center">
+                    <td data-label="Party" className={`${TD} text-center`}><Users size={11} className="inline mr-1 text-slate-400" />{reservation.partySize}</td>
+                    <td data-label="Table" className={`${TD} text-slate-500`}>{tableName(reservation.tableId)}</td>
+                    <td data-label="Status" className="px-3.5 py-2 text-center">
                       <span className={pill(STATUS_TONE[reservation.status])} title={reservation.status === "Cancelled" && reservation.cancelReason ? `Reason: ${reservation.cancelReason}` : undefined}>
                         {reservation.status}
                       </span>
                     </td>
-                    <td className="px-3.5 py-2 text-center">
+                    <td data-label="Action" className="px-3.5 py-2 text-center">
                       {reservation.status === "Seated" && onTakeOrder && (
                         <button
                           type="button"

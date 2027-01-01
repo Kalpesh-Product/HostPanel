@@ -19,7 +19,7 @@ const DepartmentTasksLayout = () => {
   );
 
   return (
-    <div className="p-4">
+    <div className="lg:p-4">
       {showTabs && (
         <Tabs
           value={activeTab}

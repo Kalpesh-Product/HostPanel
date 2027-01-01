@@ -598,13 +598,13 @@ const { data: userDetails, refetch: refetchProfile } = useQuery({
   }, [requestedUpgradePlan, selectedPlan]);
 
   return (
-    <div className="border-default border-borderGray rounded-xl bg-white p-4">
+    <div className="border-default border-borderGray rounded-xl bg-white p-4 max-md:border-0 max-md:bg-transparent max-md:p-0">
       <div className="flex items-center justify-between pb-4">
         <span className="text-title font-pmedium text-primary uppercase">Company Profile</span>
       </div>
       <div className="space-y-5 text-slate-900">
-      <section data-tour="company-profile-header" className="overflow-hidden rounded-[2.5rem] border border-white/80 bg-white/90 shadow-[0_24px_80px_rgba(15,23,42,0.1)] backdrop-blur">
-        <div className="p-6 sm:p-8 lg:p-10">
+      <section data-tour="company-profile-header" className="overflow-hidden rounded-2xl md:rounded-[2.5rem] border border-white/80 bg-white/90 shadow-[0_24px_80px_rgba(15,23,42,0.1)] backdrop-blur">
+        <div className="p-4 sm:p-8 lg:p-10">
           <div className="flex flex-wrap items-start gap-4">
             <div className="relative shrink-0">
               {/* h-16/w-56 = 3.5:1, the same LOGO_DISPLAY_ASPECT (168/48) the crop
@@ -690,11 +690,11 @@ const { data: userDetails, refetch: refetchProfile } = useQuery({
               />
             </div>
 
-            <div className="min-w-0 flex-1">
-              <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+            <div className="min-w-0 flex-1 max-sm:basis-full">
+              <h1 className="text-xl font-bold tracking-tight text-slate-900 [overflow-wrap:anywhere] sm:mt-2 sm:text-4xl">
                 {workspace?.businessName || auth?.user?.companyName || "Company"}
               </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+              <p className="mt-1 max-w-2xl text-[12px] leading-5 text-slate-500 sm:mt-2 sm:text-sm sm:leading-6">
                 Company information, branding, and workspace details are managed here.
               </p>
 
@@ -790,7 +790,7 @@ const { data: userDetails, refetch: refetchProfile } = useQuery({
               isSubmitting={isUpgradeSubmitting}
             />
           ) : (
-            <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[linear-gradient(180deg,#ffffff_0%,#f7faff_100%)] border border-[#dbe5f2] shadow-[0_20px_80px_rgba(15,23,42,0.28)] p-5 sm:p-6">
+            <div className="w-full max-w-4xl max-h-[90dvh] overflow-y-auto rounded-2xl bg-[linear-gradient(180deg,#ffffff_0%,#f7faff_100%)] border border-[#dbe5f2] shadow-[0_20px_80px_rgba(15,23,42,0.28)] p-5 sm:p-6">
               <div className="flex items-start justify-between gap-4 mb-4">
                 <div>
                   <h2 className="font-['Poppins'] text-[22px] sm:text-[26px] md:text-[30px] font-bold text-[#111b33] uppercase mb-2 tracking-normal">
@@ -826,7 +826,7 @@ const { data: userDetails, refetch: refetchProfile } = useQuery({
                 {upgradePlanCards.map((plan) => (
                   <div
                     key={plan.key}
-                    className="w-full max-w-[300px] rounded-[30px] bg-[#eef2f7] p-4 border border-[#d9e1ec] shadow-[0_4px_18px_rgba(15,27,53,0.05)] flex flex-col"
+                    className="w-full max-w-[300px] rounded-[30px] max-md:mx-auto bg-[#eef2f7] p-4 border border-[#d9e1ec] shadow-[0_4px_18px_rgba(15,27,53,0.05)] flex flex-col"
                   >
                     <h3 className="text-[18px] font-bold text-[#0f1b35] text-center mt-1">
                       {plan.title}

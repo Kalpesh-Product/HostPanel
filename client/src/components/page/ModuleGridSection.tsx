@@ -59,7 +59,7 @@ const ModuleGridSection = ({
     resolvedColumns === 4
       ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
       : resolvedColumns === 3
-        ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
+        ? "grid-cols-1 md:grid-cols-3"
         : resolvedColumns === 2
           ? "grid-cols-1 sm:grid-cols-2"
           : "grid-cols-1";
@@ -70,14 +70,14 @@ const ModuleGridSection = ({
         <div className="min-w-0">
           <h2 className="text-sm font-pmedium text-slate-900">{title}</h2>
           {description ? (
-            <p className="mt-1 text-[10px] font-pmedium text-slate-500">
+            <p className="mt-1 text-[11px] font-pmedium text-slate-500 lg:text-[10px]">
               {description}
             </p>
           ) : null}
         </div>
         {headerActions ? <div className="shrink-0">{headerActions}</div> : null}
       </div>
-      <div className={`mt-3 grid gap-4 ${gridColumns}`}>
+      <div className={`mt-3 grid gap-2.5 md:gap-4 ${gridColumns}`}>
         {items
           ? items.map(({ tourId, ...item }) =>
               tourId ? (

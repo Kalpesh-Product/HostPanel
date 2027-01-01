@@ -815,7 +815,7 @@ export function DepartmentAssetsPage() {
 
       {showAssignDialog && (
         <div className="fixed inset-0 bg-[#0F172A]/80 backdrop-blur-md flex items-center justify-center z-150 p-4">
-          <div className="bg-white rounded-4xl w-full max-w-5xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+          <div className="bg-white rounded-4xl w-full max-w-5xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
             <div className="p-5 sm:p-6 border-b border-slate-100 flex justify-between items-start bg-white shrink-0">
               <div>
                 <div className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-[10px] font-pmedium tracking-[0.18em] uppercase text-[#2563EB]"><UserPlus size={14} strokeWidth={2.5} /> Assign asset</div>
@@ -922,14 +922,14 @@ export function DepartmentAssetsPage() {
       {viewingAsset && (
         <div className="fixed inset-0 bg-[#0F172A]/80 backdrop-blur-md flex items-center justify-center z-150 p-4">
           <div className="bg-white rounded-[2.5rem] w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
-            <div className="p-8 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
+            <div className="p-4 sm:p-8 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
               <div>
                 <h2 className="text-2xl font-black text-gray-900">{viewingAsset.name}</h2>
                 <span className="font-black text-[#2563EB] font-mono bg-blue-50 px-2 py-0.5 rounded text-xs mt-1 inline-block">{viewingAsset.assetCode || viewingAsset.id}</span>
               </div>
               <button onClick={() => setViewingAsset(null)} className="p-2 bg-white border border-gray-200 rounded-full shadow-sm hover:text-red-500"><X size={18} /></button>
             </div>
-            <div className="p-8 space-y-5 bg-white flex-1">
+            <div className="p-4 sm:p-8 space-y-5 bg-white flex-1">
               {[
                 { label: 'Owning Dept', value: viewingAsset.department || deptLabel },
                 { label: 'Category', value: getAssetCategoryLabel(viewingAsset.category) },
@@ -952,7 +952,7 @@ export function DepartmentAssetsPage() {
                 </div>
               ))}
             </div>
-            <div className="px-8 pb-8 pt-2 bg-white border-t border-gray-100">
+            <div className="px-4 pb-4 pt-2 sm:px-8 sm:pb-8 bg-white border-t border-gray-100">
               <div className="flex flex-col sm:flex-row gap-3">
                 <button onClick={handleTransferBackToOwningDept} disabled={!canTransferBackToOwningDept || isSaving} className="flex-1 py-3 rounded-2xl bg-[#2563EB] text-white font-pmedium shadow-lg shadow-blue-200 disabled:bg-gray-300 disabled:shadow-none hover:bg-blue-700 transition-all">{isSaving ? 'Saving...' : 'Transfer Back to Owning Dept'}</button>
                 <button onClick={() => setViewingAsset(null)} className="flex-1 py-3 rounded-2xl border border-gray-200 bg-white text-gray-700 font-pmedium hover:bg-gray-50 transition-all">Close</button>
@@ -989,15 +989,15 @@ export function DepartmentAssetsPage() {
 
       {isAddModalOpen && (
         <div className="fixed inset-0 bg-[#0F172A]/80 backdrop-blur-md flex items-center justify-center z-150 p-4">
-          <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="p-8 bg-blue-50 border-b border-blue-100 flex justify-between items-center shrink-0">
+          <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+            <div className="p-4 sm:p-8 bg-blue-50 border-b border-blue-100 flex justify-between items-center shrink-0">
               <div>
                 <h2 className="text-2xl font-black text-blue-900 leading-none flex items-center gap-2"><Box size={24} /> Add Asset</h2>
                 <p className="text-[10px] font-pmedium text-blue-600 uppercase tracking-widest mt-2">Create a new department asset record</p>
               </div>
               <button onClick={() => setIsAddModalOpen(false)} className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-blue-900 shadow-sm hover:scale-110"><X size={20} /></button>
             </div>
-            <form onSubmit={handleCreateAsset} className="p-8 space-y-6 overflow-y-auto flex-1">
+            <form onSubmit={handleCreateAsset} className="p-4 sm:p-8 space-y-6 overflow-y-auto flex-1">
               <div className="space-y-2">
                 <label className="text-[10px] font-pmedium text-gray-400 uppercase tracking-widest">Asset Name</label>
                 <input type="text" required value={assetForm.name} onChange={(e: ChangeEvent<HTMLInputElement>) => setAssetForm({ ...assetForm, name: e.target.value })} className="w-full px-5 py-4 bg-gray-50 border-2 border-transparent rounded-2xl font-bold text-gray-900 focus:border-[#2563EB] outline-none" placeholder="e.g. Office Laptop" />

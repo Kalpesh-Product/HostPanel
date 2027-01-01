@@ -151,7 +151,7 @@ const VerifyBusinessPaymentResult = () => {
               </div>
               <dl className="divide-y divide-slate-100/70 text-[12px] font-pmedium">
                 {rows.map(([label, value]) => (
-                  <div key={label} className="flex justify-between py-2.5">
+                  <div key={label} className="flex justify-between gap-4 py-2.5 [&>dd]:text-right">
                     <dt className="text-slate-500">{label}</dt>
                     <dd className={label === "Valid till" ? "text-emerald-700" : "text-slate-900"}>{value}</dd>
                   </div>

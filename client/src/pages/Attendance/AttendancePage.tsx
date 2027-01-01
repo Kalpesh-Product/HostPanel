@@ -1372,7 +1372,7 @@ export function AttendancePage() {
             <div
               data-tour="attendance-main-tabs"
               data-active-tab={activeTab}
-              className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
+              className="mb-3 tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
             >
               {mainTabs.map((tab) => (
                 <button
@@ -1652,9 +1652,9 @@ export function AttendancePage() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+              className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col"
             >
-              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+              <div className="p-4 sm:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
                 <h2 className="text-lg font-pmedium text-primary flex items-center gap-2">
                   <Edit3 size={18} className="text-amber-500" />
                   Request Attendance Correction
@@ -1670,7 +1670,7 @@ export function AttendancePage() {
                 onSubmit={handleSubmitCorrection}
                 className="flex flex-col overflow-hidden flex-1"
               >
-                <div className="p-6 space-y-4 overflow-y-auto flex-1">
+                <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
                   <div>
                     <p className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest mb-2">
                       Correct
@@ -1882,7 +1882,7 @@ export function AttendancePage() {
                     />
                   </div>
                 </div>
-                <div className="p-6 border-t border-slate-100 bg-slate-50 flex gap-3 justify-end shrink-0">
+                <div className="p-4 sm:p-6 border-t border-slate-100 bg-slate-50 flex gap-3 justify-end shrink-0">
                   <button
                     type="button"
                     onClick={() => setShowCorrectionForm(false)}
@@ -1924,10 +1924,10 @@ export function AttendancePage() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-[2rem] w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+              className="bg-white rounded-[2rem] w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+              <div className="p-4 sm:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-xl bg-[#2563EB]/10 text-[#2563EB]">
                     <User size={20} />
@@ -1948,7 +1948,7 @@ export function AttendancePage() {
                   <X size={18} />
                 </button>
               </div>
-              <div className="p-6 overflow-y-auto flex-1">
+              <div className="p-4 sm:p-6 overflow-y-auto flex-1">
                 {isLoadingHistory ? (
                   <div className="flex items-center justify-center py-16">
                     <RefreshCw
@@ -1961,7 +1961,7 @@ export function AttendancePage() {
                     No attendance history found.
                   </div>
                 ) : (
-                  <table className="w-full text-left">
+                  <table className="phone-cards w-full text-left ">
                     <thead className="bg-slate-50/50 text-[10px] font-pmedium text-slate-500 uppercase tracking-widest border-b border-slate-100/60">
                       <tr>
                         <th className="px-4 py-3">Date</th>
@@ -1977,19 +1977,19 @@ export function AttendancePage() {
                           key={record.recordId || idx}
                           className="hover:bg-slate-50/50 transition-colors"
                         >
-                          <td className="px-4 py-3 font-pmedium text-slate-900">
+                          <td data-label="Date" className="px-4 py-3 font-pmedium text-slate-900">
                             {formatDateDMY(record.date)}
                           </td>
-                          <td className="px-4 py-3 font-pmedium text-slate-700">
+                          <td data-label="Check In" className="px-4 py-3 font-pmedium text-slate-700">
                             {getTimeDisplay(record.checkIn)}
                           </td>
-                          <td className="px-4 py-3 font-pmedium text-slate-700">
+                          <td data-label="Check Out" className="px-4 py-3 font-pmedium text-slate-700">
                             {getTimeDisplay(record.checkOut)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td data-label="Status" className="px-4 py-3">
                             {getStatusBadge(record.status)}
                           </td>
-                          <td className="px-4 py-3 font-pmedium text-slate-700">
+                          <td data-label="Hours" className="px-4 py-3 font-pmedium text-slate-700">
                             {formatDuration(
                               record.totalHours
                                 ? Number(record.totalHours)
@@ -2020,10 +2020,10 @@ export function AttendancePage() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-[2rem] w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+              className="bg-white rounded-[2rem] w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="p-6 border-b border-slate-100 flex justify-between items-start bg-slate-50 shrink-0 gap-4">
+              <div className="p-4 sm:p-6 border-b border-slate-100 flex justify-between items-start bg-slate-50 shrink-0 gap-4">
                 <div>
                   <h2 className="text-lg font-pmedium text-primary flex items-center gap-2">
                     <Calendar size={18} className="text-[#2563EB]" />
@@ -2059,8 +2059,8 @@ export function AttendancePage() {
                   <X size={18} />
                 </button>
               </div>
-              <div className="p-6 overflow-y-auto flex-1">
-                <div className="grid grid-cols-7 gap-2">
+              <div className="p-4 sm:p-6 overflow-y-auto flex-1">
+                <div className="grid grid-cols-7 gap-1 sm:gap-2">
                   {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
                     (day) => (
                       <div
@@ -2151,10 +2151,10 @@ export function AttendancePage() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-[2rem] w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+              className="bg-white rounded-[2rem] w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+              <div className="p-4 sm:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
                 <h2 className="text-lg font-pbold text-slate-900 flex items-center gap-2">
                   <Calendar size={18} className="text-[#2563EB]" />
                   {formatDateDMY(viewingDay)}
@@ -2166,7 +2166,7 @@ export function AttendancePage() {
                   <X size={18} />
                 </button>
               </div>
-              <div className="p-6 overflow-y-auto flex-1">
+              <div className="p-4 sm:p-6 overflow-y-auto flex-1">
                 {dayViewRecords.length === 0 ? (
                   <div className="text-center py-8 text-slate-400 font-pmedium">
                     No records for this day.
@@ -2219,10 +2219,10 @@ export function AttendancePage() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+              className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+              <div className="p-4 sm:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
                 <h2 className="text-lg font-pbold text-slate-900 flex items-center gap-2">
                   <Edit3 size={18} className="text-amber-500" />
                   Correction Details
@@ -2235,7 +2235,7 @@ export function AttendancePage() {
                 </button>
               </div>
 
-              <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
                 <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
                   <div className="flex justify-between items-center mb-3">
                     <p className="text-[15px] font-pbold text-slate-700">

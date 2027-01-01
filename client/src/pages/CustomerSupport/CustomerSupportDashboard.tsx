@@ -73,7 +73,7 @@ function Empty({ children }: { children: ReactNode }) {
 function ChartCard({
   title,
   subtitle,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
   children,
 }: {
   title: string;
@@ -83,7 +83,7 @@ function ChartCard({
 }) {
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">
           {title}
         </h2>
@@ -421,8 +421,8 @@ export default function CustomerSupportDashboard() {
                 bodyClassName=""
               >
                 {recentTickets.length ? (
-                  <div className="max-h-[360px] overflow-y-auto overflow-x-hidden">
-                    <table className="w-full table-fixed border-collapse text-left">
+                  <div className="max-h-[360px] overflow-y-auto overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                    <table className="phone-cards w-full table-fixed border-collapse text-left">
                       <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                         <tr>
                           <th className="w-[16%] px-5 py-3">Ticket</th>
@@ -438,19 +438,19 @@ export default function CustomerSupportDashboard() {
                             key={ticket.id || `${ticket.ticketId}-${index}`}
                             className="text-[11px] font-pmedium text-slate-600 transition hover:bg-blue-50/30"
                           >
-                            <td className="truncate px-5 py-3 text-slate-900">
+                            <td data-label="Ticket" className="truncate px-5 py-3 text-slate-900">
                               {ticket.ticketId || "Ticket"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Issue" className="truncate px-4 py-3">
                               {ticket.title || "Support issue"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Raised by" className="truncate px-4 py-3">
                               {ticket.requestedByName || "Workspace member"}
                             </td>
-                            <td className="truncate px-4 py-3">
+                            <td data-label="Created" className="truncate px-4 py-3">
                               {dateLabel(ticket.requestedAt)}
                             </td>
-                            <td className="truncate px-5 py-3">
+                            <td data-label="Status" className="truncate px-5 py-3">
                               <span
                                 className={statusPillClass(
                                   ticket.status || "Pending",

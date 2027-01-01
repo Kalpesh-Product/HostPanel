@@ -431,9 +431,9 @@ export default function ResourceManagementWorkspaceDashboard() {
               dataTour="admin-resource-management-recent"
               title="Recent resources"
               subtitle="Latest resources added to the workspace inventory."
-              bodyClassName="max-h-[420px] overflow-auto p-0"
+              bodyClassName="max-h-[420px] overflow-auto p-0 max-lg:max-h-none"
             >
-              <table className="w-full min-w-[860px] table-fixed border-collapse text-left">
+              <table className="phone-cards w-full lg:min-w-[860px] table-fixed border-collapse text-left">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase tracking-[0.08em] text-slate-500">
                   <tr>
                     <th className="w-[28%] px-5 py-3 font-pmedium">Resource</th>
@@ -459,7 +459,7 @@ export default function ResourceManagementWorkspaceDashboard() {
                         }
                         className="bg-white text-[11px] text-slate-600"
                       >
-                        <td className="px-5 py-3">
+                        <td data-label="Resource" className="px-5 py-3">
                           <p className="truncate font-pmedium text-slate-900">
                             {resource.name ||
                               resource.resourceCode ||
@@ -471,19 +471,19 @@ export default function ResourceManagementWorkspaceDashboard() {
                               formatDate(resource.createdAt)}
                           </p>
                         </td>
-                        <td className="px-3 py-3">
+                        <td data-label="Category" className="px-3 py-3">
                           {normalizeDashboardLabel(resourceCategory(resource))}
                         </td>
-                        <td
+                        <td data-label="Location"
                           className="truncate px-3 py-3"
                           title={resourceLocation(resource)}
                         >
                           {resourceLocation(resource)}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Capacity" className="px-3 py-3 text-center">
                           {Math.max(1, Number(resource.capacity || 1))}
                         </td>
-                        <td className="px-3 py-3 text-center">
+                        <td data-label="Status" className="px-3 py-3 text-center">
                           <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-pmedium uppercase text-slate-600">
                             {resourceStatus(resource)}
                           </span>

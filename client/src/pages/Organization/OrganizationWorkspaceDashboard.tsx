@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import organizationBannerImage from "../../assets/WONO_images/img/website-builder/emerald-studio-professional-team.png";
 import MetricCardGrid from "../../components/page/MetricCardGrid";
+import HeroBanner from "../../components/page/HeroBanner";
 import ModuleGridSection from "../../components/page/ModuleGridSection";
 import UnitScopeSelector, { type UnitScope } from "../../components/UnitScopeSelector";
 import DonutChart from "@/pages/Dashboard/FrontendDashboard/dashboard/InsightDonutChart";
@@ -98,7 +99,7 @@ function SectionCard({
   subtitle,
   dataTour,
   children,
-  bodyClassName = "p-5",
+  bodyClassName = "p-3 sm:p-5",
 }: {
   title: string;
   subtitle: string;
@@ -111,7 +112,7 @@ function SectionCard({
       data-tour={dataTour}
       className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
     >
-      <div className="border-b border-slate-100 px-5 py-4">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
         <h2 className="text-[11px] font-pmedium uppercase tracking-[0.08em] text-[#1E3D73]">{title}</h2>
         <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p>
       </div>
@@ -267,53 +268,16 @@ export default function OrganizationWorkspaceDashboard() {
   return (
     <div className="min-h-full font-pmedium text-[12px] text-slate-900">
       <PageFrame>
-        <div
-          data-tour="organization-dashboard-banner"
-          className="relative mb-6 overflow-hidden rounded-xl border border-blue-100 bg-white shadow-[0_12px_30px_rgba(37,99,235,0.1)]"
-        >
-          <div className="relative h-44 w-full sm:h-[12rem]">
-            <img
-              src={organizationBannerImage}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-center sm:w-[64%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-                maskImage: "linear-gradient(to right, transparent 0%, black 22%, black 100%)",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#2563EB]/45 via-[#3b82f6]/25 to-[#60a5fa]/15"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-full bg-white/90 sm:w-[66%]"
-              style={{
-                WebkitMaskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-                maskImage: "linear-gradient(to right, black 0%, black 76%, transparent 100%)",
-              }}
-            />
-            <div className="absolute inset-y-0 left-0 flex w-full flex-col justify-center gap-2.5 px-6 py-6 sm:w-[78%]">
-              <h1 className="flex flex-wrap items-center gap-x-1 text-[22px] font-pbold uppercase leading-[0.95] tracking-tight sm:text-[28px]">
-                <span className="text-primary">Organization Management</span>{" "}
-                <span className="text-accent">Dashboard</span>
-              </h1>
-              <p className="max-w-md text-[11px] font-pmedium leading-5 text-slate-500">
-                Workspace users, roles, department ownership, and access health in one view.
-              </p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {["Users", "Roles", "Departments", "Access"].map((tag) => (
-                  <span key={tag} className="rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[9px] font-pmedium uppercase tracking-[0.06em] text-blue-600">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div data-tour="organization-dashboard-unit-scope" className="absolute right-6 top-5 z-10">
-              <UnitScopeSelector value={unitScope} onChange={setUnitScope} variant="banner" />
-            </div>
-          </div>
+        <div className="mb-6">
+          <HeroBanner
+            tourId="organization-dashboard-banner"
+            image={organizationBannerImage}
+            titlePrimary="Organization Management"
+            titleAccent="Dashboard"
+            description="Workspace users, roles, department ownership, and access health in one view."
+            tags={["Users", "Roles", "Departments", "Access"]}
+            rightSlot={<UnitScopeSelector tourId="organization-dashboard-unit-scope" value={unitScope} onChange={setUnitScope} variant="banner" />}
+          />
         </div>
 
         {isError && !loading ? (
@@ -493,8 +457,8 @@ export default function OrganizationWorkspaceDashboard() {
 
             <SectionCard dataTour="organization-dashboard-recent" title="Recent platform users" subtitle="Latest user and invitation records from Organization Management." bodyClassName="">
               {recentMembers.length ? (
-                <div className="max-h-[360px] min-h-[240px] overflow-y-auto overflow-x-hidden">
-                  <table className="w-full table-fixed border-collapse text-left">
+                <div className="max-h-[360px] min-h-[240px] overflow-y-auto overflow-x-hidden max-lg:max-h-none max-lg:min-h-0">
+                  <table className="phone-cards w-full table-fixed border-collapse text-left">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-pmedium uppercase tracking-[0.06em] text-slate-500">
                       <tr>
                         <th className="w-[24%] px-5 py-3">Platform user</th>
@@ -508,14 +472,14 @@ export default function OrganizationWorkspaceDashboard() {
                     <tbody className="divide-y divide-slate-100">
                       {recentMembers.map((member, index) => (
                         <tr key={member.userId || member.id || member._id || `${member.email}-${index}`} className="text-[11px] text-slate-600 hover:bg-blue-50/30">
-                          <td className="truncate px-5 py-3 font-pmedium text-slate-900">{memberName(member)}</td>
-                          <td className="truncate px-4 py-3">{member.email || "Not recorded"}</td>
-                          <td className="truncate px-4 py-3">{readable(member.role, "Unassigned")}</td>
-                          <td className="truncate px-4 py-3">{member.departmentNames?.join(", ") || "All Departments"}</td>
-                          <td className="truncate px-4 py-3">
+                          <td data-label="Platform user" className="truncate px-5 py-3 font-pmedium text-slate-900">{memberName(member)}</td>
+                          <td data-label="Email" className="truncate px-4 py-3">{member.email || "Not recorded"}</td>
+                          <td data-label="Role" className="truncate px-4 py-3">{readable(member.role, "Unassigned")}</td>
+                          <td data-label="Department" className="truncate px-4 py-3">{member.departmentNames?.join(", ") || "All Departments"}</td>
+                          <td data-label="Status" className="truncate px-4 py-3">
                             <span className={statusPillClass(member.status || "active")}>{readable(member.status, "Active")}</span>
                           </td>
-                          <td className="truncate px-5 py-3">{memberDate(member)}</td>
+                          <td data-label="Joined" className="truncate px-5 py-3">{memberDate(member)}</td>
                         </tr>
                       ))}
                     </tbody>

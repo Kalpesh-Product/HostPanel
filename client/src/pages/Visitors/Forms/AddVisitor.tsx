@@ -191,7 +191,7 @@ const AddVisitor = () => {
                   Visitor Details
                 </span>
               </div>
-              <div className="grid grid-cols sm:grid-cols-1 md:grid-cols-4 gap-4 p-4 ">
+              <div className="grid grid-cols md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 ">
                 <Controller
                   name="firstName"
                   control={control}
@@ -387,7 +387,7 @@ const AddVisitor = () => {
               <div className="py-4 border-b-default border-borderGray">
                 <span className="text-subtitle font-pmedium">To Meet</span>
               </div>
-              <div className="grid grid-cols sm:grid-cols-1 md:grid-cols-3 gap-4 p-4 ">
+              <div className="grid grid-cols md:grid-cols-2 lg:grid-cols-3 gap-4 p-4 ">
                 <Controller
                   name="toMeetCompany"
                   control={control}
@@ -553,7 +553,7 @@ const AddVisitor = () => {
                     Date & Time
                   </span>
                 </div>
-                <div className="grid grid-cols sm:grid-cols-1 md:grid-cols-3 gap-4 p-4 ">
+                <div className="grid grid-cols md:grid-cols-2 lg:grid-cols-3 gap-4 p-4 ">
                   <LocalizationProvider dateAdapter={AdapterDayjs}>
                     <Controller
                       name="scheduledDate"

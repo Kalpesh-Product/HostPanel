@@ -203,7 +203,7 @@ const WorkspaceProgress = ({
   const progress = Math.round((completedCount / steps.length) * 100);
 
   return (
-    <section className="overflow-hidden rounded-[1.75rem] border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50/80 p-5 shadow-[0_12px_34px_rgba(30,61,115,0.08)] sm:p-6">
+    <section className="overflow-hidden rounded-[1.75rem] border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50/80 p-4 shadow-[0_12px_34px_rgba(30,61,115,0.08)] sm:p-6">
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="inline-flex items-center gap-1.5 text-[10px] font-pmedium uppercase tracking-[0.2em] text-[#2563EB]">
@@ -291,7 +291,7 @@ const BasicActivityPanel = ({
       </div>
       {action}
     </div>
-    <div className="flex flex-1 flex-col p-5">{children}</div>
+    <div className="flex flex-1 flex-col p-4 sm:p-5">{children}</div>
   </section>
 );
 
@@ -652,7 +652,7 @@ const BasicDashboard = ({
       {hasOverviewMetrics && (
         <section
           data-tour="dashboard-overview"
-          className="rounded-[1.75rem] border border-blue-100 bg-[#F8FAFD] p-5 shadow-[0_12px_34px_rgba(30,61,115,0.06)] sm:p-6"
+          className="rounded-[1.75rem] border border-blue-100 bg-[#F8FAFD] p-4 shadow-[0_12px_34px_rgba(30,61,115,0.06)] sm:p-6"
         >
           <div className="mb-5 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#1E3D73] text-white shadow-sm">

@@ -118,7 +118,7 @@ const buildSteps = (tour: NonNullable<ReturnType<typeof getBasicPageTour>>): Tou
   );
   const form = findVisible('[data-tour="page-content"] form');
   const records = findVisible(
-    '[data-tour="page-content"] table, [data-tour="page-content"] [role="grid"], [data-tour="page-content"] .ag-root',
+    '[data-tour="page-content"] table, [data-tour="page-content"] [role="grid"], [data-tour="page-content"] .ag-root, [data-tour="page-content"] [data-table-card]',
   );
   const guideButton = findVisible('[data-tour="page-guide-button"]');
   // A page can point the opening step at its whole header card (title plus

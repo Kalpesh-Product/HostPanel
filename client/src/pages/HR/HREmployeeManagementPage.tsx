@@ -2735,7 +2735,7 @@ export default function HREmployeeManagementPage({
 
           {/* --- COMPANY MANAGEMENT TABS --- */}
           {!modulePage ? (
-          <div data-tour="hr-emp-tabs" data-active-tab={activeCompanyTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          <div data-tour="hr-emp-tabs" data-active-tab={activeCompanyTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             {companyTabList.map((tab) => (
               <button
                 key={tab.key}
@@ -3306,7 +3306,7 @@ export default function HREmployeeManagementPage({
 
       {/* --- MODAL: View Employee --- */}
       {viewingEmployee && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-[5vh] pb-8 bg-black/40 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-[5dvh] pb-8 bg-black/40 backdrop-blur-sm overflow-y-auto">
           <div className="relative w-full max-w-2xl mx-4 bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden" onClick={(e) => e.stopPropagation()}>
             {/* Header */}
             <div className="px-6 py-5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
@@ -3340,7 +3340,7 @@ export default function HREmployeeManagementPage({
             </div>
 
             {/* Content */}
-            <div className="p-6 max-h-[60vh] overflow-y-auto">
+            <div className="p-6 max-h-[60dvh] overflow-y-auto">
               {viewTab === "personal" && (
                 <div className="grid grid-cols-2 gap-4">
                   {employeeViewRows.slice(0, 14).map((row) => (
@@ -3401,7 +3401,7 @@ export default function HREmployeeManagementPage({
 
       {/* --- MODAL: Edit Employee --- */}
       {isEditModalOpen && editingEmployee && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-[4vh] pb-8 bg-[#0F172A]/40 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-[4dvh] pb-8 bg-[#0F172A]/40 backdrop-blur-sm overflow-y-auto">
           <div className="relative w-full max-w-4xl mx-4 bg-white rounded-[2rem] shadow-2xl border border-slate-100 overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between border-b border-blue-100 bg-blue-50/30 px-6 py-5">
               <div className="flex items-center gap-3">
@@ -3417,7 +3417,7 @@ export default function HREmployeeManagementPage({
                 <X size={16} />
               </button>
             </div>
-            <form onSubmit={(event) => { event.preventDefault(); void handleSaveEdit(); }} ref={editFormContainerRef} className="p-6 max-h-[75vh] overflow-y-auto space-y-5 bg-white">
+            <form onSubmit={(event) => { event.preventDefault(); void handleSaveEdit(); }} ref={editFormContainerRef} className="p-6 max-h-[75dvh] overflow-y-auto space-y-5 bg-white">
               <FormSection title="Personal Info" icon={Users}>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
                   <div className="flex flex-col gap-1 lg:col-span-2">
@@ -3740,7 +3740,7 @@ export default function HREmployeeManagementPage({
       {/* --- MODAL: Add Employee --- */}
       {isAddModalOpen && createPortal(
         <div
-          className="fixed inset-0 z-[9999] flex items-start justify-center pt-[4vh] pb-8 bg-[#0F172A]/40 backdrop-blur-sm overflow-y-auto"
+          className="fixed inset-0 z-[9999] flex items-start justify-center pt-[4dvh] pb-8 bg-[#0F172A]/40 backdrop-blur-sm overflow-y-auto"
         >
           <div
             className="relative w-full max-w-4xl mx-4 bg-white rounded-[2rem] shadow-2xl border border-slate-100 overflow-hidden"
@@ -3764,7 +3764,7 @@ export default function HREmployeeManagementPage({
                 <X size={16} />
               </button>
             </div>
-            <form onSubmit={handleAddFormSubmit} ref={addFormContainerRef} className="p-6 max-h-[75vh] overflow-y-auto space-y-5 bg-white">
+            <form onSubmit={handleAddFormSubmit} ref={addFormContainerRef} className="p-6 max-h-[75dvh] overflow-y-auto space-y-5 bg-white">
               <FormSection title="Personal Info" icon={Users}>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
                   <div className="flex flex-col gap-1 lg:col-span-2">
@@ -4212,7 +4212,7 @@ export default function HREmployeeManagementPage({
       )}
 
       {managingAccessFor && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-[5vh] pb-8 bg-black/40 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-[5dvh] pb-8 bg-black/40 backdrop-blur-sm overflow-y-auto">
           <div className="relative w-full max-w-2xl mx-4 bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 py-5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
@@ -4222,7 +4222,7 @@ export default function HREmployeeManagementPage({
                 <X size={16} className="text-slate-400" />
               </button>
             </div>
-            <div className="p-6 max-h-[60vh] overflow-y-auto space-y-5">
+            <div className="p-6 max-h-[60dvh] overflow-y-auto space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1">
                   <label className="text-[10px] font-pmedium text-slate-500 uppercase tracking-widest">Role</label>

@@ -1731,7 +1731,7 @@ export default function BookingsPage() {
           />
 
           {/* ── Scope Tabs (pill tabs) ────────────────────────────── */}
-          <div data-tour="admin-bookings-tabs" data-active-tab={activeScope} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+          <div data-tour="admin-bookings-tabs" data-active-tab={activeScope} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
             {scopeTabs.map((tab) => (
               <button
                 key={tab.key}
@@ -1761,7 +1761,7 @@ export default function BookingsPage() {
             searchPlaceholder={activeScope === 'tenant' ? 'Search company, resource, date...' : 'Search bookings...'}
             emptyText="No bookings found matching your filters."
             filters={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <FilterSelect
                   data-tour="admin-bookings-status-filters"
                   aria-label="Filter by status"
@@ -1876,7 +1876,7 @@ export default function BookingsPage() {
       {viewingDetails && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-3">
           <div className="absolute inset-0 bg-[#0F172A]/40 backdrop-blur-sm" onClick={() => setViewingDetails(null)} />
-          <div className="relative z-[90] flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
+          <div className="relative z-[90] flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl">
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-blue-50/30 p-5 sm:p-6 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white shadow-sm">
@@ -2028,7 +2028,7 @@ export default function BookingsPage() {
       {/* ── Cancel Booking Modal ─────────────────────────────────────── */}
       {cancellingBooking && (
         <div className="fixed inset-0 z-90 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-md">
-          <div className="w-full max-w-lg rounded-[2rem] bg-white shadow-2xl">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-[2rem] bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 p-6">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
@@ -2063,7 +2063,7 @@ export default function BookingsPage() {
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-end gap-3 border-t border-slate-100 p-6">
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 p-6">
               <button
                 type="button"
                 onClick={() => { setCancellingBooking(null); setCancelForm({ reason: '', refundType: 'Full' }); setBookingUpdateError(''); }}
@@ -2086,7 +2086,7 @@ export default function BookingsPage() {
       {/* ── Reschedule / Extend Modal ────────────────────────────────── */}
       {reschedulingBooking && (
         <div className="fixed inset-0 z-90 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-md">
-          <div className="w-full max-w-lg rounded-[2rem] bg-white shadow-2xl">
+          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-[2rem] bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 p-6">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
@@ -2130,8 +2130,8 @@ export default function BookingsPage() {
               </div>
 
               {bookingActionMode === 'reschedule' ? (
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="col-span-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="col-span-2 sm:col-span-3">
                     <label className="mb-1.5 block text-[10px] font-pmedium uppercase tracking-widest text-slate-500">New Date</label>
                     <DatePickerField
                       value={rescheduleForm.newDate}
@@ -2208,7 +2208,7 @@ export default function BookingsPage() {
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-end gap-3 border-t border-slate-100 p-6">
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 p-6">
               <button
                 type="button"
                 onClick={() => { setReschedulingBooking(null); setBookingActionMode('reschedule'); setBookingUpdateError(''); }}
@@ -2231,7 +2231,7 @@ export default function BookingsPage() {
       {/* ── Master Availability Calendar Modal ───────────────────────── */}
       {viewingCalendar && (
         <div className="fixed inset-0 z-90 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-md">
-          <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl">
+          <div className="flex max-h-[90dvh] w-full max-w-6xl flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 p-6">
               <div className="flex items-center gap-4">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">

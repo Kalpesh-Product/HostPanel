@@ -12,7 +12,7 @@ export default function ListSearchInput({
   tourId?: string;
 }) {
   return (
-    <div className="relative min-w-0 flex-1">
+    <div className="relative min-w-0 flex-1 max-lg:min-w-56">
       <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
       <input
         type="search"

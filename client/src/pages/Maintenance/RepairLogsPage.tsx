@@ -499,7 +499,7 @@ export default function RepairLogsPage({
           ) : null}
 
           {!modulePage ? (
-            <div data-tour="maintenance-repair-tabs" data-active-tab={activeTab} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="maintenance-repair-tabs" data-active-tab={activeTab} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -570,7 +570,7 @@ export default function RepairLogsPage({
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              className="bg-white rounded-t-4xl sm:rounded-4xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+              className="bg-white rounded-t-4xl sm:rounded-4xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
             >
               <div className="flex items-start justify-between gap-4 bg-slate-900 px-5 py-4 text-white shrink-0">
                 <div>
@@ -698,7 +698,7 @@ export default function RepairLogsPage({
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] border border-white/70"
+              className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] border border-white/70"
             >
               <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-slate-50/70 px-6 py-5 shrink-0">
                 <div>

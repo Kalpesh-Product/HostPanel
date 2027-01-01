@@ -29,6 +29,7 @@ import useModuleAccessMap from '@/hooks/useModuleAccessMap';
 import useWorkspacePreferences from '@/hooks/useWorkspacePreferences';
 import { getWorkspaceDateKey, getWorkspaceTime } from '@/lib/workspaceLocalization';
 import { statusPillClass } from '../../lib/status-pill';
+import useIsMobile from '../../hooks/useIsMobile';
 
 type EventType = 'booking' | 'task' | 'ticket' | 'leave' | 'holiday' | 'event' | 'personal';
 
@@ -485,6 +486,8 @@ function UnifiedCalendar() {
   const [filterType, setFilterType] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [overflowDate, setOverflowDate] = useState<Date | null>(null);
+  // Day cells are too narrow for event names on phones, so a tap opens the day's list instead.
+  const isPhone = useIsMobile(768);
 
   // Quick-create ("book a slot") — opened directly by clicking a day.
   const [createEventDate, setCreateEventDate] = useState<Date | null>(null);
@@ -799,7 +802,7 @@ function UnifiedCalendar() {
           />
 
           <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white/80 shadow-sm backdrop-blur-md">
-            <div className="flex flex-col items-stretch gap-3 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:p-4 lg:p-5">
+            <div className="filter-row flex flex-col items-stretch gap-2 border-b border-slate-100/60 bg-slate-50/50 p-3 sm:gap-3 sm:p-4 lg:flex-row lg:items-center lg:p-5">
                 <div data-tour="calendar-search" className="relative min-w-[180px] flex-1">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                   <input
@@ -810,8 +813,8 @@ function UnifiedCalendar() {
                   />
                 </div>
 
-                <div className="flex min-w-0 items-center justify-end gap-2 overflow-x-auto">
-                  <div data-tour="calendar-month-nav" className="flex items-center gap-1.5">
+                <div className="flex min-w-0 items-center justify-end gap-2 overflow-x-auto max-sm:flex-wrap">
+                  <div data-tour="calendar-month-nav" className="flex items-center gap-1.5 max-sm:w-full max-sm:[&>select]:!max-w-none max-sm:[&>select]:flex-1">
                     <button type="button" aria-label="Previous month" onClick={() => changeMonth('prev')} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50">
                       <ChevronLeft size={16} />
                     </button>
@@ -836,7 +839,7 @@ function UnifiedCalendar() {
                     </button>
                   </div>
 
-                  <div data-tour="calendar-filters" className="relative flex items-center">
+                  <div data-tour="calendar-filters" className="relative flex items-center max-sm:flex-1 max-sm:[&>select]:w-full max-sm:[&>select]:!max-w-none">
                     <select
                       aria-label="Filter calendar by event type"
                       value={filterType}
@@ -873,7 +876,7 @@ function UnifiedCalendar() {
           </div>
 
           {overflowDate && (
-            <div className="fixed inset-0 z-20" onClick={() => setOverflowDate(null)} />
+            <div className="fixed inset-0 z-20 max-md:z-[70] max-md:bg-slate-900/40" onClick={() => setOverflowDate(null)} />
           )}
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
@@ -883,16 +886,16 @@ function UnifiedCalendar() {
               ) : (
                 <div
                   data-tour="calendar-grid"
-                  className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden"
+                  className="bg-white rounded-2xl md:rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden"
                 >
                   <div className="grid grid-cols-7 bg-slate-50 border-b border-slate-100">
                     {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                      <div key={day} className="p-3 text-center text-[10px] font-pmedium text-slate-400 uppercase tracking-wider">{day}</div>
+                      <div key={day} className="p-3 text-center text-[10px] font-pmedium text-slate-400 uppercase tracking-wider max-md:px-0 max-md:py-2">{day}</div>
                     ))}
                   </div>
                   <div className="grid grid-cols-7">
                     {Array.from({ length: startingDayOfWeek }).map((_, index) => (
-                      <div key={`empty-${index}`} className="min-h-[110px] bg-slate-50/50 border-b border-r border-slate-100" />
+                      <div key={`empty-${index}`} className="min-h-[110px] bg-slate-50/50 border-b border-r border-slate-100 max-md:min-h-[58px]" />
                     ))}
                     {Array.from({ length: daysInMonth }).map((_, index) => {
                       const day = index + 1;
@@ -914,8 +917,8 @@ function UnifiedCalendar() {
                       return (
                         <div
                           key={day}
-                          className={`relative min-h-[110px] border-b border-r border-slate-100 p-1.5 transition-colors ${isPast ? 'cursor-default bg-slate-50/60' : 'cursor-pointer hover:bg-blue-50/30'} ${isToday ? 'bg-blue-50/50' : !isPast ? 'bg-white' : ''}`}
-                          onClick={() => { if (!isPast) openCreateEventModal(date); }}
+                          className={`relative min-h-[110px] border-b border-r border-slate-100 p-1.5 transition-colors max-md:min-h-[58px] max-md:p-1 ${isPast ? 'cursor-default bg-slate-50/60' : 'cursor-pointer hover:bg-blue-50/30'} ${isToday ? 'bg-blue-50/50' : !isPast ? 'bg-white' : ''}`}
+                          onClick={() => { if (isPhone && events.length) setOverflowDate(date); else if (!isPast) openCreateEventModal(date); }}
                         >
                           <div className={`text-[11px] font-pmedium mb-1 ${isToday ? 'bg-[#2563EB] text-white w-6 h-6 rounded-full flex items-center justify-center' : isPast ? 'text-slate-400' : 'text-slate-800'}`}>
                             {day}
@@ -930,9 +933,9 @@ function UnifiedCalendar() {
                                 <div
                                   key={event.id}
                                   onClick={(e) => { e.stopPropagation(); setSelectedEvent(event); setShowEventModal(true); }}
-                                  className={`${getEventTypeColor(event.type)} px-1.5 py-0.5 border-y text-[8px] font-bold truncate hover:scale-105 transition-transform cursor-pointer ${isStart ? 'rounded-l-lg border-l' : '-ml-1.5'} ${isEnd ? 'rounded-r-lg border-r' : '-mr-1.5'}`}
+                                  className={`${getEventTypeColor(event.type)} px-1.5 py-0.5 border-y text-[8px] font-bold truncate max-md:pointer-events-none max-md:h-1.5 max-md:p-0 hover:scale-105 transition-transform cursor-pointer ${isStart ? 'rounded-l-lg border-l' : '-ml-1.5'} ${isEnd ? 'rounded-r-lg border-r' : '-mr-1.5'}`}
                                 >
-                                  <div className={`flex items-center gap-1 ${isStart ? '' : 'opacity-0'}`}>
+                                  <div className={`flex items-center gap-1 max-md:hidden ${isStart ? '' : 'opacity-0'}`}>
                                     <Icon size={10} />
                                     <span className="truncate">{event.title}</span>
                                   </div>
@@ -943,9 +946,9 @@ function UnifiedCalendar() {
                               <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); setOverflowDate(isPopoverOpen ? null : date); }}
-                                className="px-1 text-[8px] font-bold text-slate-400 hover:text-[#2563EB] hover:underline"
+                                className="px-1 text-[8px] font-bold text-slate-400 hover:text-[#2563EB] hover:underline max-md:pointer-events-none"
                               >
-                                +{displayEvents.length - 2} more
+                                +{displayEvents.length - 2}<span className="max-md:hidden"> more</span>
                               </button>
                             )}
                           </div>
@@ -953,9 +956,9 @@ function UnifiedCalendar() {
                           {isPopoverOpen && (
                             <div
                               onClick={(e) => e.stopPropagation()}
-                              className="absolute left-1 top-full z-30 mt-1 w-56 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
+                              className={`absolute ${date.getDay() > 4 ? 'right-1' : 'left-1'} top-full z-30 mt-1 w-56 max-h-64 cursor-default overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl max-md:fixed max-md:inset-x-3 max-md:bottom-3 max-md:top-auto max-md:z-[71] max-md:max-h-[60dvh] max-md:w-auto max-md:rounded-2xl max-md:p-4`}
                             >
-                              <p className="mb-1.5 px-1 text-[9px] font-pmedium uppercase tracking-wider text-slate-400">
+                              <p className="mb-1.5 px-1 text-[9px] font-pmedium uppercase tracking-wider text-slate-400 max-md:text-[12px] max-md:text-slate-700">
                                 {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                               </p>
                               <div className="space-y-1">
@@ -965,7 +968,7 @@ function UnifiedCalendar() {
                                     <div
                                       key={event.id}
                                       onClick={() => { setSelectedEvent(event); setShowEventModal(true); setOverflowDate(null); }}
-                                      className={`${getEventTypeColor(event.type)} flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-bold cursor-pointer hover:scale-[1.02] transition-transform`}
+                                      className={`${getEventTypeColor(event.type)} flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-bold cursor-pointer max-md:px-3 max-md:py-2.5 max-md:text-[12px] hover:scale-[1.02] transition-transform`}
                                     >
                                       <Icon size={11} className="shrink-0" />
                                       <span className="truncate">{event.title}</span>
@@ -973,6 +976,15 @@ function UnifiedCalendar() {
                                   );
                                 })}
                               </div>
+                              {!isPast && (
+                                <button
+                                  type="button"
+                                  onClick={() => { setOverflowDate(null); openCreateEventModal(date); }}
+                                  className="mt-3 w-full rounded-xl bg-[#2563EB] px-4 py-2.5 text-[11px] font-pmedium text-white md:hidden"
+                                >
+                                  Add event
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -986,13 +998,13 @@ function UnifiedCalendar() {
             <div className="xl:col-span-1">
               <div
                 data-tour="calendar-upcoming"
-                className="bg-white rounded-[2rem] border border-slate-100 shadow-sm p-5 sticky top-8"
+                className="bg-white rounded-[2rem] border border-slate-100 shadow-sm p-4 sm:p-5 xl:sticky xl:top-8"
               >
                 <h3 className="text-sm font-pmedium text-primary mb-4 flex items-center gap-2">
                   <CalendarIcon size={16} className="text-[#2563EB]" />
                   {sidebarHeading}
                 </h3>
-                <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+                <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1 max-lg:max-h-none">
                   {showLoadingState ? (
                     <>
                       {Array.from({ length: 3 }).map((_, index) => (
@@ -1084,7 +1096,7 @@ function UnifiedCalendar() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="calendar-event-title"
-            className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl animate-in zoom-in-95 duration-200"
+            className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl animate-in zoom-in-95 duration-200"
             onClick={(event) => event.stopPropagation()}
           >
             <div className={`${getEventTypeColor(selectedEvent.type)} border-b border-opacity-20 p-5`}>
@@ -1238,7 +1250,7 @@ function UnifiedCalendar() {
           <div
             role="dialog"
             aria-modal="true"
-            className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl"
+            className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="bg-[#2563EB] p-5 text-white">

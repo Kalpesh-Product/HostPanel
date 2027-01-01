@@ -5094,7 +5094,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
             </div>
 
             {/* main tabs (pill-style — same design as tenant-company view) */}
-            <div data-tour="frontdesk-tabs" data-active-tab={visitorMode} className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
+            <div data-tour="frontdesk-tabs" data-active-tab={visitorMode} className="tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm">
               <button
                 type="button"
                 disabled={!visitorAccess.modes.standard}
@@ -5183,7 +5183,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {!modulePage && (
         <div
           data-tour="visitors-tabs"
-          className="mb-3 flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
+          className="mb-3 tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm"
         >
           <button
             type="button"
@@ -5747,7 +5747,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {frontdeskOpen && (<>
         {visitorMode === 'walkin_booking' && !hasWalkInBookableResources && !isFrontdeskPage ? (
           <div className="fixed inset-0 z-[101] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-            <div className="bg-white shadow-2xl animate-in zoom-in duration-200 overflow-hidden flex flex-col rounded-[22px] w-full max-w-2xl min-h-[22rem]">
+            <div className="bg-white shadow-2xl animate-in zoom-in duration-200 max-h-[90dvh] overflow-y-auto flex flex-col rounded-[22px] w-full max-w-2xl min-h-[22rem]">
               <div className="p-4 sm:p-5 bg-white border-b border-slate-100 flex items-start justify-between gap-4">
                 <div>
                   <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Walk-in Booking</p>
@@ -5784,8 +5784,8 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
             </div>
           </div>
         ) : null}
-          <div className={isFrontdeskPage ? "flex-1 min-h-[55vh] flex flex-col bg-white rounded-[22px] overflow-hidden" : "fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"}>
-            <div data-frontdesk-form className={isFrontdeskPage ? "bg-white shadow-sm flex flex-col rounded-[22px] w-full flex-1 min-h-0 overflow-hidden" : "bg-white shadow-2xl animate-in zoom-in duration-200 overflow-hidden flex flex-col rounded-[22px] w-full max-w-[72rem] h-[78vh]"}>
+          <div className={isFrontdeskPage ? "flex-1 min-h-[55dvh] flex flex-col bg-white rounded-[22px] overflow-hidden" : "fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"}>
+            <div data-frontdesk-form className={isFrontdeskPage ? "bg-white shadow-sm flex flex-col rounded-[22px] w-full flex-1 min-h-0 overflow-hidden" : "bg-white shadow-2xl animate-in zoom-in duration-200 overflow-hidden flex flex-col rounded-[22px] w-full max-w-[72rem] h-[78dvh]"}>
 
               {!isFrontdeskPage && (
               <div className="p-3 md:p-3.5 bg-white border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 shrink-0">
@@ -5797,7 +5797,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                   </p>
                 </div>
 
-                <div className={`flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm ${isFrontdeskPage ? 'w-full' : 'w-full md:w-auto'}`}>
+                <div className={`tab-strip flex flex-wrap gap-1.5 rounded-2xl border border-slate-100 bg-white p-1 shadow-sm ${isFrontdeskPage ? 'w-full' : 'w-full md:w-auto'}`}>
                   <button
                     type="button"
                     disabled={!visitorAccess.modes.standard}
@@ -5812,7 +5812,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
               </div>
               )}
 
-              <div className={`flex-1 h-full min-h-0 bg-white ${isCompactMode ? 'grid grid-cols-1' : 'grid grid-cols-1 lg:grid-cols-[0.92fr_1.08fr]'}`}>
+              <div className={`flex-1 h-full min-h-0 bg-white max-lg:auto-rows-[minmax(max-content,auto)] max-lg:overflow-y-auto ${isCompactMode ? 'grid grid-cols-1' : 'grid grid-cols-1 lg:grid-cols-[0.92fr_1.08fr]'}`}>
 
                 {!isCompactMode && (
                   <div className={`min-h-0 overflow-y-auto p-4 md:p-5 border-r border-gray-100 bg-slate-50/30 ${visitorMode === 'verify_booking' && !verifiedBooking ? 'opacity-50 pointer-events-none grayscale' : 'animate-in fade-in slide-in-from-left-4'}`}>
@@ -5892,7 +5892,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                         <input type="text" placeholder="Visitor Name" className="w-full px-2.5 py-2 bg-white border-2 border-gray-200 rounded-lg font-pmedium text-xs text-gray-900 focus:border-[#2563EB] outline-none" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1">
                           <label className="text-[10px] font-pmedium text-gray-500 uppercase tracking-widest">Phone *</label>
                           <input type="tel" placeholder="Enter phone number" className="w-full px-2.5 py-2 bg-white border-2 border-gray-200 rounded-lg font-pmedium text-xs text-gray-900 focus:border-[#2563EB] outline-none" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
@@ -7569,7 +7569,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-3 gap-3 text-sm">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3 text-sm">
                             <div className="rounded-xl bg-gray-50 p-3">
                               <p className="text-[9px] font-pmedium uppercase tracking-widest text-gray-400">Booking ID</p>
                               <p className="mt-1 font-pmedium text-slate-900">{verifiedBooking.id}</p>
@@ -7811,7 +7811,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
 
         {frontdeskOpen && showBookingConfirmationPopup && bookingConfirmation && (
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#0F172A]/85 backdrop-blur-sm">
-            <div className="w-full max-w-lg overflow-hidden rounded-[32px] border border-emerald-200 bg-white shadow-2xl">
+            <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-[32px] border border-emerald-200 bg-white shadow-2xl">
               <div className="bg-emerald-50 px-6 py-5 border-b border-emerald-100 flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
@@ -7844,7 +7844,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
               <div className="p-6 space-y-3.5">
                 <div className="rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/60 p-4 text-center">
                   <p className="text-[9px] font-pmedium uppercase tracking-widest text-emerald-600">Booking ID</p>
-                  <p className="mt-1 text-3xl font-pmedium tracking-[0.15em] text-emerald-700">{bookingConfirmation.bookingId}</p>
+                  <p className="mt-1 break-words text-2xl font-pmedium tracking-[0.15em] sm:text-3xl text-emerald-700">{bookingConfirmation.bookingId}</p>
                   <p className="mt-1 text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Saved and ready to verify at the front desk</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -7893,7 +7893,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {/* MODAL 2: EXTEND BOOKING MODAL */}
         {isExtendModalOpen && extendingBooking && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-sm">
-            <div className="bg-white rounded-[2.5rem] w-full max-w-md shadow-2xl overflow-hidden flex flex-col animate-in zoom-in duration-200">
+            <div className="bg-white rounded-[2.5rem] w-full max-w-md shadow-2xl max-h-[90dvh] overflow-hidden flex flex-col animate-in zoom-in duration-200">
               <div className="p-6 md:p-8 bg-blue-600 text-white flex justify-between items-center shrink-0">
                 <div>
                   <h2 className="text-xl font-pmedium flex items-center gap-2"><Clock size={20} /> Extend Booking</h2>
@@ -7987,7 +7987,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {/* MODAL 3: CANCEL UPCOMING BOOKING */}
         {cancellingBooking && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-[#0F172A]/90 backdrop-blur-md">
-            <div className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl animate-in zoom-in duration-200 overflow-hidden flex flex-col">
+            <div className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl animate-in zoom-in duration-200 max-h-[90dvh] overflow-y-auto flex flex-col">
               <div className="p-5 sm:p-6 bg-red-50/70 border-b border-red-100 flex justify-between items-center">
                 <div className="flex items-center gap-3">
                   <div className="p-3 bg-red-100 text-red-600 rounded-xl"><XCircle size={24} /></div>
@@ -8040,7 +8040,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {/* MODAL 4: RESCHEDULE BOOKING */}
         {reschedulingBooking && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-[#0F172A]/90 backdrop-blur-md">
-            <div className="bg-white rounded-[2rem] w-full max-w-2xl shadow-2xl animate-in zoom-in duration-200 overflow-hidden flex flex-col max-h-[88vh]">
+            <div className="bg-white rounded-[2rem] w-full max-w-2xl shadow-2xl animate-in zoom-in duration-200 overflow-hidden flex flex-col max-h-[88dvh]">
               <div className="p-5 sm:p-6 bg-amber-50/70 border-b border-amber-100 flex justify-between items-center shrink-0">
                 <div className="flex items-center gap-3">
                   <div className="p-3 bg-amber-100 text-amber-600 rounded-xl"><CalendarDays size={24} /></div>
@@ -8260,7 +8260,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                             <Wallet size={15} />
                             Pricing Adjustment
                           </div>
-                          <div className="grid grid-cols-3 gap-3 text-center">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3 text-center">
                             <div className="rounded-xl bg-white/70 px-2 py-2 border border-amber-100">
                               <p className="text-[9px] font-pmedium text-gray-400 uppercase tracking-widest">Original</p>
                               <p className="text-sm font-pmedium text-amber-800 mt-0.5">{formatCurrency(origTotal)}</p>
@@ -8369,7 +8369,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {/* MODAL 5: VIEW HISTORICAL VISITOR DETAILS  */}
         {viewingVisitor && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-sm">
-            <div className="bg-white rounded-[24px] w-full max-w-[760px] shadow-2xl animate-in zoom-in duration-200 overflow-hidden flex flex-col max-h-[82vh]">
+            <div className="bg-white rounded-[24px] w-full max-w-[760px] shadow-2xl animate-in zoom-in duration-200 overflow-hidden flex flex-col max-h-[82dvh]">
 
               <div className="px-5 py-4 bg-gray-50 border-b border-gray-100 flex justify-between items-start shrink-0">
                 <div>
@@ -8549,7 +8549,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {/* MODAL 5B: VIEW DAILY BOOKING DETAILS */}
         {viewingBooking && (
           <div className="fixed inset-0 z-[105] flex items-center justify-center p-3 bg-[#0F172A]/40 backdrop-blur-sm">
-            <div className="bg-white rounded-[2rem] max-w-xl w-full max-h-[90vh] shadow-2xl border border-white/70 flex flex-col overflow-hidden animate-in zoom-in duration-200">
+            <div className="bg-white rounded-[2rem] max-w-xl w-full max-h-[90dvh] shadow-2xl border border-white/70 flex flex-col overflow-hidden animate-in zoom-in duration-200">
               <div className="p-5 sm:p-6 border-b border-gray-100 bg-blue-50/30 flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-full flex items-center justify-center shadow-sm shrink-0 bg-[#2563EB] text-white">
@@ -8744,7 +8744,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {/* MODAL 5B: ROOM/DORM STAY BOOKING DETAILS */}
         {viewingRoomStayBooking && (
           <div className="fixed inset-0 z-[105] flex items-center justify-center p-3 bg-[#0F172A]/40 backdrop-blur-sm">
-            <div className="bg-white rounded-[2rem] max-w-xl w-full max-h-[90vh] shadow-2xl border border-white/70 flex flex-col overflow-hidden animate-in zoom-in duration-200">
+            <div className="bg-white rounded-[2rem] max-w-xl w-full max-h-[90dvh] shadow-2xl border border-white/70 flex flex-col overflow-hidden animate-in zoom-in duration-200">
               <div className="p-5 sm:p-6 border-b border-gray-100 bg-blue-50/30 flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-full flex items-center justify-center shadow-sm shrink-0 bg-[#2563EB] text-white">
@@ -8903,7 +8903,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {/* MODAL 5C: CLIENT BOOKING HISTORY */}
         {viewingClient && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-[#0F172A]/85 backdrop-blur-sm">
-            <div className="flex max-h-[82vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[24px] bg-white shadow-2xl animate-in zoom-in duration-200">
+            <div className="flex max-h-[82dvh] w-full max-w-[760px] flex-col overflow-hidden rounded-[24px] bg-white shadow-2xl animate-in zoom-in duration-200">
               <div className="flex shrink-0 items-start justify-between border-b border-gray-100 bg-gray-50 px-5 py-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -8957,18 +8957,18 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
                     <p className="text-[10px] font-pmedium uppercase tracking-widest text-slate-400">Booking History</p>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[620px] text-left border-collapse">
+                    <table className="phone-cards w-full lg:min-w-[620px] text-left border-collapse">
                       <thead className="bg-slate-50 text-[9px] font-pmedium uppercase tracking-widest text-slate-500">
                         <tr><th className="px-4 py-3">Room</th><th className="px-4 py-3">Schedule</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {(viewingClient.bookings || []).map((booking) => (
                           <tr key={`history-${booking.recordId || booking.id}`} className="hover:bg-slate-50/60">
-                            <td className="px-4 py-3"><p className="text-xs font-pmedium text-slate-950">{booking.resource}</p><p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{booking.sourceReference || 'Frontdesk booking'}</p></td>
-                            <td className="px-4 py-3 whitespace-nowrap"><p className="text-xs font-pmedium text-slate-800">{booking.dateLabel || booking.date}</p><p className="mt-0.5 text-[10px] font-pmedium text-slate-500">{booking.time}</p></td>
-                            <td className="px-4 py-3 text-xs font-pmedium text-slate-900">{formatCurrency(booking.totalAmount || booking.amountDue || 0)}</td>
-                            <td className="px-4 py-3"><span className={statusPillClass(booking.status)}>{booking.status}</span></td>
-                            <td className="px-4 py-3"><button type="button" title="View booking" onClick={() => { setViewingBooking(booking); setViewingClient(null); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"><Eye size={14} strokeWidth={2.5} /></button></td>
+                            <td data-label="Room" className="px-4 py-3"><p className="text-xs font-pmedium text-slate-950">{booking.resource}</p><p className="mt-0.5 text-[10px] font-pmedium text-slate-400">{booking.sourceReference || 'Frontdesk booking'}</p></td>
+                            <td data-label="Schedule" className="px-4 py-3 whitespace-nowrap"><p className="text-xs font-pmedium text-slate-800">{booking.dateLabel || booking.date}</p><p className="mt-0.5 text-[10px] font-pmedium text-slate-500">{booking.time}</p></td>
+                            <td data-label="Amount" className="px-4 py-3 text-xs font-pmedium text-slate-900">{formatCurrency(booking.totalAmount || booking.amountDue || 0)}</td>
+                            <td data-label="Status" className="px-4 py-3"><span className={statusPillClass(booking.status)}>{booking.status}</span></td>
+                            <td data-label="Action" className="px-4 py-3"><button type="button" title="View booking" onClick={() => { setViewingBooking(booking); setViewingClient(null); }} className="p-1.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg transition-all"><Eye size={14} strokeWidth={2.5} /></button></td>
                           </tr>
                         ))}
                         {(!viewingClient.bookings || viewingClient.bookings.length === 0) && <tr><td colSpan={5} className="p-8 text-center text-xs font-pmedium text-slate-400">No booking records found for this client yet.</td></tr>}
@@ -9024,7 +9024,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {/* MODAL 5C: CONFIRM CHECK-OUT */}
         {confirmingCheckout && (
           <div className="fixed inset-0 z-[115] flex items-center justify-center p-4 bg-[#0F172A]/90 backdrop-blur-md">
-            <div className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl animate-in zoom-in duration-200 overflow-hidden flex flex-col">
+            <div className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl animate-in zoom-in duration-200 max-h-[90dvh] overflow-y-auto flex flex-col">
               <div className="p-5 sm:p-6 bg-red-50/70 border-b border-red-100 flex justify-between items-center">
                 <div className="flex items-center gap-3">
                   <div className="p-3 bg-red-100 text-red-600 rounded-xl"><LogOut size={24} /></div>
@@ -9056,7 +9056,7 @@ export default function VisitorsManagementPage({ modulePage }: { modulePage?: Vi
         {/* MODAL 6: POST-CHECK-IN BADGE */}
         {showBadge && (
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#0F172A]/95 backdrop-blur-md">
-            <div className="bg-white w-full max-w-xs rounded-[2.2rem] shadow-2xl animate-in zoom-in duration-300 overflow-hidden flex flex-col items-center p-6 text-center relative">
+            <div className="bg-white w-full max-w-xs rounded-[2.2rem] shadow-2xl animate-in zoom-in duration-300 max-h-[90dvh] overflow-y-auto flex flex-col items-center p-6 text-center relative">
 
               <div className="absolute top-0 left-0 right-0 h-24 bg-gradient-to-b from-green-400 to-green-500 rounded-b-[30px] -z-0"></div>
 
