@@ -454,7 +454,7 @@ const LoginPage = () => {
                       fullWidth
                       InputProps={{
                         endAdornment: (
-                          <InputAdornment position="end">
+                          <InputAdornment position="end" sx={{ height: 0 }}>
                             <IconButton
                               onClick={() => setShowPassword(!showPassword)}
                               edge="end"
