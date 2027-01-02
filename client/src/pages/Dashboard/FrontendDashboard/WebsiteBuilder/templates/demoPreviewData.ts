@@ -42,6 +42,7 @@ const TEMPLATE_KIND: Record<string, ServiceKind> = {
   flex: "meeting",
   santai: "meeting",
   space128: "meeting",
+  housemarket: "hostel",
   haven: "coLiving",
   camelia: "coLiving",
   tulum: "coLiving",
@@ -2060,6 +2061,90 @@ const REALSTO_DEMO_BUSINESS: DemoBusiness = (() => {
   };
 })();
 
+const HOUSEMARKET_PHOTOS = {
+  hero: ["photo-1797675304803-d80f402e7275", "photo-1797675185074-b3973aa9f1c8", "photo-1657215223750-c4988d4a2635"],
+  house: ["photo-1798664891500-96f4ceccecf6", "photo-1797677019067-2a393ebda6b0", "photo-1798733290418-639d73be78ea", "photo-1797675444906-576f68c85335", "photo-1798664890705-379e236ef928", "photo-1797675304878-47707e00f83c", "photo-1785899598657-3ac9ee405358", "photo-1797677018550-1fec34614db9", "photo-1548659979-53d6a343b767", "photo-1784223042072-69cd9e864860", "photo-1797676862903-5e9a14628f8f", "photo-1729536106107-7b346c448f53"],
+  about: ["photo-1797675184797-d78867b4908f", "photo-1798664890602-ff9e773c9e8f", "photo-1797677019056-69c8ac09914e"],
+  list: "photo-1797675304788-797d8fa878e2",
+  ridge: ["photo-1621626806480-53591486f446", "photo-1797675304878-47707e00f83c", "photo-1797675305961-dc27d1d573a8"],
+  log: ["photo-1798735411561-cade137e7ee6", "photo-1667064123490-ea4a2914d475", "photo-1798664891500-96f4ceccecf6"],
+  aframe: ["photo-1653668427979-55fa1f214477", "photo-1758983065583-9cea714214f9", "photo-1797675444906-576f68c85335"],
+  attic: ["photo-1664369210144-90e51ddbbc30", "photo-1740446568302-0eca27e820b5"],
+  women: ["photo-1667064123490-ea4a2914d475", "photo-1797398155414-8045fa81250b", "photo-1797677019067-2a393ebda6b0"],
+  pine: ["photo-1642187387172-3864b9468e52", "photo-1776791196126-64e3f768169a"],
+  meadow: ["photo-1774627868171-0a08bcc8d9ca", "photo-1794413636758-dfc5cf8aa227", "photo-1797676862903-5e9a14628f8f"],
+};
+
+const HOUSEMARKET_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.hostel;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per night",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Larch House",
+    title: "Wake up where the mountains begin",
+    subTitle: "Bunks and private rooms in a timber lodge above Old Manali, with a fire in the lounge and trails from the door.",
+    openingHours: DEMO_BUSINESSES.menu.openingHours,
+    heroImages: HOUSEMARKET_PHOTOS.hero.map((id) => photo(id, 2000)),
+    gallery: HOUSEMARKET_PHOTOS.house.map((id) => photo(id, 1300)),
+    aboutImages: HOUSEMARKET_PHOTOS.about.map((id) => photo(id, 1500)),
+    address: "Goshal Road, Old Manali 175131, Himachal Pradesh",
+    aboutTitle: "A timber house that stays warm until the last guest is in",
+    about: [
+      "Larch House has seven rooms, one long table and a stove that is lit by four every afternoon. Come for the walking and stay for the evenings.",
+      "We kept the house small on purpose. You will know most people's names by dinner, and there is always somebody who has just done the walk you are thinking about.",
+    ],
+    aboutPageStory:
+      "The house was a fruit store until 2018. We kept the larch boards and the big windows, added bunks, hot showers and a proper kitchen, and opened the door that winter.",
+    aboutPageMission: "To give people who love the mountains a warm bed, a good breakfast and honest advice about the weather.",
+    aboutPageValues: "Keep the fire going. Share what we know. Buy from the village. Leave the path as we found it.",
+    aboutPageTeamHeading: "The people who keep the fire going",
+    partnerHeading: "Work with Larch House",
+    partnerContent: "We work with mountain guides, drivers, growers and makers from the valley.\nIf you offer something our guests would love, tell us about it.",
+    founders: base.founders.map((founder, index) => ({
+      ...founder,
+      ...[
+        { bio: "Mira spent ten winters guiding in the Kullu valley before turning a fruit store into the house she always wanted to come back to.", highlights: "Ten winters as a trekking guide\nOpened Larch House in 2018" },
+        { bio: "Jonas came for a two-week walk and never left. He looks after the stove, the trail board and the pancakes.", highlights: "Rebuilt the house by hand\nKnows every path in the valley" },
+      ][index],
+    })),
+    team: base.team.map((person) => ({ ...person, description: person.description.replace("Bar and rooftop", "Kitchen and fire") })),
+    testimonials: base.testimonials.map((review, index) => ({
+      ...review,
+      testimony:
+        [
+          "I came for two nights and stayed for six. Everyone ends up by the stove, and the dorm was spotless.",
+          "Best value in the valley. Big lockers, proper reading lights and a long table where everybody eats together.",
+          "The women's dorm was calm and safe, and the view from my bunk was worth the whole trip.",
+          "Fast Wi-Fi, a quiet corner by the window and a walk before my first call. It ticks every box.",
+        ][index] || review.testimony,
+    })),
+    page: {
+      ...base.page,
+      heroHeading: "Find the room that suits your trip",
+      heroSubHeading: "Search by type, must-haves or budget. Send us your dates and we will hold your bed while we confirm.",
+      heroImage: photo(HOUSEMARKET_PHOTOS.list, 2000),
+      cardImage: photo(HOUSEMARKET_PHOTOS.ridge[0], 1200),
+    },
+    extra: {
+      ...base.extra,
+      dorms: [
+        room(HOUSEMARKET_PHOTOS.ridge, { title: "The Ridge Room", price: "₹3,200", badge: "Popular", roomKind: "private", bathroom: "ensuite", description: "Our biggest room, with a queen bed, glass on two sides and a balcony that catches the first sun.", features: ["Mountain view", "Balcony", "Queen bed", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.aframe, { title: "The A-Frame", price: "₹3,800", badge: "Top floor", popular: true, roomKind: "private", bathroom: "ensuite", description: "A king bed right under the roof beams. Quiet, warm and a little bit grand.", features: ["King bed", "Mountain view", "Desk", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.log, { title: "The Log Dorm", price: "₹850", badge: "Best value", capacity: 6, roomKind: "dorm", bedType: "bunk", genderPolicy: "mixed", bathroom: "shared", description: "Six solid bunks, a big table and hooks for wet jackets. This is where most trips get planned.", features: ["Locker", "Reading light", "Big table", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.women, { title: "The Larch Dorm", price: "₹950", capacity: 4, roomKind: "dorm", bedType: "bunk", genderPolicy: "female", bathroom: "ensuite", description: "Four bunks for women, with a tall window that frames the peak across the valley.", features: ["Mountain view", "Locker", "Reading light", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.attic, { title: "The Attic Twin", price: "₹1,800", capacity: 2, roomKind: "private", bedType: "single", bathroom: "shared", description: "Two single beds under the slope of the roof, with patchwork covers and a soft lamp.", features: ["Twin beds", "Reading light", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.pine, { title: "The Pine Double", price: "₹2,400", roomKind: "private", bathroom: "ensuite", description: "A snug double between two pine windows. Good in summer, even better in snow.", features: ["Queen bed", "Desk", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.meadow, { title: "The Meadow Room", price: "₹2,100", roomKind: "private", bathroom: "shared", description: "White walls, a low bed and a corner window over the meadow. The calmest room in the house.", features: ["Mountain view", "Queen bed", "Wi-Fi"] }),
+      ],
+    },
+  };
+})();
+
 const FLEX_PHOTOS = {
   hero: ["photo-1790213317822-af247272f213", "photo-1774803685883-6767138dd892", "photo-1798620550188-13baad2c3d02"],
   house: ["photo-1657978837873-5a6938c382ec", "photo-1771154136777-44bc715a3bba", "photo-1631249073981-35567d93a0d1", "photo-1766802981831-8baf453bb1ee", "photo-1797611881474-7612662602eb", "photo-1714974528693-f77f6fcc56af", "photo-1798620550188-13baad2c3d02", "photo-1758691737543-09a1b2b715fa", "photo-1754847567948-6edcc3e03544", "photo-1686100510540-4c29a46de6e9", "photo-1594125675297-a8dee22b0350", "photo-1765371512971-9d4da531d004"],
@@ -2751,6 +2836,8 @@ const demoBusinessFor = (
     return REALTY_DEMO_BUSINESS;
   if (themeVariant === "realsto" && kind === "hostel")
     return REALSTO_DEMO_BUSINESS;
+  if (themeVariant === "housemarket" && kind === "hostel")
+    return HOUSEMARKET_DEMO_BUSINESS;
   if (themeVariant === "cali-hostel" && kind === "hostel")
     return CALI_HOSTEL_DEMO_BUSINESS;
   if (themeVariant === "orchard" && kind === "hostel")

@@ -39,6 +39,7 @@ const BACK_TO_TOP_SPECS: Record<string, BackToTopSpec> = {
   flex: { bg: "#111111", fg: "#ffffff", border: "#ffffff", radius: "50%", shadow: "0 16px 34px rgba(17,17,17,.24)", font: "'Libre Franklin', sans-serif" },
   santai: { bg: "#222222", fg: "#ffffff", border: "#ffffff", radius: "50%", shadow: "0 16px 34px rgba(13,13,13,.2)", font: "'Inter Tight', sans-serif" },
   space128: { bg: "#ff8000", fg: "#111111", border: "#0b0b0b", radius: "0", shadow: "0 16px 34px rgba(11,11,11,.22)", font: "'Albert Sans', sans-serif" },
+  housemarket: { bg: "#ffffff", fg: "#212121", border: "#e4e4e4", radius: "50%", shadow: "0 14px 34px rgba(0,0,0,.18)", font: "'Manrope', sans-serif" },
   destinflow: { bg: "#151819", fg: "#ffffff", border: "#3ba7da", radius: "0", shadow: "0 16px 34px rgba(21,24,25,.28)", font: "'Alegreya Sans', sans-serif" },
 };
 

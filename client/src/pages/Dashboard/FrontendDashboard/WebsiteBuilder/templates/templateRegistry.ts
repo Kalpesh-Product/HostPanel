@@ -23,6 +23,7 @@ import RealstoTemplate from "./realsto/RealstoTemplate";
 import FlexTemplate from "./flex/FlexTemplate";
 import SantaiTemplate from "./santai/SantaiTemplate";
 import Space128Template from "./space128/Space128Template";
+import HouseMarketTemplate from "./housemarket/HouseMarketTemplate";
 import DestinflowTemplate from "./destinflow/DestinflowTemplate";
 import TastycTemplate from "./tastyc/TastycTemplate";
 import GrandBarTemplate from "./grandbar/GrandBarTemplate";
@@ -405,6 +406,21 @@ export const TEMPLATE_REGISTRY: Record<string, TemplateDefinition> = {
       font: "'Albert Sans', sans-serif",
     },
     recommendedFor: ["meeting"],
+    supportsBooking: true,
+  },
+  housemarket: {
+    id: "housemarket",
+    name: "HouseMarket",
+    description:
+      "Clean white and charcoal style with wide rounded photos: a search pill that narrows rooms by type, must-haves and budget, white fact cards on every photo, steps that change the picture and lights that come on as you scroll. Inspired by HouseMarket, works for any service.",
+    component: HouseMarketTemplate,
+    swatch: {
+      bg: "#ffffff",
+      fg: "#212121",
+      accent: "#212121",
+      font: "'Manrope', sans-serif",
+    },
+    recommendedFor: ["hostel"],
     supportsBooking: true,
   },
   haven: {

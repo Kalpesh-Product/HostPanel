@@ -40,6 +40,7 @@ export const SAMPLE_TEMPLATE_IDS = [
   "flex",
   "santai",
   "space128",
+  "housemarket",
   "tulum",
   "tinyhome",
   "cabin",

@@ -132,6 +132,7 @@ export const THEME_DEFAULTS: Record<string, ThemeDefaults> = {
   flex: { bg: "#ffffff", text: "#111111", accent: "#dd7659", surfaceUp: true },
   santai: { bg: "#ffffff", text: "#0d0d0d", accent: "#eccbbb", surfaceUp: true },
   space128: { bg: "#ffffff", text: "#0b0b0b", accent: "#ff8000", surfaceUp: true },
+  housemarket: { bg: "#ffffff", text: "#212121", accent: "#212121", surfaceUp: true },
   haven: { bg: "#f4f1ea", text: "#26312b", accent: "#5b7f6a", surfaceUp: true },
   camelia: {
     bg: "#f6f3ec",
