@@ -39,6 +39,10 @@ const TEMPLATE_KIND: Record<string, ServiceKind> = {
   destinflow: "hostel",
   realty: "hostel",
   realsto: "hostel",
+  flex: "meeting",
+  santai: "meeting",
+  space128: "meeting",
+  housemarket: "hostel",
   haven: "coLiving",
   camelia: "coLiving",
   tulum: "coLiving",
@@ -2057,6 +2061,283 @@ const REALSTO_DEMO_BUSINESS: DemoBusiness = (() => {
   };
 })();
 
+const HOUSEMARKET_PHOTOS = {
+  hero: ["photo-1797675304803-d80f402e7275", "photo-1797675185074-b3973aa9f1c8", "photo-1657215223750-c4988d4a2635"],
+  house: ["photo-1798664891500-96f4ceccecf6", "photo-1797677019067-2a393ebda6b0", "photo-1798733290418-639d73be78ea", "photo-1797675444906-576f68c85335", "photo-1798664890705-379e236ef928", "photo-1797675304878-47707e00f83c", "photo-1785899598657-3ac9ee405358", "photo-1797677018550-1fec34614db9", "photo-1548659979-53d6a343b767", "photo-1784223042072-69cd9e864860", "photo-1797676862903-5e9a14628f8f", "photo-1729536106107-7b346c448f53"],
+  about: ["photo-1797675184797-d78867b4908f", "photo-1798664890602-ff9e773c9e8f", "photo-1797677019056-69c8ac09914e"],
+  list: "photo-1797675304788-797d8fa878e2",
+  ridge: ["photo-1621626806480-53591486f446", "photo-1797675304878-47707e00f83c", "photo-1797675305961-dc27d1d573a8"],
+  log: ["photo-1798735411561-cade137e7ee6", "photo-1667064123490-ea4a2914d475", "photo-1798664891500-96f4ceccecf6"],
+  aframe: ["photo-1653668427979-55fa1f214477", "photo-1758983065583-9cea714214f9", "photo-1797675444906-576f68c85335"],
+  attic: ["photo-1664369210144-90e51ddbbc30", "photo-1740446568302-0eca27e820b5"],
+  women: ["photo-1667064123490-ea4a2914d475", "photo-1797398155414-8045fa81250b", "photo-1797677019067-2a393ebda6b0"],
+  pine: ["photo-1642187387172-3864b9468e52", "photo-1776791196126-64e3f768169a"],
+  meadow: ["photo-1774627868171-0a08bcc8d9ca", "photo-1794413636758-dfc5cf8aa227", "photo-1797676862903-5e9a14628f8f"],
+};
+
+const HOUSEMARKET_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.hostel;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per night",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Larch House",
+    title: "Wake up where the mountains begin",
+    subTitle: "Bunks and private rooms in a timber lodge above Old Manali, with a fire in the lounge and trails from the door.",
+    openingHours: DEMO_BUSINESSES.menu.openingHours,
+    heroImages: HOUSEMARKET_PHOTOS.hero.map((id) => photo(id, 2000)),
+    gallery: HOUSEMARKET_PHOTOS.house.map((id) => photo(id, 1300)),
+    aboutImages: HOUSEMARKET_PHOTOS.about.map((id) => photo(id, 1500)),
+    address: "Goshal Road, Old Manali 175131, Himachal Pradesh",
+    aboutTitle: "A timber house that stays warm until the last guest is in",
+    about: [
+      "Larch House has seven rooms, one long table and a stove that is lit by four every afternoon. Come for the walking and stay for the evenings.",
+      "We kept the house small on purpose. You will know most people's names by dinner, and there is always somebody who has just done the walk you are thinking about.",
+    ],
+    aboutPageStory:
+      "The house was a fruit store until 2018. We kept the larch boards and the big windows, added bunks, hot showers and a proper kitchen, and opened the door that winter.",
+    aboutPageMission: "To give people who love the mountains a warm bed, a good breakfast and honest advice about the weather.",
+    aboutPageValues: "Keep the fire going. Share what we know. Buy from the village. Leave the path as we found it.",
+    aboutPageTeamHeading: "The people who keep the fire going",
+    partnerHeading: "Work with Larch House",
+    partnerContent: "We work with mountain guides, drivers, growers and makers from the valley.\nIf you offer something our guests would love, tell us about it.",
+    founders: base.founders.map((founder, index) => ({
+      ...founder,
+      ...[
+        { bio: "Mira spent ten winters guiding in the Kullu valley before turning a fruit store into the house she always wanted to come back to.", highlights: "Ten winters as a trekking guide\nOpened Larch House in 2018" },
+        { bio: "Jonas came for a two-week walk and never left. He looks after the stove, the trail board and the pancakes.", highlights: "Rebuilt the house by hand\nKnows every path in the valley" },
+      ][index],
+    })),
+    team: base.team.map((person) => ({ ...person, description: person.description.replace("Bar and rooftop", "Kitchen and fire") })),
+    testimonials: base.testimonials.map((review, index) => ({
+      ...review,
+      testimony:
+        [
+          "I came for two nights and stayed for six. Everyone ends up by the stove, and the dorm was spotless.",
+          "Best value in the valley. Big lockers, proper reading lights and a long table where everybody eats together.",
+          "The women's dorm was calm and safe, and the view from my bunk was worth the whole trip.",
+          "Fast Wi-Fi, a quiet corner by the window and a walk before my first call. It ticks every box.",
+        ][index] || review.testimony,
+    })),
+    page: {
+      ...base.page,
+      heroHeading: "Find the room that suits your trip",
+      heroSubHeading: "Search by type, must-haves or budget. Send us your dates and we will hold your bed while we confirm.",
+      heroImage: photo(HOUSEMARKET_PHOTOS.list, 2000),
+      cardImage: photo(HOUSEMARKET_PHOTOS.ridge[0], 1200),
+    },
+    extra: {
+      ...base.extra,
+      dorms: [
+        room(HOUSEMARKET_PHOTOS.ridge, { title: "The Ridge Room", price: "₹3,200", badge: "Popular", roomKind: "private", bathroom: "ensuite", description: "Our biggest room, with a queen bed, glass on two sides and a balcony that catches the first sun.", features: ["Mountain view", "Balcony", "Queen bed", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.aframe, { title: "The A-Frame", price: "₹3,800", badge: "Top floor", popular: true, roomKind: "private", bathroom: "ensuite", description: "A king bed right under the roof beams. Quiet, warm and a little bit grand.", features: ["King bed", "Mountain view", "Desk", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.log, { title: "The Log Dorm", price: "₹850", badge: "Best value", capacity: 6, roomKind: "dorm", bedType: "bunk", genderPolicy: "mixed", bathroom: "shared", description: "Six solid bunks, a big table and hooks for wet jackets. This is where most trips get planned.", features: ["Locker", "Reading light", "Big table", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.women, { title: "The Larch Dorm", price: "₹950", capacity: 4, roomKind: "dorm", bedType: "bunk", genderPolicy: "female", bathroom: "ensuite", description: "Four bunks for women, with a tall window that frames the peak across the valley.", features: ["Mountain view", "Locker", "Reading light", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.attic, { title: "The Attic Twin", price: "₹1,800", capacity: 2, roomKind: "private", bedType: "single", bathroom: "shared", description: "Two single beds under the slope of the roof, with patchwork covers and a soft lamp.", features: ["Twin beds", "Reading light", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.pine, { title: "The Pine Double", price: "₹2,400", roomKind: "private", bathroom: "ensuite", description: "A snug double between two pine windows. Good in summer, even better in snow.", features: ["Queen bed", "Desk", "Wi-Fi"] }),
+        room(HOUSEMARKET_PHOTOS.meadow, { title: "The Meadow Room", price: "₹2,100", roomKind: "private", bathroom: "shared", description: "White walls, a low bed and a corner window over the meadow. The calmest room in the house.", features: ["Mountain view", "Queen bed", "Wi-Fi"] }),
+      ],
+    },
+  };
+})();
+
+const FLEX_PHOTOS = {
+  hero: ["photo-1790213317822-af247272f213", "photo-1774803685883-6767138dd892", "photo-1798620550188-13baad2c3d02"],
+  house: ["photo-1657978837873-5a6938c382ec", "photo-1771154136777-44bc715a3bba", "photo-1631249073981-35567d93a0d1", "photo-1766802981831-8baf453bb1ee", "photo-1797611881474-7612662602eb", "photo-1714974528693-f77f6fcc56af", "photo-1798620550188-13baad2c3d02", "photo-1758691737543-09a1b2b715fa", "photo-1754847567948-6edcc3e03544", "photo-1686100510540-4c29a46de6e9", "photo-1594125675297-a8dee22b0350", "photo-1765371512971-9d4da531d004"],
+  about: ["photo-1771154136777-44bc715a3bba", "photo-1611095790444-1dfa35e37b52", "photo-1622675363311-3e1904dc1885"],
+  nook: ["photo-1594125675297-a8dee22b0350", "photo-1798665241341-79c59826dd55", "photo-1754847567948-6edcc3e03544"],
+  terrace: ["photo-1560264401-b76ed96f3134", "photo-1797611881474-7612662602eb", "photo-1631249073981-35567d93a0d1"],
+  studio: ["photo-1709000724284-c38463263d59", "photo-1700241956197-0b13f96fd69e", "photo-1631249073981-35567d93a0d1"],
+  orchard: ["photo-1687945727613-a4d06cc41024", "photo-1622675363311-3e1904dc1885", "photo-1754847567948-6edcc3e03544"],
+  walnut: ["photo-1794415287131-2b8bbb5e06b5", "photo-1794415286919-b9178fea600f", "photo-1568992688065-536aad8a12f6"],
+  panelled: ["photo-1649211612005-6f7728fecbd0", "photo-1774803685883-6767138dd892", "photo-1798620550188-13baad2c3d02"],
+  hall: ["photo-1686100511314-7d4a52987f2f", "photo-1798273830140-6e9679388d39", "photo-1632835221568-8f6e715f7c54"],
+};
+
+const FLEX_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.meeting;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per hour",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Alder & Row",
+    title: "Great meetings start with the right room",
+    subTitle: "Seven characterful rooms in a restored townhouse. Take one for an hour, or keep it for the day.",
+    heroImages: FLEX_PHOTOS.hero.map((id) => photo(id, 2000)),
+    gallery: FLEX_PHOTOS.house.map((id) => photo(id, 1300)),
+    aboutImages: FLEX_PHOTOS.about.map((id) => photo(id, 1500)),
+    address: "14 Lavelle Road, Bengaluru 560001",
+    aboutTitle: "A townhouse made for good meetings",
+    about: [
+      "Alder & Row is a set of meeting rooms in an old townhouse near the park. Every room has its own colour, its own furniture and a proper door, so you can choose the one that suits the conversation you need to have.",
+      "Book for an hour or take the whole day. We set the table, test the screen and put the kettle on before you arrive, then leave you to it.",
+    ],
+    aboutPageStory:
+      "The house was a printing office for sixty years. We kept the timber floors and the tall windows, put in quiet air conditioning and good chairs, and opened the first three rooms in 2018.",
+    aboutPageMission: "To give people a calm, well-kept place to meet, at a price that is easy to understand.",
+    aboutPageValues: "Start on time. Keep the coffee hot. Fix small problems before anyone notices them.",
+    aboutPageTeamHeading: "The people who look after the house",
+    founders: base.founders.map((founder) => ({ ...founder, highlights: "12 years in consulting\nOpened Alder & Row in 2018" })),
+    page: {
+      ...base.page,
+      heroHeading: "Meeting rooms at Alder & Row",
+      heroSubHeading: "Tell us how many people are coming and when. We'll show the rooms that fit and confirm your booking the same day.",
+      heroImage: "",
+      cardImage: photo(FLEX_PHOTOS.orchard[0], 1200),
+      inclusions: ["high-speed-internet", "tea-coffee", "receptionist", "it-support", "air-condition", "housekeeping", "car-bike-bus", "secure", "cafeteria", "events"],
+    },
+    extra: {
+      ...base.extra,
+      meetingRooms: [
+        room(FLEX_PHOTOS.nook, { title: "The Printer's Nook", price: "₹550", capacity: 2, description: "A quiet corner room with two good chairs and a small table. People book it for interviews, coaching and the calls they would rather not take at a desk.", features: ["Wi-Fi", "Tea & coffee", "Natural light"] }),
+        room(FLEX_PHOTOS.terrace, { title: "The Terrace Room", price: "₹750", capacity: 4, badge: "Popular", description: "Four chairs around a round table, with tall windows on two sides. It gets the best of the morning light.", features: ["Wi-Fi", "Tea & coffee", "Natural light", "Whiteboard"] }),
+        room(FLEX_PHOTOS.studio, { title: "The Ochre Studio", price: "₹1,100", capacity: 8, description: "A warm, relaxed room for team days. The table seats eight and there is a whole wall to write on.", features: ["Wi-Fi", "Tea & coffee", "Whiteboard", "Projector"] }),
+        room(FLEX_PHOTOS.orchard, { title: "The Orchard Room", price: "₹1,300", capacity: 10, badge: "New", description: "A long table beside a bright yellow wall, with room to walk about. A cheerful place to plan the next three months.", features: ["Wi-Fi", "Tea & coffee", "Video conferencing", "Whiteboard"] }),
+        room(FLEX_PHOTOS.walnut, { title: "The Walnut Boardroom", price: "₹1,900", capacity: 14, description: "Our classic boardroom, with a walnut table, a camera that follows the speaker and lunch served in the room if you would like it.", features: ["Wi-Fi", "Tea & coffee", "Video conferencing", "Catering on request"] }),
+        room(FLEX_PHOTOS.panelled, { title: "The Panelled Room", price: "₹2,600", capacity: 20, description: "Dark panelling, a chandelier and a table for twenty. Used for annual meetings, tastings and the occasional very good dinner.", features: ["Wi-Fi", "Tea & coffee", "Projector", "Catering on request"] }),
+        room(FLEX_PHOTOS.hall, { title: "The Long Hall", price: "₹3,800", capacity: 40, description: "The full width of the house, with movable seating for talks, training and launches.", features: ["Wi-Fi", "Tea & coffee", "Projector", "Sound system", "Catering on request"] }),
+      ],
+    },
+  };
+})();
+
+const SANTAI_PHOTOS = {
+  hero: ["photo-1765371513492-264506c3ad09", "photo-1797611881478-a9173959a021", "photo-1764810815228-b7f9432eec5c"],
+  house: ["photo-1797611586520-64c55b3dd1c9", "photo-1766330977451-de1b64b5e641", "photo-1512972972907-6d71529c5e92", "photo-1769738468486-3de85d2dc6b2", "photo-1685602730160-433a00abe668", "photo-1553487164-47dd19cf0a72", "photo-1770816307670-5c33373d8cfc", "photo-1644554331498-727654d97793", "photo-1797608750137-8f5d6cb5d5f9"],
+  about: ["photo-1797605772651-278668c7aca8", "photo-1766330977451-de1b64b5e641", "photo-1584993809420-a2e3f7948e07"],
+  pod: ["photo-1797611881478-a9173959a021", "photo-1797611881486-d0018c897d56", "photo-1797612457155-5e97c1d75726"],
+  corner: ["photo-1765371514288-56aea621fbb1", "photo-1765371513492-264506c3ad09", "photo-1765371514743-45bd8e6c0a28"],
+  lounge: ["photo-1786259533762-e3f3bdcfe45d", "photo-1758990274400-2db2c6260cb1", "photo-1759691554837-be93ac47760b"],
+  timber: ["photo-1764810815228-b7f9432eec5c", "photo-1766802981801-4b4a9a1d8f1c", "photo-1765371512992-843e6a92d7e6"],
+  green: ["photo-1638786246810-39870f0e77d9", "photo-1462826303086-329426d1aef5"],
+  skyline: ["photo-1431540015161-0bf868a2d407", "photo-1745920770891-b46fc1799646"],
+  workshop: ["photo-1772751541531-e084e8f56630", "photo-1553487164-47dd19cf0a72", "photo-1685602805987-043a1d78f28c"],
+};
+
+const SANTAI_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.meeting;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per hour",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Mellow Rooms",
+    title: "Mellow Rooms",
+    subTitle: "Quiet meeting rooms by the hour",
+    heroImages: SANTAI_PHOTOS.hero.map((id) => photo(id, 1300)),
+    gallery: SANTAI_PHOTOS.house.map((id) => photo(id, 1300)),
+    aboutImages: SANTAI_PHOTOS.about.map((id) => photo(id, 1700)),
+    address: "7 Rest House Crescent, Bengaluru 560001",
+    aboutTitle: "Meetings, without the rush",
+    about: [
+      "We opened Mellow Rooms because most meetings happen in places nobody would choose to sit in. Ours have daylight, soft floors, good chairs and doors that close properly. Come for an hour or stay until dinner.",
+      "There are seven rooms on two floors, from a pod for two to a workshop for thirty. Each one is set before you arrive, and there is always someone downstairs if you need a hand.",
+    ],
+    aboutPageStory:
+      "The building was a furniture workshop until 2016. We kept the timber, planted a tree in the middle of the ground floor and built the first three rooms around it.",
+    aboutPageMission: "To give every conversation a calm place to happen, for a price you can see before you ask.",
+    aboutPageValues: "Set the room early. Keep the noise out. Say yes to small requests.",
+    aboutPageTeamHeading: "The people downstairs",
+    founders: base.founders.map((founder) => ({ ...founder, highlights: "Ten years designing workplaces\nOpened Mellow Rooms in 2017" })),
+    page: {
+      ...base.page,
+      heroHeading: "Seven quiet rooms",
+      heroSubHeading: "Pick a size, look at the photos and send a request. We confirm the same working day.",
+      heroImage: "",
+      cardImage: photo(SANTAI_PHOTOS.timber[0], 1200),
+      inclusions: ["high-speed-internet", "tea-coffee", "receptionist", "it-support", "air-condition", "housekeeping", "car-bike-bus", "secure"],
+    },
+    extra: {
+      ...base.extra,
+      meetingRooms: [
+        room(SANTAI_PHOTOS.pod, { title: "The Pod", price: "₹450", capacity: 2, badge: "Popular", description: "A soundproof glass pod with two seats, made for interviews and long calls.", features: ["Wi-Fi", "Soundproof", "Power at the seat"] }),
+        room(SANTAI_PHOTOS.corner, { title: "The Corner Table", price: "₹700", capacity: 4, description: "A round table, fresh flowers and a sliding timber door between you and everyone else.", features: ["Wi-Fi", "Tea & coffee", "Screen"] }),
+        room(SANTAI_PHOTOS.lounge, { title: "The Lounge", price: "₹850", capacity: 6, description: "Armchairs instead of a table, for the talks that go better without one.", features: ["Wi-Fi", "Tea & coffee", "Natural light"] }),
+        room(SANTAI_PHOTOS.timber, { title: "The Timber Room", price: "₹1,200", capacity: 8, badge: "New", description: "Warm wood on every wall, a long oval table and a screen that connects first time.", features: ["Wi-Fi", "Video conferencing", "Tea & coffee"] }),
+        room(SANTAI_PHOTOS.green, { title: "The Green Room", price: "₹1,350", capacity: 10, description: "A farmhouse table behind frosted glass, with botanical prints for company.", features: ["Wi-Fi", "Whiteboard", "Catering on request"] }),
+        room(SANTAI_PHOTOS.skyline, { title: "The Skyline Room", price: "₹2,400", capacity: 16, description: "Windows on three sides and a table for sixteen. Best booked for the late afternoon.", features: ["Wi-Fi", "Video conferencing", "Catering on request"] }),
+        room(SANTAI_PHOTOS.workshop, { title: "The Workshop", price: "₹3,200", capacity: 30, description: "An open, pale room with stools and benches you can move wherever you like.", features: ["Wi-Fi", "Projector", "Movable seating"] }),
+      ],
+    },
+  };
+})();
+
+const SPACE128_PHOTOS = {
+  hero: ["photo-1571624436279-b272aff752b5", "photo-1765728614529-4749706523d9", "photo-1790213306585-0b1417e681a0"],
+  house: ["photo-1586936893354-362ad6ae47ba", "photo-1543892607-04657ef3a279", "photo-1594235046256-90e5572fd5f9", "photo-1631247869033-a8b88c0be391", "photo-1771147372627-7fffe86cf00b", "photo-1776039230119-6e69e241512d", "photo-1623652554515-91c833e3080e", "photo-1625250564384-a46e5eb9d89c", "photo-1637665599155-abfcf9fc3f78"],
+  about: ["photo-1553632168-eb4237620881", "photo-1564808868420-8aff5890528b"],
+  booth: ["photo-1594235045856-a6315f0c4083", "photo-1594235046256-90e5572fd5f9"],
+  studio: ["photo-1758711516684-e7a87556015e", "photo-1620325867502-221cfb5faa5f"],
+  lounge: ["photo-1765728614529-4749706523d9", "photo-1625250564384-a46e5eb9d89c"],
+  round: ["photo-1571624436279-b272aff752b5", "photo-1771147372634-976f022c0033", "photo-1771147372627-7fffe86cf00b"],
+  black: ["photo-1794415287161-30edac5974c6", "photo-1656646424292-cf207f3f1749"],
+  board: ["photo-1790213306585-0b1417e681a0", "photo-1582653291997-079a1c04e5a1", "photo-1740933084056-078fac872bff"],
+  hall: ["photo-1766476210492-824c8a4b79b2", "photo-1777326587610-1ddcce610a5c"],
+};
+
+const SPACE128_DEMO_BUSINESS: DemoBusiness = (() => {
+  const base = DEMO_BUSINESSES.meeting;
+  const room = (photos: string[], details: Record<string, unknown>) => ({
+    enabled: true,
+    priceUnit: "per hour",
+    images: photos.map((id) => photoValue(id, 1300)),
+    ...details,
+  });
+  return {
+    ...base,
+    companyName: "Square One",
+    title: "Meet, decide and get on with your day",
+    subTitle:
+      "has seven meeting rooms in the middle of the city. Take a booth for one call or the whole hall for a launch. Every room is set, tested and ready ten minutes before you are.",
+    heroImages: SPACE128_PHOTOS.hero.map((id) => photo(id, 2000)),
+    gallery: SPACE128_PHOTOS.house.map((id) => photo(id, 1300)),
+    aboutImages: SPACE128_PHOTOS.about.map((id) => photo(id, 1700)),
+    address: "128 Residency Road, Bengaluru 560025",
+    aboutTitle: "A plain idea, done properly",
+    about: [
+      "Square One began with a simple complaint: too many meetings lose their first fifteen minutes to cables, missing chairs and closed doors. So we built rooms where none of that happens.",
+      "There are seven rooms on two floors. The tables are the right size, the screens connect first time, and the person at the desk knows your name and how you take your coffee.",
+    ],
+    aboutPageStory:
+      "We opened in 2019 on the ground floor of an old print works, with two rooms and one kettle. The rest of the building followed, a room at a time.",
+    aboutPageMission: "To give every team a room that works from the first minute, at a price they can see before they book.",
+    aboutPageValues: "Test it before the guest does. Say the price out loud. Tidy up as if we were next in.",
+    aboutPageTeamHeading: "The people at the desk",
+    founders: base.founders.map((founder) => ({ ...founder, highlights: "Fourteen years running events\nOpened Square One in 2019" })),
+    page: {
+      ...base.page,
+      heroHeading: "Seven rooms, one building",
+      heroSubHeading: "Choose by size, compare the details and send a request. You will have an answer the same day.",
+      heroImage: "",
+      cardImage: photo(SPACE128_PHOTOS.round[0], 1200),
+      inclusions: ["high-speed-internet", "tea-coffee", "receptionist", "it-support", "air-condition", "housekeeping", "car-bike-bus", "secure"],
+    },
+    extra: {
+      ...base.extra,
+      meetingRooms: [
+        room(SPACE128_PHOTOS.round, { title: "The Orange Room", price: "₹1,200", capacity: 8, badge: "Popular", description: "Our best-known room, with a big round table and eight chairs you will not want to leave.", features: ["Wi-Fi", "Video conferencing", "Tea & coffee"] }),
+        room(SPACE128_PHOTOS.booth, { title: "The Booth", price: "₹400", capacity: 2, description: "A glass box for two. Close the door and the office outside goes quiet.", features: ["Wi-Fi", "Soundproof", "Power at the seat"] }),
+        room(SPACE128_PHOTOS.studio, { title: "The Studio", price: "₹900", capacity: 6, description: "Bright and informal, with pens, paper and a wall to stick things on.", features: ["Wi-Fi", "Whiteboard", "Tea & coffee"] }),
+        room(SPACE128_PHOTOS.lounge, { title: "The Lounge", price: "₹750", capacity: 4, badge: "New", description: "Sofas, low tables and tall windows, for a talk that should not feel like a meeting.", features: ["Wi-Fi", "Natural light", "Tea & coffee"] }),
+        room(SPACE128_PHOTOS.black, { title: "The Black Table", price: "₹1,600", capacity: 10, description: "A serious table for serious conversations, with a door that locks.", features: ["Wi-Fi", "Screen", "Catering on request"] }),
+        room(SPACE128_PHOTOS.board, { title: "The Boardroom", price: "₹2,400", capacity: 16, description: "Leather chairs, a long walnut table and a camera that follows whoever is speaking.", features: ["Wi-Fi", "Video conferencing", "Catering on request"] }),
+        room(SPACE128_PHOTOS.hall, { title: "The Hall", price: "₹4,500", capacity: 60, description: "A high timber ceiling and room for sixty. Made for training days, talks and launches.", features: ["Wi-Fi", "Projector", "Sound system"] }),
+      ],
+    },
+  };
+})();
+
 const AROMATICA_PHOTOS = {
   hero: [
     "photo-1528605248644-14dd04022da1",
@@ -2536,6 +2817,9 @@ const demoBusinessFor = (
     return WORKHUB_DEMO_BUSINESS;
   if (themeVariant === "brixspace" && kind === "meeting")
     return BRIXSPACE_DEMO_BUSINESS;
+  if (themeVariant === "flex" && kind === "meeting") return FLEX_DEMO_BUSINESS;
+  if (themeVariant === "santai" && kind === "meeting") return SANTAI_DEMO_BUSINESS;
+  if (themeVariant === "space128" && kind === "meeting") return SPACE128_DEMO_BUSINESS;
   if (themeVariant === "worpace" && kind === "workspace")
     return WORPACE_DEMO_BUSINESS;
   if (themeVariant === "qerja" && kind === "workspace")
@@ -2552,6 +2836,8 @@ const demoBusinessFor = (
     return REALTY_DEMO_BUSINESS;
   if (themeVariant === "realsto" && kind === "hostel")
     return REALSTO_DEMO_BUSINESS;
+  if (themeVariant === "housemarket" && kind === "hostel")
+    return HOUSEMARKET_DEMO_BUSINESS;
   if (themeVariant === "cali-hostel" && kind === "hostel")
     return CALI_HOSTEL_DEMO_BUSINESS;
   if (themeVariant === "orchard" && kind === "hostel")

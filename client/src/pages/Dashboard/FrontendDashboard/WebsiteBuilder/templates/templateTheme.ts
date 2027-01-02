@@ -129,6 +129,10 @@ export const THEME_DEFAULTS: Record<string, ThemeDefaults> = {
   },
   realty: { bg: "#ffffff", text: "#2c2c2c", accent: "#2c2c2c", surfaceUp: true },
   realsto: { bg: "#fdfdfd", text: "#030303", accent: "#1a2767", surfaceUp: true },
+  flex: { bg: "#ffffff", text: "#111111", accent: "#dd7659", surfaceUp: true },
+  santai: { bg: "#ffffff", text: "#0d0d0d", accent: "#eccbbb", surfaceUp: true },
+  space128: { bg: "#ffffff", text: "#0b0b0b", accent: "#ff8000", surfaceUp: true },
+  housemarket: { bg: "#ffffff", text: "#212121", accent: "#212121", surfaceUp: true },
   haven: { bg: "#f4f1ea", text: "#26312b", accent: "#5b7f6a", surfaceUp: true },
   camelia: {
     bg: "#f6f3ec",

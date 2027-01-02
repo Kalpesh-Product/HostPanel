@@ -20,7 +20,7 @@ export interface TplCtx {
     prefill?: { form?: Record<string, string>; extras?: Record<string, string> },
   ) => void;
   goToService: (service: Service, opts?: { category?: string; search?: Record<string, string> }) => void;
-  goToItem: (service: Service, item: ServiceItem) => void;
+  goToItem: (service: Service, item: ServiceItem, search?: Record<string, string>) => void;
   /** The label the business gave a nav page, else `fallback`. */
   navLabel: (section: string, fallback: string) => string;
   /** The owner's wording for a slot (see templateContent.ts), else the template's own `fallback`. */
